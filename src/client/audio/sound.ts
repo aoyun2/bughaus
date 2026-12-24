@@ -3,8 +3,8 @@ import { settings } from '../settings'
 import index from './sprite.json'
 
 /**
- * Two kinds of sound: a real piece on a real board, and notes on a recorded marimba for everything the game tells the
- * player. All notes are from one major chord, so any that sound together agree.
+ * Moves use recordings of a chess piece on a wooden board. Checks, results, calls and messages use notes from a recorded
+ * marimba. The notes all belong to one major chord, so two that overlap are in tune.
  */
 type Sample = keyof typeof index
 interface Layer { gain: number; rate?: number; lowpass?: number; space?: number; delay?: number; /** Plays at exactly this pitch, as notes must. */ exact?: boolean }
@@ -80,7 +80,7 @@ async function loadSprite(ctx: AudioContext) {
   try {
     const response = await fetch(`${import.meta.env.BASE_URL}sound/sprite.flac`)
     sprite = await ctx.decodeAudioData(await response.arrayBuffer())
-  } catch { /* The game stays silent. */ }
+  } catch { /* The game runs without sound. */ }
 }
 
 /** `level` scales the whole sound, `pan` runs from -1 to 1 and `delay` is in seconds. */
@@ -94,7 +94,7 @@ function perform(recipe: Recipe, { level = 1, pan = 0, delay = 0 }: Playing = {}
   for (const [name, layer] of recipe) {
     const [offset, length] = index[name], source = ctx.createBufferSource(), gain = ctx.createGain(), panner = ctx.createStereoPanner()
     source.buffer = sprite
-    // No two moves sound quite alike on a real board.
+    // A small change of pitch and volume keeps repeated moves from sounding identical.
     const vary = layer.exact ? 0 : Math.random() - .5
     source.playbackRate.value = (layer.rate ?? 1) * (1 + vary * .08)
     gain.gain.value = layer.gain * level * (1 + vary * .2)
@@ -129,7 +129,7 @@ export function playGrade(brilliant: boolean, arrivals: number[], { level = 1, p
   })
 }
 
-/** Stereo noise with early reflections and a tail whose highs die faster than its lows. */
+/** Stereo noise with early reflections and a tail in which high frequencies fade faster than low ones. */
 function room(ctx: BaseAudioContext, seconds = .7) {
   const rate = ctx.sampleRate, length = Math.round(rate * seconds), impulse = ctx.createBuffer(2, length, rate)
   for (let channel = 0; channel < 2; channel++) {
