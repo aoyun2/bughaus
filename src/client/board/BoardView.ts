@@ -244,7 +244,7 @@ export class BoardView {
       for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
         const behind = front - Math.hypot(x - cx, y - cy)
         if (behind < 0 || behind > 3) continue
-        this.ctx.fillStyle = `rgba(247,200,115,${(.62 * (1 - behind / 3) * (1 - t)).toFixed(3)})`
+        this.ctx.fillStyle = `rgba(255,244,205,${(.7 * (1 - behind / 3) * (1 - t)).toFixed(3)})`
         this.ctx.fillRect(x * cell, y * cell, cell, cell)
       }
     }
@@ -260,7 +260,7 @@ export class BoardView {
     }
     if (!settings.value.coordinates) return
     const white = this.orientation === 'white'
-    ctx.font = `700 ${Math.max(9, cell * .2)}px "Hanken Grotesk Variable", sans-serif`
+    ctx.font = `700 ${Math.max(9, cell * .2)}px "Archivo Variable", sans-serif`
     for (let i = 0; i < 8; i++) {
       ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'
       ctx.fillStyle = i % 2 ? theme.dark : theme.light

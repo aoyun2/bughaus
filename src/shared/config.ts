@@ -42,8 +42,18 @@ export const DEFAULT_CONFIG: MatchConfig = {
   talk: 'all', grading: true, firstTo: 0, rotate: true,
 }
 
+/** Lichess's names, from the time a side needs for 40 moves. */
+export function speedName({ time, increment, delay }: Pick<MatchConfig, 'time' | 'increment' | 'delay'>) {
+  const expected = time + 40 * (increment + delay)
+  return expected < 180 ? 'Bullet' : expected < 480 ? 'Blitz' : expected < 1500 ? 'Rapid' : 'Classical'
+}
+
 export const TIME_STEPS = [30, 60, 90, 120, 180, 240, 300, 420, 600, 900, 1200, 1800]
 export const ODDS_STEPS = [1, 0.75, 0.5, 0.25]
+
+/** Whether anything but the clock differs from the usual rules. */
+export const isCustom = (config: MatchConfig) =>
+  (Object.keys(DEFAULT_CONFIG) as (keyof MatchConfig)[]).some(key => key !== 'time' && key !== 'increment' && String(config[key]) !== String(DEFAULT_CONFIG[key]))
 
 type Check = (value: unknown) => boolean
 const oneOf = (...options: unknown[]): Check => value => options.includes(value)

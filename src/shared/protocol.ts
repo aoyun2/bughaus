@@ -35,6 +35,8 @@ export interface ChatLine { id: number; from: string; name: string; scope: Scope
 export interface RoomState {
   code: string
   listed: boolean
+  /** The first game starts by itself once four people are seated, as in quick pairing. */
+  auto: boolean
   phase: Phase
   /** Person who can change settings and start. */
   host: string
@@ -94,6 +96,8 @@ export interface ListedRoom {
   time: number
   increment: number
   delay: number
+  /** Some rule other than the clock was changed. */
+  custom: boolean
 }
 
 export type { Outcome }

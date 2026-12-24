@@ -1,12 +1,13 @@
 import { signal } from '@preact/signals'
-import { Volume2, VolumeX, X } from 'lucide-preact'
 import type { ComponentChildren } from 'preact'
 import { play } from '../audio/sound'
 import { BOARD_COLORS, pieceUrl } from '../board/theme'
 import { BOARDS, change, PIECE_SETS, settings, type Settings } from '../settings'
-import { Choices, IconButton, Sheet, Switch } from './parts'
+import { Choices, Icon, Sheet, Switch } from './parts'
 
 export const settingsOpen = signal(false)
+
+export const SettingsButton = () => <button type="button" class="icon-button round" aria-label="Settings" onClick={() => { settingsOpen.value = true }}><Icon name="settings" /></button>
 
 type Flag = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings]
 
@@ -18,13 +19,11 @@ function Toggle({ of, name, note }: { of: Flag; name: string; note?: string }) {
 
 export function SettingsPanel() {
   const s = settings.value, close = () => { settingsOpen.value = false }
-  return <Sheet label="Settings" kind="sheet-settings" onClose={close}>
-    <header><h2>Settings</h2><IconButton label="Close" onClick={close}><X /></IconButton></header>
+  return <Sheet title="Settings" kind="sheet-settings" onClose={close}>
     <div class="sheet-body">
-      <div class="volume">{s.volume ? <Volume2 /> : <VolumeX />}<input type="range" min="0" max="1" step=".05" value={s.volume} style={{ '--level': s.volume }} aria-label="Volume"
-        onInput={event => change({ volume: Number(event.currentTarget.value) })} onChange={() => play('move')} /></div>
-
-      <Row name="Effects" note={{ full: 'Sparks, flashes and motion', subtle: 'A small ring and mark', off: 'None' }[s.effects]}>
+      <Row name="Sound"><input type="range" min="0" max="1" step=".05" value={s.volume} style={{ '--level': s.volume }} aria-label="Sound volume"
+        onInput={event => change({ volume: Number(event.currentTarget.value) })} onChange={() => play('move')} /></Row>
+      <Row name="Effects" note={{ full: 'Pen marks, flying chips and boards that rock', subtle: 'Pen marks only', off: 'None' }[s.effects]}>
         <Choices label="Effects" value={s.effects} onChange={effects => change({ effects })} options={[{ value: 'full', label: 'Full' }, { value: 'subtle', label: 'Subtle' }, { value: 'off', label: 'Off' }]} />
       </Row>
       <Toggle of="grades" name="Mark great moves" note="Uses an engine on this device" />
@@ -50,7 +49,7 @@ export function SettingsPanel() {
       <Toggle of="lowTime" name="Low time sound" />
       <Toggle of="sway" name="Boards follow the pointer" />
       {'vibrate' in navigator && <Toggle of="haptics" name="Vibration" />}
-      <p class="credits"><a href="https://github.com/aoyun2/silviant" target="_blank" rel="noopener">Source and credits</a></p>
+      <p class="credits"><a href="https://github.com/aoyun2/bughaus" target="_blank" rel="noopener">Source and credits</a></p>
     </div>
   </Sheet>
 }

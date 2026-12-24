@@ -1,8 +1,8 @@
-# Silviant
+# Bughaus
 
 Bughouse chess online, two against two. Pieces you capture go to your partner, who can drop them on their own board.
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/aoyun2/silviant)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/aoyun2/bughaus)
 
 ## Run it
 
@@ -15,9 +15,9 @@ npm run deploy   # needs `npx wrangler login` once
 
 ## Hosting
 
-Silviant runs as one Cloudflare Worker, which serves the site and the rooms. Each room is a Durable Object that holds the match, the clocks and the players' WebSockets. It works on Cloudflare's free plan.
+Bughaus runs as one Cloudflare Worker, which serves the site and the rooms. Each room is a Durable Object that holds the match, the clocks and the players' WebSockets. It works on Cloudflare's free plan.
 
-GitHub Pages can only serve files. Bot games run entirely in the browser and work there, but online rooms need the Worker.
+GitHub Pages can only serve files. The rooms need a server, so it cannot run Bughaus.
 
 ## How it fits together
 
@@ -44,5 +44,4 @@ AGPL-3.0-or-later. It includes:
 - Pieces from [Lichess](https://github.com/lichess-org/lila): cburnett (Colin M.L. Burnett, GPL-2.0+), merida (Armando Hernandez Marroquin, GPL-2.0+), chessnut (Alexis Luengas, Apache-2.0), mpchess (Maxime Chupin, GPL-3.0+), fantasy (Maurizio Monge, MIT), rhosgfx (RhosGFX, CC0)
 - Wood, maple and marble boards from Lichess (the lila authors and pirouetti, AGPL-3.0+)
 - Sounds by [Kenney](https://kenney.nl), CC0
-- [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) and [Hanken Grotesk](https://github.com/marcologous/hanken-grotesk), OFL-1.1
-- [Lucide](https://lucide.dev) icons, ISC
+- [Archivo](https://github.com/Omnibus-Type/Archivo), OFL-1.1

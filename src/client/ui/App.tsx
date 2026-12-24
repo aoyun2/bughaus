@@ -17,7 +17,7 @@ export function tell(text: string) {
 export function App() {
   const at = route.value
   return <>
-    {at.page === 'home' ? <Home /> : <RoomScreen key={at.page === 'room' ? at.code : 'practice'} code={at.page === 'room' ? at.code : null} />}
+    {at.page === 'home' ? <Home /> : <RoomScreen key={at.code} code={at.code} />}
     {settingsOpen.value && <SettingsPanel />}
     <div class="notice" role="status" aria-live="polite">{notice.value && <span key={notice.value.key}>{notice.value.text}</span>}</div>
   </>

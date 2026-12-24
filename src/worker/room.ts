@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers'
 import type { ClientMessage, ListedRoom, ServerMessage } from '../shared/protocol'
-import { Room, type RoomHost, type SavedRoom } from '../shared/room'
+import { Room, type RoomHost, type RoomOptions, type SavedRoom } from '../shared/room'
 import type { Env } from './env'
 
 const MESSAGE_MAX = 4096
@@ -23,9 +23,9 @@ export class RoomObject extends DurableObject<Env> implements RoomHost {
     })
   }
 
-  async open(code: string, listed: boolean) {
+  async open(code: string, options: RoomOptions) {
     if (this.room) return false
-    const saved = Room.blank(code, listed, Date.now())
+    const saved = Room.blank(code, Date.now(), options)
     this.room = new Room(saved, this)
     this.save(saved)
     this.room.tick()

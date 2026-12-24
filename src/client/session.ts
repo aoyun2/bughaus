@@ -66,7 +66,7 @@ export class Session {
 
   connect(link: Link) {
     this.link = link
-    if (!link.practice) this.pinger = window.setInterval(() => this.ping(), 4000)
+    this.pinger = window.setInterval(() => this.ping(), 4000)
   }
 
   close() {
@@ -78,7 +78,6 @@ export class Session {
     this.handlers.clear()
   }
 
-  get practice() { return this.link?.practice ?? false }
 
   on<K extends keyof SessionEvents>(type: K, handler: Handler<K>) {
     const set = this.handlers.get(type) ?? new Set()

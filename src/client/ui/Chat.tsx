@@ -1,6 +1,6 @@
-import { Send, Users } from 'lucide-preact'
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { CHAT_MAX, EMOTES, type Scope } from '../../shared/protocol'
+import { sanMoves } from '../san'
 import type { Session } from '../session'
 import { EmoteIcon, emoteLabel } from './Emote'
 
@@ -33,15 +33,33 @@ export function Chat({ session, focus }: { session: Session; focus?: boolean }) 
   return <div class="chat" data-solid>
     <div class="chat-lines" ref={list} role="log" aria-label="Chat">
       {lines.map(line => <p key={line.id} data-scope={line.scope} data-mine={line.from === session.me.value}>
-        <b data-team={line.team ?? 'none'}>{line.name}</b>
+        <b>{line.name}</b>{line.scope === 'team' && <small>to team</small>}
         {line.emote ? <EmoteIcon emote={line.emote} /> : <span>{line.text}</span>}
       </p>)}
     </div>
     <form onSubmit={submit}>
-      {choose && <button type="button" class="scope" aria-pressed={scope === 'team'} onClick={() => choose(scope === 'team' ? 'all' : 'team')}>{scope === 'team' ? <><Users aria-hidden="true" />Team</> : 'All'}</button>}
+      {choose && <button type="button" class="scope" aria-pressed={scope === 'team'} onClick={() => choose(scope === 'team' ? 'all' : 'team')}>{scope === 'team' ? 'Team' : 'All'}</button>}
       <input ref={input} value={text} onInput={event => setText(event.currentTarget.value)} maxLength={CHAT_MAX} disabled={silent} enterkeyhint="send" autocomplete="off"
         placeholder={silent ? 'Chat is off during play' : scope === 'team' ? 'To your team' : 'To everyone'} aria-label="Message" />
-      <button type="submit" class="icon-button" aria-label="Send" disabled={silent || !text.trim()}><Send /></button>
+      <button type="submit" disabled={silent || !text.trim()}>Send</button>
     </form>
   </div>
 }
+
+/** The moves on the board in front, on one line that keeps the latest in view. */
+function Moves({ session }: { session: Session }) {
+  void session.version.value
+  const list = useRef<HTMLOListElement>(null), board = session.focus.value, { match } = session, count = match?.state.boards[board].moves.length ?? 0
+  const moves = useMemo(() => (match ? sanMoves(match.state, board) : []), [match, board, count])
+  useEffect(() => { list.current?.scrollTo({ left: list.current.scrollWidth }) }, [count, board])
+  return <ol class="moves" ref={list} aria-label={`Moves on board ${board + 1}`}>
+    {moves.map((san, i) => <li key={i}>{i % 2 === 0 && <i>{i / 2 + 1}</i>}<span>{san}</span></li>)}
+    {!moves.length && <li class="empty">Moves appear here</li>}
+  </ol>
+}
+
+/** The game's moves above its chat. */
+export const Side = ({ session, focus }: { session: Session; focus?: boolean }) => <div class="side" data-solid>
+  <Moves session={session} />
+  <Chat session={session} focus={focus} />
+</div>

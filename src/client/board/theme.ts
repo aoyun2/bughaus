@@ -43,7 +43,10 @@ export async function makeSprites(set: PieceSet, size: number): Promise<Sprites>
     const image = await loadImage(pieceUrl(set, color, role))
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = size
-    canvas.getContext('2d')!.drawImage(image, 0, 0, size, size)
+    const ctx = canvas.getContext('2d')!
+    // A soft shadow towards the player lifts the piece off the board.
+    ctx.shadowColor = 'rgba(20,12,4,.38)'; ctx.shadowBlur = size * .045; ctx.shadowOffsetY = size * .035
+    ctx.drawImage(image, 0, 0, size, size)
     sprites.set(spriteKey(color, role), canvas)
   })))
   return sprites

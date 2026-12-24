@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "silviant",
+  "name": "bughaus",
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-12-01",
   "build": { "command": "npm run build" },

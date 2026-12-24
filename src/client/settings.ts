@@ -42,7 +42,7 @@ export const DEFAULTS: Settings = {
   magnify: true, sway: !calm, haptics: true, bubbles: true, lowTime: true,
 }
 
-const KEY = 'silviant.settings'
+const KEY = 'bughaus.settings'
 
 /** Storage can be missing or refuse writes, as in private windows. The app then runs on defaults. */
 export function readStored<T>(key: string): T | null {

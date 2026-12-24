@@ -1,15 +1,18 @@
-import { WifiOff } from 'lucide-preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { POCKET_ROLES, type PocketRole } from '../../shared/board'
 import type { Call, ChatLine } from '../../shared/protocol'
-import { boardOf, colorOf, type Seat } from '../../shared/seats'
+import { boardOf, colorOf, partnerOf, type Seat } from '../../shared/seats'
+import type { Rect } from '../scene/layout'
 import type { Stage } from '../scene/Stage'
 import type { Session } from '../session'
 import { settings } from '../settings'
 import { Clock } from './Clock'
 import { CALL_NAMES, PIECE_NAMES } from './copy'
 import { EmoteIcon } from './Emote'
-import { PieceIcon } from './parts'
+import { PieceIcon, px } from './parts'
+
+/** A player's place: above or below the board in front, or on the partner's panel. */
+export type Panel = 'front-top' | 'front-bottom' | 'back-top' | 'back-bottom'
 
 type Said = { key: number; line?: ChatLine; call?: Call }
 
@@ -61,20 +64,21 @@ function Slot({ seat, role, count, own }: { seat: Seat; role: PocketRole; count:
   const label = `${count} ${PIECE_NAMES[role]}${count === 1 ? '' : 's'}`
   return <span ref={element} class="slot" data-reserve={`${seat}-${role}`} data-count={count} title={own && !count ? `Ask for a ${PIECE_NAMES[role]}` : label} aria-label={label} role={own ? 'button' : 'img'}>
     <PieceIcon color={colorOf(seat)} role={role} />
-    {count > 1 && <b>{count}</b>}
+    {count > 0 && <b>{count}</b>}
   </span>
 }
 
-/** One player: name, reserve, clock and whatever they are saying. */
-export function Strip({ session, stage, seat, panel }: { session: Session; stage: Stage | null; seat: Seat; panel: string }) {
+/** One player: name, clock, reserve and whatever they are saying. */
+export function Strip({ session, stage, seat, panel, place }: { session: Session; stage: Stage | null; seat: Seat; panel: Panel; place: Rect }) {
   void session.version.value
-  const person = session.at(seat), said = useSaid(session, seat), me = session.seat.value === seat
-  return <div class="strip" data-panel={panel} data-solid data-mine={me}>
+  const person = session.at(seat), said = useSaid(session, seat), mine = session.seat.value, me = mine === seat, partner = mine !== null && partnerOf(mine) === seat
+  return <div class="strip" data-panel={panel} data-solid data-mine={me} data-short={place.height < 72} style={px(place)}>
+    <span class="who" data-offline={person ? !person.online : undefined}>
+      <bdi>{person?.name}</bdi>
+      {person && !person.online ? <small>Left</small> : me ? <small>You</small> : partner ? <small>Partner</small> : null}
+    </span>
     <Reserve session={session} stage={stage} seat={seat} own={me} />
-    <div class="strip-player">
-      <span class="strip-name" data-offline={person ? !person.online : undefined}>{person && !person.online && <WifiOff aria-label="Disconnected" />}<bdi>{person?.name ?? ''}</bdi></span>
-      <Clock session={session} seat={seat} />
-    </div>
+    <Clock session={session} seat={seat} />
     {said && <Bubble said={said} seat={seat} />}
   </div>
 }

@@ -5,7 +5,7 @@ import type { EndReason } from '../../shared/match'
 export const PIECE_NAMES: Record<PocketRole, string> = { pawn: 'pawn', knight: 'knight', bishop: 'bishop', rook: 'rook', queen: 'queen' }
 
 export const CALL_NAMES: Record<Exclude<Call, PocketRole>, string> = {
-  go: 'Go', sit: 'Sit', trade: 'Trade', hold: 'No trades', mating: 'I can mate', danger: 'In danger',
+  go: 'Move fast', sit: 'Wait', trade: 'Trade', hold: 'No trades', mating: 'I can mate', danger: 'I’m in trouble',
 }
 
 export const END_NAMES: Record<EndReason, string> = {

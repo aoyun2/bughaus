@@ -9,7 +9,7 @@ const host: RoomHost = {
 }
 const key = (n: number) => `key-${n}`.padEnd(20, 'x')
 const full = () => {
-  const room = new Room(Room.blank('BCDF', true, now), host)
+  const room = new Room(Room.blank('BCDF', now, { listed: true }), host)
   const ids = [0, 1, 2, 3].map(n => room.join(key(n), `P${n}`)!)
   const say = (n: number, message: ClientMessage) => room.receive(ids[n], message)
   return { room, ids, say }
@@ -42,13 +42,13 @@ describe('lobby', () => {
     expect(room.state.people.length).toBe(3)
   })
   it('swaps a bot out of the way', () => {
-    const room = new Room(Room.blank('BCDF', true, now), host), id = room.join(key(0), 'A')!
+    const room = new Room(Room.blank('BCDF', now, { listed: true }), host), id = room.join(key(0), 'A')!
     room.receive(id, { t: 'bot', seat: 3, level: 2 })
     room.receive(id, { t: 'seat', seat: 3 })
     expect(room.state.people.map(p => [p.bot, p.seat])).toEqual([[null, 3], [2, 0]])
   })
   it('will not start with an empty seat', () => {
-    const room = new Room(Room.blank('BCDF', true, now), host), id = room.join(key(0), 'A')!
+    const room = new Room(Room.blank('BCDF', now, { listed: true }), host), id = room.join(key(0), 'A')!
     room.receive(id, { t: 'start' })
     expect(room.state.phase).toBe('lobby')
   })
@@ -100,7 +100,7 @@ describe('play', () => {
     expect(again.state.match!.boards[0].moves).toHaveLength(2)
   })
   it('lets only the driver move bots', () => {
-    const room = new Room(Room.blank('BCDF', true, now), host), a = room.join(key(0), 'A')!, b = room.join(key(1), 'B')!
+    const room = new Room(Room.blank('BCDF', now, { listed: true }), host), a = room.join(key(0), 'A')!, b = room.join(key(1), 'B')!
     room.receive(a, { t: 'bot', seat: 2, level: 1 }); room.receive(a, { t: 'bot', seat: 3, level: 1 }); room.receive(a, { t: 'start' })
     now = room.state.match!.startsAt
     const move = { t: 'move', seat: 2, ply: 0, lag: 0, move: { uci: 'e2e4' } } as const
@@ -129,4 +129,14 @@ describe('talk', () => {
     say(0, { t: 'call', call: 'knight' })
     expect(sent.filter(s => s.message.t === 'call').map(s => s.to)).toEqual([ids[0], ids[3]])
   })
+})
+
+it('starts a quick pairing by itself once four people are seated', () => {
+  const host = { now: () => 1000, send() {}, save() {}, wake() {} }
+  const room = new Room(Room.blank('BCDF', 1000, { listed: true, auto: true, config: { time: 60, increment: 1 } }), host)
+  for (let i = 0; i < 3; i++) room.join(`quick-key-number-${i}`, `P${i}`)
+  expect(room.state.phase).toBe('lobby')
+  room.join('quick-key-number-3', 'P3')
+  expect(room.state.phase).toBe('playing')
+  expect(room.state.match!.config.time).toBe(60)
 })

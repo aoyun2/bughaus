@@ -1,4 +1,6 @@
+import { DEFAULT_CONFIG, patchConfig } from '../shared/config'
 import { isCode, makeCode } from '../shared/protocol'
+import type { RoomOptions } from '../shared/room'
 import type { Env } from './env'
 
 export { LobbyObject } from './lobby'
@@ -13,11 +15,13 @@ export default {
     const lobby = env.LOBBY.getByName('main')
 
     if (resource === 'rooms' && request.method === 'GET' && !code) return json(await lobby.rows())
-    if (resource === 'rooms' && request.method === 'POST') {
-      const { listed } = await request.json<{ listed?: boolean }>().catch(() => ({ listed: false }))
-      return json({ code: await open(env, Boolean(listed)) }, 201)
+    if (request.method === 'POST' && (resource === 'rooms' || resource === 'quick')) {
+      const body = await request.json<Record<string, unknown>>().catch(() => ({}) as Record<string, unknown>)
+      if (resource === 'rooms') return json({ code: await open(env, { listed: body.listed === true, config: patchConfig(DEFAULT_CONFIG, body.config) }) }, 201)
+      // A quick pairing has the usual rules, and a clock the room rules allow.
+      const { time, increment } = patchConfig(DEFAULT_CONFIG, { time: body.time, increment: body.increment })
+      return json({ code: (await lobby.quick(time, increment)) ?? await open(env, { listed: true, auto: true, config: { time, increment } }) })
     }
-    if (resource === 'quick' && request.method === 'POST') return json({ code: (await lobby.quick()) ?? await open(env, true) })
     if (resource === 'rooms' && code && isCode(code)) {
       const room = env.ROOM.getByName(code)
       if (request.headers.get('upgrade') !== 'websocket') return json({ exists: await room.exists() })
@@ -34,9 +38,9 @@ const sameSite = (request: Request, url: URL) => {
   return !origin || new URL(origin).host === url.host
 }
 
-async function open(env: Env, listed: boolean): Promise<string> {
+async function open(env: Env, options: RoomOptions): Promise<string> {
   for (;;) {
     const code = makeCode()
-    if (await env.ROOM.getByName(code).open(code, listed)) return code
+    if (await env.ROOM.getByName(code).open(code, options)) return code
   }
 }

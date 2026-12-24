@@ -18,7 +18,7 @@ export function StageHost({ session, hand, scene, quiet, children }: {
     return () => made.dispose()
   }, [session])
   useEffect(() => { stage?.setScene(scene) }, [stage, scene])
-  // Panels rendered since the last frame still need their places in the scene.
+  // Names and clocks on the partner's panel take their places from the scene.
   useLayoutEffect(() => { stage?.refresh() })
   return <div class="stage" data-scene={scene} ref={host}>{children?.(stage, layout)}</div>
 }

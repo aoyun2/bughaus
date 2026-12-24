@@ -29,8 +29,8 @@ export class LobbyObject extends DurableObject<Env> {
     return [...this.rooms.values()].map(r => r.row).sort((a, b) => Number(a.playing) - Number(b.playing) || b.seated - a.seated).slice(0, 40)
   }
 
-  /** The fullest open room that still has a seat. */
-  async quick(): Promise<string | null> {
-    return (await this.rows()).find(r => !r.playing && r.seated < 4)?.code ?? null
+  /** The fullest open room with this clock and the usual rules that still has a seat. */
+  async quick(time: number, increment: number): Promise<string | null> {
+    return (await this.rows()).find(r => !r.playing && r.seated < 4 && r.time === time && r.increment === increment && !r.custom)?.code ?? null
   }
 }

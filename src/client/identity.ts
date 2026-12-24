@@ -2,10 +2,10 @@ import { signal } from '@preact/signals'
 import { cleanName } from '../shared/protocol'
 import { readStored, writeStored } from './settings'
 
-export const name = signal(cleanName(readStored<string>('silviant.name') ?? ''))
+export const name = signal(cleanName(readStored<string>('bughaus.name') ?? ''))
 export function rename(value: string) {
   name.value = cleanName(value)
-  writeStored('silviant.name', name.value)
+  writeStored('bughaus.name', name.value)
 }
 
 /**
@@ -15,10 +15,10 @@ export function rename(value: string) {
 export function tabKey(): string {
   const make = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('')
   try {
-    const kept = sessionStorage.getItem('silviant.key')
+    const kept = sessionStorage.getItem('bughaus.key')
     if (kept) return kept
     const key = make()
-    sessionStorage.setItem('silviant.key', key)
+    sessionStorage.setItem('bughaus.key', key)
     return key
   } catch { return (fallback ??= make()) }
 }

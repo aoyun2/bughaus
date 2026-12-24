@@ -1,5 +1,5 @@
 import { POCKET_ROLES } from './board'
-import { DEFAULT_CONFIG, patchConfig } from './config'
+import { DEFAULT_CONFIG, isCustom, patchConfig, type MatchConfig } from './config'
 import { Match, MAX_LAG_CREDIT } from './match'
 import {
   CALLS, cleanName, cleanText, EMOTES, MAX_PEOPLE,
@@ -7,7 +7,7 @@ import {
 } from './protocol'
 import { boardOf, opponentOf, partnerOf, SEATS, teamOf, type Seat } from './seats'
 
-/** What a room needs from wherever it runs: the Durable Object online, or the page itself for practice. */
+/** What a room needs from whatever runs it: a Durable Object on the server, or a test. */
 export interface RoomHost {
   now(): number
   send(person: string, message: ServerMessage): void
@@ -18,6 +18,9 @@ export interface RoomHost {
   /** Called when the room's row in the public list may have changed. */
   list?(row: ListedRoom | null): void
 }
+
+/** How a room is opened. */
+export interface RoomOptions { listed?: boolean; auto?: boolean; config?: Partial<MatchConfig> }
 
 export interface SavedRoom { state: RoomState; chat: ChatLine[]; keys: Record<string, string>; nextId: number; emptySince: number | null }
 
@@ -45,10 +48,10 @@ export class Room {
     this.match = saved.state.match ? new Match(saved.state.match) : null
   }
 
-  static blank(code: string, listed: boolean, now: number): SavedRoom {
+  static blank(code: string, now: number, { listed = false, auto = false, config = {} }: RoomOptions = {}): SavedRoom {
     return {
       state: {
-        code, listed, phase: 'lobby', host: '', driver: null, people: [], config: DEFAULT_CONFIG, match: null,
+        code, listed, auto, phase: 'lobby', host: '', driver: null, people: [], config: patchConfig(DEFAULT_CONFIG, config), match: null,
         wins: {}, games: 0, series: [0, 0], champion: null,
       },
       chat: [], keys: {}, nextId: 1, emptySince: now,
@@ -79,7 +82,7 @@ export class Room {
     const id = this.saved.keys[key]
     admitted(id)
     this.settle()
-    this.publish()
+    if (!this.startWhenFull()) this.publish()
     this.host.send(id, { t: 'room', you: id, room: this.state, now: this.host.now(), chat: this.visibleChat(id) })
     return id
   }
@@ -184,7 +187,7 @@ export class Room {
     }
     person.seat = seat
     this.resetSeries()
-    this.publish()
+    if (!this.startWhenFull()) this.publish()
   }
 
   private setBot(seat: Seat, level: BotLevel | null) {
@@ -229,6 +232,13 @@ export class Room {
   }
 
   // Match
+
+  /** Quick pairing: four people seated in a new room start their first game without a host having to. */
+  private startWhenFull() {
+    const ready = this.state.auto && this.state.phase === 'lobby' && !this.state.games && SEATS.every(seat => { const p = this.at(seat); return p?.online && !p.bot })
+    if (ready) this.start()
+    return ready
+  }
 
   private start() {
     if (SEATS.some(seat => !this.at(seat)?.online)) return
@@ -365,7 +375,7 @@ export class Room {
     if (!this.state.listed || this.isEmpty) return null
     const seated = this.state.people.filter(p => p.seat !== null), { time, increment, delay } = this.state.config
     return {
-      code: this.state.code, host: this.person(this.state.host)?.name ?? '', playing: this.state.phase === 'playing', time, increment, delay,
+      code: this.state.code, host: this.person(this.state.host)?.name ?? '', playing: this.state.phase === 'playing', time, increment, delay, custom: isCustom(this.state.config),
       seated: seated.filter(p => !p.bot).length, bots: seated.filter(p => p.bot).length,
     }
   }

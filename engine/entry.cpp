@@ -1,4 +1,4 @@
-// Silviant's entry point to Fairy-Stockfish: one synchronous, single-threaded search per call.
+// Bughaus's entry point to Fairy-Stockfish: one synchronous, single-threaded search per call.
 // It replaces main.cpp and the UCI loop, so no threads, SharedArrayBuffer or special HTTP headers are needed.
 #include <emscripten/emscripten.h>
 
@@ -28,7 +28,7 @@ static std::string answer;
 extern "C" {
 
 EMSCRIPTEN_KEEPALIVE void engine_init(int hashMb) {
-    static char  name[] = "silviant";
+    static char  name[] = "bughaus";
     static char* argv[] = {name};
     std::cout.setstate(std::ios::failbit);  // results are returned, not printed
     pieceMap.init();

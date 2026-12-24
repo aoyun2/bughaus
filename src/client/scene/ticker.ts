@@ -24,5 +24,3 @@ export const clamp = (value: number, min = 0, max = 1) => Math.min(max, Math.max
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t
 export const easeOut = (t: number) => 1 - (1 - t) ** 3
 export const easeInOut = (t: number) => (t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2)
-/** Overshoots once and settles. */
-export const spring = (t: number) => 1 - Math.exp(-6.5 * t) * Math.cos(9 * t)

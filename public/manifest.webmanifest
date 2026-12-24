@@ -1,6 +1,6 @@
 {
-  "name": "Silviant", "short_name": "Silviant", "description": "Bughouse chess online, two against two.",
-  "start_url": "/", "display": "standalone", "background_color": "#0b120f", "theme_color": "#0b120f",
+  "name": "Bughaus", "short_name": "Bughaus", "description": "Bughouse chess online, two against two.",
+  "start_url": "/", "display": "standalone", "background_color": "#e9e6dd", "theme_color": "#e9e6dd",
   "icons": [
     { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }

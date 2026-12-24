@@ -10,8 +10,8 @@ export interface Slot { x: number; y: number; size: number; yaw: number; pitch: 
 /** The same place in the scene, in px at depth 0. */
 export interface Pose { x: number; y: number; z: number; yaw: number; pitch: number }
 
-/** A long lens, so a tilted board stays easy to read. */
-const FOV = 26 * Math.PI / 180
+/** Wide enough for a tilted board's far edge to look farther away. */
+const FOV = 44 * Math.PI / 180
 
 /**
  * A perspective camera over the stage. Scene units are pixels at depth 0. Every panel gets one complete projective
@@ -23,9 +23,17 @@ export class Camera {
   private distance = 1000
   private centre: Point = { x: 0, y: 0 }
 
-  resize(width: number, height: number) {
-    this.centre = { x: width / 2, y: height / 2 }
+  /** `centre` is the point of the screen straight ahead of the eye. Boards below it are seen from above. */
+  resize(width: number, height: number, centre: Point = { x: width / 2, y: height / 2 }) {
+    this.centre = centre
     this.distance = Math.max(width, height) / 2 / Math.tan(FOV / 2)
+  }
+
+  /** How a square lying flat on a `width` by `height` px panel appears by itself, given its place on the panel. */
+  onPanel(pose: Pose, width: number, height: number, square: { x: number; y: number; size: number }): Slot {
+    const { right, down } = axes(pose), [x, y, z] = along(pose, right, square.x + square.size / 2 - width / 2, down, square.y + square.size / 2 - height / 2)
+    const scale = this.distance / (this.distance - z)
+    return { x: this.centre.x + x * scale, y: this.centre.y + y * scale, size: square.size * scale, yaw: pose.yaw, pitch: pose.pitch }
   }
 
   /** The scene position at which a panel `width` px wide appears as `slot` describes. */
@@ -37,12 +45,24 @@ export class Camera {
 
   /** Projection of a `width` by `height` px panel centred on `pose`. `origin` moves the panel within its own plane. */
   project(pose: Pose, width: number, height: number, origin: Point = { x: 0, y: 0 }): Projection {
-    const cy = Math.cos(pose.yaw), sy = Math.sin(pose.yaw), cp = Math.cos(pose.pitch), sp = Math.sin(pose.pitch)
-    // Columns of the panel's rotation: its right and down directions in the scene.
-    const right = [cy, 0, -sy], down = [sy * sp, cp, cy * sp]
-    const ox = origin.x - width / 2, oy = origin.y - height / 2
-    const at = [0, 1, 2].map(i => right[i] * ox + down[i] * oy + [pose.x, pose.y, pose.z][i])
+    const { right, down } = axes(pose)
+    return this.face(along(pose, right, origin.x - width / 2, down, origin.y - height / 2), right, down)
+  }
 
+  /**
+   * The four sides of a slab `depth` px thick whose top is a `size` px square at `pose`, each as a panel whose x runs
+   * along the edge and whose y runs down into the slab.
+   */
+  sides(pose: Pose, size: number): Projection[] {
+    const { right, down, back } = axes(pose), w = size / 2, h = size / 2, up = down.map(n => -n), left = right.map(n => -n)
+    return [
+      this.face(along(pose, right, -w, down, h), right, back), this.face(along(pose, right, w, down, h), up, back),
+      this.face(along(pose, right, w, down, -h), left, back), this.face(along(pose, right, -w, down, -h), down, back),
+    ]
+  }
+
+  /** Projection of the plane through `at` spanned by `right` and `down`. */
+  private face(at: number[], right: number[], down: number[]): Projection {
     // The eye moves by the sway and keeps looking at the scene's centre.
     const d = this.distance, ex = this.sway.x * d, ey = this.sway.y * d
     const turnX = Math.atan2(ex, d), turnY = Math.atan2(ey, Math.hypot(ex, d))
@@ -58,6 +78,14 @@ export class Camera {
     return [a / k, b / k, c / k, e / k, f / k, g / k, r[2] / k, w[2] / k, 1]
   }
 }
+
+/** A pose's directions in the scene: right and down across its face, and back into it. */
+function axes({ yaw, pitch }: Pose) {
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch)
+  return { right: [cy, 0, -sy], down: [sy * sp, cp, cy * sp], back: [-sy * cp, sp, -cy * cp] }
+}
+
+const along = ({ x, y, z }: Pose, a: number[], m: number, b: number[], n: number) => [x, y, z].map((v, i) => v + a[i] * m + b[i] * n)
 
 export const cssMatrix = ([a, b, c, d, e, f, g, h, i]: Projection) =>
   `matrix3d(${[a, d, 0, g, b, e, 0, h, 0, 0, 1, 0, c, f, 0, i].map(n => +n.toFixed(8)).join(',')})`

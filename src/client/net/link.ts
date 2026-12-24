@@ -1,14 +1,7 @@
-import { Room, type RoomHost } from '../../shared/room'
-import { makeCode, type ClientMessage, type ListedRoom, type ServerMessage } from '../../shared/protocol'
+import type { MatchConfig } from '../../shared/config'
+import type { ClientMessage, ListedRoom, ServerMessage } from '../../shared/protocol'
 
 export type LinkStatus = 'connecting' | 'open' | 'lost'
-
-/** A connection to a room, wherever the room runs. */
-export interface Link {
-  readonly practice: boolean
-  send(message: ClientMessage): void
-  close(): void
-}
 
 interface Events { message(message: ServerMessage): void; status(status: LinkStatus): void }
 
@@ -17,8 +10,7 @@ const RETRY = [300, 800, 1500, 3000, 5000]
 const FINAL = [4001, 4002, 4003, 4004]
 
 /** A WebSocket that reconnects by itself and says hello again each time. */
-export class OnlineLink implements Link {
-  readonly practice = false
+export class Link {
   private socket: WebSocket | null = null
   private attempts = 0
   private timer = 0
@@ -87,41 +79,6 @@ export class OnlineLink implements Link {
   }
 }
 
-/** A room that runs in this page, for playing with bots. It is the same Room the server runs. */
-export class PracticeLink implements Link {
-  readonly practice = true
-  private room: Room
-  private id: string | null = null
-  private timer = 0
-  private closed = false
-
-  constructor(name: string, private events: Events) {
-    const host: RoomHost = {
-      now: () => Date.now(),
-      // Messages are copied and delivered later, as they are over a network, so both kinds of room behave the same.
-      send: (_person, message) => {
-        const copy = structuredClone(message)
-        queueMicrotask(() => { if (!this.closed) this.events.message(copy) })
-      },
-      save: () => {},
-      wake: at => {
-        clearTimeout(this.timer)
-        if (at !== null) this.timer = window.setTimeout(() => this.room.tick(), Math.max(0, at - Date.now()) + 5)
-      },
-    }
-    this.room = new Room(Room.blank(makeCode(), false, Date.now()), host)
-    queueMicrotask(() => {
-      if (this.closed) return
-      events.status('open')
-      this.id = this.room.join('practice', name)
-      for (const seat of [1, 2, 3] as const) this.send({ t: 'bot', seat, level: 3 })
-    })
-  }
-
-  send(message: ClientMessage) { if (this.id) this.room.receive(this.id, structuredClone(message)) }
-  close() { this.closed = true; clearTimeout(this.timer) }
-}
-
 const api = (path: string, init?: RequestInit) => fetch(`${import.meta.env.BASE_URL}api/${path}`, { ...init, signal: AbortSignal.timeout(8000) })
 
 async function code(response: Promise<Response>): Promise<string> {
@@ -130,8 +87,9 @@ async function code(response: Promise<Response>): Promise<string> {
   return ((await answer.json()) as { code: string }).code
 }
 
-export const hostRoom = (listed: boolean) => code(api('rooms', { method: 'POST', body: JSON.stringify({ listed }) }))
-export const quickRoom = () => code(api('quick', { method: 'POST' }))
+export const hostRoom = (options: { listed: boolean; config: Partial<MatchConfig> }) => code(api('rooms', { method: 'POST', body: JSON.stringify(options) }))
+/** Joins an open public room with this clock, or opens one. */
+export const quickRoom = (time: number, increment: number) => code(api('quick', { method: 'POST', body: JSON.stringify({ time, increment }) }))
 export const roomExists = async (id: string) => ((await (await api(`rooms/${id}`)).json()) as { exists: boolean }).exists
 export async function listRooms(): Promise<ListedRoom[]> {
   const answer = await api('rooms')

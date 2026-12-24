@@ -1,73 +1,87 @@
-import { ChevronDown, Minus, Plus } from 'lucide-preact'
 import type { ComponentChildren } from 'preact'
-import { useState } from 'preact/hooks'
-import { clockLabel, TIME_STEPS, type MatchConfig } from '../../shared/config'
-import { Choices, Switch } from './parts'
+import { clockLabel, DEFAULT_CONFIG, TIME_STEPS, type MatchConfig } from '../../shared/config'
+import { Choices, Sheet, Slider, Switch } from './parts'
 
-const PRESETS = [[60, 0], [120, 0], [180, 0], [300, 0], [180, 2], [600, 0]] as const
+const PRESETS = [[60, 0], [120, 1], [180, 0], [180, 2], [300, 0], [300, 3], [600, 0], [600, 5]] as const
+const SECONDS = [0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 30] as const
 
-function Row({ name, note, children }: { name: string; note?: string; children: ComponentChildren }) {
+export function Row({ name, note, children }: { name: string; note?: string; children: ComponentChildren }) {
   return <div class="rule"><div><b>{name}</b>{note && <small>{note}</small>}</div>{children}</div>
 }
 
-function Stepper({ label, value, text, onStep, disabled }: { label: string; value: number; text: string; onStep: (by: -1 | 1) => void; disabled: boolean }) {
-  return <div class="stepper" role="group" aria-label={label}>
-    <button type="button" aria-label={`Less: ${label}`} disabled={disabled} onClick={() => onStep(-1)}><Minus /></button>
-    <output data-value={value}>{text}</output>
-    <button type="button" aria-label={`More: ${label}`} disabled={disabled} onClick={() => onStep(1)}><Plus /></button>
+const seconds = (value: number) => `${value} sec`
+const minutes = (value: number) => (value < 60 ? seconds(value) : value === 90 ? '1½ min' : `${value / 60} min`)
+const series = (wins: number) => (wins ? `First to ${wins}` : 'No limit')
+
+/** Minutes and increment on sliders, with the usual clocks one tap away. */
+export function ClockPicker({ clock, disabled, onChange }: { clock: Pick<MatchConfig, 'time' | 'increment' | 'delay'>; disabled?: boolean; onChange: (patch: Partial<MatchConfig>) => void }) {
+  return <div class="clock-picker">
+    <Slider label="Minutes per side" text={minutes} steps={TIME_STEPS} value={clock.time} disabled={disabled} onChange={time => onChange({ time })} />
+    <Slider label="Increment per move" text={seconds} steps={SECONDS} value={clock.increment} disabled={disabled} onChange={increment => onChange({ increment })} />
+    <div class="presets">{PRESETS.map(([time, increment]) => <button type="button" key={`${time}+${increment}`} disabled={disabled}
+      aria-pressed={clock.time === time && clock.increment === increment && !clock.delay} onClick={() => onChange({ time, increment, delay: 0 })}>{clockLabel({ time, increment, delay: 0 })}</button>)}</div>
   </div>
 }
 
-const seconds = (time: number) => (time < 60 ? `${time} s` : Number.isInteger(time / 60) ? `${time / 60} min` : `${Math.floor(time / 60)}:${String(time % 60).padStart(2, '0')}`)
+/** The rules in a few words: the ones people ask about first, then any others that were changed. */
+export function ruleSummary(config: MatchConfig): string[] {
+  const usual = DEFAULT_CONFIG
+  return [
+    config.dropCheck ? (config.dropMate ? 'Drop mate allowed' : 'No drop mate') : 'No drops with check',
+    config.ends === 'first' ? 'First board to finish wins' : 'Both boards count',
+    config.pawnRank !== usual.pawnRank && `Pawn drops up to rank ${config.pawnRank}`, config.mate !== usual.mate && 'Mate counts at once',
+    config.promotion !== usual.promotion && 'Promote to a partner’s piece', config.demote !== usual.demote && 'Promoted pieces stay promoted',
+    config.start !== usual.start && 'Chess960', !config.repetition && 'No repetition draws', config.delay > 0 && `${config.delay} sec delay`,
+    config.talk === 'team' && 'Team talk only', config.talk === 'off' && 'No talk', config.firstTo > 0 && `First to ${config.firstTo}`, config.odds.some(share => share !== 1) && 'Time odds',
+  ].filter(rule => rule !== false)
+}
 
-/** The room's rules. Everyone can read them; only the host can change them. */
-export function Rules({ config, editable, onChange }: { config: MatchConfig; editable: boolean; onChange: (patch: Partial<MatchConfig>) => void }) {
-  const [open, setOpen] = useState(false), off = !editable
-  const step = (by: -1 | 1) => {
-    const at = TIME_STEPS.findIndex(t => t >= config.time), next = TIME_STEPS[Math.max(0, Math.min(TIME_STEPS.length - 1, (at < 0 ? TIME_STEPS.length - 1 : at) + by))]
-    onChange({ time: next })
-  }
-  const nudge = (key: 'increment' | 'delay', by: -1 | 1) => onChange({ [key]: Math.max(0, Math.min(30, config[key] + by)) })
-  const toggle = (key: 'demote' | 'dropCheck' | 'dropMate' | 'repetition' | 'grading' | 'rotate', name: string, note?: string) =>
-    <Row name={name} note={note}><Switch label={name} value={config[key]} disabled={off} onChange={value => onChange({ [key]: value })} /></Row>
+type Change = (patch: Partial<MatchConfig>) => void
 
-  return <section class="rules">
-    <div class="presets" role="radiogroup" aria-label="Time control">
-      {PRESETS.map(([time, increment]) => {
-        const on = config.time === time && config.increment === increment && !config.delay
-        return <button type="button" role="radio" aria-checked={on} disabled={off} key={`${time}+${increment}`} onClick={() => onChange({ time, increment, delay: 0 })}>{clockLabel({ time, increment, delay: 0 })}</button>
-      })}
+/** Every rule except the clock, by what it is about. */
+export function RuleList({ config, disabled: off, onChange }: { config: MatchConfig; disabled?: boolean; onChange: Change }) {
+  const toggle = (key: 'demote' | 'dropCheck' | 'dropMate' | 'repetition' | 'grading' | 'rotate', name: string, note?: string, disabled = off) =>
+    <Row name={name} note={note}><Switch label={name} value={config[key]} disabled={disabled} onChange={value => onChange({ [key]: value })} /></Row>
+  return <div class="rules">
+    <h3>Dropping pieces</h3>
+    {toggle('dropMate', 'Drop checkmate', 'A dropped piece may give checkmate', off || !config.dropCheck)}
+    {toggle('dropCheck', 'Drop check', 'A dropped piece may give check')}
+    <Row name="Highest pawn drop" note="Rank, counted from your own side">
+      <Choices label="Highest rank for pawn drops" value={config.pawnRank} disabled={off} onChange={pawnRank => onChange({ pawnRank })} options={([4, 5, 6, 7] as const).map(rank => ({ value: rank, label: rank, name: `Rank ${rank}` }))} />
+    </Row>
+    <h3>Winning</h3>
+    <Row name="The match ends" note={config.ends === 'both' ? 'Each board is worth a point' : 'The first board to finish decides it'}>
+      <Choices label="The match ends" value={config.ends} disabled={off} onChange={ends => onChange({ ends })} options={[{ value: 'first', label: 'First board' }, { value: 'both', label: 'Both boards' }]} />
+    </Row>
+    <Row name="Checkmate" note={config.mate === 'wait' ? 'Only if no dropped piece could block it' : 'Unless a piece you already hold can block it'}>
+      <Choices label="Checkmate" value={config.mate} disabled={off} onChange={mate => onChange({ mate })} options={[{ value: 'wait', label: 'Can wait' }, { value: 'now', label: 'At once' }]} />
+    </Row>
+    {toggle('repetition', 'Draw by repetition', 'The same position three times on a board')}
+    <h3>Promotion</h3>
+    <Row name="Pawns promote to" note={config.promotion === 'partner' ? 'It leaves your partner’s board' : undefined}>
+      <Choices label="Pawns promote to" value={config.promotion} disabled={off} onChange={promotion => onChange({ promotion })} options={[{ value: 'free', label: 'Any piece' }, { value: 'partner', label: 'Partner’s piece' }]} />
+    </Row>
+    {toggle('demote', 'Promoted pieces revert', 'Once captured, they are dropped as pawns')}
+    <h3>Table</h3>
+    <Row name="Start" note={config.start === 'chess960' ? 'The same shuffled back rank on both boards' : undefined}>
+      <Choices label="Start" value={config.start} disabled={off} onChange={start => onChange({ start })} options={[{ value: 'standard', label: 'Standard' }, { value: 'chess960', label: 'Chess960' }]} />
+    </Row>
+    <Row name="Talk during play">
+      <Choices label="Talk during play" value={config.talk} disabled={off} onChange={talk => onChange({ talk })} options={[{ value: 'all', label: 'All' }, { value: 'team', label: 'Team' }, { value: 'off', label: 'Off' }]} />
+    </Row>
+    {toggle('rotate', 'Swap colours each game')}
+    {toggle('grading', 'Mark great moves', 'Rated by an engine after each move')}
+    <Slider label="Delay before the clock runs" text={seconds} steps={SECONDS} value={config.delay} disabled={off} onChange={delay => onChange({ delay })} />
+    <Slider label="Series" text={series} steps={[0, 2, 3, 4, 5, 7, 10]} value={config.firstTo} disabled={off} onChange={firstTo => onChange({ firstTo })} />
+  </div>
+}
+
+/** The room's clock and rules. Everyone can read them; only the host can change them. */
+export function Rules({ config, editable, onChange, onClose }: { config: MatchConfig; editable: boolean; onChange: Change; onClose: () => void }) {
+  return <Sheet title="Clock and rules" onClose={onClose}>
+    <div class="sheet-body">
+      <ClockPicker clock={config} disabled={!editable} onChange={onChange} />
+      <RuleList config={config} disabled={!editable} onChange={onChange} />
     </div>
-    <button type="button" class="disclose" aria-expanded={open} onClick={() => setOpen(!open)}>All rules<ChevronDown /></button>
-    {open && <div class="rule-list">
-      <Row name="Time each"><Stepper label="Time each" value={config.time} text={seconds(config.time)} onStep={step} disabled={off} /></Row>
-      <Row name="Increment" note="Added after every move"><Stepper label="Increment" value={config.increment} text={`${config.increment} s`} onStep={by => nudge('increment', by)} disabled={off} /></Row>
-      <Row name="Delay" note="Before the clock starts each turn"><Stepper label="Delay" value={config.delay} text={`${config.delay} s`} onStep={by => nudge('delay', by)} disabled={off} /></Row>
-      <Row name="Start" note={config.start === 'chess960' ? 'Same shuffled back rank on both boards' : undefined}>
-        <Choices label="Start" value={config.start} disabled={off} onChange={start => onChange({ start })} options={[{ value: 'standard', label: 'Standard' }, { value: 'chess960', label: '960' }]} />
-      </Row>
-      <Row name="Match ends" note={config.ends === 'both' ? 'One point for each board' : 'The first result decides it'}>
-        <Choices label="Match ends" value={config.ends} disabled={off} onChange={ends => onChange({ ends })} options={[{ value: 'first', label: 'One board' }, { value: 'both', label: 'Both boards' }]} />
-      </Row>
-      <Row name="Mate" note={config.mate === 'wait' ? 'Not mate if a dropped piece could block' : 'Only pieces already in reserve can block'}>
-        <Choices label="Mate" value={config.mate} disabled={off} onChange={mate => onChange({ mate })} options={[{ value: 'wait', label: 'Wait' }, { value: 'now', label: 'At once' }]} />
-      </Row>
-      <Row name="Promotion" note={config.promotion === 'partner' ? "Takes the piece from your partner's board" : undefined}>
-        <Choices label="Promotion" value={config.promotion} disabled={off} onChange={promotion => onChange({ promotion })} options={[{ value: 'free', label: 'Any piece' }, { value: 'partner', label: 'Partner' }]} />
-      </Row>
-      {toggle('demote', 'Promoted pieces revert', 'Captured, they arrive as pawns')}
-      <Row name="Pawn drops up to" note="Counted from your side">
-        <Choices label="Highest rank for pawn drops" value={config.pawnRank} disabled={off} onChange={pawnRank => onChange({ pawnRank })} options={([4, 5, 6, 7] as const).map(rank => ({ value: rank, label: rank, name: `Rank ${rank}` }))} />
-      </Row>
-      {toggle('dropCheck', 'Drop with check')}
-      {toggle('dropMate', 'Drop with mate')}
-      {toggle('repetition', 'Draw by repetition', 'Same position three times on a board')}
-      <Row name="Talk during play">
-        <Choices label="Talk during play" value={config.talk} disabled={off} onChange={talk => onChange({ talk })} options={[{ value: 'all', label: 'All' }, { value: 'team', label: 'Team' }, { value: 'off', label: 'Off' }]} />
-      </Row>
-      {toggle('grading', 'Mark great moves', 'Rated by an engine after each move')}
-      <Row name="Series"><Stepper label="Wins needed" value={config.firstTo} text={config.firstTo ? `First to ${config.firstTo}` : 'Open'} onStep={by => onChange({ firstTo: Math.max(0, Math.min(10, config.firstTo + by)) })} disabled={off} /></Row>
-      {toggle('rotate', 'Swap colours each game')}
-    </div>}
-  </section>
+  </Sheet>
 }

@@ -1,5 +1,5 @@
 {
-  "name": "silviant",
+  "name": "bughaus",
   "private": true,
   "version": "1.0.0",
   "license": "AGPL-3.0-or-later",
@@ -12,11 +12,9 @@
     "deploy": "wrangler deploy"
   },
   "dependencies": {
-    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
-    "@fontsource-variable/hanken-grotesk": "^5.3.1",
+    "@fontsource-variable/archivo": "^5.3.1",
     "@preact/signals": "^2.12.0",
     "chessops": "^0.15.2",
-    "lucide-preact": "^1.96.0",
     "preact": "^11.3.0"
   },
   "devDependencies": {

@@ -1,5 +1,4 @@
-import '@fontsource-variable/bricolage-grotesque/wght.css'
-import '@fontsource-variable/hanken-grotesk/wght.css'
+import '@fontsource-variable/archivo/wdth.css'
 import './styles/base.css'
 import './styles/stage.css'
 import './styles/panels.css'

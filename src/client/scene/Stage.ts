@@ -1,20 +1,17 @@
 import { effect } from '@preact/signals'
 import type { Color, PocketRole, Square } from '../../shared/board'
 import type { MoveEvent } from '../../shared/match'
-import { boardOf, colorOf, teamOf, type BoardIndex, type Seat } from '../../shared/seats'
+import { boardOf, colorOf, seatsOf, teamOf, type BoardIndex, type Seat, type Team } from '../../shared/seats'
 import { play } from '../audio/sound'
 import { BoardView, NO_MARKS, type Marks } from '../board/BoardView'
-import { pieceUrl } from '../board/theme'
+import { loadImage, pieceUrl } from '../board/theme'
 import type { Hand, Held } from '../hand'
 import type { Session } from '../session'
 import { buzz, settings } from '../settings'
 import { Camera, cssMatrix, mixSlot, toPanel, toScreen, type Point, type Pose, type Projection, type Slot } from './camera'
 import { Effects, type Quad } from './Effects'
-import { arrange, type Insets, type Layout, type Scene } from './layout'
+import { arrange, THICKNESS, type Insets, type Layout, type PartnerPanel, type Scene } from './layout'
 import { animate, clamp, easeInOut, easeOut, mix } from './ticker'
-
-/** Parts of the page that follow a board's plane, by where they sit. */
-export type Panel = 'front-top' | 'front-bottom' | 'back-top' | 'back-bottom'
 
 const SWAP_SECONDS = .9
 /** Paths bow apart, as shares of the front board's width, so the boards pass beside each other. */
@@ -23,12 +20,15 @@ const BOW = { front: { x: -.3, y: .04 }, back: { x: .36, y: -.05 } }
 const DRAG_START = { mouse: 3, touch: 7 }
 
 interface Drag { held: Held; pointer: number; start: Point; at: Point; dragging: boolean; wasHeld: boolean; touch: boolean; home: Point; size: number }
-interface Station { element: HTMLElement; view: BoardView; projection: Projection; jolt: { z: number; v: number } }
+/** A board's displacement from rest, on springs: depth in px, and turns in radians. */
+interface Sway { z: number; yaw: number; pitch: number }
+interface Station { group: HTMLElement; element: HTMLElement; sides: HTMLElement[]; view: BoardView; projection: Projection; offset: Sway; speed: Sway }
+const REST: Sway = { z: 0, yaw: 0, pitch: 0 }
 
 /**
  * The 3D scene: both boards standing in one perspective, the player's in front and their partner's behind. It
- * places everything, turns touches into squares, and stages moves, captures and effects. Panels of ordinary HTML
- * are attached to the boards' planes by name.
+ * places everything, turns touches into squares, and stages moves, captures and effects. Names, clocks and
+ * reserves are ordinary flat HTML, placed by the layout.
  */
 export class Stage {
   layout: Layout
@@ -36,6 +36,7 @@ export class Stage {
   onLayout: (layout: Layout) => void = () => {}
   private camera = new Camera()
   private stations: [Station, Station]
+  private panel = Object.assign(document.createElement('div'), { className: 'partner' })
   private dragImage = document.createElement('img')
   private drag: Drag | null = null
   private swap: { started: number; from: [Slot, Slot] } | null = null
@@ -50,6 +51,7 @@ export class Stage {
 
   constructor(private host: HTMLElement, private session: Session, private hand: Hand | null, private scene: Scene, private quiet = false) {
     this.front = session.focus.value
+    host.append(this.panel)
     this.stations = [this.build(0), this.build(1)]
     this.dragImage.className = 'drag-piece'
     this.dragImage.alt = ''
@@ -79,18 +81,20 @@ export class Stage {
     for (const stop of this.cleanup) stop()
     this.observer.disconnect()
     this.effects.clear()
-    for (const { element } of this.stations) element.remove()
-    this.effects.canvas.remove(); this.dragImage.remove()
+    for (const { group } of this.stations) group.remove()
+    this.panel.remove(); this.effects.canvas.remove(); this.dragImage.remove()
   }
 
   private build(index: BoardIndex): Station {
-    const element = document.createElement('div'), view = new BoardView()
-    element.className = 'station'
+    const div = (name: string) => Object.assign(document.createElement('div'), { className: name })
+    // The sides are behind the face, which covers whichever of them point away.
+    const group = div('slab'), element = div('station'), sides = [0, 1, 2, 3].map(() => div('slab-side')), view = new BoardView()
+    group.append(...sides, element)
     element.dataset.board = String(index)
     view.canvas.setAttribute('aria-label', `Board ${index + 1}`)
     element.append(view.canvas)
-    this.host.append(element)
-    return { element, view, projection: [1, 0, 0, 0, 1, 0, 0, 0, 1], jolt: { z: 0, v: 0 } }
+    this.host.append(group)
+    return { group, element, sides, view, projection: [1, 0, 0, 0, 1, 0, 0, 0, 1], offset: { ...REST }, speed: { ...REST } }
   }
 
   // Placement
@@ -104,13 +108,14 @@ export class Stage {
     const { clientWidth: width, clientHeight: height } = this.host
     if (!width || !height) return
     this.layout = arrange(this.scene, width, height, this.insets())
-    this.camera.resize(width, height)
+    this.camera.resize(width, height, this.layout.eye)
     this.effects.resize(width, height)
-    const { front, side, bar, chat, back, strips, backStrip } = this.layout, { style } = this.host
+    const { front, bar } = this.layout, { style } = this.host
     this.host.dataset.mode = this.layout.mode
-    const rects = { side, bar, chat }
-    for (const [name, rect] of Object.entries(rects)) for (const key of ['x', 'y', 'width', 'height'] as const) style.setProperty(`--${name}-${key}`, `${rect?.[key] ?? 0}px`)
-    const sizes = { front: front.size, back: back.size, 'strip-top': strips.top, 'strip-bottom': strips.bottom, 'back-strip': backStrip }
+    this.host.toggleAttribute('data-beside', this.layout.beside)
+    const { partner } = this.layout
+    if (partner) { this.panel.style.width = `${partner.width}px`; this.panel.style.height = `${partner.height}px` }
+    const sizes = { front: front.size, thickness: front.size * THICKNESS, 'front-x': front.x, 'front-y': front.y, bar: bar ? height - bar.y : 0 }
     for (const [name, value] of Object.entries(sizes)) style.setProperty(`--${name}`, `${value}px`)
     this.sharpen()
     this.place()
@@ -161,13 +166,14 @@ export class Stage {
     // Hidden panels change owner halfway, then fade back in.
     this.host.toggleAttribute('data-swapping', Boolean(this.swap && now - this.swap.started < SWAP_SECONDS * 700))
 
-    let jolting = false
-    for (const { jolt } of this.stations) {
-      if (!jolt.z && !jolt.v) continue
-      jolt.v += (-420 * jolt.z - 24 * jolt.v) * dt
-      jolt.z += jolt.v * dt
-      if (Math.abs(jolt.z) < .05 && Math.abs(jolt.v) < 1) jolt.z = jolt.v = 0
-      else jolting = true
+    let rocking = false
+    for (const { offset, speed } of this.stations) for (const key of ['z', 'yaw', 'pitch'] as const) {
+      if (!offset[key] && !speed[key]) continue
+      speed[key] += (-300 * offset[key] - 17 * speed[key]) * dt
+      offset[key] += speed[key] * dt
+      const small = key === 'z' ? .05 : .0004
+      if (Math.abs(offset[key]) < small && Math.abs(speed[key]) < small * 20) offset[key] = speed[key] = 0
+      else rocking = true
     }
 
     const k = 1 - Math.exp(-7 * dt), sway = this.camera.sway
@@ -178,44 +184,55 @@ export class Stage {
 
     const dragging = this.moveDragImage(dt)
     this.place()
-    return Boolean(this.swap) || jolting || swaying || dragging
+    return Boolean(this.swap) || rocking || swaying || dragging
   }
 
   private place() {
-    const { size } = this.layout.front, { strips, back } = this.layout
+    const { front: { size }, partner } = this.layout, flat = this.scene === 'play' && !this.swap, { sway } = this.camera
     for (const index of [0, 1] as const) {
-      const station = this.stations[index], isFront = index === this.front
-      const at = this.pose(this.slot(index)), { z } = station.jolt
-      const pose = z ? { ...at, z: at.z + z, pitch: at.pitch + z * .0006 } : at
+      const station = this.stations[index], isFront = index === this.front, { offset } = station
+      let pose: Pose
+      if (flat && !isFront && partner) {
+        // The partner's panel moves as one piece, and the board lies on it.
+        const base: Pose = { ...partner.pose, z: offset.z, yaw: partner.pose.yaw + offset.yaw, pitch: partner.pose.pitch + offset.pitch }
+        this.placePanel(partner, base)
+        pose = this.pose(this.camera.onPanel(base, partner.width, partner.height, partner.board))
+      } else {
+        const at = this.pose(this.slot(index))
+        pose = flat ? { ...at, z: at.z + offset.z } : { ...at, z: at.z + offset.z, yaw: at.yaw + offset.yaw, pitch: at.pitch + offset.pitch }
+      }
+      // The player's own board faces the screen and stays there.
+      this.camera.sway = flat && isFront ? { x: 0, y: 0 } : sway
       station.projection = this.camera.project(pose, size, size)
       station.element.style.transform = cssMatrix(station.projection)
+      if (!flat) this.camera.sides(pose, size).forEach((side, i) => { station.sides[i].style.transform = cssMatrix(side) })
+      this.camera.sway = sway
       const passed = !this.swap || (performance.now() - this.swap.started) / 1000 > SWAP_SECONDS / 2
-      station.element.style.zIndex = isFront === passed ? '2' : '1'
+      station.group.style.zIndex = isFront === passed ? '2' : '1'
       station.element.toggleAttribute('data-front', isFront)
     }
-    const front = this.pose(this.layout.front), rear = this.pose(back), shrink = size / back.size
-    this.attach('front-top', this.camera.project(front, size, size, { x: 0, y: -strips.top - strips.gap }), 1)
-    this.attach('front-bottom', this.camera.project(front, size, size, { x: 0, y: size + strips.gap }), 1)
-    if (this.layout.mode === 'wide') {
-      this.attach('back-top', this.camera.project(rear, size, size, { x: 0, y: -(this.layout.backStrip + 8) * shrink }), shrink)
-      this.attach('back-bottom', this.camera.project(rear, size, size, { x: 0, y: size + 8 * shrink }), shrink)
-    } else for (const name of ['back-top', 'back-bottom'] as const) this.panel(name)?.style.removeProperty('transform')
+    if (this.swap && partner) this.placePanel(partner, partner.pose)
+    this.host.toggleAttribute('data-flat', flat)
   }
 
-  private panel(name: Panel) { return this.host.querySelector<HTMLElement>(`[data-panel="${name}"]`) }
-
-  private attach(name: Panel, [a, b, c, d, e, f, g, h, i]: Projection, scale: number) {
-    const panel = this.panel(name)
-    if (panel) panel.style.transform = cssMatrix([a * scale, b * scale, c, d * scale, e * scale, f, g * scale, h * scale, i])
+  private placePanel({ width, height, top, bottom }: PartnerPanel, pose: Pose) {
+    this.panel.style.transform = cssMatrix(this.camera.project(pose, width, height))
+    for (const [name, place] of [['back-top', top], ['back-bottom', bottom]] as const) {
+      const strip = this.host.querySelector<HTMLElement>(`[data-panel="${name}"]`)
+      if (strip) strip.style.transform = cssMatrix(this.camera.project(pose, width, height, place))
+    }
   }
 
-  /** Re-places panels after the page has rendered new ones. */
+  /** Places panels that the page has just rendered. */
   refresh() { this.place() }
 
-  /** Pushes a board back; it springs into place. */
-  private jolt(board: BoardIndex, strength: number) {
+  /** Knocks a board where something landed on it: that side dips, and springs back. */
+  private knock(board: BoardIndex, square: Square, strength: number) {
     if (settings.value.effects !== 'full') return
-    this.stations[board].jolt.v -= strength
+    const { speed, view } = this.stations[board], [x, y] = view.place(square)
+    speed.z -= strength * 260
+    speed.yaw += (x - 3.5) / 3.5 * strength * 1.5
+    speed.pitch -= (y - 3.5) / 3.5 * strength * 1.5
     animate(this.frame)
   }
 
@@ -273,7 +290,7 @@ export class Stage {
       play(event.captured ? 'capture' : from === null ? 'drop' : 'move', { level, pan })
       if (event.check) play('check', { level, pan })
       if (event.captured || from === null) this.effects.impact(this.quad(board, to), front ? 1 : .6)
-      this.jolt(board, event.captured ? 190 : from === null ? 150 : 45)
+      this.knock(board, to, event.captured ? 1 : from === null ? .85 : .4)
     }, delay)
     if (own) buzz(event.captured ? [10, 20, 14] : 9)
     this.flyToReserveIfTaken(event)
@@ -311,7 +328,7 @@ export class Stage {
     this.effects.grade(quad, brilliant)
     play(brilliant ? 'brilliant' : 'great', { level: settings.value.effects === 'full' ? level : level * .5, pan: this.pan(quad) })
     if (brilliant) {
-      this.jolt(event.board, 420)
+      this.knock(event.board, event.castle ? event.castle.kingTo : event.move.to, 1.9)
       if (settings.value.effects === 'full') this.stations[event.board].view.ripple(event.castle ? event.castle.kingTo : event.move.to)
       if (event.seat === this.session.seat.value) buzz([14, 40, 26])
     }
@@ -326,15 +343,22 @@ export class Stage {
       const king = match.boards[board].kingOf(match.boards[board].turn)
       if (king !== undefined) this.effects.mate(this.quad(board, king))
       play('mate')
-      this.jolt(board, 520)
+      this.knock(board, king ?? 28, 2.4)
     }
     const side = seat === null ? null : teamOf(seat)
     setTimeout(() => {
       if (outcome.winner === null) return play('draw')
       if (side !== null && side !== outcome.winner) return play('lose')
       play('win')
-      this.effects.celebrate()
+      void this.celebrate(outcome.winner)
     }, outcome.reason === 'mate' ? 520 : 60)
+  }
+
+  private async celebrate(winner: Team) {
+    const roles = ['pawn', 'knight', 'bishop', 'rook', 'queen'] as const
+    // Partners hold opposite colours, so both colours fly.
+    const urls = roles.flatMap(role => seatsOf(winner).map(seat => pieceUrl(settings.value.pieces, colorOf(seat), role)))
+    this.effects.celebrate(await Promise.all(urls.map(loadImage)))
   }
 
   private updateMarks() {
@@ -420,6 +444,8 @@ export class Stage {
       const [owner, role] = slot.dataset.reserve!.split('-') as [string, PocketRole]
       if (!hand?.active || Number(owner) !== seat) return
       if (slot.dataset.count === '0') this.onAsk(role)
+      // The reserve belongs to the player's own board, so that board has to be in front to use it.
+      else if (boardOf(seat) !== this.front) session.focus.value = boardOf(seat)
       else this.pick({ role }, point, event, slot.getBoundingClientRect())
       return
     }
@@ -427,7 +453,7 @@ export class Stage {
     const board = target.closest<HTMLElement>('[data-board]')
     if (!board) return void hand?.hold(null)
     const index = Number(board.dataset.board) as BoardIndex
-    if (this.scene === 'menu') return
+    if (this.scene !== 'play') return
     if (index !== this.front) { session.focus.value = index; play('press'); return }
     if (!hand || seat === null || boardOf(seat) !== index) return
     const square = this.squareAt(point)
