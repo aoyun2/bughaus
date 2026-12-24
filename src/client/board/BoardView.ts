@@ -2,8 +2,6 @@ import type { Color, Piece, Role, Square } from '../../shared/board'
 import { settings } from '../settings'
 import { animate, clamp, easeOut, mix } from '../scene/ticker'
 import { BOARD_COLORS, loadImage, makeSprites, spriteKey, type Sprites } from './theme'
-import type { Show } from './shows'
-import { drawMarks as drawLogoMarks } from '../logo'
 
 export interface Marks {
   last: Square[]
@@ -16,19 +14,26 @@ export interface Marks {
   over: Square | null
   /** Pieces that may be chosen, as when promoting from the partner's board. */
   offered: Square[]
-  /** A highly rated move. A brilliant one's square turns yellow. */
-  grade: { square: Square; brilliant: boolean } | null
+  /** The square of a brilliant move, which stays gold until the next move. */
+  gold: Square | null
 }
-export const NO_MARKS: Marks = { last: [], check: null, selected: null, dests: [], premove: [], over: null, offered: [], grade: null }
+export const NO_MARKS: Marks = { last: [], check: null, selected: null, dests: [], premove: [], over: null, offered: [], gold: null }
 
-interface Motion { square: Square; piece: Piece; fromX: number; fromY: number; started: number; duration: number; drop: boolean }
-interface Fade { square: Square; piece: Piece; started: number }
+interface Motion { square: Square; piece: Piece; fromX: number; fromY: number; started: number; duration: number; drop: boolean; scale: number }
+/** A piece that is going: it stays until `until`, and then fades, or is gone at once when the effects take it from there. */
+interface Fade { square: Square; piece: Piece; until: number; carried: boolean }
 
-const LAND = 170, FADE = 160
-const ORANGE = '#f0480f'
+/** Where the player let go of a piece, in squares from the board's top left corner, and its size there. */
+export interface LetGo { x: number; y: number; scale: number }
 
-/** The marks on the square of a highly rated move: where they are centred on it, and their height, in squares. */
-const MARK = { x: .83, y: .24, height: .5 }
+const LAND = 170, FADE = 160, SETTLE = 95, GLIDE = 420
+/** Height of a piece thrown up by a blow `away` squares from it, in squares, with a small bounce after. */
+function jump(age: number, away: number) {
+  const t = (age - away * 42) / 380, height = Math.max(.1, .5 - away * .05)
+  if (t <= 0 || t >= 1.45) return 0
+  return t < 1 ? 4 * t * (1 - t) * height : 4 * (t - 1) / .45 * (1 - (t - 1) / .45) * height * .16
+}
+
 /**
  * One board drawn on one canvas. The whole board is a single layer for the compositor, which keeps the 3D scene
  * smooth on phones; pieces are copied from pre-drawn sprites and only redrawn while something changes.
@@ -43,12 +48,14 @@ export class BoardView {
   private motions: Motion[] = []
   private fades: Fade[] = []
   private lands = new Map<Square, number>()
+  /** Pieces on their way through the air. */
+  private awaited = new Set<Square>()
   private hidden: Square | null = null
   /** A piece the effects are holding above the board. */
   private lifted: Square | null = null
   private sprites: Sprites = new Map()
-  /** A highly rated move that has just landed. */
-  private showing: { square: Square; brilliant: boolean; show: Show | null; attacks: Square[]; started: number } | null = null
+  /** A blow that throws the pieces up. */
+  private jolt: { square: Square; started: number } | null = null
   private pixels = 0
   private look = ''
   private dirty = true
@@ -83,10 +90,23 @@ export class BoardView {
     if (this.pixels) void this.resize(this.pixels)
   }
 
-  /** Replaces the position without animation. */
-  setPieces(pieces: Iterable<[Square, Piece]>) {
-    this.pieces = new Map([...pieces].map(([square, piece]) => [square, { ...piece }]))
-    this.motions = []; this.fades = []; this.lands.clear()
+  /** Replaces the position. Pieces glide to their new squares when `glide` is set. */
+  setPieces(pieces: Iterable<[Square, Piece]>, glide = false) {
+    const next = new Map([...pieces].map(([square, piece]) => [square, { ...piece }])), old = new Map(this.pieces), now = performance.now()
+    this.pieces = next
+    this.motions = []; this.fades = []; this.lands.clear(); this.awaited.clear()
+    if (glide && settings.value.speed) {
+      const same = (a: Piece, b: Piece) => a.color === b.color && a.role === b.role
+      const moved = [...next].filter(([square, piece]) => { const was = old.get(square); if (!was || !same(was, piece)) return true; old.delete(square); return false })
+      for (const [square, piece] of moved) {
+        const [x, y] = this.place(square), far = ([other]: [Square, Piece]) => { const [ox, oy] = this.place(other); return Math.hypot(ox - x, oy - y) }
+        const from = [...old].filter(([, other]) => same(other, piece)).sort((a, b) => far(a) - far(b))[0]
+        if (from) old.delete(from[0])
+        const [fromX, fromY] = from ? this.place(from[0]) : [x, y]
+        this.motions.push({ square, piece, fromX, fromY, started: now, duration: GLIDE, drop: !from, scale: 1.3 })
+      }
+      for (const [square, piece] of old) this.fades.push({ square, piece, until: now, carried: false })
+    }
     this.redraw()
   }
 
@@ -100,40 +120,55 @@ export class BoardView {
   }
 
   /**
-   * Changes the position with animation. `moves` slide; `placed` land from above; `taken` fade out.
-   * `instant` squares are already where the player put them, so only their landing plays.
+   * Changes the position with animation. `moves` slide and `placed` land. A piece in `taken` stays until the one that
+   * takes it arrives. Then it fades, unless it is `carried` off by the effects. A piece that is `awaited` is not shown
+   * until `arrive` is called. `held` says where the player let go of the piece that moved. Returns the ms until a piece
+   * is taken.
    */
-  play(next: Iterable<[Square, Piece]>, change: { moves: { from: Square; to: Square }[]; placed: Square[]; taken: Square[]; instant: boolean }) {
-    const now = performance.now(), { speed } = settings.value
+  play(next: Iterable<[Square, Piece]>, change: { moves: { from: Square; to: Square }[]; placed: Square[]; taken: Square[]; held: LetGo | null; carried?: boolean; awaited?: boolean }): number {
+    const now = performance.now(), { speed } = settings.value, contact = change.held ? SETTLE * .6 : change.moves.length ? speed * .55 : 0
     for (const square of change.taken) {
       const piece = this.pieces.get(square)
-      if (piece && speed) this.fades.push({ square, piece, started: now })
+      if (piece && speed) this.fades.push({ square, piece, until: now + contact, carried: change.carried === true })
     }
     this.pieces = new Map([...next].map(([square, piece]) => [square, { ...piece }]))
-    const landing = change.instant || !speed
+    for (const square of this.awaited) if (!this.pieces.has(square) || change.taken.includes(square)) this.awaited.delete(square)
     this.motions = this.motions.filter(m => this.pieces.get(m.square)?.role === m.piece.role && !change.taken.includes(m.square))
     for (const { from, to } of change.moves) {
       const piece = this.pieces.get(to)
       if (!piece) continue
-      if (landing) { this.lands.set(to, now); continue }
-      const [fromX, fromY] = this.place(from)
-      this.motions.push({ square: to, piece, fromX, fromY, started: now, duration: speed, drop: false })
+      if (!speed) { this.lands.set(to, now); continue }
+      const [fromX, fromY] = this.place(from), held = to === change.moves[0].to ? change.held : null
+      this.motions.push(held ? this.settling(to, piece, held, now) : { square: to, piece, fromX, fromY, started: now, duration: speed, drop: false, scale: 1 })
     }
     for (const to of change.placed) {
       const piece = this.pieces.get(to)
       if (!piece) continue
-      if (landing) { this.lands.set(to, now); continue }
+      if (change.awaited) { this.awaited.add(to); continue }
+      if (!speed) { this.lands.set(to, now); continue }
       const [x, y] = this.place(to)
-      this.motions.push({ square: to, piece, fromX: x, fromY: y, started: now, duration: speed, drop: true })
+      this.motions.push(change.held ? this.settling(to, piece, change.held, now) : { square: to, piece, fromX: x, fromY: y, started: now, duration: speed, drop: true, scale: 1.55 })
     }
+    this.redraw()
+    return contact
+  }
+
+  private settling(square: Square, piece: Piece, { x, y, scale }: LetGo, started: number): Motion {
+    return { square, piece, fromX: x, fromY: y, started, duration: SETTLE, drop: false, scale }
+  }
+
+  /** Shows a piece that was awaited, as it lands. */
+  arrive(square: Square) {
+    if (!this.awaited.delete(square)) return
+    this.lands.set(square, performance.now())
     this.redraw()
   }
 
   lift(square: Square | null) { this.lifted = square; this.redraw() }
 
-  /** Draws the marks for a move that has just landed, with `show` around them. `attacks` are the squares its piece attacks. */
-  celebrate(square: Square, brilliant: boolean, show: Show | null, attacks: Square[]) {
-    this.showing = { square, brilliant, show, attacks, started: performance.now() }
+  /** Throws every piece up, the nearest to `square` first and highest. */
+  shock(square: Square) {
+    this.jolt = { square, started: performance.now() }
     this.redraw()
   }
 
@@ -157,7 +192,7 @@ export class BoardView {
 
   private frame = (now: number) => {
     if (!this.pixels) return false
-    const moving = this.motions.length > 0 || this.fades.length > 0 || this.lands.size > 0 || this.showing !== null
+    const moving = this.motions.length > 0 || this.fades.length > 0 || this.lands.size > 0 || this.jolt !== null
     if (!moving && !this.dirty) return false
     this.dirty = false
     this.draw(now)
@@ -168,13 +203,11 @@ export class BoardView {
     const { ctx, pixels } = this, cell = pixels / 8
     ctx.drawImage(this.base, 0, 0)
     this.drawMarks(cell)
-    const showing = this.showing, show = showing?.show, [sx, sy] = showing ? this.place(showing.square) : [0, 0], age = showing ? now - showing.started : 0
-    const frame = { ctx, cell, x: sx, y: sy, age, place: (square: Square) => this.place(square), attacks: showing?.attacks ?? [] }
-    show?.under?.(frame)
+    const { jolt } = this, [sx, sy] = jolt ? this.place(jolt.square) : [0, 0], age = jolt ? now - jolt.started : 0
 
     const moving = new Set(this.motions.map(m => m.square))
     for (const [square, piece] of this.pieces) {
-      if (square === this.hidden || square === this.lifted || moving.has(square)) continue
+      if (square === this.hidden || square === this.lifted || moving.has(square) || this.awaited.has(square)) continue
       const [x, y] = this.place(square)
       const landed = this.lands.get(square)
       let scale = 1
@@ -184,40 +217,31 @@ export class BoardView {
         scale = 1 + .09 * (1 - easeOut(t)) - .05 * Math.sin(Math.PI * t)
         if (t >= 1) this.lands.delete(square)
       }
-      const hop = show?.hop && square !== showing!.square ? show.hop(age, Math.hypot(x - sx, y - sy)) : 0
+      const hop = jolt && square !== jolt.square ? jump(age, Math.hypot(x - sx, y - sy)) : 0
       if (hop > .01) {
         ctx.fillStyle = `rgba(30,18,6,${.34 - hop * .2})`
         ctx.beginPath(); ctx.ellipse((x + .5) * cell, (y + .84) * cell, cell * (.32 - hop * .1), cell * (.1 - hop * .03), 0, 0, Math.PI * 2); ctx.fill()
       }
       this.stamp(piece.color, piece.role, x, y - hop * .8, scale + hop * .22)
     }
-    for (const fade of this.fades) {
-      const t = clamp((now - fade.started) / FADE), [x, y] = this.place(fade.square)
+    for (const { square, piece, until, carried } of this.fades) {
+      const t = clamp((now - until) / FADE), [x, y] = this.place(square)
+      if (carried && t > 0) continue
       ctx.globalAlpha = 1 - t
-      this.stamp(fade.piece.color, fade.piece.role, x, y, 1 - .25 * t)
+      this.stamp(piece.color, piece.role, x, y, 1 - .25 * t)
       ctx.globalAlpha = 1
     }
-    this.fades = this.fades.filter(f => now - f.started < FADE)
+    this.fades = this.fades.filter(({ until, carried }) => now - until < (carried ? 0 : FADE))
     for (const m of this.motions) {
       const t = clamp((now - m.started) / m.duration), e = easeOut(t), [x, y] = this.place(m.square)
-      const lift = m.drop ? mix(1.55, 1, e) : 1 + .1 * Math.sin(Math.PI * t)
+      const lift = mix(m.scale, 1, e) + (m.drop || m.scale !== 1 ? 0 : .1 * Math.sin(Math.PI * t))
       if (m.drop) ctx.globalAlpha = clamp(t * 4)
       this.stamp(m.piece.color, m.piece.role, mix(m.fromX, x, e), mix(m.fromY, y, e), lift)
       ctx.globalAlpha = 1
       if (t >= 1) this.lands.set(m.square, now - LAND / 3)
     }
     this.motions = this.motions.filter(m => now - m.started < m.duration)
-    show?.over?.(frame)
-    this.drawGrade(cell, age)
-    if (showing && age > Math.max(showing.show?.length ?? 0, (showing.show?.marks ?? 0) + 520)) this.showing = null
-  }
-
-  /** The marks of a highly rated move, on its square. */
-  private drawGrade(cell: number, age: number) {
-    const { showing, marks: { grade } } = this
-    if (!grade) return
-    const [x, y] = this.place(grade.square), since = showing ? age - (showing.show?.marks ?? 0) : Infinity
-    drawLogoMarks(this.ctx, (x + MARK.x) * cell, (y + MARK.y) * cell, MARK.height * cell, ORANGE, grade.brilliant ? [clamp(since / 260), clamp((since - 130) / 260)] : [clamp(since / 240)])
+    if (age > 1100) this.jolt = null
   }
 
   private stamp(color: Color, role: Role, x: number, y: number, scale: number) {
@@ -236,7 +260,7 @@ export class BoardView {
   private drawMarks(cell: number) {
     const { ctx, marks } = this, { lastMove, dests } = settings.value
     if (lastMove) for (const square of new Set(marks.last)) this.fill(square, 'rgba(155,199,0,.41)', cell)
-    if (marks.grade?.brilliant) this.fill(marks.grade.square, '#ffcb2e', cell)
+    if (marks.gold !== null) this.fill(marks.gold, '#ffcb2e', cell)
     if (marks.selected !== null) this.fill(marks.selected, 'rgba(20,85,30,.5)', cell)
     for (const square of marks.premove) this.fill(square, 'rgba(20,30,85,.5)', cell)
     for (const square of marks.offered) this.fill(square, 'rgba(255,226,154,.62)', cell)

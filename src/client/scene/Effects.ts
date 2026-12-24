@@ -1,7 +1,13 @@
-import { blade } from '../board/shows'
+import { MARKS } from '../logo'
 import { settings } from '../settings'
 import type { Point } from './camera'
 import { animate, clamp, easeInOut, easeOut, mix } from './ticker'
+
+const YELLOW = '#ffcb2e', ORANGE = '#f0480f'
+const BARS = MARKS.bars.map(bar => new Path2D(bar))
+/** A little longer than either bar. */
+const BAR = 55
+const easeIn = (t: number) => t * t * t
 
 /** Something drawn for a set time. `t` runs from 0 to 1. */
 interface Act { started: number; duration: number; draw: (t: number) => void; done?: () => void }
@@ -40,18 +46,22 @@ export class Effects {
     for (const act of this.acts.splice(0)) act.done?.()
   }
 
-  /** A captured piece arcs from its square to the reserve it joins. `done` runs on arrival, or at once with effects off. */
-  fly(sprite: CanvasImageSource, from: Point, size: number, to: Point, toSize: number, done: () => void) {
+  /**
+   * Carries a piece through the air, from where it stands to where it will stand, and calls `done` as it arrives. It
+   * keeps its size and angle at both ends, so nothing jumps. `sprites` are how it looks when it leaves and arrives,
+   * `wait` holds it back, and `share` shortens the flight.
+   */
+  fly(sprites: [CanvasImageSource, CanvasImageSource], from: Point, size: number, to: Point, toSize: number, done: () => void, wait = 0, share = 1) {
     if (settings.value.effects === 'off' || document.hidden) return done()
-    const distance = Math.hypot(to.x - from.x, to.y - from.y)
-    const lift = Math.min(150, distance * .32), turn = (to.x > from.x ? 1 : -1) * .5
-    this.act(clamp(distance * .9, 320, 620), t => {
-      const e = easeInOut(t), x = mix(from.x, to.x, e), y = mix(from.y, to.y, e) - Math.sin(Math.PI * e) * lift
-      const s = mix(size, toSize, e) * (1 + .28 * Math.sin(Math.PI * e))
-      const { ctx } = this
+    const distance = Math.hypot(to.x - from.x, to.y - from.y), lift = Math.min(150, distance * .32), turn = clamp((to.x - from.x) / 260, -1, 1) * .5, time = clamp(distance * .9, 300, 560) * share
+    this.act(wait + time, whole => {
+      const t = clamp((whole * (wait + time) - wait) / time)
+      if (whole * (wait + time) < wait) return
+      const e = easeInOut(t), x = mix(from.x, to.x, e), y = mix(from.y, to.y, e) - Math.sin(Math.PI * e) * lift, s = mix(size, toSize, e) * (1 + .28 * Math.sin(Math.PI * e)), { ctx } = this
       ctx.save()
       ctx.translate(x, y); ctx.rotate(Math.sin(Math.PI * e) * turn)
-      ctx.drawImage(sprite, -s / 2, -s / 2, s, s)
+      const changed = sprites[0] === sprites[1] ? 0 : clamp((t - .4) / .2)
+      for (const [sprite, alpha] of [[sprites[0], 1 - changed], [sprites[1], changed]] as const) if (alpha > 0) { ctx.globalAlpha = alpha; ctx.drawImage(sprite, -s / 2, -s / 2, s, s) }
       ctx.restore()
     }, done)
   }
@@ -80,19 +90,56 @@ export class Effects {
     })
   }
 
-  /** The two cuts of a brilliant move, one after the other. */
-  blades(lines: [Point, Point][], size: number) {
-    this.act(620, t => lines.forEach(([from, to], i) => blade(this.ctx, from, to, size * .34, t * 620 - 30 - i * 120)))
+  /**
+   * The logo's marks for a highly rated move, about as tall as a piece, at the corner of its square. A dot pops up, its
+   * bar is drawn out of it, and the second follows. They bounce once together, then the bars run out through their tops
+   * and the dots close. A brilliant move also throws a few strokes like the logo's out of its square. All of it lies in
+   * the plane of the board.
+   */
+  marks(quad: Quad, brilliant: boolean) {
+    const tall = brilliant ? 1.02 : .8, count = brilliant ? 2 : 1, stay = brilliant ? 860 : 640, length = stay + 420
+    // At the right edge of the screen they go to the other corner.
+    const right = quad[1].x + across(quad) * .5 < this.width
+    this.act(length, t => {
+      const age = t * length, { ctx } = this
+      ctx.save()
+      // From here on, one unit is one square and (0, 0) is the square's top left corner.
+      ctx.transform(quad[1].x - quad[0].x, quad[1].y - quad[0].y, quad[3].x - quad[0].x, quad[3].y - quad[0].y, quad[0].x, quad[0].y)
+      ctx.lineCap = 'round'
+      if (brilliant) this.strokes(age)
+      const unit = tall / MARKS.height, hop = Math.sin(Math.PI * clamp((age - 480) / 230)) * .09
+      ctx.translate(right ? 1.06 : -.06, .3 - hop); ctx.scale(unit, unit); ctx.translate(count === 2 ? -MARKS.width / 2 : -15, -MARKS.height)
+      for (let i = 0; i < count; i++) this.mark(i, age - i * 95, stay)
+      ctx.restore()
+    })
   }
 
-  /** The camera closes in on a point until the impact at `hit` ms, then shakes and draws back. */
-  push(host: HTMLElement, at: Point, hit: number) {
-    host.style.transformOrigin = `${at.x}px ${at.y}px`
-    this.act(hit + 620, t => {
-      const ms = t * (hit + 620), since = ms - hit, zoom = since < 0 ? .16 * easeInOut(clamp(ms / hit)) : .16 * (1 - easeInOut(clamp((since - 120) / 500)))
-      const shake = since < 0 ? 0 : 9 * Math.exp(-since / 90)
-      host.style.transform = t >= 1 ? '' : `translate(${Math.sin(since / 11) * shake}px,${Math.cos(since / 8) * shake}px) scale(${1 + zoom})`
-    })
+  private mark(i: number, age: number, stay: number) {
+    const { ctx } = this, [x, y] = MARKS.dots[i], out = age - stay
+    if (age <= 0) return
+    const spring = (at: number, beat: number) => (at <= 0 ? 0 : 1 - Math.exp(-at / (beat * 1.5)) * Math.cos(at / beat))
+    const dot = MARKS.dot * spring(age, 42) * (1 - easeIn(clamp((out - 60) / 190)))
+    // The bar is drawn upwards out of the dot, then stretches past its length, thinner, and settles.
+    const drawn = clamp(spring(age - 70, 62)), stretch = age - 70 < 62 * Math.PI / 2 ? 1 : spring(age - 70, 62), leave = easeIn(clamp(out / 230)), foot = i ? [43, 58] : [15, 57]
+    ctx.save()
+    ctx.translate(foot[0], foot[1]); ctx.rotate(Math.sin(age / 58) * .1 * Math.exp(-age / 210)); ctx.scale(1 / Math.sqrt(stretch), stretch); ctx.translate(-foot[0], -foot[1] - leave * 16)
+    ctx.strokeStyle = ctx.fillStyle = ORANGE; ctx.lineWidth = MARKS.weight * 1.15 * (1 - leave * .55)
+    // The path runs from the top down, so what is left of it shortens from its end.
+    if (age > 70 && leave < 1) { ctx.setLineDash([BAR * drawn * (1 - leave), BAR * 2]); ctx.lineDashOffset = -BAR * (1 - drawn); ctx.stroke(BARS[i]) }
+    ctx.restore()
+    if (dot > .1 && out < 250) { ctx.fillStyle = ORANGE; ctx.beginPath(); ctx.arc(x, y, dot * 1.12, 0, Math.PI * 2); ctx.fill() }
+  }
+
+  /** Strokes thrown out around a square: each grows from its inner end and is gone from there too. */
+  private strokes(age: number) {
+    const { ctx } = this, count = 10
+    for (let i = 0; i < count; i++) {
+      const t = clamp((age - (i % 2) * 40) / 430), long = i % 2 ? .62 : 1
+      if (t <= 0 || t >= 1) continue
+      const angle = (i + .5) / count * Math.PI * 2, head = .68 + easeOut(clamp(t * 1.5)) * .5 * long, tail = .68 + easeInOut(clamp(t * 1.25 - .25)) * .5 * long
+      ctx.strokeStyle = i % 2 ? ORANGE : YELLOW; ctx.lineWidth = .085 * (1 - t * .5)
+      ctx.beginPath(); ctx.moveTo(.5 + Math.cos(angle) * tail, .5 + Math.sin(angle) * tail); ctx.lineTo(.5 + Math.cos(angle) * Math.max(head, tail + .001), .5 + Math.sin(angle) * Math.max(head, tail + .001)); ctx.stroke()
+    }
   }
 
   /** The king's square breaks out in a shock when it is mated. */

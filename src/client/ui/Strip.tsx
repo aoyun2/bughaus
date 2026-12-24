@@ -65,7 +65,7 @@ function Reserve({ session, stage, seat, own, columns }: { session: Session; sta
 function Slot({ seat, role, count, own }: { seat: Seat; role: PocketRole; count: number; own: boolean }) {
   const before = useRef(count), element = useRef<HTMLSpanElement>(null)
   useEffect(() => {
-    if (count > before.current) element.current?.animate([{ transform: 'scale(1.34)' }, { transform: 'scale(.94)', offset: .55 }, { transform: 'scale(1)' }], { duration: 300, easing: 'ease-out' })
+    if (count > before.current) element.current?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)', offset: .3 }, { transform: 'scale(.97)', offset: .7 }, { transform: 'scale(1)' }], { duration: 280, easing: 'ease-out' })
     before.current = count
   }, [count])
   const label = `${count} ${PIECE_NAMES[role]}${count === 1 ? '' : 's'}`
