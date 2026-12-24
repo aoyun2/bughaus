@@ -328,21 +328,21 @@ export class Stage {
     // Only the latest move on a board is marked; a rating can arrive after the reply.
     if (match?.state.boards[board].moves.length !== event.ply) return
     const quad = this.quad(board, square), level = board === this.front ? 1 : .5, role = match.boards[board].piece(square)?.role ?? piece.role
-    const badge = this.stations[board].view.badgeAt(square), cell = this.layout.front.size / 8, corner = toScreen(this.stations[board].projection, { x: badge.x * cell, y: badge.y * cell })
-    const mark = (badge: boolean) => {
-      if (match.state.boards[board].moves.length !== event.ply) return
-      this.graded[board] = { square, brilliant, badge }
+    const { view } = this.stations[board], full = settings.value.effects === 'full'
+    const mark = () => {
+      if (match.state.boards[board].moves.length === event.ply) this.graded[board] = { square, brilliant }
       this.updateMarks()
+      view.paint(square, brilliant, full && brilliant)
+      if (full) this.knock(board, square, brilliant ? 2.6 : 1)
     }
-    if (brilliant && settings.value.effects === 'full') this.stations[board].view.trace('from' in event.move ? event.move.from : null, square, piece.color)
-    this.effects.grade(quad, corner, brilliant, pieceUrl(settings.value.pieces, piece.color, role), () => {
-      mark(false)
-      if (settings.value.effects !== 'full') return
-      this.knock(board, square, brilliant ? 2.6 : 1)
-      if (!brilliant) return
-      this.stations[board].view.sweep(square)
-      if (event.seat === this.session.seat.value) buzz([24, 30, 40])
-    }, () => mark(true))
+    if (full && brilliant) {
+      view.trace('from' in event.move ? event.move.from : null, square, piece.color)
+      this.effects.slam(quad, pieceUrl(settings.value.pieces, piece.color, role), () => {
+        mark()
+        view.sweep(square)
+        if (event.seat === this.session.seat.value) buzz([24, 30, 40])
+      })
+    } else mark()
     if (!this.quiet) play(brilliant ? 'brilliant' : 'great', { level: settings.value.effects === 'full' ? level : level * .5, pan: this.pan(quad) })
   }
 

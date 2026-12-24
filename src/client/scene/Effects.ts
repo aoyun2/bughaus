@@ -1,4 +1,3 @@
-import { BADGE, drawBadge } from '../board/BoardView'
 import { settings } from '../settings'
 import type { Point } from './camera'
 import { animate, clamp, easeInOut, easeOut, mix } from './ticker'
@@ -63,45 +62,21 @@ export class Effects {
     this.act(260, t => this.ring(x, y, size * mix(.45, .95, easeOut(t)), `rgba(255,250,238,${.45 * (1 - t) * strength})`, 2 * (1 - t) + .5))
   }
 
-  /**
-   * Marks a highly rated move in the logo's own terms. A brilliant one lifts the piece and slams it down, and the
-   * board answers under the pieces. Then a round badge opens at the corner of the square, the exclamation marks are drawn
-   * on it, it shakes once, and it shrinks to `corner`, where the board keeps it. `slam` runs at the impact
-   * and `done` when the board should take over the badge.
-   */
-  grade(quad: Quad, corner: Point, brilliant: boolean, piece: string, slam: () => void, done: () => void) {
-    const { effects } = settings.value
-    if (effects === 'off') return done()
-    const at = centre(quad), size = across(quad), sprite = new Image(), show = effects === 'full' && brilliant, hit = show ? 300 : 60, length = hit + (brilliant ? 1500 : 900)
+  /** Lifts a piece off its square and slams it down. `slam` runs at the impact. */
+  slam(quad: Quad, piece: string, slam: () => void) {
+    const at = centre(quad), size = across(quad), sprite = new Image(), hit = 300
     sprite.src = piece
-    const out = { x: Math.sign(corner.x - at.x), y: Math.sign(corner.y - at.y) }, large = size * (brilliant ? .74 : .42)
     let struck = false
-    this.act(length, t => {
-      const ms = t * length, since = ms - hit, { ctx } = this
+    this.act(hit + 160, t => {
+      const ms = t * (hit + 160), since = ms - hit, { ctx } = this
       if (since >= 0 && !struck) { struck = true; slam() }
-      if (show && since < 160) {
-        const lift = since < 0 ? 1 + .8 * easeOut(clamp(ms / 180)) * (1 - clamp((ms - 200) / 100) ** 3) : 1 + .12 * Math.exp(-since / 50) * Math.cos(since / 30)
-        const s = size * lift, up = (lift - 1) * size * .45
-        ctx.save()
-        ctx.shadowColor = '#0007'; ctx.shadowBlur = up; ctx.shadowOffsetY = up * .9
-        if (sprite.complete) ctx.drawImage(sprite, at.x - s / 2, at.y - s / 2 - up, s, s)
-        ctx.restore()
-      }
-      if (since < 0) return
-      const leave = easeInOut(clamp((ms - (length - 260)) / 260)), open = clamp(since / 170), r = mix(large * (easeOut(open) + Math.sin(open * Math.PI) * .16), size * BADGE, leave)
-      const x = clamp(corner.x + out.x * size * .46 * (1 - leave), r, this.width - r), y = clamp(corner.y + out.y * size * .46 * (1 - leave), r, this.height - r)
+      const lift = since < 0 ? 1 + .8 * easeOut(clamp(ms / 180)) * (1 - clamp((ms - 200) / 100) ** 3) : 1 + .12 * Math.exp(-since / 50) * Math.cos(since / 30)
+      const s = size * lift, up = (lift - 1) * size * .45
       ctx.save()
-      ctx.translate(x, y)
-      if (show) {
-        // A black disc opens behind the badge and closes again before it leaves.
-        const behind = r * (1 + .3 * easeOut(clamp((since - 60) / 160)) * (1 - leave))
-        ctx.fillStyle = '#16140f'; ctx.beginPath(); ctx.arc(0, 0, behind, 0, Math.PI * 2); ctx.fill()
-        const shaking = clamp((since - 480) / 420)
-        ctx.rotate(Math.sin(shaking * Math.PI * 5) * .3 * (1 - shaking))
-      }
-      drawBadge(ctx, 0, 0, r, brilliant, brilliant ? [clamp((since - 110) / 240), clamp((since - 230) / 240)] : [clamp((since - 90) / 240)])
+      ctx.shadowColor = '#0007'; ctx.shadowBlur = up; ctx.shadowOffsetY = up * .9
+      if (sprite.complete) ctx.drawImage(sprite, at.x - s / 2, at.y - s / 2 - up, s, s)
       ctx.restore()
-    }, done)
+    })
   }
 
   /** The king's square breaks out in a shock when it is mated. */

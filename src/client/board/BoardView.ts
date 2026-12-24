@@ -1,6 +1,6 @@
 import type { Color, Piece, Role, Square } from '../../shared/board'
 import { settings } from '../settings'
-import { animate, clamp, easeOut, mix } from '../scene/ticker'
+import { animate, clamp, easeInOut, easeOut, mix } from '../scene/ticker'
 import { BOARD_COLORS, loadImage, makeSprites, spriteKey, type Sprites } from './theme'
 import { drawMarks as drawLogoMarks } from '../logo'
 
@@ -15,8 +15,8 @@ export interface Marks {
   over: Square | null
   /** Pieces that may be chosen, as when promoting from the partner's board. */
   offered: Square[]
-  /** A highly rated move. A brilliant one's square turns yellow; `badge` is off while the badge is still being drawn by the effects. */
-  grade: { square: Square; brilliant: boolean; badge: boolean } | null
+  /** A highly rated move. A brilliant one's square turns yellow. */
+  grade: { square: Square; brilliant: boolean } | null
 }
 export const NO_MARKS: Marks = { last: [], check: null, selected: null, dests: [], premove: [], over: null, offered: [], grade: null }
 
@@ -25,17 +25,13 @@ interface Fade { square: Square; piece: Piece; started: number }
 
 const LAND = 170, FADE = 160, STROKE = 300
 /** Time for the sweep to cross one square, and for each square to show its colours. */
-const SWEEP_STEP = 62, SWEEP_EACH = 460, SWEEP_COLORS = ['#ffcb2e', '#f0480f', '#fff3cf']
+const SWEEP_STEP = 62, SWEEP_EACH = 460, SWEEP_COLORS = ['#ffcb2e', '#ffe28a', '#fff3cf']
+const ORANGE = '#f0480f'
 
-/** Radius of a badge that stays on the board, in squares. */
-export const BADGE = .25
-
-/** The mark of a highly rated move: the logo's two marks on its yellow, or one mark on white. */
-export function drawBadge(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, brilliant: boolean, drawn: readonly number[] = brilliant ? [1, 1] : [1]) {
-  ctx.fillStyle = brilliant ? '#ffcb2e' : '#fff'
-  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill()
-  drawLogoMarks(ctx, x, y, r * 1.34, '#f0480f', drawn)
-}
+/** The marks on the square of a highly rated move: where they are centred on it, and their height, in squares. */
+const MARK = { x: .83, y: .24, height: .5 }
+/** Height of the marks painted across the board for a brilliant move, in squares, and how long they stay. */
+const PAINTED = 4.6, PAINT_HOLD = 1150, PAINT_LEAVE = 300
 
 /**
  * One board drawn on one canvas. The whole board is a single layer for the compositor, which keeps the 3D scene
@@ -55,6 +51,7 @@ export class BoardView {
   private sweeps: { square: Square; started: number }[] = []
   private strokes: { from: { x: number; y: number }; to: Square; started: number }[] = []
   private sprites: Sprites = new Map()
+  private painting: { square: Square; brilliant: boolean; large: boolean; started: number } | null = null
   private pixels = 0
   private look = ''
   private dirty = true
@@ -142,6 +139,12 @@ export class BoardView {
     this.redraw()
   }
 
+  /** Draws the marks for a move, across the board when `large`. */
+  paint(square: Square, brilliant: boolean, large: boolean) {
+    this.painting = { square, brilliant, large, started: performance.now() }
+    this.redraw()
+  }
+
   /** Colour sweeps out over the squares from one of them, under the pieces, and each piece jumps as it passes. */
   sweep(square: Square) {
     this.sweeps.push({ square, started: performance.now() })
@@ -168,7 +171,7 @@ export class BoardView {
 
   private frame = (now: number) => {
     if (!this.pixels) return false
-    const moving = this.motions.length > 0 || this.fades.length > 0 || this.lands.size > 0 || this.sweeps.length > 0 || this.strokes.length > 0
+    const moving = this.motions.length > 0 || this.fades.length > 0 || this.lands.size > 0 || this.sweeps.length > 0 || this.strokes.length > 0 || this.painting !== null
     if (!moving && !this.dirty) return false
     this.dirty = false
     this.draw(now)
@@ -181,6 +184,7 @@ export class BoardView {
     this.drawMarks(cell)
     this.drawSweeps(now, cell)
     this.drawStrokes(now, cell)
+    this.drawGrade(now, cell, false)
 
     const moving = new Set(this.motions.map(m => m.square))
     for (const [square, piece] of this.pieces) {
@@ -214,20 +218,29 @@ export class BoardView {
       if (t >= 1) this.lands.set(m.square, now - LAND / 3)
     }
     this.motions = this.motions.filter(m => now - m.started < m.duration)
-    this.drawGrade(cell)
+    this.drawGrade(now, cell, true)
   }
 
-  /** Where the badge of a square is centred, in squares from the board's top left corner. */
-  badgeAt(square: Square) {
-    const [x, y] = this.place(square), edge = BADGE * 1.15
-    return { x: clamp(x + .93, edge, 8 - edge), y: clamp(y + .08, edge, 8 - edge) }
-  }
-
-  private drawGrade(cell: number) {
-    const { grade } = this.marks
-    if (!grade?.badge) return
-    const { x, y } = this.badgeAt(grade.square)
-    drawBadge(this.ctx, x * cell, y * cell, cell * BADGE, grade.brilliant)
+  /**
+   * Draws the marks of a highly rated move. `above` draws what lies over the pieces: the small marks on the square.
+   * Large ones are painted on the board itself, under the pieces, and shrink to the small ones.
+   */
+  private drawGrade(now: number, cell: number, above: boolean) {
+    const { ctx, painting, marks: { grade } } = this, shown = painting ?? grade
+    if (!shown) return
+    const [x, y] = this.place(shown.square), rest = { x: x + MARK.x, y: y + MARK.y }
+    if (!painting) { if (above) drawLogoMarks(ctx, rest.x * cell, rest.y * cell, MARK.height * cell, ORANGE, shown.brilliant ? [1, 1] : [1]); return }
+    const age = now - painting.started, large = painting.large
+    const drawn = shown.brilliant ? [clamp((age - 60) / 320), clamp((age - 210) / 320)] : [clamp(age / 240)]
+    const leave = large ? easeInOut(clamp((age - PAINT_HOLD) / PAINT_LEAVE)) : 1
+    if (above !== leave > .6) return
+    // The dots land level with the piece, and the bars rise above it.
+    const half = PAINTED / 2 + .2, from = { x: clamp(x + .5, half * .7, 8 - half * .7), y: clamp(y + .5 - PAINTED * .37, half, 8 - half) }
+    // The next move can come first. Then there is no square left to mark, and the paint fades instead.
+    ctx.globalAlpha = grade ? 1 : 1 - leave
+    drawLogoMarks(ctx, mix(from.x, rest.x, leave) * cell, mix(from.y, rest.y, leave) * cell, mix(PAINTED, MARK.height, leave) * cell, ORANGE, drawn)
+    ctx.globalAlpha = 1
+    if (age > (large ? PAINT_HOLD + PAINT_LEAVE : 400)) this.painting = null
   }
 
   private stamp(color: Color, role: Role, x: number, y: number, scale: number) {
@@ -288,7 +301,7 @@ export class BoardView {
     })
   }
 
-  /** Squares turn yellow, orange and cream in turn as the sweep passes, each colour growing over the last. */
+  /** Squares turn yellow and then paler in turn as the sweep passes, each colour growing over the last. */
   private drawSweeps(now: number, cell: number) {
     if (!this.sweeps.length) return
     const { ctx } = this
@@ -311,7 +324,7 @@ export class BoardView {
     for (const { from, to, started } of this.strokes) {
       const t = (now - started) / STROKE, head = easeOut(clamp(t)), tail = easeOut(clamp(t - 1)), [x, y] = this.place(to).map(v => v + .5)
       const at = (share: number): [number, number] => [mix(from.x, x, share) * cell, mix(from.y, y, share) * cell]
-      ctx.strokeStyle = '#f0480f'; ctx.lineCap = 'round'; ctx.lineWidth = cell * .42 * (1 - tail)
+      ctx.strokeStyle = ORANGE; ctx.lineCap = 'round'; ctx.lineWidth = cell * .42 * (1 - tail)
       ctx.beginPath(); ctx.moveTo(...at(tail)); ctx.lineTo(...at(head)); ctx.stroke()
     }
   }
