@@ -30,7 +30,12 @@ Open http://localhost:5173. The game server runs on port 8787. `npm test` runs t
 
 ## Hosting
 
-Bughaus runs on Cloudflare Workers and fits in the free plan. In the Cloudflare dashboard, create a Worker from this repository. `wrangler.jsonc` has all the settings it needs. To deploy from a terminal, run `npx wrangler login` once and then `npm run deploy`.
+Bughaus runs on Cloudflare and fits in the free plan. It has two parts, and both are created in the Cloudflare dashboard from this repository.
+
+1. The game server is a Worker. Import the repository as a Worker and keep the default settings, which come from `wrangler.jsonc`.
+2. The site is a Pages project, because Pages gives it a short address such as `bughaus.pages.dev`. Import the repository as a Pages project with the build command `npm run build` and the output directory `dist`.
+
+Two settings connect them. `SITE` in `wrangler.jsonc` is the address of the site, and the server accepts connections only from there. `VITE_SERVER` in `.env.production` is the address of the Worker. When `VITE_SERVER` is not set, the site expects the server at its own address, and the Worker can serve both.
 
 One Durable Object holds every room, its clocks and its players' connections. The free plan allows 13,000 GB-s of Durable Object time a day, and an object that is always running uses about 10,800. Two objects would go over the limit, so all rooms share one. The object saves running games every 15 seconds and loads them again after a restart.
 

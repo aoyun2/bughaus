@@ -4,16 +4,16 @@ import type { Env } from './env'
 
 export { Hall } from './hall'
 
-const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'cache-control': 'no-store' } })
 
 /** API and WebSockets. Everything else is the static site, served before this code runs. */
 export default {
   async fetch(request, env): Promise<Response> {
     const url = new URL(request.url), [, , resource, code] = url.pathname.split('/')
     const hall = env.HALL.getByName('main')
+    const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'cache-control': 'no-store', 'access-control-allow-origin': env.SITE } })
 
     if (request.headers.get('upgrade') === 'websocket') {
-      if (!sameSite(request, url)) return json({ error: 'origin' }, 403)
+      if (!isOurs(request.headers.get('origin'), url, env.SITE)) return json({ error: 'origin' }, 403)
       return resource === 'lobby' || (resource === 'rooms' && code && isCode(code)) ? hall.fetch(request) : json({ error: 'not found' }, 404)
     }
     if (request.method === 'POST' && (resource === 'rooms' || resource === 'quick')) {
@@ -28,8 +28,5 @@ export default {
   },
 } satisfies ExportedHandler<Env>
 
-/** Browsers send Origin with a WebSocket; other sites may not open one here. */
-const sameSite = (request: Request, url: URL) => {
-  const origin = request.headers.get('origin')
-  return !origin || origin === url.origin || (URL.canParse(origin) && new URL(origin).host === url.host)
-}
+/** Browsers send Origin with a WebSocket. Only the site itself may open one here. */
+const isOurs = (origin: string | null, url: URL, site: string) => !origin || origin === site || (URL.canParse(origin) && new URL(origin).host === url.host)
