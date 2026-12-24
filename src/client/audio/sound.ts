@@ -3,49 +3,55 @@ import { settings } from '../settings'
 import index from './sprite.json'
 
 /**
- * Sounds are layers of recorded wood, chips, glass and bells (Kenney, CC0) played through one bus:
- * one tone curve, one room and one compressor, so separate recordings sound like one table.
+ * Two kinds of sound: a real piece on a real board, and notes on a recorded marimba for everything the game tells the
+ * player. All notes are from one major chord, so any that sound together agree.
  */
 type Sample = keyof typeof index
-interface Layer { gain: number; rate?: number; lowpass?: number; space?: number; body?: number; delay?: number }
+interface Layer { gain: number; rate?: number; lowpass?: number; space?: number; delay?: number; /** Plays at exactly this pitch, as notes must. */ exact?: boolean }
 type Recipe = [Sample, Layer][]
 
+/** The recorded notes, in semitones from C5. */
+const NOTES: [Sample, number][] = [['B3', -13], ['C5', 0], ['G5', 7], ['B5', 11], ['F6', 17]]
+
+/** A note some semitones from C5, played from the nearest recording. */
+function note(semitones: number, gain: number, delay = 0): Recipe[number] {
+  const [sample, pitch] = NOTES.reduce((best, other) => (Math.abs(other[1] - semitones) < Math.abs(best[1] - semitones) ? other : best))
+  return [sample, { gain, delay, rate: 2 ** ((semitones - pitch) / 12), space: .22, lowpass: 5200, exact: true }]
+}
+
 const RECIPES = {
-  lift: [['woodLight', { gain: .16, rate: 1.5, lowpass: 5200 }]],
-  move: [['woodMedium', { gain: .62, body: .35, space: .1 }], ['woodLight', { gain: .38, rate: .95, space: .06 }]],
-  capture: [['woodHeavy', { gain: .7, body: .55, space: .12 }], ['woodLight', { gain: .6, rate: 1.12, space: .1 }], ['chip', { gain: .1, rate: .8, delay: .012 }]],
-  drop: [['woodHeavy', { gain: .75, rate: .92, body: .7, space: .16 }], ['woodMedium', { gain: .55, rate: 1.1 }], ['soft', { gain: .35 }]],
-  receive: [['chip', { gain: .2, rate: .9, space: .14 }], ['woodLight', { gain: .22, rate: 1.3, delay: .008 }]],
-  check: [['glass', { gain: .34, rate: 1.1, space: .35 }], ['glassLight', { gain: .16, rate: .8, space: .3, delay: .05 }]],
-  mate: [['softHeavy', { gain: .8, body: .8, space: .5 }], ['bell', { gain: .5, rate: .84, space: .7 }], ['woodHeavy', { gain: .7, space: .3 }]],
-  win: [['confirm', { gain: .3, space: .6 }], ['bell', { gain: .3, rate: 1.5, space: .6, delay: .16 }], ['shimmer', { gain: .14, space: .7, delay: .2 }]],
-  lose: [['bell', { gain: .34, rate: .67, lowpass: 1400, space: .6 }], ['soft', { gain: .4, delay: .02 }]],
-  draw: [['bell', { gain: .28, rate: 1, lowpass: 2600, space: .5 }]],
-  raise: [['shimmer', { gain: .12, rate: .8, space: .5 }]],
-  great: [['woodMedium', { gain: .4, rate: 1.1, body: .3, space: .2 }]],
-  brilliant: [['boom', { gain: .4, rate: 1.35, body: .8, space: .4 }], ['woodHeavy', { gain: .75, rate: .8, body: .8 }]],
-  /** A ring crossing one square, and a square that stays lit. */
-  ring: [['woodLight', { gain: .3, space: .3 }], ['glassLight', { gain: .05, rate: 1.2, space: .5 }]],
-  reach: [['bell', { gain: .34, rate: 1.32, space: .6 }], ['woodMedium', { gain: .5, rate: 1.1, body: .4, space: .15 }]],
-  tick: [['click', { gain: .2, rate: .8, space: .08 }]],
-  lowTime: [['drop', { gain: .3, rate: 1.1, space: .15 }], ['drop', { gain: .3, rate: 1.1, space: .15, delay: .13 }]],
-  start: [['bell', { gain: .3, rate: 1.7, space: .4 }], ['woodMedium', { gain: .5, body: .4 }]],
-  premove: [['woodLight', { gain: .12, rate: 1.9, lowpass: 3600 }]],
-  refuse: [['refuse', { gain: .14, lowpass: 1800 }]],
-  message: [['drop', { gain: .16, rate: 1.35, space: .12 }]],
-  emote: [['pluck', { gain: .1, rate: 1.1, lowpass: 5000, space: .2 }], ['soft', { gain: .2 }]],
-  call: [['drop', { gain: .3, rate: 1.7, space: .2 }], ['drop', { gain: .26, rate: 2.1, space: .2, delay: .07 }]],
-  press: [['click', { gain: .1, rate: 1.1 }], ['woodLight', { gain: .1, rate: 1.7, lowpass: 3600 }]],
-  confirm: [['woodLight', { gain: .3, rate: 1.2 }], ['confirm', { gain: .1, rate: 1.4, space: .3, delay: .02 }]],
-  seat: [['woodMedium', { gain: .4, rate: 1.05, body: .3 }], ['chip', { gain: .06, rate: .8 }]],
+  lift: [['knock', { gain: .1, rate: 1.7, lowpass: 3200 }]],
+  move: [['knock', { gain: .8, space: .03 }]],
+  capture: [['take', { gain: .95, space: .04 }]],
+  drop: [['take', { gain: .5, rate: 1.12, space: .04 }], ['knock', { gain: .6, rate: .9 }]],
+  receive: [['knock', { gain: .22, rate: 1.4 }]],
+  check: [note(7, .3), note(12, .3, .07)],
+  mate: [['take', { gain: .9, rate: .85, space: .1 }], note(-12, .5), note(-5, .4, .02)],
+  /** The king hits the board, and bounces twice. */
+  topple: [['take', { gain: 1, rate: .78, space: .14 }], ['knock', { gain: .5, rate: .85, delay: .26 }], ['knock', { gain: .25, rate: .95, delay: .41 }]],
+  win: [note(0, .32), note(4, .32, .1), note(7, .32, .2), note(12, .42, .3), note(0, .25, .3)],
+  lose: [note(4, .3), note(0, .3, .16), note(-5, .36, .32)],
+  draw: [note(7, .3), note(0, .3, .16)],
+  great: [['knock', { gain: .4 }]],
+  brilliant: [['take', { gain: 1, rate: .9, space: .08 }], note(-12, .4)],
+  tick: [note(0, .26)],
+  start: [note(12, .36), note(0, .24)],
+  lowTime: [note(16, .3), note(16, .3, .13)],
+  premove: [['knock', { gain: .1, rate: 1.9, lowpass: 3000 }]],
+  refuse: [['knock', { gain: .3, rate: .62, lowpass: 900 }], ['knock', { gain: .25, rate: .56, lowpass: 900, delay: .09 }]],
+  message: [note(16, .13)],
+  emote: [note(12, .12), note(16, .12, .06)],
+  call: [note(7, .26), note(16, .28, .09)],
+  press: [['knock', { gain: .09, rate: 2, lowpass: 4200 }]],
+  confirm: [['knock', { gain: .3, rate: 1.3 }]],
+  seat: [['knock', { gain: .5, rate: 1.05 }]],
 } satisfies Record<string, Recipe>
 
 export type Sound = keyof typeof RECIPES
 
 let context: AudioContext | null = null
-let bus: { dry: AudioNode; space: AudioNode; body: AudioNode; out: GainNode } | null = null
+let bus: { dry: AudioNode; space: AudioNode; out: GainNode } | null = null
 let sprite: AudioBuffer | null = null
-const turns = new Map<Sample, number>()
 const LEVEL = 1.6
 
 /** Browsers allow sound only after a touch or key press, so the first one starts everything. */
@@ -77,22 +83,21 @@ async function loadSprite(ctx: AudioContext) {
   } catch { /* The game stays silent. */ }
 }
 
-/** `level` scales the whole sound, `pan` runs from -1 to 1, `delay` is in seconds and `rate` changes the pitch. */
-interface Playing { level?: number; pan?: number; delay?: number; rate?: number }
+/** `level` scales the whole sound, `pan` runs from -1 to 1 and `delay` is in seconds. */
+interface Playing { level?: number; pan?: number; delay?: number }
 
-export function play(sound: Sound, { level = 1, pan = 0, delay = 0, rate = 1 }: Playing = {}) {
+export const play = (sound: Sound, playing?: Playing) => perform(RECIPES[sound], playing)
+
+function perform(recipe: Recipe, { level = 1, pan = 0, delay = 0 }: Playing = {}) {
   if (!context || !bus || !sprite || context.state !== 'running' || !settings.value.volume) return
   const ctx = context, now = ctx.currentTime
-  for (const [name, layer] of RECIPES[sound] as Recipe) {
-    const takes = index[name], turn = turns.get(name) ?? Math.floor(Math.random() * takes.length)
-    // The recordings take turns, with a small change of pitch, so repeated moves do not sound stamped.
-    turns.set(name, (turn + 1) % takes.length)
-    const [offset, length] = takes[turn]
-    const source = ctx.createBufferSource()
+  for (const [name, layer] of recipe) {
+    const [offset, length] = index[name], source = ctx.createBufferSource(), gain = ctx.createGain(), panner = ctx.createStereoPanner()
     source.buffer = sprite
-    source.playbackRate.value = (layer.rate ?? 1) * rate * (1 + (Math.random() - .5) * .05)
-    const gain = ctx.createGain(), panner = ctx.createStereoPanner()
-    gain.gain.value = layer.gain * level
+    // No two moves sound quite alike on a real board.
+    const vary = layer.exact ? 0 : Math.random() - .5
+    source.playbackRate.value = (layer.rate ?? 1) * (1 + vary * .08)
+    gain.gain.value = layer.gain * level * (1 + vary * .2)
     panner.pan.value = pan
     let node: AudioNode = source
     if (layer.lowpass) {
@@ -101,30 +106,31 @@ export function play(sound: Sound, { level = 1, pan = 0, delay = 0, rate = 1 }: 
       node = node.connect(filter)
     }
     node.connect(gain).connect(panner).connect(bus.dry)
-    for (const [target, amount] of [[bus.space, layer.space], [bus.body, layer.body]] as const) {
-      if (!amount) continue
+    if (layer.space) {
       const send = ctx.createGain()
-      send.gain.value = amount
-      panner.connect(send).connect(target)
+      send.gain.value = layer.space
+      panner.connect(send).connect(bus.space)
     }
     source.start(now + delay + (layer.delay ?? 0), offset, length)
   }
 }
 
-/** Steps of a major chord, for the squares that a ripple leaves lit. */
-const CHORD = [1, 1.26, 1.5, 2]
+/** Steps up a major chord. */
+const CHORD = [0, 4, 7, 12, 16]
 
-/** The sound of a ripple: the landing, a run of knocks that rises and dies away with the ring, and a bell as each kept square is reached. A ring takes `cross` ms per square. */
-export function playRipple(brilliant: boolean, cross: number, arrivals: number[], { level = 1, pan = 0 }: Playing = {}) {
+/** The sound of a highly rated move: the piece landing, then a higher note as the light gets to each target. */
+export function playGrade(brilliant: boolean, arrivals: number[], { level = 1, pan = 0 }: Playing = {}) {
   play(brilliant ? 'brilliant' : 'great', { level, pan })
-  const steps = brilliant ? 7 : 3
-  for (let i = 1; i <= steps; i++) play('ring', { level: level * (1 - i / (steps + 1)) ** 1.2, pan, delay: i * cross / 1000, rate: 1 + i * .09 })
-  // Squares reached together ring as a chord; only the first few are heard.
-  arrivals.slice(0, CHORD.length).forEach((at, i) => play('reach', { level: level * (i ? .75 : 1), pan, delay: at / 1000 + i * .07, rate: CHORD[i] }))
+  let last = 0
+  arrivals.slice(0, CHORD.length).forEach((at, i) => {
+    // Targets reached together are still heard one after another.
+    last = Math.max(at / 1000, i ? last + .085 : 0)
+    perform([note(CHORD[i], brilliant ? .42 : .3)], { level, pan, delay: last })
+  })
 }
 
 /** Stereo noise with early reflections and a tail whose highs die faster than its lows. */
-function room(ctx: BaseAudioContext, seconds = 1.5) {
+function room(ctx: BaseAudioContext, seconds = .7) {
   const rate = ctx.sampleRate, length = Math.round(rate * seconds), impulse = ctx.createBuffer(2, length, rate)
   for (let channel = 0; channel < 2; channel++) {
     const data = impulse.getChannelData(channel)
@@ -133,7 +139,7 @@ function room(ctx: BaseAudioContext, seconds = 1.5) {
       const t = i / rate - .01, noise = Math.random() * 2 - 1
       const k = Math.exp(-2 * Math.PI * (7000 * Math.exp(-t * 3) + 400) / rate)
       dark = noise * (1 - k) + dark * k
-      data[i] = (dark * .85 + noise * .15 * Math.exp(-t * 12)) * Math.exp(-t * 4.6) * (1 - Math.exp(-t * 400))
+      data[i] = (dark * .85 + noise * .15 * Math.exp(-t * 12)) * Math.exp(-t * 9) * (1 - Math.exp(-t * 400))
     }
     for (const [at, level] of [[.011, .5], [.019, .38], [.027, .3], [.041, .22]]) {
       const i = Math.round((.01 + at + channel * .0023) * rate)
@@ -160,16 +166,11 @@ function makeBus(ctx: AudioContext) {
   chain(glue, out, limiter, ctx.destination)
 
   const dry = ctx.createGain()
-  chain(dry, filter('highpass', 38, 0, .6), filter('lowshelf', 110, 2.5), filter('peaking', 3200, -2.5, .9), filter('highshelf', 9000, -3), glue)
+  chain(dry, filter('highpass', 45, 0, .6), glue)
 
   const space = ctx.createGain(), convolver = ctx.createConvolver(), level = ctx.createGain()
   convolver.buffer = room(ctx); level.gain.value = .5
   chain(space, filter('highpass', 220), convolver, filter('lowpass', 6500), level, glue)
 
-  // Low end driven into harmonics, so a phone speaker still carries the weight of a hit.
-  const body = ctx.createGain(), shaper = ctx.createWaveShaper(), bodyLevel = ctx.createGain()
-  shaper.curve = Float32Array.from({ length: 1024 }, (_, i) => Math.tanh((i / 1023 * 2 - 1) * 2.6) / Math.tanh(2.6))
-  bodyLevel.gain.value = .5
-  chain(body, filter('lowpass', 150, 0, .8), shaper, filter('lowpass', 420), bodyLevel, glue)
-  return { dry, space, body, out }
+  return { dry, space, out }
 }

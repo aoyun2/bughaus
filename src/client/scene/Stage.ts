@@ -2,8 +2,8 @@ import { effect } from '@preact/signals'
 import type { Color, PocketRole, Square } from '../../shared/board'
 import type { MoveEvent } from '../../shared/match'
 import { boardOf, colorOf, teamOf, type BoardIndex, type Seat } from '../../shared/seats'
-import { play, playRipple } from '../audio/sound'
-import { BoardView, CROSS, type LetGo, NO_MARKS, type Marks } from '../board/BoardView'
+import { play, playGrade } from '../audio/sound'
+import { BoardView, type LetGo, NO_MARKS, type Marks } from '../board/BoardView'
 import { pieceUrl } from '../board/theme'
 import type { Hand, Held } from '../hand'
 import type { Session } from '../session'
@@ -227,7 +227,8 @@ export class Stage {
 
   /** Knocks a board where something landed on it: that side dips, and springs back. */
   private knock(board: BoardIndex, square: Square, strength: number) {
-    if (settings.value.effects !== 'full') return
+    // The player's own board is one flat object with its rows, and stays still.
+    if (settings.value.effects !== 'full' || (board === this.front && !this.layout.joined)) return
     const { speed, view } = this.stations[board], [x, y] = view.place(square)
     speed.z -= strength * 260
     speed.yaw += (x - 3.5) / 3.5 * strength * 1.5
@@ -289,13 +290,16 @@ export class Stage {
       this.shown[event.donated.board] = match.boards[event.donated.board].fen.split(' ')[0]
     }
 
-    const quad = this.quad(board, to), front = board === this.front, level = front ? 1 : .34, pan = this.pan(quad)
+    const mated = match.state.boards[board].outcome?.reason === 'mate', quad = this.quad(board, to), front = board === this.front, level = front ? 1 : .34, pan = this.pan(quad)
     const land = () => {
       if (this.quiet) return
       play(event.captured ? 'capture' : from === null ? 'drop' : 'move', { level, pan })
-      if (event.check) play('check', { level, pan })
-      if ((event.captured || from === null) && settings.value.effects === 'full') view.ripple({ at: to, rings: 1, reach: 1.5, light: .4, keep: [] })
-      this.knock(board, to, event.captured ? 1 : from === null ? .85 : .4)
+      if (mated) {
+        const { arrivals } = settings.value.effects === 'off' ? { arrivals: [] } : view.explain(reasonFor(event, true)), king = match.boards[board].kingOf(match.boards[board].turn)
+        if (king !== undefined && settings.value.effects !== 'off') play('topple', { level, pan, delay: view.topple(king, Math.max(0, ...arrivals) + 160) / 1000 })
+        play('mate', { level, pan })
+      } else if (event.check) play('check', { level, pan })
+      this.knock(board, to, mated ? 2.4 : event.captured ? 1 : from === null ? .85 : .4)
     }
     if (slot) this.effects.fly(this.sprites(event.piece.color, event.piece.role as PocketRole), slot.at, slot.size, middle(quad), width(quad), () => { view.arrive(to); land() }, 0, .5)
     else setTimeout(land, own || !settings.value.speed ? 0 : settings.value.speed * .7)
@@ -344,16 +348,14 @@ export class Stage {
     const land = () => {
       if (brilliant && match.state.boards[board].moves.length === event.ply) this.graded[board] = square
       this.updateMarks()
-      const current = match.state.boards[board].moves.length === event.ply
-      const reason = current ? reasonFor(event, match.outcome?.reason === 'mate' && match.outcome.board === board) : null
-      const keep = reason ? [...new Set([...reason.hits.map(({ to }) => to), ...reason.net])] : []
-      const { arrivals, lasts } = view.ripple({ at: square, rings: brilliant ? 2 : 1, reach: brilliant ? 7 : 3, light: .92, keep })
-      this.effects.marks(quad, brilliant, lasts, keep.map(kept => middle(this.quad(board, kept))))
-      if (!this.quiet) playRipple(brilliant, CROSS, arrivals, sound)
+      // Mate has already been explained as it was played.
+      const reason = match.state.boards[board].moves.length !== event.ply || match.state.boards[board].outcome?.reason === 'mate' ? null : reasonFor(event)
+      const { arrivals, lasts } = reason ? view.explain(reason) : { arrivals: [], lasts: 900 }
+      this.effects.marks(quad, brilliant, lasts, (reason?.rays ?? []).flatMap(({ targets }) => targets).map(target => middle(this.quad(board, target))))
+      if (!this.quiet) playGrade(brilliant, arrivals, sound)
       if (full) this.knock(board, square, brilliant ? 3 : 1)
     }
     if (full && brilliant) {
-      if (!this.quiet) play('raise', sound)
       view.lift(square)
       this.effects.slam(quad, pieceUrl(settings.value.pieces, piece.color, role), 300, .95, () => {
         view.lift(null)
@@ -367,19 +369,13 @@ export class Stage {
     const { match } = this.session, outcome = match?.outcome
     if (!match || !outcome || this.quiet) return
     this.dropDrag()
-    const seat = this.session.seat.value, board = outcome.board
-    if (outcome.reason === 'mate' && board !== null) {
-      const king = match.boards[board].kingOf(match.boards[board].turn)
-      if (king !== undefined && settings.value.effects !== 'off') this.stations[board].view.ripple({ at: king, rings: 1, reach: 7, light: .92, keep: [king] })
-      play('mate')
-      this.knock(board, king ?? 28, 2.4)
-    }
+    const seat = this.session.seat.value
     const side = seat === null ? null : teamOf(seat)
     setTimeout(() => {
       if (outcome.winner === null) return play('draw')
       if (side !== null && side !== outcome.winner) return play('lose')
       play('win')
-    }, outcome.reason === 'mate' ? 520 : 60)
+    }, outcome.reason === 'mate' ? 2000 : 60)
   }
 
   private updateMarks() {

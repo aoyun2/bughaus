@@ -2,7 +2,7 @@ import {
   between, isDrop, makeSquare, makeUci, opposite, parseSquare, parseUci, SquareSet, squareFile, squareRank,
   type Color, type Move, type NormalMove, type Piece, type Role, type Square,
 } from 'chessops'
-import { attacks, kingAttacks } from 'chessops/attacks'
+import { kingAttacks } from 'chessops/attacks'
 import { castlingSide, normalizeMove } from 'chessops/chess'
 import { makeFen, parseFen } from 'chessops/fen'
 import { Crazyhouse } from 'chessops/variant'
@@ -53,17 +53,6 @@ export class BughouseBoard {
   /** Whether another piece of `color` covers a square. */
   isDefended(square: Square, color: Color) {
     return this.pos.kingAttackers(square, color, this.pos.board.occupied).nonEmpty()
-  }
-
-  /** The squares the piece on a square attacks. */
-  attacks(square: Square): Square[] {
-    const piece = this.pos.board.get(square)
-    return piece ? [...attacks(piece, square, this.pos.board.occupied)] : []
-  }
-
-  /** Every attack by a piece of `color` on an enemy piece. */
-  attacksOn(color: Color): { from: Square; to: Square }[] {
-    return [...this.pos.board[color]].flatMap(from => this.attacks(from).filter(to => this.pos.board[opposite(color)].has(to)).map(to => ({ from, to })))
   }
 
   /** The squares next to a square. */

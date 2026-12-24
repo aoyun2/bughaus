@@ -1,4 +1,5 @@
 import type { Color, Piece, Role, Square } from '../../shared/board'
+import type { Ray, Reason } from '../../shared/reason'
 import { settings } from '../settings'
 import { animate, clamp, easeOut, mix } from '../scene/ticker'
 import { BOARD_COLORS, loadImage, makeSprites, spriteKey, type Sprites } from './theme'
@@ -28,22 +29,17 @@ export interface LetGo { x: number; y: number; scale: number }
 
 const LAND = 170, FADE = 160, SETTLE = 95, GLIDE = 420
 const ORANGE = '#f0480f', YELLOW = '255,203,46'
-/** Times in a ripple, in ms: to cross one square, between two rings, for a square to light up and go dark, and the hold at the end. */
-export const CROSS = 72
-const BETWEEN = 250, LIGHT = 45, DARK = 105, STAY = 800, LEAVE = 260
+/** Times for the light along attacks, in ms: to cross one square, before the attacks from other pieces, between two pulses, and the hold at the end. */
+const CROSS = 62, OTHERS = 260, AGAIN = 420, STAY = 900, LEAVE = 260
 
-/** Rings of lit squares going out from a piece. */
-export interface Ripple {
-  at: Square
-  rings: number
-  /** How many squares out a ring fades to nothing. */
-  reach: number
-  /** How strongly a ring colours the squares next to the piece, from 0 to 1. */
-  light: number
-  /** Squares that stay lit once the first ring gets to them. */
-  keep: Square[]
-}
-interface Rippling extends Ripple { started: number; clear: number }
+/** Times for a mated king falling over, in ms: its sway, the fall, two bounces, and the wave that the blow sends over the board. */
+const SWAY = 300, FALL = 270, BOUNCE = 260, WAVE = 58, HOP = 230
+
+/** A mated king. It lies on its square until the position changes. `side` is the way it falls, 1 for the right. */
+interface Fallen { square: Square; side: 1 | -1; started: number; wave: boolean }
+
+/** Light going along the directions a piece attacks in. `starts` are when each ray sets out. */
+interface Lights { at: Square; rays: Ray[]; starts: number[]; started: number; clear: number }
 
 /**
  * One board drawn on one canvas. The whole board is a single layer for the compositor, which keeps the 3D scene
@@ -65,7 +61,8 @@ export class BoardView {
   /** A piece the effects are holding above the board. */
   private lifted: Square | null = null
   private sprites: Sprites = new Map()
-  private ripples: Rippling[] = []
+  private lights: Lights | null = null
+  private fallen: Fallen | null = null
   private pixels = 0
   private look = ''
   private dirty = true
@@ -105,6 +102,7 @@ export class BoardView {
     const next = new Map([...pieces].map(([square, piece]) => [square, { ...piece }])), old = new Map(this.pieces), now = performance.now()
     this.pieces = next
     this.motions = []; this.fades = []; this.lands.clear(); this.awaited.clear()
+    this.fallen = null
     if (glide && settings.value.speed) {
       const same = (a: Piece, b: Piece) => a.color === b.color && a.role === b.role
       const moved = [...next].filter(([square, piece]) => { const was = old.get(square); if (!was || !same(was, piece)) return true; old.delete(square); return false })
@@ -160,7 +158,7 @@ export class BoardView {
       this.motions.push(change.held ? this.settling(to, piece, change.held, now) : { square: to, piece, fromX: x, fromY: y, started: now, duration: speed, drop: true, scale: 1.55 })
     }
     // The next move puts the lit squares out.
-    for (const ripple of this.ripples) ripple.clear = Math.min(ripple.clear, now - ripple.started)
+    if (this.lights) this.lights.clear = Math.min(this.lights.clear, now - this.lights.started)
     this.redraw()
     return contact
   }
@@ -179,18 +177,46 @@ export class BoardView {
   lift(square: Square | null) { this.lifted = square; this.redraw() }
 
   /**
-   * Lights the squares in rings going out from a piece, under the pieces, which rise a little as a ring passes. The squares
-   * in `keep` stay lit. Returns when the first ring gets to each of those, and when they go dark, in ms.
+   * Shows why a move is strong. Light runs square by square along every direction the piece attacks in. Where it matters the
+   * squares stay lit, and the target turns orange as the light gets to it; through a pin, it goes on to the piece behind.
+   * Attacks by other pieces follow. Returns when the light gets to each target, and when all of it goes, in ms.
    */
-  ripple(ripple: Ripple): { arrivals: number[]; lasts: number } {
-    const arrivals = ripple.keep.map(square => this.away(ripple.at, square) * CROSS), lasts = Math.max(0, ...arrivals) + STAY
-    this.ripples.push({ ...ripple, started: performance.now(), clear: lasts })
+  explain({ at, rays }: Reason): { arrivals: number[]; lasts: number } {
+    let later = 0
+    const starts = rays.map(({ from }) => (from === at ? 0 : OTHERS + CROSS * 1.5 * later++)), seen = new Map<Square, number>()
+    rays.forEach(({ path, targets }, i) => { for (const target of targets) seen.set(target, Math.min(seen.get(target) ?? Infinity, starts[i] + (path.indexOf(target) + 1) * CROSS)) })
+    const arrivals = [...seen.values()].sort((a, b) => a - b), lasts = Math.max(300, ...arrivals) + STAY
+    this.lights = { at, rays, starts, started: performance.now(), clear: lasts }
     this.redraw()
     return { arrivals, lasts }
   }
 
-  /** Which ring around `a` the square `b` is in. */
-  private away(a: Square, b: Square) { return Math.max(Math.abs((a & 7) - (b & 7)), Math.abs((a >> 3) - (b >> 3))) }
+  /** Lets a mated king fall over, `wait` ms from now. Returns when it hits the board, in ms. */
+  topple(square: Square, wait: number): number {
+    // Over the longer side, so that it falls into the board.
+    if (this.lights) this.lights.clear = Math.max(this.lights.clear, wait + SWAY + FALL + STAY)
+    this.fallen = { square, side: this.place(square)[0] < 4 ? 1 : -1, started: performance.now() + wait, wave: settings.value.effects === 'full' }
+    this.redraw()
+    return wait + SWAY + FALL
+  }
+
+  /** How far over the king is, from 0 upright to 1 lying down. It leans the other way first. */
+  private tilt(now: number) {
+    const age = now - this.fallen!.started
+    if (age <= 0) return 0
+    if (age < SWAY) return -.13 * Math.sin(Math.PI * age / SWAY)
+    if (age < SWAY + FALL) return ((age - SWAY) / FALL) ** 2.4
+    const bounce = (age - SWAY - FALL) / BOUNCE
+    return 1 - (bounce < 1 ? .1 * Math.sin(Math.PI * bounce) : bounce < 1.6 ? .03 * Math.sin(Math.PI * (bounce - 1) / .6) : 0)
+  }
+
+  /** How strongly the blow of the falling king is passing a square, from 0 to 1. */
+  private shaken(square: Square, now: number) {
+    const { fallen } = this
+    if (!fallen?.wave || square === fallen.square) return 0
+    const away = Math.max(Math.abs((square & 7) - (fallen.square & 7)), Math.abs((square >> 3) - (fallen.square >> 3))), t = (now - fallen.started - SWAY - FALL - (away - 1) * WAVE) / HOP
+    return t <= 0 || t >= 1 ? 0 : Math.sin(Math.PI * t) * (1 - away / 10)
+  }
 
   /** Column and row on screen, from the top left, for a square. */
   place(square: Square): [number, number] {
@@ -212,7 +238,7 @@ export class BoardView {
 
   private frame = (now: number) => {
     if (!this.pixels) return false
-    const moving = this.motions.length > 0 || this.fades.length > 0 || this.lands.size > 0 || this.ripples.length > 0
+    const moving = this.motions.length > 0 || this.fades.length > 0 || this.lands.size > 0 || this.lights !== null || (this.fallen !== null && now < this.fallen.started + SWAY + FALL + WAVE * 8 + HOP)
     if (!moving && !this.dirty) return false
     this.dirty = false
     this.draw(now)
@@ -223,7 +249,11 @@ export class BoardView {
     const { ctx, pixels } = this, cell = pixels / 8
     ctx.drawImage(this.base, 0, 0)
     this.drawMarks(cell)
-    this.drawRipples(now, cell)
+    if (this.fallen) for (let square = 0 as Square; square < 64; square++) {
+      const light = this.shaken(square, now) ** 3
+      if (light > 0) this.fill(square, `rgba(${YELLOW},${light * .95})`, cell)
+    }
+    this.drawLights(now, cell)
 
     const moving = new Set(this.motions.map(m => m.square))
     for (const [square, piece] of this.pieces) {
@@ -237,8 +267,9 @@ export class BoardView {
         scale = 1 + .09 * (1 - easeOut(t)) - .05 * Math.sin(Math.PI * t)
         if (t >= 1) this.lands.delete(square)
       }
-      const hit = this.struck(square, now)
-      this.stamp(piece.color, piece.role, x + Math.sin(hit * 26) * .07 * (1 - hit), y, scale + .09 * this.lit(square, now) + .16 * Math.sin(Math.PI * hit) * (1 - hit))
+      const hit = this.struck(square, now), hop = this.shaken(square, now)
+      if (square === this.fallen?.square && now > this.fallen.started) this.drawFallen(piece, x, y, now, cell)
+      else this.stamp(piece.color, piece.role, x + Math.sin(hit * 26) * .07 * (1 - hit), y - hop * .16, scale + .16 * Math.sin(Math.PI * hit) * (1 - hit) + hop * .07)
     }
     for (const { square, piece, until, carried } of this.fades) {
       const t = clamp((now - until) / FADE), [x, y] = this.place(square)
@@ -265,39 +296,54 @@ export class BoardView {
     this.motions = this.motions.filter(m => now - m.started < m.duration)
   }
 
-  /** How far a piece on a square that stays lit is through its jolt, from 0 to 1. */
+  /** When the light gets to a target, in ms from the start. */
+  private arrival(square: Square) {
+    const { rays, starts } = this.lights!
+    return Math.min(...rays.map(({ path, targets }, i) => (targets.includes(square) ? starts[i] + (path.indexOf(square) + 1) * CROSS : Infinity)))
+  }
+
+  /** How far a target is through its jolt, from 0 to 1. */
   private struck(square: Square, now: number) {
-    const ripple = this.ripples.find(({ keep }) => keep.includes(square))
-    return ripple ? clamp((now - ripple.started - this.away(ripple.at, square) * CROSS) / 420) : 0
+    const { lights } = this
+    return lights?.rays.some(({ targets }) => targets.includes(square)) ? clamp((now - lights.started - this.arrival(square)) / 420) : 0
   }
 
-  /** How strongly the rings light a square, from 0 to 1. */
-  private lit(square: Square, now: number) {
-    let most = 0
-    for (const { at, rings, reach, light, started } of this.ripples) {
-      const away = this.away(at, square), near = light * clamp(1 - (away - 1) / reach) ** .7
-      if (square !== at && near > 0) for (let ring = 0; ring < rings; ring++) {
-        const age = now - started - away * CROSS - ring * BETWEEN
-        if (age > 0) most = Math.max(most, near * (age < LIGHT ? age / LIGHT : 1 - clamp((age - LIGHT) / DARK)))
+  private drawLights(now: number, cell: number) {
+    const { lights } = this
+    if (!lights) return
+    const age = now - lights.started, leave = clamp((age - lights.clear) / LEAVE)
+    if (leave >= 1) { this.lights = null; return }
+    /** A pulse passing a square that it reached `since` ms ago. */
+    const pulse = (since: number) => (since <= 0 ? 0 : since < 45 ? since / 45 : 1 - clamp((since - 45) / 230))
+    const lit = new Map<Square, number>(), targets = new Set<Square>()
+    lights.rays.forEach(({ from, path, targets: ends }, i) => {
+      const matters = ends.length > 0
+      for (const [n, square] of (from === lights.at ? path : [from, ...path]).entries()) {
+        const since = age - lights.starts[i] - (from === lights.at ? n + 1 : n) * CROSS
+        const light = matters ? Math.max(pulse(since), pulse(since - AGAIN), .58 * clamp(since / 60)) : .6 * pulse(since) * (1 - n / 10)
+        lit.set(square, Math.max(lit.get(square) ?? 0, light))
       }
-    }
-    return most
-  }
-
-  private drawRipples(now: number, cell: number) {
-    if (!this.ripples.length) return
-    for (let square = 0 as Square; square < 64; square++) {
-      const light = this.lit(square, now)
-      if (light > 0) this.fill(square, `rgba(${YELLOW},${light})`, cell)
-    }
-    for (const ripple of this.ripples) for (const square of ripple.keep) {
-      // A square fills from its middle, and empties the same way.
-      const age = now - ripple.started, leave = clamp((age - ripple.clear) / LEAVE), t = clamp((age - this.away(ripple.at, square) * CROSS) / 150)
-      const size = cell * easeOut(t) * (1 - easeOut(leave)), [x, y] = this.place(square)
+      for (const end of ends) targets.add(end)
+    })
+    for (const [square, light] of lit) if (light > 0 && square !== lights.at) this.fill(square, `rgba(${YELLOW},${light * (1 - leave)})`, cell)
+    for (const square of targets) {
+      // A target fills from its middle, and empties the same way.
+      const size = cell * easeOut(clamp((age - this.arrival(square)) / 150)) * (1 - easeOut(leave)), [x, y] = this.place(square)
       this.ctx.fillStyle = ORANGE
       if (size > 0) this.ctx.fillRect((x + .5) * cell - size / 2, (y + .5) * cell - size / 2, size, size)
     }
-    this.ripples = this.ripples.filter(({ started, clear, reach, rings }) => now - started < Math.max(clear + LEAVE, (reach + 1) * CROSS + rings * BETWEEN + LIGHT + DARK))
+  }
+
+  /** The king turns on the edge of its base, and comes to rest in the middle of its square. */
+  private drawFallen(piece: Piece, x: number, y: number, now: number, cell: number) {
+    const { ctx } = this, { side } = this.fallen!, tilt = this.tilt(now), edge = .27 * side * Math.sign(tilt || 1), sprite = this.sprites.get(spriteKey(piece.color, piece.role))
+    if (!sprite) return
+    const rest = clamp(tilt)
+    ctx.save()
+    ctx.translate((x + .5 + edge - rest * side * .62) * cell, (y + .9 - rest * .12) * cell)
+    ctx.rotate(tilt * side * Math.PI * .47)
+    ctx.drawImage(sprite, (-.5 - edge) * cell, -.9 * cell, cell, cell)
+    ctx.restore()
   }
 
   private stamp(color: Color, role: Role, x: number, y: number, scale: number) {

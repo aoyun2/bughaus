@@ -207,7 +207,7 @@ function Waiting({ session }: { session: Session }) {
   const board = boardOf(seat)
   if (match.canMove(seat, session.now()) && !match.boards[board].hasLegalMove(match.rules(board))) return <div class="over-board"><p>Waiting for a piece</p></div>
   const partner = match.state.boards[boardOf(partnerOf(seat))]
-  if (!match.isRunning(board) && !partner.outcome) return <div class="over-board"><p>Your partner is still playing</p></div>
+  if (!match.isRunning(board) && !partner.outcome) return <div class="over-board" data-late={match.state.boards[board].outcome?.reason === 'mate'}><p>Your partner is still playing</p></div>
   return null
 }
 

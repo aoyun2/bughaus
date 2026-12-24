@@ -51,5 +51,6 @@ AGPL-3.0-or-later. It includes:
 - [chessops](https://github.com/niklasf/chessops), GPL-3.0-or-later
 - Pieces from [Lichess](https://github.com/lichess-org/lila): cburnett (Colin M.L. Burnett, GPL-2.0+), merida (Armando Hernandez Marroquin, GPL-2.0+), chessnut (Alexis Luengas, Apache-2.0), mpchess (Maxime Chupin, GPL-3.0+), fantasy (Maurizio Monge, MIT), rhosgfx (RhosGFX, CC0)
 - Wood, maple and marble boards from Lichess (the lila authors and pirouetti, AGPL-3.0+)
-- Sounds by [Kenney](https://kenney.nl), CC0
+- Piece sounds by [Enigmahack](https://github.com/Enigmahack), from [Lichess](https://github.com/lichess-org/lila), AGPL-3.0-or-later
+- Marimba from [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE), CC0
 - [Archivo](https://github.com/Omnibus-Type/Archivo), OFL-1.1

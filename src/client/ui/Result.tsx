@@ -20,7 +20,7 @@ export function Result({ session, onLeave, onClose }: { session: Session; onLeav
   const ending = loser === undefined ? END_NAMES[outcome.reason] : `${session.at(loser)?.name ?? 'A player'} ${{ time: 'ran out of time', resign: 'resigned', left: 'left', mate: 'was checkmated' }[outcome.reason as 'mate']}`
   const leaving = coming.flatMap(c => c.out?.name ?? [])
   const boards = session.match!.config.ends === 'both' ? `, ${order.map(team => points(session.match!.score()[team])).join('–')} on boards` : ''
-  return <section class="result" data-solid aria-label="Result" data-won={outcome.winner !== null && outcome.winner === mine}>
+  return <section class="result" data-mate={outcome.reason === 'mate'} data-solid aria-label="Result" data-won={outcome.winner !== null && outcome.winner === mine}>
     <div class="result-head"><h1>{title}</h1><p>{ending}{boards}</p></div>
     <ul class="score">{order.map(team => <li key={team} data-side={team === order[0] ? 'us' : 'them'}>
       <strong>{room.series[team]}</strong>
