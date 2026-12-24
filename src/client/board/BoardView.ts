@@ -1,7 +1,8 @@
 import type { Color, Piece, Role, Square } from '../../shared/board'
 import { settings } from '../settings'
-import { animate, clamp, easeInOut, easeOut, mix } from '../scene/ticker'
+import { animate, clamp, easeOut, mix } from '../scene/ticker'
 import { BOARD_COLORS, loadImage, makeSprites, spriteKey, type Sprites } from './theme'
+import type { Show } from './shows'
 import { drawMarks as drawLogoMarks } from '../logo'
 
 export interface Marks {
@@ -29,13 +30,6 @@ const ORANGE = '#f0480f'
 /** The marks on the square of a highly rated move: where they are centred on it, and their height, in squares. */
 const MARK = { x: .83, y: .24, height: .5 }
 /**
- * A brilliant move turns the whole board into the logo for a moment. Yellow spreads from the square, taking WASH_STEP ms
- * for each square of distance. The marks are drawn PAINTED squares tall across the middle. At SHOW_HOLD the yellow
- * draws back in the same way, and the marks shrink to the square.
- */
-const WASH = { light: '#ffdf74', dark: '#ffcb2e', moved: '#e9ae0c' }, WASH_STEP = 36, WASH_FADE = 90, PAINTED = 4.2, SHOW_HOLD = 1150, SHOW_LEAVE = 380
-
-/**
  * One board drawn on one canvas. The whole board is a single layer for the compositor, which keeps the 3D scene
  * smooth on phones; pieces are copied from pre-drawn sprites and only redrawn while something changes.
  */
@@ -50,8 +44,11 @@ export class BoardView {
   private fades: Fade[] = []
   private lands = new Map<Square, number>()
   private hidden: Square | null = null
+  /** A piece the effects are holding above the board. */
+  private lifted: Square | null = null
   private sprites: Sprites = new Map()
-  private painting: { square: Square; brilliant: boolean; large: boolean; started: number } | null = null
+  /** A highly rated move that has just landed. */
+  private showing: { square: Square; brilliant: boolean; show: Show | null; attacks: Square[]; started: number } | null = null
   private pixels = 0
   private look = ''
   private dirty = true
@@ -132,9 +129,11 @@ export class BoardView {
     this.redraw()
   }
 
-  /** Draws the marks for a move, across the board when `large`. */
-  paint(square: Square, brilliant: boolean, large: boolean) {
-    this.painting = { square, brilliant, large, started: performance.now() }
+  lift(square: Square | null) { this.lifted = square; this.redraw() }
+
+  /** Draws the marks for a move that has just landed, with `show` around them. `attacks` are the squares its piece attacks. */
+  celebrate(square: Square, brilliant: boolean, show: Show | null, attacks: Square[]) {
+    this.showing = { square, brilliant, show, attacks, started: performance.now() }
     this.redraw()
   }
 
@@ -158,7 +157,7 @@ export class BoardView {
 
   private frame = (now: number) => {
     if (!this.pixels) return false
-    const moving = this.motions.length > 0 || this.fades.length > 0 || this.lands.size > 0 || this.painting !== null
+    const moving = this.motions.length > 0 || this.fades.length > 0 || this.lands.size > 0 || this.showing !== null
     if (!moving && !this.dirty) return false
     this.dirty = false
     this.draw(now)
@@ -169,12 +168,13 @@ export class BoardView {
     const { ctx, pixels } = this, cell = pixels / 8
     ctx.drawImage(this.base, 0, 0)
     this.drawMarks(cell)
-    this.drawWash(now, cell)
-    this.drawGrade(now, cell, false)
+    const showing = this.showing, show = showing?.show, [sx, sy] = showing ? this.place(showing.square) : [0, 0], age = showing ? now - showing.started : 0
+    const frame = { ctx, cell, x: sx, y: sy, age, place: (square: Square) => this.place(square), attacks: showing?.attacks ?? [] }
+    show?.under?.(frame)
 
     const moving = new Set(this.motions.map(m => m.square))
     for (const [square, piece] of this.pieces) {
-      if (square === this.hidden || moving.has(square)) continue
+      if (square === this.hidden || square === this.lifted || moving.has(square)) continue
       const [x, y] = this.place(square)
       const landed = this.lands.get(square)
       let scale = 1
@@ -184,9 +184,12 @@ export class BoardView {
         scale = 1 + .09 * (1 - easeOut(t)) - .05 * Math.sin(Math.PI * t)
         if (t >= 1) this.lands.delete(square)
       }
-      // Each piece rises a little as the yellow reaches it.
-      const hop = Math.sin(Math.PI * this.washed(square, now))
-      this.stamp(piece.color, piece.role, x, y - hop * .07, scale + hop * .07)
+      const hop = show?.hop && square !== showing!.square ? show.hop(age, Math.hypot(x - sx, y - sy)) : 0
+      if (hop > .01) {
+        ctx.fillStyle = `rgba(30,18,6,${.34 - hop * .2})`
+        ctx.beginPath(); ctx.ellipse((x + .5) * cell, (y + .84) * cell, cell * (.32 - hop * .1), cell * (.1 - hop * .03), 0, 0, Math.PI * 2); ctx.fill()
+      }
+      this.stamp(piece.color, piece.role, x, y - hop * .8, scale + hop * .22)
     }
     for (const fade of this.fades) {
       const t = clamp((now - fade.started) / FADE), [x, y] = this.place(fade.square)
@@ -204,27 +207,17 @@ export class BoardView {
       if (t >= 1) this.lands.set(m.square, now - LAND / 3)
     }
     this.motions = this.motions.filter(m => now - m.started < m.duration)
-    this.drawGrade(now, cell, true)
+    show?.over?.(frame)
+    this.drawGrade(cell, age)
+    if (showing && age > Math.max(showing.show?.length ?? 0, (showing.show?.marks ?? 0) + 520)) this.showing = null
   }
 
-  /**
-   * Draws the marks of a highly rated move. `above` draws what lies over the pieces: the small marks on the square.
-   * Large ones are painted on the board itself, under the pieces, and shrink to the small ones.
-   */
-  private drawGrade(now: number, cell: number, above: boolean) {
-    const { ctx, painting, marks: { grade } } = this, shown = painting ?? grade
-    if (!shown) return
-    const [x, y] = this.place(shown.square), rest = { x: x + MARK.x, y: y + MARK.y }
-    if (!painting) { if (above) drawLogoMarks(ctx, rest.x * cell, rest.y * cell, MARK.height * cell, ORANGE, shown.brilliant ? [1, 1] : [1]); return }
-    const age = now - painting.started, large = painting.large
-    const drawn = shown.brilliant ? large ? [clamp((age - 260) / 280), clamp((age - 420) / 280)] : [clamp((age - 60) / 280), clamp((age - 200) / 280)] : [clamp(age / 240)]
-    const leave = large ? easeInOut(clamp((age - SHOW_HOLD) / SHOW_LEAVE)) : 1
-    if (above !== leave > .6) return
-    // The next move can come first. Then there is no square left to mark, and the paint fades instead.
-    ctx.globalAlpha = grade ? 1 : 1 - leave
-    drawLogoMarks(ctx, mix(4, rest.x, leave) * cell, mix(4, rest.y, leave) * cell, mix(PAINTED, MARK.height, leave) * cell, ORANGE, drawn)
-    ctx.globalAlpha = 1
-    if (age > (large ? SHOW_HOLD + 10 * WASH_STEP + WASH_FADE : 520)) this.painting = null
+  /** The marks of a highly rated move, on its square. */
+  private drawGrade(cell: number, age: number) {
+    const { showing, marks: { grade } } = this
+    if (!grade) return
+    const [x, y] = this.place(grade.square), since = showing ? age - (showing.show?.marks ?? 0) : Infinity
+    drawLogoMarks(this.ctx, (x + MARK.x) * cell, (y + MARK.y) * cell, MARK.height * cell, ORANGE, grade.brilliant ? [clamp(since / 260), clamp((since - 130) / 260)] : [clamp(since / 240)])
   }
 
   private stamp(color: Color, role: Role, x: number, y: number, scale: number) {
@@ -274,26 +267,6 @@ export class BoardView {
       }
     }
     if (marks.over !== null) this.fill(marks.over, 'rgba(20,85,30,.38)', cell)
-  }
-
-  /** How yellow a square is, from 0 to 1, while a brilliant move is shown. */
-  private washed(square: Square, now: number) {
-    if (!this.painting?.large) return 0
-    const [x, y] = this.place(square), [cx, cy] = this.place(this.painting.square), age = now - this.painting.started, distance = Math.hypot(x - cx, y - cy)
-    const back = SHOW_HOLD + Math.max(0, 10 - distance) * WASH_STEP
-    return clamp((age - distance * WASH_STEP) / WASH_FADE) * (1 - clamp((age - back) / WASH_FADE))
-  }
-
-  private drawWash(now: number, cell: number) {
-    if (!this.painting?.large) return
-    const { ctx } = this, moved = new Set(this.marks.last)
-    for (let square = 0; square < 64; square++) {
-      const [x, y] = this.place(square)
-      ctx.globalAlpha = this.washed(square, now)
-      ctx.fillStyle = moved.has(square) ? WASH.moved : (x + y) % 2 ? WASH.dark : WASH.light
-      ctx.fillRect(x * cell, y * cell, cell, cell)
-    }
-    ctx.globalAlpha = 1
   }
 
   private drawBase(image: HTMLImageElement | null) {

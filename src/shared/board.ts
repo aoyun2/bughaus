@@ -1,3 +1,4 @@
+import { attacks } from 'chessops/attacks'
 import {
   between, isDrop, makeSquare, makeUci, opposite, parseSquare, parseUci, SquareSet, squareFile, squareRank,
   type Color, type Move, type NormalMove, type Piece, type Role, type Square,
@@ -42,6 +43,12 @@ export class BughouseBoard {
   get inCheck() { return this.pos.isCheck() }
   /** Identifies a position for repetition: everything in the FEN except the move counters. */
   get key() { return this.fen.split(' ').slice(0, 4).join(' ') }
+
+  /** The squares the piece on a square attacks. */
+  attacks(square: Square): Square[] {
+    const piece = this.pos.board.get(square)
+    return piece ? [...attacks(piece, square, this.pos.board.occupied)] : []
+  }
 
   piece(square: Square) { return this.pos.board.get(square) }
   pieces(): Iterable<[Square, Piece]> { return this.pos.board }

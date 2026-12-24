@@ -9,6 +9,7 @@ import type { Hand, Held } from '../hand'
 import type { Session } from '../session'
 import { buzz, settings } from '../settings'
 import { Camera, cssMatrix, mixSlot, toPanel, toScreen, type Point, type Pose, type Projection, type Slot } from './camera'
+import { cut, impact, showName, SHOWS } from '../board/shows'
 import { Effects, type Quad } from './Effects'
 import { arrange, type Insets, type Layout, type Scene } from './layout'
 import { animate, clamp, easeInOut, easeOut, mix } from './ticker'
@@ -329,19 +330,32 @@ export class Stage {
     if (match?.state.boards[board].moves.length !== event.ply) return
     const quad = this.quad(board, square), level = board === this.front ? 1 : .5, role = match.boards[board].piece(square)?.role ?? piece.role
     const { view } = this.stations[board], full = settings.value.effects === 'full'
-    const mark = () => {
+    const name = showName(), show = full && brilliant ? SHOWS[name] : null
+    const land = () => {
       if (match.state.boards[board].moves.length === event.ply) this.graded[board] = { square, brilliant }
       this.updateMarks()
-      view.paint(square, brilliant, full && brilliant)
-      if (full) this.knock(board, square, brilliant ? 2.6 : 1)
+      view.celebrate(square, brilliant, show, match.boards[board].attacks(square))
+      if (full) this.knock(board, square, show === impact ? 4.5 : brilliant ? 2.6 : 1)
     }
-    if (full && brilliant) {
-      this.effects.slam(quad, pieceUrl(settings.value.pieces, piece.color, role), () => {
-        mark()
+    if (show) {
+      const zoom = show === impact
+      view.lift(square)
+      if (zoom) this.effects.push(this.host, middle(quad), 420)
+      this.effects.slam(quad, pieceUrl(settings.value.pieces, piece.color, role), zoom ? 420 : 300, zoom ? 1.5 : .8, () => {
+        view.lift(null)
+        land()
+        if (show === cut) this.effects.blades(...this.bladesAt(board, square))
         if (event.seat === this.session.seat.value) buzz([24, 30, 40])
       })
-    } else mark()
+    } else land()
     if (!this.quiet) play(brilliant ? 'brilliant' : 'great', { level: settings.value.effects === 'full' ? level : level * .5, pan: this.pan(quad) })
+  }
+
+  /** The two cuts beside a square, on screen, running well past the board, and the width of a square there. */
+  private bladesAt(board: BoardIndex, square: Square): [[Point, Point][], number] {
+    const { view, projection } = this.stations[board], cell = this.layout.front.size / 8, [x] = view.place(square), quad = this.quad(board, square)
+    const at = (column: number, row: number) => toScreen(projection, { x: (column + (row - 4) * -.2) * cell, y: row * cell })
+    return [[x + .5 - .95, x + .5 + .95].map(column => [at(column, -2.4), at(column, 10.4)]), width(quad)]
   }
 
   private showEnd() {

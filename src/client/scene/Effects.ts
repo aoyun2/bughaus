@@ -1,3 +1,4 @@
+import { blade } from '../board/shows'
 import { settings } from '../settings'
 import type { Point } from './camera'
 import { animate, clamp, easeInOut, easeOut, mix } from './ticker'
@@ -62,20 +63,35 @@ export class Effects {
     this.act(260, t => this.ring(x, y, size * mix(.45, .95, easeOut(t)), `rgba(255,250,238,${.45 * (1 - t) * strength})`, 2 * (1 - t) + .5))
   }
 
-  /** Lifts a piece off its square and slams it down. `slam` runs at the impact. */
-  slam(quad: Quad, piece: string, slam: () => void) {
-    const at = centre(quad), size = across(quad), sprite = new Image(), hit = 300
+  /** Lifts a piece off its square, by `height`, and slams it down after `hit` ms. `slam` runs at the impact. */
+  slam(quad: Quad, piece: string, hit: number, height: number, slam: () => void) {
+    const at = centre(quad), size = across(quad), sprite = new Image()
     sprite.src = piece
     let struck = false
     this.act(hit + 160, t => {
       const ms = t * (hit + 160), since = ms - hit, { ctx } = this
       if (since >= 0 && !struck) { struck = true; slam() }
-      const lift = since < 0 ? 1 + .8 * easeOut(clamp(ms / 180)) * (1 - clamp((ms - 200) / 100) ** 3) : 1 + .12 * Math.exp(-since / 50) * Math.cos(since / 30)
+      const lift = since < 0 ? 1 + height * easeOut(clamp(ms / (hit * .6))) * (1 - clamp((ms - hit + 95) / 95) ** 3) : 1 + .12 * Math.exp(-since / 50) * Math.cos(since / 30)
       const s = size * lift, up = (lift - 1) * size * .45
       ctx.save()
       ctx.shadowColor = '#0007'; ctx.shadowBlur = up; ctx.shadowOffsetY = up * .9
       if (sprite.complete) ctx.drawImage(sprite, at.x - s / 2, at.y - s / 2 - up, s, s)
       ctx.restore()
+    })
+  }
+
+  /** The two cuts of a brilliant move, one after the other. */
+  blades(lines: [Point, Point][], size: number) {
+    this.act(620, t => lines.forEach(([from, to], i) => blade(this.ctx, from, to, size * .34, t * 620 - 30 - i * 120)))
+  }
+
+  /** The camera closes in on a point until the impact at `hit` ms, then shakes and draws back. */
+  push(host: HTMLElement, at: Point, hit: number) {
+    host.style.transformOrigin = `${at.x}px ${at.y}px`
+    this.act(hit + 620, t => {
+      const ms = t * (hit + 620), since = ms - hit, zoom = since < 0 ? .16 * easeInOut(clamp(ms / hit)) : .16 * (1 - easeInOut(clamp((since - 120) / 500)))
+      const shake = since < 0 ? 0 : 9 * Math.exp(-since / 90)
+      host.style.transform = t >= 1 ? '' : `translate(${Math.sin(since / 11) * shake}px,${Math.cos(since / 8) * shake}px) scale(${1 + zoom})`
     })
   }
 
