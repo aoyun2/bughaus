@@ -76,5 +76,4 @@ Bughaus is licensed under AGPL-3.0-or-later. It includes work by others:
 - Marimba from [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE), CC0
 - Icons from [Lucide](https://github.com/lucide-icons/lucide), ISC
 - [perfect-freehand](https://github.com/steveruizok/perfect-freehand), MIT, which draws the marker lines on the characters
-- [Permanent Marker](https://fonts.google.com/specimen/Permanent+Marker), Apache-2.0
 - [Archivo](https://github.com/Omnibus-Type/Archivo), OFL-1.1

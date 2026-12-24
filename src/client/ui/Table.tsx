@@ -40,13 +40,13 @@ function Cast({ session }: { session: Session }) {
 /** What stands on the empty board before a game: the room's code, its rules, and the button that starts it. */
 export function Setup({ session, onRules }: { session: Session; onRules: () => void }) {
   const room = session.room.value!, { config, code } = room, host = session.isHost.value, ready = SEATS.filter(s => session.at(s)?.online).length, missing = 4 - ready
-  const card = (children: ComponentChildren) => <section class="setup" data-solid aria-label="Room"><div>{children}</div></section>
+  const card = (children: ComponentChildren, central = false) => <section class="setup" data-central={central} data-solid aria-label="Room"><div>{children}</div></section>
   // In quick pairing the game starts by itself, so there is nothing to set.
   if (isPairing(room)) return card(<>
     <div class="setup-head"><h1>Finding players</h1><p>{clockLabel(config)} {speedName(config)}</p></div>
     <Cast session={session} />
     <div class="pair"><Invite code={code} /><button type="button" class="button second" onClick={() => go({ page: 'home' })}>Cancel</button></div>
-  </>)
+  </>, true)
   return card(<>
     <div class="setup-code"><div><small>Room code</small><strong aria-label={`Room code ${[...code].join(' ')}`}>{code}</strong></div><Invite code={code} /></div>
     <button type="button" class="setup-rules" onClick={onRules}><b>{clockLabel(config)}</b><small>{ruleSummary(config)}</small><em>{host ? 'Edit' : 'View'}</em></button>

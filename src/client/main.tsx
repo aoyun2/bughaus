@@ -1,5 +1,4 @@
 import '@fontsource-variable/archivo/wdth.css'
-import '@fontsource/permanent-marker/latin-400.css'
 import './styles/base.css'
 import './styles/stage.css'
 import './styles/home.css'

@@ -22,17 +22,13 @@ export function mark(stroke: Stroke, take: number, size: number): string {
     // A Catmull-Rom curve, which goes through every point.
     for (let n = 0; n < 6; n++) { const t = n / 6; points.push([0, 1].map(k => (straight ? from[k] + (to[k] - from[k]) * t : .5 * (2 * from[k] + (to[k] - before[k]) * t + (2 * before[k] - 5 * from[k] + 4 * to[k] - after[k]) * t ** 2 + (3 * from[k] - before[k] - 3 * to[k] + after[k]) * t ** 3)))) }
   })
-  const edge = getStroke(points, { size, thinning: .3, smoothing: .6, streamline: .2, simulatePressure: true, last: true })
-  const path = edge.length ? `M${edge.map(([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`).join('L')}z` : ''
+  const edge = getStroke(points, { size, thinning: .16, smoothing: .7, streamline: .3, simulatePressure: true, last: true })
+  // Each point of the edge bends the line between the middles of its two sides, so that no corner shows.
+  const path = edge.length ? edge.map(([x, y], i) => { const [nextX, nextY] = edge[(i + 1) % edge.length]; return `${i ? '' : `M${((edge.at(-1)![0] + x) / 2).toFixed(2)} ${((edge.at(-1)![1] + y) / 2).toFixed(2)}`}Q${x.toFixed(2)} ${y.toFixed(2)} ${((x + nextX) / 2).toFixed(2)} ${((y + nextY) / 2).toFixed(2)}` }).join('') + 'z' : ''
   drawn.set(key, path)
   return path
 }
 
-/** Goes back and forth to fill an area, as with a marker. */
-export const scribble = (x: number, y: number, width: number, height: number, gap = 1.6): Stroke => {
-  const rows = Math.max(2, Math.round(height / gap))
-  return Array.from({ length: rows + 1 }, (_, i) => { const t = i / rows, half = width / 2 * Math.sqrt(Math.max(.12, 1 - (2 * t - 1) ** 2)); return `${(x + (i % 2 ? half : -half)).toFixed(1)},${(y - height / 2 + t * height).toFixed(1)}` }).join(' ')
-}
 /** A loop that does not quite close. */
 export const loop = (x: number, y: number, rx: number, ry = rx, from = -1.9): Stroke =>
   Array.from({ length: 12 }, (_, i) => { const a = from + i / 11 * 6.75, r = 1 + i * .008; return `${(x + Math.cos(a) * rx * r).toFixed(1)},${(y + Math.sin(a) * ry * r).toFixed(1)}` }).join(' ')

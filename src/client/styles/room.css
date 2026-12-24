@@ -6,6 +6,10 @@
 .setup>div{width:min(94cqw,440px);height:min(97cqh,350px);display:flex;flex-direction:column;justify-content:space-between;padding:min(22px,5cqw);border-radius:var(--r);background:var(--card);box-shadow:var(--lift)}
 .setup .button{min-height:max(44px,min(54px,17cqh));padding:0 16px;font-size:16px}
 .setup-head{text-align:center}.setup-head h1{font-size:min(32px,9cqw);font-weight:850;letter-spacing:-.035em;word-spacing:.08em;line-height:1.15}.setup-head p{font-weight:550}
+/* In quick pairing there is nothing to press on the boards, so the card is in the middle of the screen. */
+.setup[data-central=true]{z-index:23;inset:0;width:auto;height:auto}
+.setup[data-central=true]>div{width:min(440px,100cqw - 32px);height:min(336px,100cqh - 32px);padding:26px 22px 22px}
+.setup[data-central=true] .critter{width:min(100%,104px)}
 /* The players, side by side. A new one drops in. */
 .cast{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
 .cast li{display:grid;justify-items:center;min-width:0;text-align:center}
