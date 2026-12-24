@@ -1,7 +1,6 @@
 /*
- * Bughaus: flat colour on a warm light field, and plenty of room. Yellow stands for Bughaus and for your team, and the
- * other team is white. Black is for buttons and for the clock that is running. Orange is for the logo's marks and for
- * small things that need attention.
+ * Colours: the page is light stone. Yellow is Bughaus and the player's team, and white is the other team. Black is for buttons and for the clock that is running. Orange is for the logo's marks and for
+ * warnings.
  * Corners: 28px for cards, 16px for what sits on them, round for buttons.
  */
 :root{

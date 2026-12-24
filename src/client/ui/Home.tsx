@@ -17,7 +17,7 @@ import { StageHost } from './StageHost'
 import { Players } from './Strip'
 
 type Recorded = [seat: Seat, uci: string, grade?: Grade]
-/** Moves of a recorded game played before it is shown, so it opens in the middle of the fight. */
+/** Moves of a recorded game played before it is shown, so that pieces are already in play. */
 const SKIPPED = 16
 
 const table = (match: MatchState): RoomState =>

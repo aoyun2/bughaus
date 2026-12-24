@@ -1,51 +1,66 @@
 # Bughaus
 
-Online bughouse: 2v2 chess where your partner plays the pieces you take.
+Bughaus is a website for playing bughouse, which is chess for two teams of two. Each team has one player on each of two boards, with opposite colours. When you capture a piece, your partner gets it and can place it on their own board instead of moving.
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/aoyun2/bughaus)
+![A game on a computer. Your board is on the left. Your partner's board, the chat and the buttons are on the right.](docs/desktop.webp)
 
-## Run it
+## Playing
+
+- **Quick pairing** puts you in a public room with the time control you choose. The game starts when four people are seated.
+- **Create a room** gives you a four-letter code to send to friends. The room is private unless you list it on the home page.
+- The first person in a room is its host. The host sets the rules, starts the games, fills empty seats with bots, and can make someone else the host.
+- When a room has more than four people, the others wait in line. The host decides whether players take turns or the winners stay.
+
+The host can change the time control, the starting position, how drops and promotions work, whether a drop may give check or checkmate, how the match is scored, and who may chat.
+
+On a phone, your board is at the bottom and your partner's is above it.
+
+<img src="docs/phone.webp" width="300" alt="A game on a phone. The partner's board is at the top with the chat beside it. The player's own board is below.">
+
+## Running it on your computer
+
+You need Node.js 22.19 or later.
 
 ```sh
 npm install
-npm run dev      # rooms on :8787, client with hot reload on :5173
-npm test
-npm run deploy   # needs `npx wrangler login` once
+npm run dev
 ```
+
+Open http://localhost:5173. The game server runs on port 8787. `npm test` runs the tests, and `node scripts/audit-layout.mjs` checks every screen for layout faults at 12 window sizes.
 
 ## Hosting
 
-Bughaus runs as one Cloudflare Worker, which serves the site and the rooms. One Durable Object holds every room, its clocks and its players' WebSockets. It saves running games every 15 seconds and restores them after a restart.
+Bughaus runs on Cloudflare Workers and fits in the free plan. In the Cloudflare dashboard, create a Worker from this repository. `wrangler.jsonc` has all the settings it needs. To deploy from a terminal, run `npx wrangler login` once and then `npm run deploy`.
 
-The free plan includes 100,000 requests a day and 13,000 GB-s a day of Durable Object time. One object that never sleeps uses about 10,800 GB-s a day, which is why the rooms share one. When a free limit is reached, requests fail until the next day. Nothing is billed.
+One Durable Object holds every room, its clocks and its players' connections. The free plan allows 13,000 GB-s of Durable Object time a day, and an object that is always running uses about 10,800. Two objects would go over the limit, so all rooms share one. The object saves running games every 15 seconds and loads them again after a restart.
 
-To grow past one object, send each room code to one of several `Hall` objects in `src/worker/index.ts` on a paid plan.
+The free plan also allows 100,000 requests a day. Page loads do not count. When a limit is reached, requests fail until the next day and nothing is billed.
 
-GitHub Pages can only serve files. The rooms need a server, so it cannot run Bughaus.
+For more players than one object can handle, use a paid plan and assign rooms to several `Hall` objects by room code in `src/worker/index.ts`.
 
-## How it fits together
+## Code
 
-| Path | What it does |
+| Path | Contents |
 | --- | --- |
-| `src/shared` | Rules, clocks, match and room. The server and every client run this same code. It has no timers or I/O. |
-| `src/worker` | The HTTP API, and the Durable Object that holds all rooms and the public room list. |
-| `src/client/session.ts` | Plays your moves immediately, then lets the server confirm or correct them. Runs bots and rates moves. |
-| `src/client/scene` | The 3D stage: camera, layouts, input and effects. |
-| `src/client/board` | One canvas per board. |
-| `src/client/engine` | Fairy-Stockfish in a Web Worker, used for bots and for rating moves. |
-| `engine` | Builds Fairy-Stockfish without threads, so it needs no special HTTP headers. |
+| `src/shared` | The rules, clocks, matches and rooms. The server and the browser run the same code. |
+| `src/worker` | The HTTP API and the Durable Object that holds the rooms. |
+| `src/client/session.ts` | One player's connection to a room. It shows your move immediately, and the server then confirms or corrects it. |
+| `src/client/scene` | The layout, the perspective, dragging, and the animations between boards. |
+| `src/client/board` | The drawing of one board on a canvas. |
+| `src/client/engine` | Fairy-Stockfish in a Web Worker. It plays for bots and rates moves. |
+| `engine` | The changes to Fairy-Stockfish and the script that compiles it. |
 
-The server decides every move and clock. Bots are computed by the host's browser and checked by the server like any other move.
+The server checks every move and keeps the clocks. Bot moves are calculated in one player's browser, and the server checks them like any other move.
 
-The home page follows the public game with the most people in it. When there is none, it plays recorded engine games from `scripts/record-games.mts`.
+### Move ratings
 
-The first person in a room is its host. The host chooses the rules, starts games, adds bots and can make someone else the host. When more than four people are there, the rest wait in line and `src/shared/line.ts` decides who plays next.
+Each browser compares the engine's two best lines before a move. A move is great (!) when it is the engine's first choice and clearly better than the second. It is brilliant (!!) when it also gives up material. Every browser searches the same number of positions from an empty cache, so all four players see the same ratings.
 
-Move ratings compare the engine's two best lines before a move. A great move is the engine's first choice and clearly better than the second. A brilliant one also gives up material. Each device searches a fixed number of nodes with an empty hash, so everyone sees the same ratings.
+After a great or brilliant move, the board lights the squares along the piece's attacks and marks what it checks, forks, pins or uncovers. `src/shared/reason.ts` finds these from the position alone. It does not use the engine's next moves, because showing them would help a player during the game.
 
-## Licence and credits
+## Licence
 
-AGPL-3.0-or-later. It includes:
+Bughaus is licensed under AGPL-3.0-or-later. It includes work by others:
 
 - [Fairy-Stockfish](https://github.com/fairy-stockfish/Fairy-Stockfish), GPL-3.0, with the changes in `engine/`
 - [chessops](https://github.com/niklasf/chessops), GPL-3.0-or-later

@@ -35,7 +35,7 @@ export class Stage {
   layout: Layout
   readonly effects = new Effects()
   onLayout: (layout: Layout) => void = () => {}
-  /** Told why a rule of the room turned a drop away. */
+  /** Called with the reason when a room rule does not allow a drop. */
   onRefuse: (reason: string) => void = () => {}
   private camera = new Camera()
   private stations: [Station, Station]
@@ -225,7 +225,7 @@ export class Stage {
   /** Places panels that the page has just rendered. */
   refresh() { this.place() }
 
-  /** Knocks a board where something landed on it: that side dips, and springs back. */
+  /** Tilts a board briefly towards the square where a piece landed. */
   private knock(board: BoardIndex, square: Square, strength: number) {
     // The player's own board is one flat object with its rows, and stays still.
     if (settings.value.effects !== 'full' || (board === this.front && !this.layout.joined)) return

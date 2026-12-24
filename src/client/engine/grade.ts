@@ -29,8 +29,8 @@ export function offered(event: MoveEvent): number {
 
 /**
  * Rates a move from the engine's two best lines before it was played. Only the engine's first choice counts, and
- * only when it was clearly better than anything else: a great move holds the position together or wins it, and a
- * brilliant one does so while giving up material.
+ * only when it was clearly better than anything else: a great move keeps the position from being lost or wins it, and a
+ * brilliant move does the same while giving up material.
  */
 export function gradeMove(event: MoveEvent, lines: Line[], previousTo: number | null): Grade | null {
   const [best, second] = lines

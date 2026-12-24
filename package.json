@@ -2,6 +2,11 @@
   "name": "bughaus",
   "private": true,
   "version": "1.0.0",
+  "description": "Online bughouse chess for four players",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aoyun2/bughaus.git"
+  },
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "scripts": {

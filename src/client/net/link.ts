@@ -9,10 +9,10 @@ interface Events { message(message: ServerMessage): void; status(status: LinkSta
 const RETRY = [300, 800, 1500, 3000, 5000]
 /** Close codes after which reconnecting would only fail again. */
 const REPLACED = 4001, FINAL = [REPLACED, 4002, 4003, 4004]
-/** A connection may take this long to open, stay silent this long, or this long when it is asked to prove it still works. */
+/** A connection may take this long to open, stay silent this long, or this long to answer a ping. */
 const OPENING = 8000, SILENCE = 20_000, PROOF = 2500
 
-/** A WebSocket that reconnects by itself and says hello again each time. */
+/** A WebSocket that reconnects by itself and sends `hello` again each time. */
 export class Link {
   private socket: WebSocket | null = null
   private attempts = 0
@@ -79,7 +79,7 @@ export class Link {
     this.events.status(status)
   }
 
-  /** Starts over unless something arrives in time. The session pings every few seconds, so silence means the connection has died. */
+  /** Starts over unless something arrives in time. The session pings every few seconds, so a connection with no messages has failed. */
   private expect(within: number) {
     clearTimeout(this.watchdog)
     this.watchdog = window.setTimeout(() => this.restart(), within)
@@ -93,7 +93,7 @@ export class Link {
     if (!this.closed) this.connect()
   }
 
-  /** The device may have slept or changed networks, which can leave a connection that looks open and is not. */
+  /** After the device was locked or changed networks, a connection can look open when it no longer works. */
   private check = () => {
     if (document.hidden || this.closed) return
     if (this.socket?.readyState === WebSocket.OPEN) {
@@ -127,7 +127,7 @@ export function watchLobby(onMessage: (message: LobbyMessage) => void): () => vo
     socket.onmessage = ({ data }) => onMessage(JSON.parse(data))
     socket.onclose = () => { if (!ended) timer = window.setTimeout(connect, 3000 + Math.random() * 3000) }
   }
-  // A page that slept may have missed changes, or its connection may have died, so it starts again.
+  // A page that was in the background may have missed changes or lost its connection, so it connects again.
   let hidden = 0
   const wake = () => {
     if (document.hidden) hidden = Date.now()

@@ -14,7 +14,7 @@ export interface Choice { from: Square; to: Square; options: { role: PocketRole;
 
 const same = (a: Held | null, b: Held | null) => JSON.stringify(a) === JSON.stringify(b)
 
-/** Turns picking up and putting down into moves, queued moves and promotions, for the player's own board. */
+/** Makes moves, queued moves and promotions from the player's clicks and drags, for the player's own board. */
 export class Hand {
   readonly held = signal<Held | null>(null)
   readonly queued = signal<MoveRequest | null>(null)

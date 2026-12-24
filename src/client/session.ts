@@ -101,7 +101,7 @@ export class Session {
   }
 
   private sendKept() {
-    // Giving up belongs to the game it was meant for.
+    // A resignation applies only to the game it was sent in.
     for (const { message, game } of this.outbox.splice(0)) if (message.t !== 'resign' || game === this.match?.state.startsAt) this.send(message)
   }
 
@@ -207,7 +207,7 @@ export class Session {
     if (this.pending?.seat === seat && this.pending.ply === ply - 1) this.pending = null
     if (board.moves.length >= ply) {
       if (board.moves[ply - 1].uci !== move.uci) { this.send({ t: 'sync' }); return }
-      // The user's own move, confirmed. The server's clock is the one that counts.
+      // The user's own move, confirmed. The server's clock replaces the estimate made here.
       board.moves[ply - 1].clock = clock
       if (board.moves.length === ply && !board.outcome) {
         board.clocks[colorOf(seat) === 'white' ? 0 : 1] = clock
@@ -226,7 +226,7 @@ export class Session {
 
   private measure(sent: number, serverNow: number) {
     this.trip = performance.now() - sent
-    // The quickest trips tell the time best. The bar rises slowly so a change of network is noticed.
+    // The fastest replies give the most accurate time. The limit rises slowly, so that a slower network is accepted after a while.
     if (this.trip > this.bestTrip * 1.3 + 8) { this.bestTrip *= 1.15; return }
     this.bestTrip = Math.min(this.trip, this.bestTrip * 1.1)
     this.offset = serverNow + this.trip / 2 - Date.now()

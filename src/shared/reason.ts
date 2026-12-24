@@ -13,7 +13,8 @@ export interface Ray {
 
 /**
  * What can be seen on the board about why a move is strong: checks, forks, pins, skewers, attacks from behind the piece
- * that moved, and how a mated king is shut in. It says nothing about what to play next.
+ * that moved, and which pieces cover the squares next to a mated king. It does not use the engine's next
+ * moves, which would help a player during a game.
  */
 export interface Reason {
   /** The square of the piece that moved. */
@@ -71,7 +72,7 @@ function attacksOf(board: BughouseBoard, color: Color): Found[] {
     const matters = (square: Square) => { const { role } = board.piece(square)!; return role !== 'pawn' && (VALUE[role] > own + .3 || !board.isDefended(square, enemy)) }
     const upTo = (square: Square) => squares.slice(0, squares.indexOf(square) + 1)
     const behind = second !== undefined && board.piece(second)!.color === enemy ? board.piece(second)! : null
-    // A pin holds the front piece in place for the one behind it; a skewer drives it away.
+    // A pin holds the front piece in place for the one behind it; in a skewer, the front piece has to move and the one behind it can be taken.
     if (behind && matters(second) && (front.role !== 'pawn' || behind.role === 'king')) {
       found.push({ from, path: upTo(second), targets: [first, second], worth: front.role === 'king' ? 200 : behind.role === 'king' ? 3 + VALUE[front.role] : Math.min(VALUE[front.role], VALUE[behind.role]) + 1 })
     } else if (matters(first)) found.push({ from, path: upTo(first), targets: [first], worth: VALUE[front.role] })

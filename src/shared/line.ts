@@ -17,7 +17,7 @@ export function swaps(room: RoomState): Swap[] {
   const spare = SEATS.filter(seat => { const p = at(seat); return !p || !p.online || p.bot })
   const rest = SEATS.filter(seat => !spare.includes(seat))
   const longest = [...rest].sort((a, b) => streak(b) - streak(a) || Number(lost(b)) - Number(lost(a)))
-  // After a draw the pair that has been on longer makes way.
+  // After a draw, the pair that has played more games in a row goes out.
   const pair = seatsOf(winner === null ? (streak(1) + streak(2) > streak(0) + streak(3) ? 1 : 0) : winner === 0 ? 1 : 0)
   const leaving = [...spare, ...(room.config.turns === 'winners' ? longest.filter(seat => pair.includes(seat)) : longest)]
   return leaving.slice(0, line.length).map((seat, i) => ({ seat, out: at(seat), in: line[i] }))
