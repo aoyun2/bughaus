@@ -6,15 +6,6 @@ export type LinkStatus = 'connecting' | 'open' | 'lost' | 'replaced'
 
 interface Events { message(message: ServerMessage): void; status(status: LinkStatus): void }
 
-/** The address of the game server. It is empty when the server also serves the site, as in development. */
-const SERVER: string = import.meta.env.VITE_SERVER ?? ''
-const apiUrl = (path: string) => new URL(SERVER ? `${SERVER}/api/${path}` : `${import.meta.env.BASE_URL}api/${path}`, location.href)
-function socketTo(path: string): WebSocket {
-  const url = apiUrl(path)
-  url.protocol = url.protocol.replace('http', 'ws')
-  return new WebSocket(url)
-}
-
 const RETRY = [300, 800, 1500, 3000, 5000]
 /** Close codes after which reconnecting would only fail again. */
 const REPLACED = 4001, FINAL = [REPLACED, 4002, 4003, 4004]
@@ -58,7 +49,9 @@ export class Link {
   private connect() {
     this.show(this.attempts || this.status ? 'lost' : 'connecting')
     this.expect(OPENING)
-    const socket = this.socket = socketTo(`rooms/${this.code}`)
+    const url = new URL(`${import.meta.env.BASE_URL}api/rooms/${this.code}`, location.href)
+    url.protocol = url.protocol.replace('http', 'ws')
+    const socket = this.socket = new WebSocket(url)
     socket.onopen = () => {
       socket.send(JSON.stringify(this.hello()))
       this.expect(OPENING)
@@ -112,7 +105,7 @@ export class Link {
   private offline = () => { if (!this.closed) this.show('lost') }
 }
 
-const api = (path: string, init?: RequestInit) => fetch(apiUrl(path), { ...init, signal: AbortSignal.timeout(8000) })
+const api = (path: string, init?: RequestInit) => fetch(`${import.meta.env.BASE_URL}api/${path}`, { ...init, signal: AbortSignal.timeout(8000) })
 
 async function code(response: Promise<Response>): Promise<string> {
   const answer = await response
@@ -128,7 +121,9 @@ export const roomExists = async (id: string) => ((await (await api(`rooms/${id}`
 export function watchLobby(onMessage: (message: LobbyMessage) => void): () => void {
   let socket: WebSocket | null = null, timer = 0, ended = false
   const connect = () => {
-    socket = socketTo('lobby')
+    const url = new URL(`${import.meta.env.BASE_URL}api/lobby`, location.href)
+    url.protocol = url.protocol.replace('http', 'ws')
+    socket = new WebSocket(url)
     socket.onmessage = ({ data }) => onMessage(JSON.parse(data))
     socket.onclose = () => { if (!ended) timer = window.setTimeout(connect, 3000 + Math.random() * 3000) }
   }

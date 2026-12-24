@@ -10,7 +10,6 @@
       { "name": "HALL", "class_name": "Hall" }
     ]
   },
-  "vars": { "SITE": "https://bughaus.pages.dev" },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hall"] }],
   "observability": { "enabled": true }
 }
