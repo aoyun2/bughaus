@@ -44,7 +44,7 @@ function Bubble({ said, seat }: { said: Said; seat: Seat }) {
   return call ? <span class="bubble bubble-call" key={said.key}>{CALL_NAMES[call as keyof typeof CALL_NAMES]}</span> : null
 }
 
-/** The number of columns that makes five places largest in a space of this shape. */
+/** The number of columns that makes the places largest in a space of this shape. With two or three, the pawn takes two places, so every row is full. */
 const columnsFor = (width: number, height: number) => [1, 2, 3, 5].reduce((best, n) => {
   const size = (columns: number) => Math.min(width / columns, height / Math.ceil(5 / columns))
   return size(n) > size(best) * 1.02 ? n : best
@@ -54,7 +54,7 @@ const columnsFor = (width: number, height: number) => [1, 2, 3, 5].reduce((best,
 function Reserve({ session, stage, seat, own, columns }: { session: Session; stage: Stage | null; seat: Seat; own: boolean; columns: number }) {
   void session.version.value
   const color = colorOf(seat), board = session.match?.boards[boardOf(seat)]
-  return <div class="reserve" style={{ '--columns': columns, '--rows': Math.ceil(5 / columns) }} role="group" aria-label={`${session.at(seat)?.name ?? ''} reserve`}>
+  return <div class="reserve" data-columns={columns} style={{ '--columns': columns, '--rows': Math.ceil(5 / columns) }} role="group" aria-label={`${session.at(seat)?.name ?? ''} reserve`}>
     {POCKET_ROLES.map(role => {
       const count = Math.max(0, (board?.reserve(color, role) ?? 0) - (stage?.flying(seat, role) ?? 0))
       return <Slot key={role} seat={seat} role={role} count={count} own={own} />
@@ -87,9 +87,8 @@ export function Strip({ session, stage, seat, panel, table, leans }: { session: 
   void session.version.value
   const person = session.at(seat), said = useSaid(session, seat), mine = session.seat.value, me = mine === seat, box = panel.endsWith('top') ? table.top : table.bottom, partner = mine !== null && seat === partnerOf(mine), at = place(box, leans || panel.startsWith('back'))
   return <div class="strip" {...at} style={{ ...at.style, fontSize: `${table.text}px` }} data-panel={panel} data-solid data-mine={me} data-side={teamOf(seat) === (mine === null ? 0 : teamOf(mine)) ? 'us' : 'them'}>
-    <div class="who"><bdi data-offline={person ? !person.online : undefined}>{person?.name}</bdi>{person?.away ? <Away session={session} since={person.away} /> : partner && <small>Partner</small>}</div>
-    <Clock session={session} seat={seat} />
-    <Reserve session={session} stage={stage} seat={seat} own={me} columns={columnsFor(box.width - table.text * 1.2, box.height - table.text * (table.named ? (panel.startsWith('back') ? 4 : 4.8) : .6))} />
+    <div class="plate"><div class="who"><bdi data-offline={person ? !person.online : undefined}>{person?.name}</bdi>{person?.away ? <Away session={session} since={person.away} /> : partner && <small>Partner</small>}</div><Clock session={session} seat={seat} /></div>
+    <Reserve session={session} stage={stage} seat={seat} own={me} columns={columnsFor(box.width - table.text * (table.named ? 1 : 0), box.height - table.text * (table.named ? 4.3 : .6))} />
     {said && !me && <Bubble said={said} seat={seat} />}
   </div>
 }

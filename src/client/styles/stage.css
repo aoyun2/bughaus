@@ -12,28 +12,31 @@
 .effects-canvas{position:absolute;inset:0;width:100%;height:100%;z-index:20;pointer-events:none}
 .drag-piece{position:absolute;left:0;top:0;z-index:30;pointer-events:none;will-change:transform;filter:drop-shadow(0 9px 6px #0006);-webkit-user-drag:none}
 
-/* A player: a block of their team's colour, sized from the text size the layout gives. The lower one is the mirror image. */
-.strip{position:absolute;z-index:3;display:flex;flex-direction:column;align-items:stretch;gap:.5em;padding:.7em .6em;border-radius:min(16px,.9em);background:var(--us);color:var(--ink);box-shadow:var(--shadow);transition:opacity .15s}
+/* A player: a block of their team's colour, sized from the text size the layout gives. The plate with the name and clock
+   fills the outer end of the block, and the pieces they hold fill the rest. */
+.strip{position:absolute;z-index:3;display:flex;flex-direction:column;border-radius:min(16px,.9em);background:var(--us);color:var(--ink);box-shadow:var(--shadow);transition:opacity .15s}
 .strip[data-side=them]{background:var(--them)}
 .strip[data-panel$=bottom]{flex-direction:column-reverse}
 .stage[data-swapping] .strip{opacity:0}
-.who{flex:none;padding:0 .1em;font-weight:750;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.who bdi{display:block;overflow:hidden;text-overflow:ellipsis}.who bdi[data-offline=true]{opacity:.65}
-.who .away{opacity:1!important;color:var(--accent);white-space:nowrap}
-.strip[data-side=us] .away{color:var(--ink)}
-.who small{display:block;font-size:.8em;font-weight:600;line-height:1.2;opacity:.85}
-.clock{flex:none;display:grid;place-items:center;font-size:1.6em;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.035em;line-height:1;padding:.24em 0;border-radius:.4em;background:#16140f14}
-/* On the partner's side the pieces matter more than the clock. */
-.strip[data-panel^=back] .clock{font-size:1.15em;padding:.2em 0}
-.strip[data-panel^=back]{gap:.35em;padding:.55em}
-.clock[data-running]{background:var(--ink);color:#fff}
-.clock[data-low][data-running]{background:var(--accent);animation:low 1s ease-in-out infinite}
+.plate{flex:none;display:grid;gap:.12em;padding:.6em .7em .55em;border-radius:inherit;transition:background .12s,color .12s}
+.plate:has([data-running]){background:var(--ink);color:#fff}
+.plate:has([data-running][data-low]){background:var(--accent)}
+/* The label moves to a line of its own when the name needs the room. */
+.who{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:.5em;font-weight:700;line-height:1.2;min-width:0}
+.who bdi{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.who bdi[data-offline=true]{opacity:.65}
+.who small{font-size:.8em;font-weight:600;white-space:nowrap}
+.who .away{color:var(--accent)}
+:is(.strip[data-side=us],.plate:has([data-running])) .away{color:inherit}
+.clock{font-size:1.75em;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.045em;line-height:1}
+.clock[data-low][data-running]{animation:low 1s ease-in-out infinite;transform-origin:0 50%}
 @keyframes low{50%{transform:scale(1.06)}}
-/* The five places share the rest of the block evenly. */
-.reserve{flex:1 1 0;min-height:0;display:grid;grid-template:repeat(var(--rows),minmax(0,1fr))/repeat(var(--columns),minmax(0,1fr))}
+/* The places share the rest of the block evenly. */
+.reserve{flex:1 1 0;min-height:0;margin:.35em .5em;display:grid;grid-template:repeat(var(--rows),minmax(0,1fr))/repeat(var(--columns),minmax(0,1fr))}
 .slot{position:relative;display:grid;place-items:center;min-width:0;min-height:0}
+:is([data-columns="2"],[data-columns="3"]) [data-reserve$=pawn]{grid-column:span 2}
 .slot .piece-icon{position:absolute;inset:0;transition:opacity .15s}
-.slot[data-count="0"] .piece-icon{opacity:.27}
+/* An empty place is the flat shape of its piece. */
+.slot[data-count="0"] .piece-icon{filter:brightness(0);opacity:.1}
 .slot b{position:absolute;right:0;bottom:0;min-width:1.5em;padding:0 .3em;border-radius:1em;background:var(--ink);color:#fff;font-size:.72em;line-height:1.5;font-weight:800;text-align:center;font-variant-numeric:tabular-nums}
 .strip[data-mine=true][data-panel^=front] .slot:not([data-count="0"]){cursor:grab;touch-action:none}
 .stage[data-dragging=pawn] [data-mine=true] [data-reserve$=pawn],.stage[data-dragging=knight] [data-mine=true] [data-reserve$=knight],.stage[data-dragging=bishop] [data-mine=true] [data-reserve$=bishop],.stage[data-dragging=rook] [data-mine=true] [data-reserve$=rook],.stage[data-dragging=queen] [data-mine=true] [data-reserve$=queen]{opacity:.35}
@@ -41,7 +44,8 @@
 /* On the home page a block only holds pieces. */
 [data-scene=menu] .strip{padding:2px 8px;border-radius:999px;gap:0}
 [data-scene=menu] .strip[data-side=us]{background:var(--deep-us)}
-[data-scene=menu] :is(.who,.clock,.slot b){display:none}
+[data-scene=menu] .reserve{margin:0}
+[data-scene=menu] :is(.plate,.slot b){display:none}
 
 .bubble{position:absolute;z-index:6;right:.3em;bottom:2.9em;width:max-content;max-width:min(240px,56cqw);max-height:3.6em;padding:8px 14px;border-radius:16px 16px 4px 16px;background:var(--card);color:var(--ink);font-size:15px;line-height:1.25;font-weight:600;overflow-wrap:anywhere;box-shadow:var(--shadow);pointer-events:none;transform-origin:100% 100%;overflow:hidden;animation:pop .2s cubic-bezier(.3,1.5,.5,1)}
 .strip[data-panel$=top] .bubble{bottom:auto;top:2.9em;border-radius:16px 4px 16px 16px;transform-origin:100% 0}

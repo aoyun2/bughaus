@@ -1,5 +1,4 @@
 import type { Color, Piece, Role, Square } from '../../shared/board'
-import type { Reason } from '../../shared/reason'
 import { settings } from '../settings'
 import { animate, clamp, easeOut, mix } from '../scene/ticker'
 import { BOARD_COLORS, loadImage, makeSprites, spriteKey, type Sprites } from './theme'
@@ -28,12 +27,23 @@ interface Fade { square: Square; piece: Piece; until: number; carried: boolean }
 export interface LetGo { x: number; y: number; scale: number }
 
 const LAND = 170, FADE = 160, SETTLE = 95, GLIDE = 420
-const INK = '#16140f', ORANGE = '#f0480f'
-/** Times in the picture of a move's reason, in ms: a stroke crossing the board, the gap to the next, and the hold at the end. */
-const STROKE = 170, NEXT = 130, STAY = 760, LEAVE = 220
+const ORANGE = '#f0480f', YELLOW = '255,203,46'
+/** Times in a ripple, in ms: to cross one square, between two rings, for a square to light up and go dark, and the hold at the end. */
+export const CROSS = 72
+const BETWEEN = 250, LIGHT = 45, DARK = 105, STAY = 800, LEAVE = 260
 
-/** A reason being shown: when its attacks start and when it clears. */
-interface Story extends Reason { started: number; strike: number; clear: number }
+/** Rings of lit squares going out from a piece. */
+export interface Ripple {
+  at: Square
+  rings: number
+  /** How many squares out a ring fades to nothing. */
+  reach: number
+  /** How strongly a ring colours the squares next to the piece, from 0 to 1. */
+  light: number
+  /** Squares that stay lit once the first ring gets to them. */
+  keep: Square[]
+}
+interface Rippling extends Ripple { started: number; clear: number }
 
 /**
  * One board drawn on one canvas. The whole board is a single layer for the compositor, which keeps the 3D scene
@@ -55,7 +65,7 @@ export class BoardView {
   /** A piece the effects are holding above the board. */
   private lifted: Square | null = null
   private sprites: Sprites = new Map()
-  private story: Story | null = null
+  private ripples: Rippling[] = []
   private pixels = 0
   private look = ''
   private dirty = true
@@ -138,8 +148,8 @@ export class BoardView {
       const piece = this.pieces.get(to)
       if (!piece) continue
       if (!speed) { this.lands.set(to, now); continue }
-      const [fromX, fromY] = this.place(from), held = to === change.moves[0].to ? change.held : null
-      this.motions.push(held ? this.settling(to, piece, held, now) : { square: to, piece, fromX, fromY, started: now, duration: speed, drop: false, scale: 1 })
+      const [fromX, fromY] = this.place(from), [x, y] = this.place(to), held = to === change.moves[0].to ? change.held : null
+      this.motions.push(held ? this.settling(to, piece, held, now) : { square: to, piece, fromX, fromY, started: now, duration: speed * (.85 + .05 * Math.hypot(x - fromX, y - fromY)), drop: false, scale: 1 })
     }
     for (const to of change.placed) {
       const piece = this.pieces.get(to)
@@ -149,8 +159,8 @@ export class BoardView {
       const [x, y] = this.place(to)
       this.motions.push(change.held ? this.settling(to, piece, change.held, now) : { square: to, piece, fromX: x, fromY: y, started: now, duration: speed, drop: true, scale: 1.55 })
     }
-    // The next move makes the reason for this one out of date.
-    if (this.story) this.story.clear = Math.min(this.story.clear, now - this.story.started)
+    // The next move puts the lit squares out.
+    for (const ripple of this.ripples) ripple.clear = Math.min(ripple.clear, now - ripple.started)
     this.redraw()
     return contact
   }
@@ -169,16 +179,18 @@ export class BoardView {
   lift(square: Square | null) { this.lifted = square; this.redraw() }
 
   /**
-   * Shows why a move is strong, under the pieces. The pieces that could take it lunge at it, along black strokes. Then orange
-   * ones go out to what it attacks, and each target jolts as it is hit. A mated king's squares fill in around it.
-   * Returns how long it lasts, in ms.
+   * Lights the squares in rings going out from a piece, under the pieces, which rise a little as a ring passes. The squares
+   * in `keep` stay lit. Returns when the first ring gets to each of those, and when they go dark, in ms.
    */
-  explain(reason: Reason): number {
-    const strike = reason.takers.length ? 420 : 90, clear = strike + STROKE + NEXT * Math.max(0, reason.hits.length - 1) + reason.net.length * 60 + STAY
-    this.story = { ...reason, started: performance.now(), strike, clear }
+  ripple(ripple: Ripple): { arrivals: number[]; lasts: number } {
+    const arrivals = ripple.keep.map(square => this.away(ripple.at, square) * CROSS), lasts = Math.max(0, ...arrivals) + STAY
+    this.ripples.push({ ...ripple, started: performance.now(), clear: lasts })
     this.redraw()
-    return clear
+    return { arrivals, lasts }
   }
+
+  /** Which ring around `a` the square `b` is in. */
+  private away(a: Square, b: Square) { return Math.max(Math.abs((a & 7) - (b & 7)), Math.abs((a >> 3) - (b >> 3))) }
 
   /** Column and row on screen, from the top left, for a square. */
   place(square: Square): [number, number] {
@@ -200,7 +212,7 @@ export class BoardView {
 
   private frame = (now: number) => {
     if (!this.pixels) return false
-    const moving = this.motions.length > 0 || this.fades.length > 0 || this.lands.size > 0 || this.story !== null
+    const moving = this.motions.length > 0 || this.fades.length > 0 || this.lands.size > 0 || this.ripples.length > 0
     if (!moving && !this.dirty) return false
     this.dirty = false
     this.draw(now)
@@ -211,7 +223,7 @@ export class BoardView {
     const { ctx, pixels } = this, cell = pixels / 8
     ctx.drawImage(this.base, 0, 0)
     this.drawMarks(cell)
-    this.drawStory(now, cell)
+    this.drawRipples(now, cell)
 
     const moving = new Set(this.motions.map(m => m.square))
     for (const [square, piece] of this.pieces) {
@@ -225,8 +237,8 @@ export class BoardView {
         scale = 1 + .09 * (1 - easeOut(t)) - .05 * Math.sin(Math.PI * t)
         if (t >= 1) this.lands.delete(square)
       }
-      const hit = this.struck(square, now), [dx, dy] = this.lunge(square, now)
-      this.stamp(piece.color, piece.role, x + dx + Math.sin(hit * 26) * .07 * (1 - hit), y + dy, scale + .16 * Math.sin(Math.PI * hit) * (1 - hit))
+      const hit = this.struck(square, now)
+      this.stamp(piece.color, piece.role, x + Math.sin(hit * 26) * .07 * (1 - hit), y, scale + .09 * this.lit(square, now) + .16 * Math.sin(Math.PI * hit) * (1 - hit))
     }
     for (const { square, piece, until, carried } of this.fades) {
       const t = clamp((now - until) / FADE), [x, y] = this.place(square)
@@ -238,56 +250,54 @@ export class BoardView {
     this.fades = this.fades.filter(({ until, carried }) => now - until < (carried ? 0 : FADE))
     for (const m of this.motions) {
       const t = clamp((now - m.started) / m.duration), e = easeOut(t), [x, y] = this.place(m.square)
-      const lift = mix(m.scale, 1, e) + (m.drop || m.scale !== 1 ? 0 : .1 * Math.sin(Math.PI * t))
+      const lift = mix(m.scale, 1, e) + (m.drop || m.scale !== 1 ? 0 : .17 * Math.sin(Math.PI * t))
+      const at = [mix(m.fromX, x, e), mix(m.fromY, y, e)] as const, height = lift - 1
+      if (height > .01) {
+        // Its shadow falls farther away, and wider, the higher the piece is.
+        ctx.fillStyle = `rgba(22,20,15,${Math.min(.26, height * 1.8)})`
+        ctx.beginPath(); ctx.ellipse((at[0] + .5) * cell, (at[1] + .84 + height * .5) * cell, (.3 + height * .3) * cell, (.1 + height * .12) * cell, 0, 0, Math.PI * 2); ctx.fill()
+      }
       if (m.drop) ctx.globalAlpha = clamp(t * 4)
-      this.stamp(m.piece.color, m.piece.role, mix(m.fromX, x, e), mix(m.fromY, y, e), lift)
+      this.stamp(m.piece.color, m.piece.role, at[0], at[1] - height * .5, lift)
       ctx.globalAlpha = 1
       if (t >= 1) this.lands.set(m.square, now - LAND / 3)
     }
     this.motions = this.motions.filter(m => now - m.started < m.duration)
   }
 
-  /** How far a piece is through being struck, from 0 to 1. */
+  /** How far a piece on a square that stays lit is through its jolt, from 0 to 1. */
   private struck(square: Square, now: number) {
-    const i = this.story?.hits.findIndex(({ to }) => to === square) ?? -1
-    return i < 0 ? 0 : clamp((now - this.story!.started - this.story!.strike - i * NEXT - STROKE) / 420)
+    const ripple = this.ripples.find(({ keep }) => keep.includes(square))
+    return ripple ? clamp((now - ripple.started - this.away(ripple.at, square) * CROSS) / 420) : 0
   }
 
-  /** A piece that could take the one that moved makes a grab for it and goes back. */
-  private lunge(square: Square, now: number): [number, number] {
-    const { story } = this
-    if (!story?.takers.includes(square)) return [0, 0]
-    const t = clamp((now - story.started - 60) / (story.strike - 60)), reach = Math.sin(Math.PI * easeOut(t)) * .34
-    const [x, y] = this.place(square), [ax, ay] = this.place(story.at), length = Math.hypot(ax - x, ay - y)
-    return [(ax - x) / length * reach, (ay - y) / length * reach]
+  /** How strongly the rings light a square, from 0 to 1. */
+  private lit(square: Square, now: number) {
+    let most = 0
+    for (const { at, rings, reach, light, started } of this.ripples) {
+      const away = this.away(at, square), near = light * clamp(1 - (away - 1) / reach) ** .7
+      if (square !== at && near > 0) for (let ring = 0; ring < rings; ring++) {
+        const age = now - started - away * CROSS - ring * BETWEEN
+        if (age > 0) most = Math.max(most, near * (age < LIGHT ? age / LIGHT : 1 - clamp((age - LIGHT) / DARK)))
+      }
+    }
+    return most
   }
 
-  private drawStory(now: number, cell: number) {
-    const { story } = this
-    if (!story) return
-    const age = now - story.started, leave = clamp((age - story.clear) / LEAVE)
-    if (leave >= 1) { this.story = null; return }
-    const { ctx } = this, middle = (square: Square) => this.place(square).map(v => v + .5) as [number, number]
-    // Targets first, so that the strokes lie on top of them.
-    const tile = (square: Square, t: number) => {
-      const size = cell * easeOut(clamp(t)) * (1 - easeOut(leave)), [x, y] = middle(square)
-      if (size > 0) { ctx.fillStyle = ORANGE; ctx.fillRect(x * cell - size / 2, y * cell - size / 2, size, size) }
+  private drawRipples(now: number, cell: number) {
+    if (!this.ripples.length) return
+    for (let square = 0 as Square; square < 64; square++) {
+      const light = this.lit(square, now)
+      if (light > 0) this.fill(square, `rgba(${YELLOW},${light})`, cell)
     }
-    story.hits.forEach(({ to }, i) => tile(to, (age - story.strike - i * NEXT - STROKE * .8) / 130))
-    story.net.forEach((square, i) => tile(square, (age - story.strike - STROKE - i * 60) / 130))
-
-    /** A stroke like the logo's: thin where it starts, full at its head. It leaves by running out at the head. */
-    const stroke = (from: Square, to: Square, color: string, t: number, gone: number, stop: number) => {
-      const [x0, y0] = middle(from), [x1, y1] = middle(to), length = Math.hypot(x1 - x0, y1 - y0), begin = .1, end = Math.max(begin + .1, length - stop)
-      const head = mix(begin, end, easeOut(clamp(t))), tail = mix(begin, end, easeOut(clamp(gone)))
-      if (t <= 0 || gone >= 1 || head - tail < .01) return
-      const at = (d: number, side: number): [number, number] => [(x0 + (x1 - x0) * d / length - (y1 - y0) / length * side) * cell, (y0 + (y1 - y0) * d / length + (x1 - x0) / length * side) * cell]
-      ctx.fillStyle = color
-      ctx.beginPath(); ctx.moveTo(...at(tail, .035)); ctx.lineTo(...at(head, .1)); ctx.lineTo(...at(head, -.1)); ctx.lineTo(...at(tail, -.035)); ctx.fill()
-      ctx.beginPath(); ctx.arc(...at(head, 0), .1 * cell, 0, Math.PI * 2); ctx.arc(...at(tail, 0), .035 * cell, 0, Math.PI * 2); ctx.fill()
+    for (const ripple of this.ripples) for (const square of ripple.keep) {
+      // A square fills from its middle, and empties the same way.
+      const age = now - ripple.started, leave = clamp((age - ripple.clear) / LEAVE), t = clamp((age - this.away(ripple.at, square) * CROSS) / 150)
+      const size = cell * easeOut(t) * (1 - easeOut(leave)), [x, y] = this.place(square)
+      this.ctx.fillStyle = ORANGE
+      if (size > 0) this.ctx.fillRect((x + .5) * cell - size / 2, (y + .5) * cell - size / 2, size, size)
     }
-    for (const from of story.takers) stroke(from, story.at, INK, age / STROKE, Math.max(leave, (age - story.strike + 60) / 200), .3)
-    story.hits.forEach(({ from, to }, i) => stroke(from, to, ORANGE, (age - story.strike - i * NEXT) / STROKE, leave, .3))
+    this.ripples = this.ripples.filter(({ started, clear, reach, rings }) => now - started < Math.max(clear + LEAVE, (reach + 1) * CROSS + rings * BETWEEN + LIGHT + DARK))
   }
 
   private stamp(color: Color, role: Role, x: number, y: number, scale: number) {
@@ -305,7 +315,7 @@ export class BoardView {
 
   private drawMarks(cell: number) {
     const { ctx, marks } = this, { lastMove, dests } = settings.value
-    if (lastMove) for (const square of new Set(marks.last)) this.fill(square, 'rgba(155,199,0,.41)', cell)
+    if (lastMove) for (const square of new Set(marks.last)) this.fill(square, `rgba(${YELLOW},.5)`, cell)
     if (marks.gold !== null) this.fill(marks.gold, '#ffcb2e', cell)
     if (marks.selected !== null) this.fill(marks.selected, 'rgba(20,85,30,.5)', cell)
     for (const square of marks.premove) this.fill(square, 'rgba(20,30,85,.5)', cell)

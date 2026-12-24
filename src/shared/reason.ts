@@ -8,8 +8,6 @@ export const VALUE: Record<Role, number> = { pawn: 1, knight: 2.2, bishop: 2.2, 
 export interface Reason {
   /** The square of the piece that moved. */
   at: Square
-  /** Enemy pieces that could take it: what the move gives up. */
-  takers: Square[]
   /** Attacks the move makes or uncovers, the most valuable target first. */
   hits: { from: Square; to: Square }[]
   /** The squares a mated king cannot go to. */
@@ -28,7 +26,6 @@ export function boardAfter(event: MoveEvent): BughouseBoard {
 export function reasonFor(event: MoveEvent, mate = false): Reason {
   const after = boardAfter(event), before = BughouseBoard.fromFen(event.fenBefore), at = event.castle ? event.castle.kingTo : event.move.to
   const { color } = after.piece(at)!, enemy = opposite(color), king = after.kingOf(enemy)
-  const takers = mate ? [] : [...after.pieces()].filter(([square, piece]) => piece.color === enemy && after.dests(square).includes(at)).map(([square]) => square)
 
   const known = new Set(before.attacksOn(color).map(({ from, to }) => `${from} ${to}`))
   const worth = ({ to }: { to: Square }) => VALUE[after.piece(to)!.role]
@@ -41,5 +38,5 @@ export function reasonFor(event: MoveEvent, mate = false): Reason {
 
   // A quiet move is often strong for the squares it takes away from the king.
   if (!hits.length && king !== undefined) for (const to of after.around(king)) if (hits.length < 2 && after.attacks(at).includes(to)) hits.push({ from: at, to })
-  return { at, takers, hits, net: mate && king !== undefined ? after.around(king).filter(square => square !== at && after.piece(square)?.color !== enemy) : [] }
+  return { at, hits, net: mate && king !== undefined ? after.around(king).filter(square => square !== at && after.piece(square)?.color !== enemy) : [] }
 }

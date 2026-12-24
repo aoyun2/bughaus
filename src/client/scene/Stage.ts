@@ -2,8 +2,8 @@ import { effect } from '@preact/signals'
 import type { Color, PocketRole, Square } from '../../shared/board'
 import type { MoveEvent } from '../../shared/match'
 import { boardOf, colorOf, teamOf, type BoardIndex, type Seat } from '../../shared/seats'
-import { play } from '../audio/sound'
-import { BoardView, type LetGo, NO_MARKS, type Marks } from '../board/BoardView'
+import { play, playRipple } from '../audio/sound'
+import { BoardView, CROSS, type LetGo, NO_MARKS, type Marks } from '../board/BoardView'
 import { pieceUrl } from '../board/theme'
 import type { Hand, Held } from '../hand'
 import type { Session } from '../session'
@@ -294,7 +294,7 @@ export class Stage {
       if (this.quiet) return
       play(event.captured ? 'capture' : from === null ? 'drop' : 'move', { level, pan })
       if (event.check) play('check', { level, pan })
-      if (event.captured || from === null) this.effects.impact(this.quad(board, to), front ? 1 : .6)
+      if ((event.captured || from === null) && settings.value.effects === 'full') view.ripple({ at: to, rings: 1, reach: 1.5, light: .4, keep: [] })
       this.knock(board, to, event.captured ? 1 : from === null ? .85 : .4)
     }
     if (slot) this.effects.fly(this.sprites(event.piece.color, event.piece.role as PocketRole), slot.at, slot.size, middle(quad), width(quad), () => { view.arrive(to); land() }, 0, .5)
@@ -340,16 +340,20 @@ export class Stage {
     // Only the latest move on a board is marked; a rating can arrive after the reply.
     if (match?.state.boards[board].moves.length !== event.ply) return
     const quad = this.quad(board, square), level = board === this.front ? 1 : .5, role = match.boards[board].piece(square)?.role ?? piece.role
-    const { view } = this.stations[board], full = settings.value.effects === 'full'
+    const { view } = this.stations[board], full = settings.value.effects === 'full', sound = { level: full ? level : level * .5, pan: this.pan(quad) }
     const land = () => {
       if (brilliant && match.state.boards[board].moves.length === event.ply) this.graded[board] = square
       this.updateMarks()
-      const reason = match.state.boards[board].moves.length === event.ply ? reasonFor(event, match.outcome?.reason === 'mate' && match.outcome.board === board) : null
-      const lines = reason ? [...reason.takers, ...reason.net, ...reason.hits.map(({ to }) => to)].map(square => middle(this.quad(board, square))) : []
-      this.effects.marks(quad, brilliant, reason ? view.explain(reason) : 700, lines)
+      const current = match.state.boards[board].moves.length === event.ply
+      const reason = current ? reasonFor(event, match.outcome?.reason === 'mate' && match.outcome.board === board) : null
+      const keep = reason ? [...new Set([...reason.hits.map(({ to }) => to), ...reason.net])] : []
+      const { arrivals, lasts } = view.ripple({ at: square, rings: brilliant ? 2 : 1, reach: brilliant ? 7 : 3, light: .92, keep })
+      this.effects.marks(quad, brilliant, lasts, keep.map(kept => middle(this.quad(board, kept))))
+      if (!this.quiet) playRipple(brilliant, CROSS, arrivals, sound)
       if (full) this.knock(board, square, brilliant ? 3 : 1)
     }
     if (full && brilliant) {
+      if (!this.quiet) play('raise', sound)
       view.lift(square)
       this.effects.slam(quad, pieceUrl(settings.value.pieces, piece.color, role), 300, .95, () => {
         view.lift(null)
@@ -357,7 +361,6 @@ export class Stage {
         if (event.seat === this.session.seat.value) buzz([24, 30, 40])
       })
     } else land()
-    if (!this.quiet) play(brilliant ? 'brilliant' : 'great', { level: settings.value.effects === 'full' ? level : level * .5, pan: this.pan(quad) })
   }
 
   private showEnd() {
@@ -367,7 +370,7 @@ export class Stage {
     const seat = this.session.seat.value, board = outcome.board
     if (outcome.reason === 'mate' && board !== null) {
       const king = match.boards[board].kingOf(match.boards[board].turn)
-      if (king !== undefined) this.effects.mate(this.quad(board, king))
+      if (king !== undefined && settings.value.effects !== 'off') this.stations[board].view.ripple({ at: king, rings: 1, reach: 7, light: .92, keep: [king] })
       play('mate')
       this.knock(board, king ?? 28, 2.4)
     }

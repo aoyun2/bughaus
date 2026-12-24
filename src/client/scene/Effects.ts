@@ -66,13 +66,6 @@ export class Effects {
     }, done)
   }
 
-  /** A ring where a piece is taken or dropped. */
-  impact(quad: Quad, strength: number) {
-    if (settings.value.effects !== 'full') return
-    const { x, y } = centre(quad), size = across(quad)
-    this.act(260, t => this.ring(x, y, size * mix(.45, .95, easeOut(t)), `rgba(255,250,238,${.45 * (1 - t) * strength})`, 2 * (1 - t) + .5))
-  }
-
   /** Lifts a piece off its square, by `height`, and slams it down after `hit` ms. `slam` runs at the impact. */
   slam(quad: Quad, piece: string, hit: number, height: number, slam: () => void) {
     const at = centre(quad), size = across(quad), sprite = new Image()
@@ -93,16 +86,16 @@ export class Effects {
   /**
    * The logo's marks for a highly rated move, about as tall as a piece, at the corner of its square. A dot pops up, its
    * bar is drawn out of it, and the second follows. They bounce once together, then the bars run out through their tops
-   * and the dots close after `stay` ms. They lie in the plane of the board. `lines` are the points on screen that strokes
-   * join to the square, which the marks keep clear of.
+   * and the dots close after `stay` ms. They lie in the plane of the board. `clear` are points on screen that
+   * the marks do not go towards.
    */
-  marks(quad: Quad, brilliant: boolean, stay: number, lines: Point[]) {
+  marks(quad: Quad, brilliant: boolean, stay: number, clear: Point[]) {
     const tall = brilliant ? 1.02 : .8, count = brilliant ? 2 : 1, length = stay + 420
     const at = centre(quad), size = across(quad)
-    // The first corner that is on screen and has no line near it: top right, top left, bottom right, bottom left.
+    // The first corner that is on screen and is not towards one of those points: top right, top left, bottom right, bottom left.
     const corners = ([[1, -1], [-1, -1], [1, 1], [-1, 1]] as const).map(([x, y]) => {
       const middle = { x: at.x + x * size * .56, y: at.y + (y < 0 ? -.75 : .95) * size }, angle = Math.atan2(middle.y - at.y, middle.x - at.x)
-      const near = Math.min(Math.PI, ...lines.map(p => Math.abs(Math.atan2(Math.sin(Math.atan2(p.y - at.y, p.x - at.x) - angle), Math.cos(Math.atan2(p.y - at.y, p.x - at.x) - angle)))))
+      const near = Math.min(Math.PI, ...clear.map(p => Math.abs(Math.atan2(Math.sin(Math.atan2(p.y - at.y, p.x - at.x) - angle), Math.cos(Math.atan2(p.y - at.y, p.x - at.x) - angle)))))
       const seen = middle.x > size * .3 && middle.x < this.width - size * .3 && middle.y > size * .5 && middle.y < this.height - size * .5
       return { x, y, room: seen ? near : -1 }
     })
@@ -136,16 +129,6 @@ export class Effects {
     if (dot > .1 && out < 250) { ctx.fillStyle = ORANGE; ctx.beginPath(); ctx.arc(x, y, dot * 1.12, 0, Math.PI * 2); ctx.fill() }
   }
 
-  /** The king's square breaks out in a shock when it is mated. */
-  mate(quad: Quad) {
-    const { effects } = settings.value
-    if (effects === 'off') return
-    const c = centre(quad), size = across(quad)
-    this.act(800, t => this.ring(c.x, c.y, size * mix(.4, effects === 'full' ? 7 : 2.5, easeOut(t)), `rgba(211,48,27,${.75 * (1 - t)})`, 7 * (1 - t) + 1))
-    if (effects !== 'full') return
-    this.act(1000, t => { if (t > .12) this.ring(c.x, c.y, size * mix(.4, 5, easeOut((t - .12) / .88)), `rgba(211,48,27,${.5 * (1 - t)})`, 3 * (1 - t) + .5) })
-  }
-
   private act(duration: number, draw: Act['draw'], done?: () => void) {
     this.acts.push({ started: performance.now(), duration, draw, done })
     this.run()
@@ -171,11 +154,5 @@ export class Effects {
     if (this.acts.length) return true
     this.canvas.hidden = true
     return false
-  }
-
-  private ring(x: number, y: number, radius: number, color: string, width: number) {
-    const { ctx } = this
-    ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2)
-    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke()
   }
 }

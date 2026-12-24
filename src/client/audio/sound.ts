@@ -21,12 +21,12 @@ const RECIPES = {
   win: [['confirm', { gain: .3, space: .6 }], ['bell', { gain: .3, rate: 1.5, space: .6, delay: .16 }], ['shimmer', { gain: .14, space: .7, delay: .2 }]],
   lose: [['bell', { gain: .34, rate: .67, lowpass: 1400, space: .6 }], ['soft', { gain: .4, delay: .02 }]],
   draw: [['bell', { gain: .28, rate: 1, lowpass: 2600, space: .5 }]],
-  great: [['confirm', { gain: .2, rate: 1.12, space: .45 }], ['glassLight', { gain: .22, space: .4, delay: .03 }]],
-  brilliant: [
-    // The piece is lifted, and lands a third of a second later.
-    ['shimmer', { gain: .12, rate: .8, space: .5 }], ['boom', { gain: .5, rate: 1.35, body: .8, space: .4, delay: .33 }], ['woodHeavy', { gain: .9, rate: .8, body: .9, delay: .33 }],
-    ['bell', { gain: .32, rate: 1.32, space: .7, delay: .35 }], ['confirm', { gain: .28, rate: 1.26, space: .6, delay: .4 }], ['shimmer', { gain: .2, space: .8, delay: .46 }],
-  ],
+  raise: [['shimmer', { gain: .12, rate: .8, space: .5 }]],
+  great: [['woodMedium', { gain: .4, rate: 1.1, body: .3, space: .2 }]],
+  brilliant: [['boom', { gain: .4, rate: 1.35, body: .8, space: .4 }], ['woodHeavy', { gain: .75, rate: .8, body: .8 }]],
+  /** A ring crossing one square, and a square that stays lit. */
+  ring: [['woodLight', { gain: .3, space: .3 }], ['glassLight', { gain: .05, rate: 1.2, space: .5 }]],
+  reach: [['bell', { gain: .34, rate: 1.32, space: .6 }], ['woodMedium', { gain: .5, rate: 1.1, body: .4, space: .15 }]],
   tick: [['click', { gain: .2, rate: .8, space: .08 }]],
   lowTime: [['drop', { gain: .3, rate: 1.1, space: .15 }], ['drop', { gain: .3, rate: 1.1, space: .15, delay: .13 }]],
   start: [['bell', { gain: .3, rate: 1.7, space: .4 }], ['woodMedium', { gain: .5, body: .4 }]],
@@ -77,8 +77,10 @@ async function loadSprite(ctx: AudioContext) {
   } catch { /* The game stays silent. */ }
 }
 
-/** `level` scales the whole sound; `pan` runs from -1 to 1. */
-export function play(sound: Sound, { level = 1, pan = 0 }: { level?: number; pan?: number } = {}) {
+/** `level` scales the whole sound, `pan` runs from -1 to 1, `delay` is in seconds and `rate` changes the pitch. */
+interface Playing { level?: number; pan?: number; delay?: number; rate?: number }
+
+export function play(sound: Sound, { level = 1, pan = 0, delay = 0, rate = 1 }: Playing = {}) {
   if (!context || !bus || !sprite || context.state !== 'running' || !settings.value.volume) return
   const ctx = context, now = ctx.currentTime
   for (const [name, layer] of RECIPES[sound] as Recipe) {
@@ -88,7 +90,7 @@ export function play(sound: Sound, { level = 1, pan = 0 }: { level?: number; pan
     const [offset, length] = takes[turn]
     const source = ctx.createBufferSource()
     source.buffer = sprite
-    source.playbackRate.value = (layer.rate ?? 1) * (1 + (Math.random() - .5) * .05)
+    source.playbackRate.value = (layer.rate ?? 1) * rate * (1 + (Math.random() - .5) * .05)
     const gain = ctx.createGain(), panner = ctx.createStereoPanner()
     gain.gain.value = layer.gain * level
     panner.pan.value = pan
@@ -105,8 +107,20 @@ export function play(sound: Sound, { level = 1, pan = 0 }: { level?: number; pan
       send.gain.value = amount
       panner.connect(send).connect(target)
     }
-    source.start(now + (layer.delay ?? 0), offset, length)
+    source.start(now + delay + (layer.delay ?? 0), offset, length)
   }
+}
+
+/** Steps of a major chord, for the squares that a ripple leaves lit. */
+const CHORD = [1, 1.26, 1.5, 2]
+
+/** The sound of a ripple: the landing, a run of knocks that rises and dies away with the ring, and a bell as each kept square is reached. A ring takes `cross` ms per square. */
+export function playRipple(brilliant: boolean, cross: number, arrivals: number[], { level = 1, pan = 0 }: Playing = {}) {
+  play(brilliant ? 'brilliant' : 'great', { level, pan })
+  const steps = brilliant ? 7 : 3
+  for (let i = 1; i <= steps; i++) play('ring', { level: level * (1 - i / (steps + 1)) ** 1.2, pan, delay: i * cross / 1000, rate: 1 + i * .09 })
+  // Squares reached together ring as a chord; only the first few are heard.
+  arrivals.slice(0, CHORD.length).forEach((at, i) => play('reach', { level: level * (i ? .75 : 1), pan, delay: at / 1000 + i * .07, rate: CHORD[i] }))
 }
 
 /** Stereo noise with early reflections and a tail whose highs die faster than its lows. */
