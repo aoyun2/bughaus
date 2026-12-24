@@ -1,12 +1,10 @@
-import { BughouseBoard, opposite, type Role } from '../../shared/board'
+import { BughouseBoard, opposite } from '../../shared/board'
 import type { MoveEvent } from '../../shared/match'
+import { boardAfter, VALUE } from '../../shared/reason'
 
 export type Grade = 'great' | 'brilliant'
 
 export interface Line { move: string; score: { cp: number } | { mate: number } }
-
-/** Bughouse values: every piece comes back as a drop, so the range is narrower than in chess. */
-const VALUE: Record<Role, number> = { pawn: 1, knight: 2.2, bishop: 2.2, rook: 2.6, queen: 4.6, king: 100 }
 
 /** Chance of winning, from 0 to 1. Bughouse scores swing widely, so the curve is flatter than for chess. */
 export function chance(score: Line['score']): number {
@@ -16,9 +14,7 @@ export function chance(score: Line['score']): number {
 
 /** Material the mover offers on the square moved to, after the cheapest recapture. */
 export function offered(event: MoveEvent): number {
-  const after = BughouseBoard.fromFen(event.fenBefore)
-  const move = BughouseBoard.parseMove(BughouseBoard.formatMove(event.move))!
-  after.play(move, { mate: 'now', demote: true, dropCheck: true, dropMate: true, pawnRank: 7, supplied: false })
+  const after = boardAfter(event)
   const to = event.castle ? event.castle.kingTo : event.move.to
   const moved = after.piece(to)
   if (!moved || moved.role === 'king') return 0

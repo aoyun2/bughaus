@@ -52,7 +52,7 @@
 
 .countdown{position:absolute;z-index:15;left:calc(var(--front-x) - 50cqw);width:100cqw;top:calc(var(--front-y) - .5em);text-align:center;pointer-events:none;font-size:calc(var(--front)*.5);line-height:1;font-weight:900;letter-spacing:-.04em;color:var(--us);-webkit-text-stroke:.045em var(--ink);paint-order:stroke fill;text-shadow:.03em .04em 0 var(--ink);animation:count .3s cubic-bezier(.2,1.5,.4,1)}
 @keyframes count{from{transform:scale(1.5);opacity:0}}
-.over-board{position:absolute;z-index:12;left:calc(var(--front-x) - var(--front)/2);width:var(--front);top:calc(var(--front-y) - 25px);display:flex;justify-content:center;pointer-events:none}
+.over-board{position:absolute;z-index:12;left:calc(var(--front-x) - var(--front)/2);width:var(--front);top:calc(var(--front-y) + var(--front)/2 - 38px);display:flex;justify-content:center;pointer-events:none}
 .over-board>p{display:flex;align-items:center;gap:12px;min-height:50px;padding:3px 20px;border-radius:999px;background:var(--card);font-weight:700;pointer-events:auto;box-shadow:var(--deep)}
 .over-board .button{min-height:44px;margin-right:-17px}
 .promotion{position:absolute;z-index:25;display:flex;flex-wrap:wrap;background:var(--card);border-radius:16px;box-shadow:var(--deep);overflow:hidden;animation:pop .14s ease-out}

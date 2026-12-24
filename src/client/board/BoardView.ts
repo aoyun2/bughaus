@@ -1,4 +1,5 @@
 import type { Color, Piece, Role, Square } from '../../shared/board'
+import type { Reason } from '../../shared/reason'
 import { settings } from '../settings'
 import { animate, clamp, easeOut, mix } from '../scene/ticker'
 import { BOARD_COLORS, loadImage, makeSprites, spriteKey, type Sprites } from './theme'
@@ -27,12 +28,12 @@ interface Fade { square: Square; piece: Piece; until: number; carried: boolean }
 export interface LetGo { x: number; y: number; scale: number }
 
 const LAND = 170, FADE = 160, SETTLE = 95, GLIDE = 420
-/** Height of a piece thrown up by a blow `away` squares from it, in squares, with a small bounce after. */
-function jump(age: number, away: number) {
-  const t = (age - away * 42) / 380, height = Math.max(.1, .5 - away * .05)
-  if (t <= 0 || t >= 1.45) return 0
-  return t < 1 ? 4 * t * (1 - t) * height : 4 * (t - 1) / .45 * (1 - (t - 1) / .45) * height * .16
-}
+const INK = '#16140f', ORANGE = '#f0480f'
+/** Times in the picture of a move's reason, in ms: a stroke crossing the board, the gap to the next, and the hold at the end. */
+const STROKE = 170, NEXT = 130, STAY = 760, LEAVE = 220
+
+/** A reason being shown: when its attacks start and when it clears. */
+interface Story extends Reason { started: number; strike: number; clear: number }
 
 /**
  * One board drawn on one canvas. The whole board is a single layer for the compositor, which keeps the 3D scene
@@ -54,8 +55,7 @@ export class BoardView {
   /** A piece the effects are holding above the board. */
   private lifted: Square | null = null
   private sprites: Sprites = new Map()
-  /** A blow that throws the pieces up. */
-  private jolt: { square: Square; started: number } | null = null
+  private story: Story | null = null
   private pixels = 0
   private look = ''
   private dirty = true
@@ -149,6 +149,8 @@ export class BoardView {
       const [x, y] = this.place(to)
       this.motions.push(change.held ? this.settling(to, piece, change.held, now) : { square: to, piece, fromX: x, fromY: y, started: now, duration: speed, drop: true, scale: 1.55 })
     }
+    // The next move makes the reason for this one out of date.
+    if (this.story) this.story.clear = Math.min(this.story.clear, now - this.story.started)
     this.redraw()
     return contact
   }
@@ -166,10 +168,16 @@ export class BoardView {
 
   lift(square: Square | null) { this.lifted = square; this.redraw() }
 
-  /** Throws every piece up, the nearest to `square` first and highest. */
-  shock(square: Square) {
-    this.jolt = { square, started: performance.now() }
+  /**
+   * Shows why a move is strong, under the pieces. The pieces that could take it lunge at it, along black strokes. Then orange
+   * ones go out to what it attacks, and each target jolts as it is hit. A mated king's squares fill in around it.
+   * Returns how long it lasts, in ms.
+   */
+  explain(reason: Reason): number {
+    const strike = reason.takers.length ? 420 : 90, clear = strike + STROKE + NEXT * Math.max(0, reason.hits.length - 1) + reason.net.length * 60 + STAY
+    this.story = { ...reason, started: performance.now(), strike, clear }
     this.redraw()
+    return clear
   }
 
   /** Column and row on screen, from the top left, for a square. */
@@ -192,7 +200,7 @@ export class BoardView {
 
   private frame = (now: number) => {
     if (!this.pixels) return false
-    const moving = this.motions.length > 0 || this.fades.length > 0 || this.lands.size > 0 || this.jolt !== null
+    const moving = this.motions.length > 0 || this.fades.length > 0 || this.lands.size > 0 || this.story !== null
     if (!moving && !this.dirty) return false
     this.dirty = false
     this.draw(now)
@@ -203,7 +211,7 @@ export class BoardView {
     const { ctx, pixels } = this, cell = pixels / 8
     ctx.drawImage(this.base, 0, 0)
     this.drawMarks(cell)
-    const { jolt } = this, [sx, sy] = jolt ? this.place(jolt.square) : [0, 0], age = jolt ? now - jolt.started : 0
+    this.drawStory(now, cell)
 
     const moving = new Set(this.motions.map(m => m.square))
     for (const [square, piece] of this.pieces) {
@@ -217,12 +225,8 @@ export class BoardView {
         scale = 1 + .09 * (1 - easeOut(t)) - .05 * Math.sin(Math.PI * t)
         if (t >= 1) this.lands.delete(square)
       }
-      const hop = jolt && square !== jolt.square ? jump(age, Math.hypot(x - sx, y - sy)) : 0
-      if (hop > .01) {
-        ctx.fillStyle = `rgba(30,18,6,${.34 - hop * .2})`
-        ctx.beginPath(); ctx.ellipse((x + .5) * cell, (y + .84) * cell, cell * (.32 - hop * .1), cell * (.1 - hop * .03), 0, 0, Math.PI * 2); ctx.fill()
-      }
-      this.stamp(piece.color, piece.role, x, y - hop * .8, scale + hop * .22)
+      const hit = this.struck(square, now), [dx, dy] = this.lunge(square, now)
+      this.stamp(piece.color, piece.role, x + dx + Math.sin(hit * 26) * .07 * (1 - hit), y + dy, scale + .16 * Math.sin(Math.PI * hit) * (1 - hit))
     }
     for (const { square, piece, until, carried } of this.fades) {
       const t = clamp((now - until) / FADE), [x, y] = this.place(square)
@@ -241,7 +245,49 @@ export class BoardView {
       if (t >= 1) this.lands.set(m.square, now - LAND / 3)
     }
     this.motions = this.motions.filter(m => now - m.started < m.duration)
-    if (age > 1100) this.jolt = null
+  }
+
+  /** How far a piece is through being struck, from 0 to 1. */
+  private struck(square: Square, now: number) {
+    const i = this.story?.hits.findIndex(({ to }) => to === square) ?? -1
+    return i < 0 ? 0 : clamp((now - this.story!.started - this.story!.strike - i * NEXT - STROKE) / 420)
+  }
+
+  /** A piece that could take the one that moved makes a grab for it and goes back. */
+  private lunge(square: Square, now: number): [number, number] {
+    const { story } = this
+    if (!story?.takers.includes(square)) return [0, 0]
+    const t = clamp((now - story.started - 60) / (story.strike - 60)), reach = Math.sin(Math.PI * easeOut(t)) * .34
+    const [x, y] = this.place(square), [ax, ay] = this.place(story.at), length = Math.hypot(ax - x, ay - y)
+    return [(ax - x) / length * reach, (ay - y) / length * reach]
+  }
+
+  private drawStory(now: number, cell: number) {
+    const { story } = this
+    if (!story) return
+    const age = now - story.started, leave = clamp((age - story.clear) / LEAVE)
+    if (leave >= 1) { this.story = null; return }
+    const { ctx } = this, middle = (square: Square) => this.place(square).map(v => v + .5) as [number, number]
+    // Targets first, so that the strokes lie on top of them.
+    const tile = (square: Square, t: number) => {
+      const size = cell * easeOut(clamp(t)) * (1 - easeOut(leave)), [x, y] = middle(square)
+      if (size > 0) { ctx.fillStyle = ORANGE; ctx.fillRect(x * cell - size / 2, y * cell - size / 2, size, size) }
+    }
+    story.hits.forEach(({ to }, i) => tile(to, (age - story.strike - i * NEXT - STROKE * .8) / 130))
+    story.net.forEach((square, i) => tile(square, (age - story.strike - STROKE - i * 60) / 130))
+
+    /** A stroke like the logo's: thin where it starts, full at its head. It leaves by running out at the head. */
+    const stroke = (from: Square, to: Square, color: string, t: number, gone: number, stop: number) => {
+      const [x0, y0] = middle(from), [x1, y1] = middle(to), length = Math.hypot(x1 - x0, y1 - y0), begin = .1, end = Math.max(begin + .1, length - stop)
+      const head = mix(begin, end, easeOut(clamp(t))), tail = mix(begin, end, easeOut(clamp(gone)))
+      if (t <= 0 || gone >= 1 || head - tail < .01) return
+      const at = (d: number, side: number): [number, number] => [(x0 + (x1 - x0) * d / length - (y1 - y0) / length * side) * cell, (y0 + (y1 - y0) * d / length + (x1 - x0) / length * side) * cell]
+      ctx.fillStyle = color
+      ctx.beginPath(); ctx.moveTo(...at(tail, .035)); ctx.lineTo(...at(head, .1)); ctx.lineTo(...at(head, -.1)); ctx.lineTo(...at(tail, -.035)); ctx.fill()
+      ctx.beginPath(); ctx.arc(...at(head, 0), .1 * cell, 0, Math.PI * 2); ctx.arc(...at(tail, 0), .035 * cell, 0, Math.PI * 2); ctx.fill()
+    }
+    for (const from of story.takers) stroke(from, story.at, INK, age / STROKE, Math.max(leave, (age - story.strike + 60) / 200), .3)
+    story.hits.forEach(({ from, to }, i) => stroke(from, to, ORANGE, (age - story.strike - i * NEXT) / STROKE, leave, .3))
   }
 
   private stamp(color: Color, role: Role, x: number, y: number, scale: number) {

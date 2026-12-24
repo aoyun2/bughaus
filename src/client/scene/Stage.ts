@@ -1,14 +1,15 @@
 import { effect } from '@preact/signals'
 import type { Color, PocketRole, Square } from '../../shared/board'
 import type { MoveEvent } from '../../shared/match'
-import { boardOf, colorOf, seatsOf, teamOf, type BoardIndex, type Seat, type Team } from '../../shared/seats'
+import { boardOf, colorOf, teamOf, type BoardIndex, type Seat } from '../../shared/seats'
 import { play } from '../audio/sound'
 import { BoardView, type LetGo, NO_MARKS, type Marks } from '../board/BoardView'
-import { loadImage, pieceUrl } from '../board/theme'
+import { pieceUrl } from '../board/theme'
 import type { Hand, Held } from '../hand'
 import type { Session } from '../session'
 import { buzz, settings } from '../settings'
 import { Camera, cssMatrix, mixSlot, toPanel, toScreen, type Point, type Pose, type Projection, type Slot } from './camera'
+import { reasonFor } from '../../shared/reason'
 import { Effects, type Quad } from './Effects'
 import { arrange, type Insets, type Layout, type Scene } from './layout'
 import { animate, clamp, easeInOut, easeOut, mix } from './ticker'
@@ -343,14 +344,15 @@ export class Stage {
     const land = () => {
       if (brilliant && match.state.boards[board].moves.length === event.ply) this.graded[board] = square
       this.updateMarks()
-      this.effects.marks(quad, brilliant)
+      const reason = match.state.boards[board].moves.length === event.ply ? reasonFor(event, match.outcome?.reason === 'mate' && match.outcome.board === board) : null
+      const lines = reason ? [...reason.takers, ...reason.net, ...reason.hits.map(({ to }) => to)].map(square => middle(this.quad(board, square))) : []
+      this.effects.marks(quad, brilliant, reason ? view.explain(reason) : 700, lines)
       if (full) this.knock(board, square, brilliant ? 3 : 1)
     }
     if (full && brilliant) {
       view.lift(square)
       this.effects.slam(quad, pieceUrl(settings.value.pieces, piece.color, role), 300, .95, () => {
         view.lift(null)
-        view.shock(square)
         land()
         if (event.seat === this.session.seat.value) buzz([24, 30, 40])
       })
@@ -374,15 +376,7 @@ export class Stage {
       if (outcome.winner === null) return play('draw')
       if (side !== null && side !== outcome.winner) return play('lose')
       play('win')
-      void this.celebrate(outcome.winner)
     }, outcome.reason === 'mate' ? 520 : 60)
-  }
-
-  private async celebrate(winner: Team) {
-    const roles = ['pawn', 'knight', 'bishop', 'rook', 'queen'] as const
-    // Partners hold opposite colours, so both colours fly.
-    const urls = roles.flatMap(role => seatsOf(winner).map(seat => pieceUrl(settings.value.pieces, colorOf(seat), role)))
-    this.effects.celebrate(await Promise.all(urls.map(loadImage)))
   }
 
   private updateMarks() {

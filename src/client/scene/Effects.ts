@@ -3,7 +3,7 @@ import { settings } from '../settings'
 import type { Point } from './camera'
 import { animate, clamp, easeInOut, easeOut, mix } from './ticker'
 
-const YELLOW = '#ffcb2e', ORANGE = '#f0480f'
+const ORANGE = '#f0480f'
 const BARS = MARKS.bars.map(bar => new Path2D(bar))
 /** A little longer than either bar. */
 const BAR = 55
@@ -93,22 +93,28 @@ export class Effects {
   /**
    * The logo's marks for a highly rated move, about as tall as a piece, at the corner of its square. A dot pops up, its
    * bar is drawn out of it, and the second follows. They bounce once together, then the bars run out through their tops
-   * and the dots close. A brilliant move also throws a few strokes like the logo's out of its square. All of it lies in
-   * the plane of the board.
+   * and the dots close after `stay` ms. They lie in the plane of the board. `lines` are the points on screen that strokes
+   * join to the square, which the marks keep clear of.
    */
-  marks(quad: Quad, brilliant: boolean) {
-    const tall = brilliant ? 1.02 : .8, count = brilliant ? 2 : 1, stay = brilliant ? 860 : 640, length = stay + 420
-    // At the right edge of the screen they go to the other corner.
-    const right = quad[1].x + across(quad) * .5 < this.width
+  marks(quad: Quad, brilliant: boolean, stay: number, lines: Point[]) {
+    const tall = brilliant ? 1.02 : .8, count = brilliant ? 2 : 1, length = stay + 420
+    const at = centre(quad), size = across(quad)
+    // The first corner that is on screen and has no line near it: top right, top left, bottom right, bottom left.
+    const corners = ([[1, -1], [-1, -1], [1, 1], [-1, 1]] as const).map(([x, y]) => {
+      const middle = { x: at.x + x * size * .56, y: at.y + (y < 0 ? -.75 : .95) * size }, angle = Math.atan2(middle.y - at.y, middle.x - at.x)
+      const near = Math.min(Math.PI, ...lines.map(p => Math.abs(Math.atan2(Math.sin(Math.atan2(p.y - at.y, p.x - at.x) - angle), Math.cos(Math.atan2(p.y - at.y, p.x - at.x) - angle)))))
+      const seen = middle.x > size * .3 && middle.x < this.width - size * .3 && middle.y > size * .5 && middle.y < this.height - size * .5
+      return { x, y, room: seen ? near : -1 }
+    })
+    const corner = corners.find(({ room }) => room > .5) ?? corners.reduce((a, b) => (b.room > a.room ? b : a))
     this.act(length, t => {
       const age = t * length, { ctx } = this
       ctx.save()
       // From here on, one unit is one square and (0, 0) is the square's top left corner.
       ctx.transform(quad[1].x - quad[0].x, quad[1].y - quad[0].y, quad[3].x - quad[0].x, quad[3].y - quad[0].y, quad[0].x, quad[0].y)
       ctx.lineCap = 'round'
-      if (brilliant) this.strokes(age)
       const unit = tall / MARKS.height, hop = Math.sin(Math.PI * clamp((age - 480) / 230)) * .09
-      ctx.translate(right ? 1.06 : -.06, .3 - hop); ctx.scale(unit, unit); ctx.translate(count === 2 ? -MARKS.width / 2 : -15, -MARKS.height)
+      ctx.translate(corner.x > 0 ? 1.06 : -.06, (corner.y < 0 ? .3 : 1.72) - hop); ctx.scale(unit, unit); ctx.translate(count === 2 ? -MARKS.width / 2 : -15, -MARKS.height)
       for (let i = 0; i < count; i++) this.mark(i, age - i * 95, stay)
       ctx.restore()
     })
@@ -130,18 +136,6 @@ export class Effects {
     if (dot > .1 && out < 250) { ctx.fillStyle = ORANGE; ctx.beginPath(); ctx.arc(x, y, dot * 1.12, 0, Math.PI * 2); ctx.fill() }
   }
 
-  /** Strokes thrown out around a square: each grows from its inner end and is gone from there too. */
-  private strokes(age: number) {
-    const { ctx } = this, count = 10
-    for (let i = 0; i < count; i++) {
-      const t = clamp((age - (i % 2) * 40) / 430), long = i % 2 ? .62 : 1
-      if (t <= 0 || t >= 1) continue
-      const angle = (i + .5) / count * Math.PI * 2, head = .68 + easeOut(clamp(t * 1.5)) * .5 * long, tail = .68 + easeInOut(clamp(t * 1.25 - .25)) * .5 * long
-      ctx.strokeStyle = i % 2 ? ORANGE : YELLOW; ctx.lineWidth = .085 * (1 - t * .5)
-      ctx.beginPath(); ctx.moveTo(.5 + Math.cos(angle) * tail, .5 + Math.sin(angle) * tail); ctx.lineTo(.5 + Math.cos(angle) * Math.max(head, tail + .001), .5 + Math.sin(angle) * Math.max(head, tail + .001)); ctx.stroke()
-    }
-  }
-
   /** The king's square breaks out in a shock when it is mated. */
   mate(quad: Quad) {
     const { effects } = settings.value
@@ -150,22 +144,6 @@ export class Effects {
     this.act(800, t => this.ring(c.x, c.y, size * mix(.4, effects === 'full' ? 7 : 2.5, easeOut(t)), `rgba(211,48,27,${.75 * (1 - t)})`, 7 * (1 - t) + 1))
     if (effects !== 'full') return
     this.act(1000, t => { if (t > .12) this.ring(c.x, c.y, size * mix(.4, 5, easeOut((t - .12) / .88)), `rgba(211,48,27,${.5 * (1 - t)})`, 3 * (1 - t) + .5) })
-  }
-
-  /** The winners' pieces are thrown in the air. */
-  celebrate(images: CanvasImageSource[]) {
-    if (settings.value.effects !== 'full' || !images.length) return
-    const size = clamp(this.width * .085, 30, 60)
-    for (let i = 0; i < 26; i++) {
-      const image = images[i % images.length], side = i % 2, x0 = side ? this.width + size : -size, vx = (side ? -1 : 1) * this.width * (.16 + Math.random() * .5)
-      const y0 = this.height * (.75 + Math.random() * .2), vy = -this.height * (1 + Math.random() * .55), g = this.height * 1.75, spin = (Math.random() - .5) * 11
-      this.act(2300 + Math.random() * 500, t => {
-        const s = t * 2.5
-        this.ctx.save(); this.ctx.translate(x0 + vx * s, y0 + vy * s + g * s * s / 2); this.ctx.rotate(spin * s)
-        this.ctx.drawImage(image, -size / 2, -size / 2, size, size)
-        this.ctx.restore()
-      })
-    }
   }
 
   private act(duration: number, draw: Act['draw'], done?: () => void) {
