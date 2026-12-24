@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { POCKET_ROLES, type PocketRole } from '../../shared/board'
 import type { Call, ChatLine } from '../../shared/protocol'
-import { boardOf, colorOf, opponentOf, otherBoard, teamOf, type Seat } from '../../shared/seats'
+import { boardOf, colorOf, opponentOf, otherBoard, partnerOf, teamOf, type Seat } from '../../shared/seats'
 import type { Layout, Table } from '../scene/layout'
 import type { Stage } from '../scene/Stage'
 import type { Session } from '../session'
@@ -76,13 +76,13 @@ function Slot({ seat, role, count, own }: { seat: Seat; role: PocketRole; count:
 }
 
 /** One player: a block in their team's colour with their name, clock and the pieces they hold. */
-export function Strip({ session, stage, seat, panel, table }: { session: Session; stage: Stage | null; seat: Seat; panel: Panel; table: Table }) {
+export function Strip({ session, stage, seat, panel, table, leans }: { session: Session; stage: Stage | null; seat: Seat; panel: Panel; table: Table; leans: boolean }) {
   void session.version.value
-  const person = session.at(seat), said = useSaid(session, seat), mine = session.seat.value, me = mine === seat, box = panel.endsWith('top') ? table.top : table.bottom, at = place(box, panel.startsWith('back'))
+  const person = session.at(seat), said = useSaid(session, seat), mine = session.seat.value, me = mine === seat, box = panel.endsWith('top') ? table.top : table.bottom, partner = mine !== null && seat === partnerOf(mine), at = place(box, leans || panel.startsWith('back'))
   return <div class="strip" {...at} style={{ ...at.style, fontSize: `${table.text}px` }} data-panel={panel} data-solid data-mine={me} data-side={teamOf(seat) === (mine === null ? 0 : teamOf(mine)) ? 'us' : 'them'}>
-    <bdi class="who" data-offline={person ? !person.online : undefined}>{person?.online === false ? `${person.name} left` : person?.name}</bdi>
+    <div class="who"><bdi data-offline={person ? !person.online : undefined}>{person?.online === false ? `${person.name} left` : person?.name}</bdi>{partner && <small>Partner</small>}</div>
     <Clock session={session} seat={seat} />
-    <Reserve session={session} stage={stage} seat={seat} own={me} columns={columnsFor(box.width - table.text * .7, box.height - table.text * (table.named ? 4.4 : .6))} />
+    <Reserve session={session} stage={stage} seat={seat} own={me} columns={columnsFor(box.width - table.text * 1.2, box.height - table.text * (table.named ? (panel.startsWith('back') ? 4 : 4.8) : .6))} />
     {said && !me && <Bubble said={said} seat={seat} />}
   </div>
 }
@@ -91,5 +91,5 @@ export function Strip({ session, stage, seat, panel, table }: { session: Session
 export function Players({ session, stage, layout }: { session: Session; stage: Stage | null; layout: Layout }) {
   const front = session.focus.value, bottom = session.bottomSeat(front), rear = session.bottomSeat(otherBoard(front)), own = layout.own!, partner = layout.partner!
   const strips: [Panel, Seat, Table][] = [['front-top', opponentOf(bottom), own], ['front-bottom', bottom, own], ['back-top', opponentOf(rear), partner], ['back-bottom', rear, partner]]
-  return <>{strips.map(([panel, seat, table]) => <Strip key={`${panel}${seat}`} session={session} stage={stage} seat={seat} panel={panel} table={table} />)}</>
+  return <>{strips.map(([panel, seat, table]) => <Strip key={`${panel}${seat}`} session={session} stage={stage} seat={seat} panel={panel} table={table} leans={layout.joined} />)}</>
 }

@@ -1,13 +1,12 @@
 /*
- * Bughaus: flat poster colours with black type on a warm light field. Colours have jobs. Blue is your team, red is the
- * other one, yellow marks what matters now, black is the main button, and white is anything you read or press.
+ * Bughaus: flat colour on a warm light field, and plenty of room. One colour, green, stands for Bughaus and for your team.
+ * Opponents are white. Yellow marks what matters now. Black is the main button.
  * Corners: 28px for cards, 16px for what sits on them, round for buttons.
  */
 :root{
   --field:#ece8dd;--card:#fff;--inset:#f3f1ea;--ink:#16140f;--dim:#676255;--line:#16140f17;
-  --us:#1b57e0;--them:#ff5636;--yellow:#ffd02f;--bad:#d3301b;
+  --us:#0b7a53;--deep-us:#075c3e;--yellow:#ffd84d;--bad:#d3301b;
   --shadow:0 1px 2px #3b331f1f,0 10px 22px -10px #3b331f4d;--deep:0 2px 4px #3b331f1f,0 30px 50px -20px #3b331f99;
-  --dots:radial-gradient(circle,#0002 27%,transparent 29%) 0 0/9px 9px;
   --sans:'Archivo Variable','Helvetica Neue',Arial,sans-serif;
   color:var(--ink);background:var(--field);color-scheme:light;font-family:var(--sans);font-synthesis:none;-webkit-text-size-adjust:100%;
 }

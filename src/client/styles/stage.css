@@ -13,31 +13,33 @@
 .drag-piece{position:absolute;left:0;top:0;z-index:30;pointer-events:none;will-change:transform;filter:drop-shadow(0 9px 6px #0006);-webkit-user-drag:none}
 
 /* A player: a block of their team's colour, sized from the text size the layout gives. The lower one is the mirror image. */
-.strip{position:absolute;z-index:3;display:flex;flex-direction:column;align-items:stretch;gap:.4em;padding:.5em .45em;border-radius:min(16px,.9em);background:var(--dots),var(--us);color:#fff;box-shadow:var(--shadow);transition:opacity .15s}
-.strip[data-side=them]{background:var(--dots),var(--them);color:var(--ink)}
+.strip{position:absolute;z-index:3;display:flex;flex-direction:column;align-items:stretch;gap:.5em;padding:.7em .6em;border-radius:min(16px,.9em);background:var(--us);color:#fff;box-shadow:var(--shadow);transition:opacity .15s}
+.strip[data-side=them]{background:var(--card);color:var(--ink)}
 .strip[data-panel$=bottom]{flex-direction:column-reverse}
 .stage[data-swapping] .strip{opacity:0}
-.who{flex:none;padding:0 .15em;font-weight:750;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.who[data-offline=true]{opacity:.65}
+.who{flex:none;padding:0 .1em;font-weight:750;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who bdi{display:block;overflow:hidden;text-overflow:ellipsis}.who bdi[data-offline=true]{opacity:.65}
+.who small{display:block;font-size:.8em;font-weight:600;line-height:1.2;opacity:.85}
 .clock{flex:none;display:grid;place-items:center;font-size:1.6em;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.035em;line-height:1;padding:.24em 0;border-radius:.4em;background:#0000002b;color:#fff}
 /* On the partner's side the pieces matter more than the clock. */
-.strip[data-panel^=back] .clock{font-size:1.3em}
-[data-side=them] .clock{background:#ffffff4d;color:var(--ink)}
-.clock[data-running]{background:#fff!important;color:var(--ink)}
-.clock[data-low][data-running]{background:var(--yellow)!important;animation:low 1s ease-in-out infinite}
+.strip[data-panel^=back] .clock{font-size:1.15em;padding:.2em 0}
+.strip[data-panel^=back]{gap:.35em;padding:.55em}
+[data-side=them] .clock{background:var(--inset);color:var(--ink)}
+.clock[data-running]{background:var(--yellow)!important;color:var(--ink)}
+.clock[data-low][data-running]{background:var(--bad)!important;color:#fff;animation:low 1s ease-in-out infinite}
 @keyframes low{50%{transform:scale(1.06)}}
 /* The five places share the rest of the block evenly. */
 .reserve{flex:1 1 0;min-height:0;display:grid;grid-template:repeat(var(--rows),minmax(0,1fr))/repeat(var(--columns),minmax(0,1fr))}
 .slot{position:relative;display:grid;place-items:center;min-width:0;min-height:0}
 .slot .piece-icon{position:absolute;inset:0;transition:opacity .15s}
-.slot[data-count="0"] .piece-icon{opacity:.2}
+.slot[data-count="0"] .piece-icon{opacity:.27}
 .slot b{position:absolute;right:0;bottom:0;min-width:1.5em;padding:0 .3em;border-radius:1em;background:var(--yellow);color:var(--ink);font-size:.72em;line-height:1.5;font-weight:800;text-align:center;font-variant-numeric:tabular-nums}
 .strip[data-mine=true][data-panel^=front] .slot:not([data-count="0"]){cursor:grab;touch-action:none}
 .stage[data-dragging=pawn] [data-mine=true] [data-reserve$=pawn],.stage[data-dragging=knight] [data-mine=true] [data-reserve$=knight],.stage[data-dragging=bishop] [data-mine=true] [data-reserve$=bishop],.stage[data-dragging=rook] [data-mine=true] [data-reserve$=rook],.stage[data-dragging=queen] [data-mine=true] [data-reserve$=queen]{opacity:.35}
 
 /* On the home page a block only holds pieces. */
-[data-scene=menu] .strip{padding:3px;border-radius:8px}
-[data-scene=menu] .strip[data-side=us]{background:var(--dots),#0a3bb0}
+[data-scene=menu] .strip{padding:2px 8px;border-radius:999px;gap:0}
+[data-scene=menu] .strip[data-side=us]{background:var(--deep-us)}
 [data-scene=menu] :is(.who,.clock,.slot b){display:none}
 
 .bubble{position:absolute;z-index:6;right:.3em;bottom:2.9em;width:max-content;max-width:min(240px,56cqw);max-height:3.6em;padding:8px 14px;border-radius:16px 16px 4px 16px;background:var(--yellow);color:var(--ink);font-size:15px;line-height:1.25;font-weight:600;overflow-wrap:anywhere;box-shadow:var(--shadow);pointer-events:none;transform-origin:100% 100%;overflow:hidden;animation:pop .2s cubic-bezier(.3,1.5,.5,1)}

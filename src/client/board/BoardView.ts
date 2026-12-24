@@ -31,9 +31,9 @@ export const BADGE = .25
 
 /** The mark of a highly rated move: the logo's two marks on its blue, or one blue mark on white. */
 export function drawBadge(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, brilliant: boolean, drawn: readonly number[] = brilliant ? [1, 1] : [1]) {
-  ctx.fillStyle = brilliant ? '#1b57e0' : '#fff'
+  ctx.fillStyle = brilliant ? '#0b7a53' : '#fff'
   ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill()
-  drawLogoMarks(ctx, x, y, r * 1.34, brilliant ? '#ffd02f' : '#1b57e0', drawn)
+  drawLogoMarks(ctx, x, y, r * 1.34, brilliant ? '#ffd84d' : '#0b7a53', drawn)
 }
 
 /**
@@ -234,7 +234,7 @@ export class BoardView {
   private drawMarks(cell: number) {
     const { ctx, marks } = this, { lastMove, dests } = settings.value
     if (lastMove) for (const square of new Set(marks.last)) this.fill(square, 'rgba(155,199,0,.41)', cell)
-    if (marks.grade?.brilliant) this.fill(marks.grade.square, '#1b57e0', cell)
+    if (marks.grade?.brilliant) this.fill(marks.grade.square, '#0b7a53', cell)
     if (marks.selected !== null) this.fill(marks.selected, 'rgba(20,85,30,.5)', cell)
     for (const square of marks.premove) this.fill(square, 'rgba(20,30,85,.5)', cell)
     for (const square of marks.offered) this.fill(square, 'rgba(255,226,154,.62)', cell)

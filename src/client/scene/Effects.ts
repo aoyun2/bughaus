@@ -3,8 +3,6 @@ import { settings } from '../settings'
 import type { Point } from './camera'
 import { animate, clamp, easeInOut, easeOut, mix } from './ticker'
 
-const BLUE = '#1b57e0'
-
 /** Something drawn for a set time. `t` runs from 0 to 1. */
 interface Act { started: number; duration: number; draw: (t: number) => void; done?: () => void }
 
@@ -66,8 +64,8 @@ export class Effects {
   }
 
   /**
-   * Marks a highly rated move in the logo's own terms. A brilliant one lifts the piece and slams it down, which sends a
-   * ring of halftone dots across the squares around it. Then a round badge opens at the corner of the square, the
+   * Marks a highly rated move in the logo's own terms. A brilliant one lifts the piece and slams it down, which sends one
+   * ring out from the square. Then a round badge opens at the corner of the square, the
    * exclamation marks are drawn on it, and it shrinks to `corner`, where the board keeps it. `slam` runs at the impact
    * and `done` when the board should take over the badge.
    */
@@ -81,7 +79,7 @@ export class Effects {
     this.act(length, t => {
       const ms = t * length, since = ms - hit, { ctx } = this
       if (since >= 0 && !struck) { struck = true; slam() }
-      if (show && since >= 0) this.halftone(at, size, clamp(since / 460))
+      if (show && since >= 0) this.wave(at, size, clamp(since / 420))
       if (show && since < 160) {
         const lift = since < 0 ? 1 + .8 * easeOut(clamp(ms / 180)) * (1 - clamp((ms - 200) / 100) ** 3) : 1 + .12 * Math.exp(-since / 50) * Math.cos(since / 30)
         const s = size * lift, up = (lift - 1) * size * .45
@@ -97,18 +95,9 @@ export class Effects {
     }, done)
   }
 
-  /** Dots like the ones printed on the home page, swelling and shrinking as a wave passes outwards from a square. */
-  private halftone(at: Point, size: number, t: number) {
-    if (t >= 1) return
-    const { ctx } = this, step = size / 4, reach = 10, front = mix(1.5, reach, easeOut(t))
-    ctx.fillStyle = BLUE
-    ctx.beginPath()
-    for (let row = -reach; row <= reach; row++) for (let column = -reach; column <= reach; column++) {
-      if (Math.abs(row) <= 2 && Math.abs(column) <= 2) continue
-      const x = at.x + (column + (row & 1) / 2) * step, y = at.y + row * step, r = step * .42 * (1 - t) * Math.max(0, 1 - Math.abs(Math.hypot(row, column) - front) / 2.6)
-      if (r > .4) { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI * 2) }
-    }
-    ctx.fill()
+  /** A ring in the logo's yellow that thins out as it leaves a square. */
+  private wave(at: Point, size: number, t: number) {
+    if (t < 1) this.ring(at.x, at.y, size * mix(.55, 1.9, easeOut(t)), '#ffd84d', size * .13 * (1 - t))
   }
 
   /** The king's square breaks out in a shock when it is mated. */
@@ -116,9 +105,9 @@ export class Effects {
     const { effects } = settings.value
     if (effects === 'off') return
     const c = centre(quad), size = across(quad)
-    this.act(800, t => this.ring(c.x, c.y, size * mix(.4, effects === 'full' ? 7 : 2.5, easeOut(t)), `rgba(255,86,54,${.75 * (1 - t)})`, 7 * (1 - t) + 1))
+    this.act(800, t => this.ring(c.x, c.y, size * mix(.4, effects === 'full' ? 7 : 2.5, easeOut(t)), `rgba(211,48,27,${.75 * (1 - t)})`, 7 * (1 - t) + 1))
     if (effects !== 'full') return
-    this.act(1000, t => { if (t > .12) this.ring(c.x, c.y, size * mix(.4, 5, easeOut((t - .12) / .88)), `rgba(255,86,54,${.5 * (1 - t)})`, 3 * (1 - t) + .5) })
+    this.act(1000, t => { if (t > .12) this.ring(c.x, c.y, size * mix(.4, 5, easeOut((t - .12) / .88)), `rgba(211,48,27,${.5 * (1 - t)})`, 3 * (1 - t) + .5) })
   }
 
   /** The winners' pieces are thrown in the air. */

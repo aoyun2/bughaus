@@ -184,11 +184,14 @@ export class Stage {
   }
 
   private place() {
-    const { front: { size }, plane, partner, leans } = this.layout, flat = this.scene !== 'away' && !this.swap, { sway } = this.camera
+    const { front: { size }, plane, own, partner, joined, leans } = this.layout, flat = this.scene !== 'away' && !this.swap, { sway } = this.camera
     for (const index of [0, 1] as const) {
       const station = this.stations[index], isFront = index === this.front, { offset } = station
       let pose: Pose
-      if (flat && !isFront && plane && partner) {
+      if (flat && joined && plane) {
+        this.lean(plane)
+        pose = this.pose(this.camera.onPlane(plane.pose, plane.width, plane.height, (isFront ? own! : partner!).board))
+      } else if (flat && !isFront && plane && partner) {
         // Everything on the plane moves as one piece. Under text that is being read, only a little.
         const share = leans ? .25 : 1, base: Pose = { ...plane.pose, z: offset.z * share, yaw: plane.pose.yaw + offset.yaw * share, pitch: plane.pose.pitch + offset.pitch * share }
         this.lean({ ...plane, pose: base })
@@ -198,7 +201,7 @@ export class Stage {
         pose = flat ? { ...at, z: at.z + offset.z } : { ...at, z: at.z + offset.z, yaw: at.yaw + offset.yaw, pitch: at.pitch + offset.pitch }
       }
       // The player's own board faces the screen and stays there.
-      this.camera.sway = flat && isFront ? { x: 0, y: 0 } : sway
+      this.camera.sway = flat && isFront && !joined ? { x: 0, y: 0 } : sway
       station.projection = this.camera.project(pose, size, size)
       station.element.style.transform = cssMatrix(station.projection)
       this.camera.sway = sway
