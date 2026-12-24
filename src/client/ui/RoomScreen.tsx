@@ -5,7 +5,7 @@ import { boardOf, colorOf, otherBoard, partnerOf, teamOf } from '../../shared/se
 import { makeSquare } from '../../shared/board'
 import { play } from '../audio/sound'
 import { Hand } from '../hand'
-import { keepGame, name, tabKey } from '../identity'
+import { face, keepGame, name, tabKey } from '../identity'
 import { Link } from '../net/link'
 import { go } from '../route'
 import type { Layout } from '../scene/layout'
@@ -36,7 +36,7 @@ function Room({ code }: { code: string }) {
   const [visit, again] = useState(0), session = useMemo(() => new Session(), [visit]), hand = useMemo(() => new Hand(session), [session])
   useEffect(() => {
     const events = { message: (message: Parameters<Session['receive']>[0]) => session.receive(message), status: (status: Session['status']['value']) => { session.status.value = status } }
-    session.connect(new Link(code, () => ({ t: 'hello', key: tabKey(), name: name.value }), events))
+    session.connect(new Link(code, () => ({ t: 'hello', key: tabKey(), name: name.value, face: face.value }), events))
     const off = session.on('error', error => {
       tell(error === 'missing' && session.room.value ? 'That room has closed' : ERRORS[error])
       if (error !== 'slow-down') go({ page: 'home' }, true)
@@ -134,7 +134,7 @@ function Play({ session, hand, stage, layout }: { session: Session; hand: Hand; 
     {open === 'talk' && !layout.talk && <Sheet title="Chat" kind="sheet-chat" onClose={close}><Talk session={session} onSent={close} /></Sheet>}
     {open === 'crowd' && <CrowdSheet session={session} onPick={setOpen} onClose={close} />}
     {open === 'rules' && <Rules room={room} host={host ? null : session.person(room.host)?.name ?? ''} onListed={listed => session.send({ t: 'listed', listed })} onChange={patch => session.send({ t: 'config', patch })} onClose={close} />}
-    {open === 'name' && <NameSheet action="Save" onDone={next => { session.send({ t: 'name', name: next }); close() }} onClose={close} />}
+    {open === 'name' && <NameSheet action="Save" onDone={next => { session.send({ t: 'name', name: next, face: face.value }); close() }} onClose={close} />}
     {person && <PersonSheet session={session} person={person} onClose={close} />}
     {over && !dismissed && <Result session={session} onLeave={leave} onClose={() => dismiss(true)} />}
   </>
@@ -180,7 +180,7 @@ function Menu({ session, onClose, onName, onLeave }: { session: Session; onClose
   return <div class="menu">
     {phase !== 'lobby' && <button type="button" onClick={() => { session.focus.value = otherBoard(session.focus.value); onClose() }}><Icon name="flip" />{seat === null || session.focus.value === boardOf(seat) ? 'Swap boards' : 'Back to my board'}</button>}
     {phase === 'lobby' && seat !== null && <button type="button" onClick={() => { session.send({ t: 'seat', seat: null }); onClose() }}><Icon name="eye" />Give up my seat</button>}
-    {phase === 'lobby' && <button type="button" onClick={onName}><Icon name="user" />Change name</button>}
+    {phase === 'lobby' && <button type="button" onClick={onName}><Icon name="user" />Change name or character</button>}
     <button type="button" onClick={() => change({ volume: muted ? .8 : 0 })}><Icon name={muted ? 'volume' : 'mute'} />{muted ? 'Turn sound on' : 'Turn sound off'}</button>
     <button type="button" onClick={() => { settingsOpen.value = true; onClose() }}><Icon name="settings" />Settings</button>
     <Sure label={playing ? 'Leave the game' : 'Leave the room'} confirm={playing} onDo={onLeave}><Icon name="leave" /></Sure>

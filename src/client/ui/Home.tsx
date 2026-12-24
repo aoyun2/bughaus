@@ -73,7 +73,7 @@ function useLobby() {
   return { session, rooms, live }
 }
 
-const PAIRINGS = [[60, 0], [60, 1], [120, 1], [180, 0], [180, 2], [300, 0], [300, 3], [600, 0], [600, 5]] as const
+const PAIRINGS = [['Bullet', [60, 0], [60, 1], [120, 1]], ['Blitz', [180, 0], [180, 2], [300, 0]], ['Rapid', [600, 0], [600, 5], [900, 10]]] as const
 
 /** The name of the site over a game on both boards. */
 const Splash = ({ session, children }: { session: Session; children?: ComponentChildren }) => <section class="splash">
@@ -108,10 +108,13 @@ export function Home() {
     <section class="play">
       {game && <button type="button" class="button main return" onClick={() => visit(game)}>Return to your game</button>}
       <h2>Quick pairing</h2>
-      <div class="tiles">{PAIRINGS.map(([time, increment]) => {
-        const clock = { time, increment, delay: 0 }, label = clockLabel(clock)
-        return <button type="button" key={label} disabled={busy !== null} data-busy={busy === label} onClick={() => named('Play', () => void enter(label, () => quickRoom(time, increment)))}><b>{label}</b><span>{speedName(clock)}</span></button>
-      })}</div>
+      <div class="pairing">{PAIRINGS.map(([speed, ...clocks]) => <div key={speed} role="group" aria-label={speed}>
+        <h3>{speed}</h3>
+        {clocks.map(([time, increment]) => {
+          const label = clockLabel({ time, increment, delay: 0 })
+          return <button type="button" key={label} disabled={busy !== null} data-busy={busy === label} onClick={() => named('Play', () => void enter(label, () => quickRoom(time, increment)))}>{label}</button>
+        })}
+      </div>)}</div>
       <div class="pair">
         <button type="button" class="button main" onClick={() => create(true)}>Create a room</button>
         <CodeField onEnter={code => named('Join', () => visit(code))} />

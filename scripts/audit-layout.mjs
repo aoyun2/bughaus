@@ -76,7 +76,7 @@ await Promise.all([0, 1].map(async lane => {
     await button('Settings').click(); await look('settings')
     for (const tab of ['Game', 'Sound and motion']) { await page.getByRole('tab', { name: tab }).click(); await look(`settings-${tab.split(' ')[0].toLowerCase()}`) }
     await close()
-    await page.locator('.tiles button').first().click(); await look('name'); await page.getByRole('textbox', { name: 'Your name' }).fill('Wolfeschlegelst'); await button('Play').click(); await page.waitForSelector('.setup'); await look('pairing', 700); await button('Cancel').click()
+    await page.locator('.pairing button').first().click(); await look('name'); await page.getByRole('textbox', { name: 'Your name' }).fill('Wolfeschlegelst'); await button('Play').click(); await page.waitForSelector('.setup'); await look('pairing', 700); await button('Cancel').click()
     await button('Create a room').click(); await look('create'); await button('Create').click(); await page.waitForSelector('.setup')
     await look('room', 700)
     // Four more people, one of them without a seat, join over plain connections.
@@ -86,7 +86,7 @@ await Promise.all([0, 1].map(async lane => {
       others.push(socket)
       await new Promise(done => { socket.onopen = done })
       socket.onmessage = ({ data }) => { if (JSON.parse(data).t === 'hey') socket.send('{"t":"here"}') }
-      socket.send(JSON.stringify({ t: 'hello', key: crypto.randomUUID(), name }))
+      socket.send(JSON.stringify({ t: 'hello', key: crypto.randomUUID(), name, face: Math.floor(Math.random() * 160000) }))
       await page.waitForTimeout(120)
     }
     await look('room-full')

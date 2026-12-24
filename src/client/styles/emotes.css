@@ -1,59 +1,62 @@
-.emote{display:block;width:100%;overflow:visible}
-.emote text{font-family:var(--sans);font-weight:900;font-stretch:88%;letter-spacing:-.03em}
-/* Only the moving parts, because this also changes what a transform attribute turns around. */
-.emote [class]{transform-box:fill-box}
+/*
+ * The players' characters, and the scenes they act as emotes. Whatever has a class turns around its own point, set in the
+ * drawing. Most of it moves in a few steps, held for about a tenth of a second each, as in animation drawn by hand.
+ */
+.critter,.emote{display:block;width:100%;overflow:visible}
+.emote text{font-family:'Permanent Marker',var(--sans)}
+/* The takes of a drawing are shown in turn. */
+.take-1,.take-2{visibility:hidden}
+.take{animation:take .42s steps(1) infinite}.take-1{animation-delay:-.28s}.take-2{animation-delay:-.14s}
+@keyframes take{0%{visibility:visible}33.4%,100%{visibility:hidden}}
+.emote [class],.critter [class]{animation-iteration-count:infinite}
+/* Someone who is not here yet. */
+.critter[data-shadow=true]{filter:brightness(0);opacity:.13}
 
-/* They move over the boards and under the pointer, and are still in the picker and the chat. */
-.emote :is(.lean,.squash,.sizzle,.cool,.mock,.shake,.wag,.wave,.zoom,.juggle,.bob){transform-origin:50% 100%}
-.emote-son .lean{animation:son-lean .32s ease-in infinite alternate}
-.emote-son .pat{animation:son-pat .32s ease-in infinite alternate}
-.emote-son .squash{animation:son-squash .32s ease-in infinite alternate}
-@keyframes son-lean{to{transform:rotate(4deg)}}
-@keyframes son-pat{from{transform:translateY(-15px) rotate(-7deg)}to{transform:translateY(4px)}}
-@keyframes son-squash{0%,55%{transform:none}100%{transform:scale(1.12,.78)}}
-.emote-who .glass{animation:who-glass 1.5s ease-in-out infinite alternate}
-.emote-who .glass .pupil{animation:who-look 1.5s steps(3,jump-none) infinite alternate}
-@keyframes who-glass{from{transform:translate(-5px,3px) rotate(-3deg)}to{transform:translate(4px,-5px) rotate(5deg)}}
-@keyframes who-look{from{transform:translate(-6px,-7px)}to{transform:translate(7px,8px)}}
-.emote-sixseven :is(.six,.seven){animation:six .3s cubic-bezier(.45,0,.55,1) infinite alternate}
-.emote-sixseven .seven{animation-direction:alternate-reverse}
-.emote-sixseven .bob{animation:seven-bob .3s ease-in-out infinite alternate}
-@keyframes six{from{transform:translateY(-16px)}to{transform:translateY(14px)}}
-@keyframes seven-bob{from{transform:rotate(-5deg)}to{transform:rotate(5deg)}}
-.emote-ez .shades{animation:ez-shades 2.6s infinite}
-.emote-ez .cool{animation:ez-cool 2.6s infinite}
-@keyframes ez-shades{0%{transform:translateY(-60px) rotate(-8deg);animation-timing-function:ease-in}26%,100%{transform:none}}
-@keyframes ez-cool{0%,25%{transform:none}30%{transform:scale(1.04,.95)}38%,60%{transform:rotate(-5deg)}80%,100%{transform:rotate(3deg)}}
-.emote-loss .mock,.emote-laugh .mock{animation:mock .15s ease-in-out infinite alternate}
-@keyframes mock{from{transform:translateY(0) rotate(-2deg)}to{transform:translateY(-5px) rotate(2deg) scale(1.02,1.01)}}
-.emote-loss .sign{animation:sign .6s ease-in-out infinite alternate}
-@keyframes sign{from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}
-.emote-laugh .jab{animation:jab .3s cubic-bezier(.7,0,1,.5) infinite alternate}
-@keyframes jab{from{transform:translateX(-9px)}to{transform:translateX(6px)}}
-.emote-laugh .tear{transform-origin:50% 0;animation:tear .3s ease-in-out infinite alternate}
-@keyframes tear{from{transform:scale(.8)}to{transform:scale(1.15)}}
-.emote-clown .juggle{animation:juggle .5s ease-in-out infinite alternate}
-.emote-clown .honk{transform-origin:50% 50%;animation:honk .5s ease-in infinite alternate}
-@keyframes juggle{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
-@keyframes honk{0%,50%{transform:none}100%{transform:scale(1.4)}}
-.emote-cooked .sizzle{animation:sizzle .11s linear infinite alternate}
-.emote-cooked .flame{transform-origin:50% 100%;animation:flame .2s ease-in-out infinite alternate}
-.emote-cooked .sweat{animation:sweat .8s ease-in infinite}
-@keyframes sizzle{from{transform:rotate(-1.8deg)}to{transform:rotate(1.8deg) translateY(-1.5px)}}
-@keyframes flame{from{transform:scaleY(.8)}to{transform:scaleY(1.2)}}
-@keyframes sweat{from{transform:translateY(-10px) scale(.6)}to{transform:translateY(16px)}}
-.emote-skill .wave{animation:wave .55s ease-in-out infinite alternate}
-@keyframes wave{from{transform:rotate(-6deg)}to{transform:rotate(5deg)}}
-.emote-bruh .zoom{animation:zoom 2.6s ease-in infinite}
-@keyframes zoom{0%,20%{transform:none}85%,100%{transform:scale(1.22)}}
-.emote-nah .shake{animation:nah .24s ease-in-out infinite alternate}
-.emote-nah .wag{animation:wag .24s ease-in-out infinite alternate}
-@keyframes nah{from{transform:rotate(-6deg)}to{transform:rotate(6deg)}}
-@keyframes wag{from{transform:rotate(22deg)}to{transform:rotate(-22deg)}}
-.emote-gg .left{animation:gg-left .8s infinite}.emote-gg .right{animation:gg-right .8s infinite}
-.emote-gg .burst{animation:burst .8s steps(1) infinite}
-@keyframes gg-left{0%{transform:translateX(-16px);animation-timing-function:cubic-bezier(.7,0,1,.4)}28%{transform:translateX(3px)}42%,100%{transform:none}}
-@keyframes gg-right{0%{transform:translateX(16px);animation-timing-function:cubic-bezier(.7,0,1,.4)}28%{transform:translateX(-3px)}42%,100%{transform:none}}
-@keyframes burst{0%{opacity:0}26%{opacity:1}62%{opacity:0}}
+/* A piece stands still, and hops now and then. */
+.critter .stand{animation:stand 3.6s var(--late,0s) infinite}
+.critter[data-shadow=true] .stand{animation:none}
+@keyframes stand{0%,80%,100%{transform:none}83%{transform:scale(1.07,.9)}87%{transform:translateY(-5px) rotate(-5deg)}91%{transform:none}93%{transform:scale(1.08,.88)}96%{transform:none}}
+.critter[data-mood=won] .stand{animation:cheer .5s infinite}
+@keyframes cheer{0%,100%{transform:scale(1.1,.84);animation-timing-function:ease-out}50%{transform:translateY(-7px) rotate(5deg);animation-timing-function:ease-in}}
+.critter[data-mood=lost] .stand{animation:sob .3s steps(2,jump-none) infinite alternate}
+@keyframes sob{from{transform:none}to{transform:translateY(1px) scale(1.04,.95)}}
+.tears{animation:tears .5s steps(3) infinite}
+@keyframes tears{from{transform:translateY(-1px) scaleY(.6)}to{transform:translateY(3px)}}
+
+.emote-son .stomp{animation:stomp .6s infinite}.emote-son .bounce{animation:bounce .6s infinite}
+@keyframes stomp{0%,100%{transform:scale(1.06,.9);animation-timing-function:ease-out}20%{transform:none}55%{transform:translateY(-6px) rotate(6deg);animation-timing-function:ease-in}}
+@keyframes bounce{0%{transform:scale(1.2,.7);animation-timing-function:ease-out}30%{transform:translateY(-9px) rotate(9deg);animation-timing-function:ease-in}60%,90%{transform:none}100%{transform:scale(1.2,.7)}}
+.emote-who .shiver{animation:shiver .5s steps(2,jump-none) infinite alternate}.emote-who .jab{animation:jab .44s steps(3,jump-none) infinite alternate}
+@keyframes shiver{from{transform:rotate(-3deg)}to{transform:rotate(3deg) scale(1.04)}}
+@keyframes jab{from{transform:translate(-3px,-2px)}to{transform:translate(2px,1.5px)}}
+:is(.emote-sixseven,.emote-clown) .rock{animation:rock .34s steps(3,jump-none) infinite alternate}
+.emote-sixseven .six{animation:weigh .34s steps(3,jump-none) infinite alternate}.emote-sixseven .seven{animation:weigh .34s steps(3,jump-none) infinite alternate-reverse}
+@keyframes rock{from{transform:rotate(-8deg)}to{transform:rotate(8deg)}}
+@keyframes weigh{from{transform:translateY(-9px)}to{transform:translateY(8px)}}
+.emote-ez .shades{animation:shades 2.6s infinite}.emote-ez .cool{animation:cool 2.6s infinite}
+@keyframes shades{0%{transform:translateY(-34px) rotate(-10deg);animation-timing-function:ease-in}22%,100%{transform:none}}
+@keyframes cool{0%,21%{transform:none}25%{transform:scale(1.09,.88)}33%,60%{transform:rotate(-7deg)}66%,100%{transform:rotate(5deg)}}
+.emote-loss .letter{animation:letter 1.9s infinite}.emote-loss .smacked{animation:smacked 1.9s infinite}
+@keyframes letter{0%{transform:translateY(-14px) scale(2.2);opacity:0;animation-timing-function:ease-in}16%{transform:none;opacity:1}20%{transform:rotate(-14deg) scale(1.1)}28%,100%{transform:rotate(-7deg)}}
+@keyframes smacked{0%,15%{transform:none}19%{transform:scale(1.13,.76)}27%{transform:scale(.97,1.05)}34%,100%{transform:none}}
+.emote-laugh .roll{animation:roll .26s steps(3,jump-none) infinite alternate}
+@keyframes roll{from{transform:rotate(-9deg)}to{transform:rotate(11deg) translateY(-3px)}}
+.emote .puff{animation:puff .52s steps(3,jump-none) infinite alternate}
+@keyframes puff{from{transform:rotate(-5deg)}to{transform:rotate(4deg) scale(1.1)}}
+.emote-cooked .sizzle{animation:sizzle .16s steps(2,jump-none) infinite alternate}.emote-cooked .flame{animation:flame .3s steps(3,jump-none) infinite alternate}
+@keyframes sizzle{from{transform:rotate(-2deg)}to{transform:rotate(2deg) translateY(-1px)}}
+@keyframes flame{from{transform:scaleY(.75)}to{transform:scaleY(1.2)}}
+.emote-skill .wave{animation:wave .7s steps(4,jump-none) infinite alternate}
+@keyframes wave{from{transform:rotate(-6deg)}to{transform:rotate(3deg)}}
+.emote-bruh .zoom{animation:zoom 3s steps(1) infinite}
+@keyframes zoom{0%{transform:none}30%{transform:scale(1.35)}60%{transform:scale(1.8)}}
+.emote-nah .shake{animation:shake .4s steps(1) infinite}
+@keyframes shake{0%{transform:translateX(-3px) skewX(4deg)}25%{transform:none}50%{transform:translateX(3px) skewX(-4deg)}75%{transform:none}}
+.emote-gg .tip{animation:tip 2.4s infinite}.emote-gg .hop{animation:hop 2.4s infinite}
+@keyframes tip{0%,18%{transform:none;animation-timing-function:ease-in}28%{transform:rotate(-6deg);animation-timing-function:cubic-bezier(.7,0,1,.6)}44%{transform:rotate(84deg)}50%{transform:rotate(76deg)}55%,100%{transform:rotate(84deg)}}
+@keyframes hop{0%,44%{transform:none}50%{transform:translateY(-9px)}56%{transform:scale(1.08,.88)}62%,100%{transform:none}}
+
+/* They stay still in the list and the chat. */
 :is(.emote-grid button:not(:hover),.chat-lines,.feed) .emote *{animation:none}
-@media(prefers-reduced-motion:reduce){.emote *{animation:none!important}}
+.critter[data-shadow=true] *{animation:none}
+@media(prefers-reduced-motion:reduce){:is(.emote,.critter) *{animation:none!important}}

@@ -10,7 +10,7 @@ const host: RoomHost = {
 const key = (n: number) => `key-${n}`.padEnd(20, 'x')
 const full = () => {
   const room = new Room(Room.blank('BCDF', now, { listed: true }), host)
-  const ids = [0, 1, 2, 3].map(n => room.join(key(n), `P${n}`)!)
+  const ids = [0, 1, 2, 3].map(n => room.join(key(n), `P${n}`, 0)!)
   const say = (n: number, message: ClientMessage) => room.receive(ids[n], message)
   return { room, ids, say }
 }
@@ -22,7 +22,7 @@ beforeEach(() => { now = 1_000_000; sent = []; wake = null; saved = null })
 describe('lobby', () => {
   it('seats the first four, makes the first the host and lets others watch', () => {
     const { room } = full()
-    room.join(key(9), 'P0')
+    room.join(key(9), 'P0', 0)
     expect(room.state.people.map(p => p.seat)).toEqual([0, 1, 2, 3, null])
     expect(room.state.people[4].name).toBe('P0 2')
     expect(room.state.host).toBe(room.state.people[0].id)
@@ -42,7 +42,7 @@ describe('lobby', () => {
     expect(room.state.people.length).toBe(3)
   })
   it('will not start with an empty seat', () => {
-    const room = new Room(Room.blank('BCDF', now, { listed: true }), host), id = room.join(key(0), 'A')!
+    const room = new Room(Room.blank('BCDF', now, { listed: true }), host), id = room.join(key(0), 'A', 0)!
     room.receive(id, { t: 'start' })
     expect(room.state.phase).toBe('lobby')
   })
@@ -68,7 +68,7 @@ describe('play', () => {
     const { room, ids } = started()
     room.leave(ids[2])
     expect(room.state.people.find(p => p.id === ids[2])).toMatchObject({ seat: 2, online: false })
-    expect(room.join(key(2), 'P2')).toBe(ids[2])
+    expect(room.join(key(2), 'P2', 0)).toBe(ids[2])
     expect(room.state.people).toHaveLength(4)
   })
   it('keeps the score with the players when colours rotate', () => {
@@ -118,9 +118,9 @@ describe('talk', () => {
 it('starts a quick pairing by itself once four people are seated', () => {
   const host = { now: () => 1000, send() {}, save() {}, wake() {} }
   const room = new Room(Room.blank('BCDF', 1000, { listed: true, auto: true, config: { time: 60, increment: 1 } }), host)
-  for (let i = 0; i < 3; i++) room.join(`quick-key-number-${i}`, `P${i}`)
+  for (let i = 0; i < 3; i++) room.join(`quick-key-number-${i}`, `P${i}`, 0)
   expect(room.state.phase).toBe('lobby')
-  room.join('quick-key-number-3', 'P3')
+  room.join('quick-key-number-3', 'P3', 0)
   expect(room.state.phase).toBe('playing')
   expect(room.state.match!.config.time).toBe(60)
 })
@@ -128,7 +128,7 @@ it('starts a quick pairing by itself once four people are seated', () => {
 describe('after the review', () => {
   it('is empty once everyone has left, and no longer listed', () => {
     const rows: unknown[] = [], room = new Room(Room.blank('BCDF', now, { listed: true }), { ...host, list: row => { rows.push(row) } })
-    const id = room.join(key(0), 'A')!
+    const id = room.join(key(0), 'A', 0)!
     room.leave(id, true)
     expect(room.isEmpty).toBe(true)
     expect(rows.at(-1)).toBeNull()
@@ -137,7 +137,7 @@ describe('after the review', () => {
     const { room, ids } = full()
     room.leave(ids[0])
     expect(room.state.host).toBe(ids[0])
-    now += 30_000; room.join(key(0), 'P0')
+    now += 30_000; room.join(key(0), 'P0', 0)
     expect(room.state.people.find(p => p.id === ids[0])).toMatchObject({ online: true, seat: 0 })
     room.leave(ids[0]); now += 91_000; room.tick()
     expect(room.state.people.some(p => p.id === ids[0])).toBe(false)
@@ -161,7 +161,7 @@ describe('after the review', () => {
 describe('more than four people', () => {
   const crowd = (size: number, turns: 'even' | 'winners' | 'off' = 'even') => {
     const { room, ids, say } = full()
-    for (let n = 4; n < size; n++) ids.push(room.join(key(n), `P${n}`)!)
+    for (let n = 4; n < size; n++) ids.push(room.join(key(n), `P${n}`, 0)!)
     say(0, { t: 'config', patch: { turns, rotate: false } })
     const seated = () => [0, 1, 2, 3].map(seat => room.state.people.find(p => p.seat === seat)?.name)
     /** Plays a game that the holder of `loser` resigns. */
@@ -205,7 +205,7 @@ describe('more than four people', () => {
     expect(room.state.line).toEqual([ids[5]])
   })
   it('lets people who open a public game only watch until they ask to play', () => {
-    const { room } = started(), id = room.join(key(8), 'Eve')!
+    const { room } = started(), id = room.join(key(8), 'Eve', 0)!
     expect(room.state.line).toEqual([])
     room.receive(id, { t: 'line', join: true })
     expect(room.state.line).toEqual([id])
@@ -230,7 +230,7 @@ describe('lost connections', () => {
   })
   it('starts the minute again after a return', () => {
     const { room, ids } = started()
-    room.leave(ids[2]); now += 50_000; room.join(key(2), 'P2'); now += 5_000; room.leave(ids[2]); now += 50_000; room.tick()
+    room.leave(ids[2]); now += 50_000; room.join(key(2), 'P2', 0); now += 5_000; room.leave(ids[2]); now += 50_000; room.tick()
     expect(room.state.phase).toBe('playing')
   })
   it('ends the game at once for someone who chooses to leave', () => {
@@ -244,9 +244,9 @@ describe('lost connections', () => {
     expect(room.state.phase).toBe('playing')
   })
   it('keeps a place in line through a short drop', () => {
-    const { room } = full(), id = room.join(key(7), 'Eve')!
+    const { room } = full(), id = room.join(key(7), 'Eve', 0)!
     room.leave(id); now += 5000
-    expect(room.join(key(7), 'Eve')).toBe(id)
+    expect(room.join(key(7), 'Eve', 0)).toBe(id)
     expect(room.state.line).toEqual([id])
   })
   it('passes the host on after a short wait between games, but not during one', () => {
@@ -259,14 +259,14 @@ describe('lost connections', () => {
   it('keeps out someone the host removed', () => {
     const { room, ids, say } = full()
     say(0, { t: 'kick', id: ids[3] })
-    expect(room.join(key(3), 'P3')).toBeNull()
+    expect(room.join(key(3), 'P3', 0)).toBeNull()
     expect(room.hasRemoved(key(3))).toBe(true)
   })
 })
 
 describe('people in line who have dropped', () => {
   it('are passed over when the next game starts', () => {
-    const { room, ids, say } = started(), fifth = room.join(key(5), 'Gone')!, sixth = room.join(key(6), 'Here')!
+    const { room, ids, say } = started(), fifth = room.join(key(5), 'Gone', 0)!, sixth = room.join(key(6), 'Here', 0)!
     if (!room.state.line.includes(fifth)) { room.receive(fifth, { t: 'line', join: true }); room.receive(sixth, { t: 'line', join: true }) }
     room.leave(fifth)
     say(0, { t: 'resign' })

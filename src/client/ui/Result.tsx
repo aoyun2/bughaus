@@ -2,6 +2,7 @@ import { swaps } from '../../shared/line'
 import { boardOf, SEATS, seatsOf, teamOf, type Team } from '../../shared/seats'
 import type { Session } from '../session'
 import { END_NAMES } from './copy'
+import { Portrait } from './Critter'
 
 const points = (n: number) => (n % 1 ? `${Math.floor(n) || ''}½` : String(n))
 
@@ -24,6 +25,7 @@ export function Result({ session, onLeave, onClose }: { session: Session; onLeav
     <div class="result-head"><h1>{title}</h1><p>{ending}{boards}</p></div>
     <ul class="score">{order.map(team => <li key={team} data-side={team === order[0] ? 'us' : 'them'}>
       <strong>{room.series[team]}</strong>
+      <div class="faces">{seatsOf(team).map(s => <Portrait key={s} face={session.at(s)?.face ?? 0} mood={outcome.winner === null ? undefined : outcome.winner === team ? 'won' : 'lost'} />)}</div>
       {seatsOf(team).map(s => {
         const { great, brilliant } = grades[s]
         return <span key={s}>{session.at(s)?.name}{brilliant > 0 && <em title="Brilliant moves">{brilliant}!!</em>}{great > 0 && <em title="Great moves">{great}!</em>}</span>

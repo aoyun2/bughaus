@@ -1,5 +1,5 @@
 import { signal } from '@preact/signals'
-import { cleanName } from '../shared/protocol'
+import { cleanName, isFace, randomFace } from '../shared/protocol'
 import { readStored, writeStored } from './settings'
 
 export const name = signal(cleanName(readStored<string>('bughaus.name') ?? ''))
@@ -7,6 +7,15 @@ export function rename(value: string) {
   name.value = cleanName(value)
   writeStored('bughaus.name', name.value)
 }
+
+/** The player's character, which is random until they pick another. */
+const kept = readStored<number>('bughaus.face')
+export const face = signal(isFace(kept) ? kept : randomFace())
+export function setFace(value: number) {
+  face.value = value
+  writeStored('bughaus.face', value)
+}
+if (!isFace(kept)) setFace(face.value)
 
 /**
  * A secret for this tab. The server uses it to give a returning player their seat back, so a reload or a dropped

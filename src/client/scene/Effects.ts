@@ -47,27 +47,37 @@ export class Effects {
   }
 
   /**
-   * A captured piece. The blow knocks it up off the board towards the player, it hangs there for a moment, and then it is
-   * thrown into the reserve. `from` and `to` are its square and its place there, `push` is the way the blow went, `hit` is
-   * when it lands in ms from now, and `high` is how large it gets. A promoted piece turns into a pawn at the top.
+   * A captured piece, in three beats that run into each other. The blow sends it up off the board towards the player.
+   * It is thrown down at its place in the reserve, gathering speed. There it lands larger than the place and is
+   * stamped flat into it, and `done` runs at that moment. `from` and `to` are its square and its place, `push` is the way the
+   * blow went, `hit` is when it lands in ms from now, and `high` is how large it gets. A promoted piece turns into a pawn at
+   * the top.
    */
   knock(sprites: [CanvasImageSource, CanvasImageSource], from: Point, size: number, to: Point, toSize: number, push: Point, hit: number, high: number, done: () => void) {
     if (settings.value.effects === 'off' || document.hidden) return done()
-    const UP = 130, HANG = 95, side = push.x < -.1 ? -1 : 1, top = { x: from.x + push.x * size * .7, y: from.y - size * .95 + push.y * size * .25 }
-    const throwing = clamp(Math.hypot(to.x - top.x, to.y - top.y) * .5, 130, 260), whole = hit + UP + HANG + throwing
+    const UP = 250, STAMP = 70, side = to.x < from.x ? -1 : 1, over = 1.75
+    const far = Math.hypot(to.x - from.x, to.y - from.y), thrown = clamp(far * .62, 190, 300), whole = hit + UP + thrown + STAMP
+    // It goes up the way it was pushed, clear of the piece that took it.
+    const top = { x: from.x + push.x * size * .7, y: from.y - size * 1.5 + push.y * size * .3 }
     this.act(whole, t => {
       const age = t * whole - hit
       if (age < 0) return
-      const { ctx } = this, up = 1 - (1 - clamp(age / UP)) ** 4, out = clamp((age - UP - HANG) / throwing) ** 2.4, hang = clamp((age - UP) / HANG)
-      const x = mix(mix(from.x, top.x, up), to.x, out), y = mix(mix(from.y, top.y, up) - hang * size * .06, to.y, out), s = mix(size * mix(1, high, up), toSize, out)
-      if (out < .5) {
+      // `up` is the height it has reached, `down` is how far it is through the throw. It never stands still between the two.
+      const { ctx } = this, up = 1 - (1 - clamp(age / UP)) ** 3, down = clamp((age - UP * .82) / (thrown + UP * .18)) ** 2.6, stamp = clamp((age - UP - thrown) / STAMP) ** 2
+      const x = mix(mix(from.x, top.x, up), to.x, down), y = mix(mix(from.y, top.y, up), to.y, down)
+      const s = mix(mix(size * mix(1.15, high, up), toSize * over, down), toSize, stamp)
+      // It rocks on the way up, so that its shape can be read, and turns once on the way down, to land upright.
+      const turn = Math.sin(age / 42) * .34 * Math.exp(-age / 190) * (1 - down) + side * Math.PI * 2 * down
+      if (down < .6) {
         // The shadow stays on the square it left, and gets smaller as the piece is thrown.
-        ctx.fillStyle = `rgba(22,20,15,${.3 * up * (1 - out * 2)})`
-        ctx.beginPath(); ctx.ellipse(from.x, from.y + size * .3, size * .42 * (1 - out), size * .15 * (1 - out), 0, 0, Math.PI * 2); ctx.fill()
+        const left = 1 - down / .6
+        ctx.fillStyle = `rgba(22,20,15,${.32 * up * left})`
+        ctx.beginPath(); ctx.ellipse(from.x, from.y + size * .3, size * .5 * left, size * .17 * left, 0, 0, Math.PI * 2); ctx.fill()
       }
       ctx.save()
-      ctx.translate(x, y); ctx.rotate(side * (mix(0, .42, up) + hang * .06) * (1 - out) + side * Math.sin(Math.PI * out) * .5)
-      ctx.drawImage(sprites[age > UP ? 1 : 0], -s / 2, -s / 2, s, s)
+      ctx.translate(x, y); ctx.rotate(stamp > 0 ? 0 : turn)
+      ctx.shadowColor = '#0006'; ctx.shadowBlur = size * .22 * up; ctx.shadowOffsetY = size * .3 * up * (1 - down)
+      ctx.drawImage(sprites[age > UP * .8 ? 1 : 0], -s / 2, -s / 2, s, s)
       ctx.restore()
     }, done)
   }

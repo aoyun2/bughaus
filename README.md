@@ -62,7 +62,7 @@ After a great or brilliant move, the board lights the squares along the piece's 
 
 ### Theme
 
-The page is yellow, which stands for the table. White is for whatever is pressed or read, and cream for the panels beside the boards. Black is for what matters most: the running clock, and the card in the middle of a board. Red marks the main action of a screen, the marks in the logo, icons, and a clock that is nearly out. The colours, the corner radius and the button edge are set once, at the top of `src/client/styles/base.css`.
+The page is yellow, which stands for the table. White is for whatever is pressed or read, and cream for the panels beside the boards. Black is for the running clock and for what is selected. Red marks the main action of a screen, the marks in the logo, icons, and a clock that is nearly out. The colours, the corner radius and the button edge are set once, at the top of `src/client/styles/base.css`.
 
 ## Licence
 
@@ -75,4 +75,6 @@ Bughaus is licensed under AGPL-3.0-or-later. It includes work by others:
 - Piece sounds by [Enigmahack](https://github.com/Enigmahack), from [Lichess](https://github.com/lichess-org/lila), AGPL-3.0-or-later
 - Marimba from [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE), CC0
 - Icons from [Lucide](https://github.com/lucide-icons/lucide), ISC
+- [perfect-freehand](https://github.com/steveruizok/perfect-freehand), MIT, which draws the marker lines on the characters
+- [Permanent Marker](https://fonts.google.com/specimen/Permanent+Marker), Apache-2.0
 - [Archivo](https://github.com/Omnibus-Type/Archivo), OFL-1.1

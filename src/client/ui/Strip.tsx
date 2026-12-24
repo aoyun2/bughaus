@@ -8,6 +8,7 @@ import type { Session } from '../session'
 import { settings } from '../settings'
 import { Clock } from './Clock'
 import { CALL_NAMES, PIECE_NAMES } from './copy'
+import { Portrait } from './Critter'
 import { EmoteIcon } from './Emote'
 import { Icon, PieceIcon, place } from './parts'
 import { isPairing } from './Table'
@@ -36,9 +37,9 @@ function useSaid(session: Session, seat: Seat): Said | null {
   return said
 }
 
-function Bubble({ said, seat }: { said: Said; seat: Seat }) {
+function Bubble({ session, said, seat }: { session: Session; said: Said; seat: Seat }) {
   const { line, call } = said
-  if (line?.emote) return <span class="bubble bubble-emote" key={said.key}><EmoteIcon emote={line.emote} /></span>
+  if (line?.emote) return <span class="bubble bubble-emote" key={said.key}><EmoteIcon emote={line.emote} face={line.face} other={session.at(opponentOf(seat))?.face} /></span>
   if (line) return <span class="bubble" key={said.key}>{line.text}</span>
   // A piece call shows the piece as it would arrive: in the caller's colour.
   if (call && call in PIECE_NAMES) return <span class="bubble bubble-call" key={said.key}><PieceIcon color={colorOf(seat)} role={call as PocketRole} />?</span>
@@ -60,7 +61,12 @@ function Reserve({ session, stage, seat, own }: { session: Session; stage: Stage
 function Slot({ seat, role, count, own }: { seat: Seat; role: PocketRole; count: number; own: boolean }) {
   const before = useRef(count), element = useRef<HTMLSpanElement>(null)
   useEffect(() => {
-    if (count > before.current) element.current?.animate([{ transform: 'scale(1.3,.62) translateY(16%)' }, { transform: 'scale(.9,1.16)', offset: .38 }, { transform: 'scale(1.05,.95)', offset: .68 }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' })
+    if (count > before.current) {
+      const slot = element.current, options = { duration: 300, easing: 'ease-out' }
+      slot?.animate([{ transform: 'scale(1.5,.5) translateY(30%)' }, { transform: 'scale(.82,1.28)', offset: .35 }, { transform: 'scale(1.08,.92)', offset: .65 }, { transform: 'scale(1)' }], options)
+      // The pieces beside it hop.
+      for (const near of slot?.parentElement?.children ?? []) if (near !== slot) near.animate([{ transform: 'none' }, { transform: 'translateY(-14%)', offset: .3 }, { transform: 'none', offset: .7 }, { transform: 'none' }], options)
+    }
     before.current = count
   }, [count])
   const label = `${count} ${PIECE_NAMES[role]}${count === 1 ? '' : 's'}`
@@ -83,14 +89,15 @@ export function Strip({ session, stage, seat, panel, table, leans, chatting, onP
   const room = session.room.value, person = session.at(seat), said = useSaid(session, seat), mine = session.seat.value, me = mine === seat, partner = mine !== null && seat === partnerOf(mine), at = place(panel.endsWith('top') ? table.top : table.bottom, leans || panel.startsWith('back'))
   return <div class="strip" {...at} style={{ ...at.style, fontSize: `${table.text}px`, '--column': `${table.board.size / 8}px`, '--beside': `${table.side?.width ?? 0}px` }} data-panel={panel} data-solid data-mine={me} data-stacked={table.stacked} data-side={teamOf(seat) === (mine === null ? 0 : teamOf(mine)) ? 'us' : 'them'}>
     <Reserve session={session} stage={stage} seat={seat} own={me} />
-    {!person && room?.phase === 'lobby' ? <button type="button" class="plate sit" onClick={() => session.send({ t: 'seat', seat })}>Play {colorOf(seat)}</button>
+    {!person && room?.phase === 'lobby' ? <button type="button" class="plate sit" onClick={() => session.send({ t: 'seat', seat })}><Icon name="plus" />Play {colorOf(seat)}</button>
       : <div class="plate"><div class="who">
         <bdi data-offline={person ? !person.online : undefined}>{person?.name}</bdi>
         {room?.phase === 'lobby' && !isPairing(room) && person?.id === room.host && <Icon name="crown" />}
         {person?.away ? <Away session={session} since={person.away} /> : partner && <small>Partner</small>}
       </div>{onPerson && person && !me ? <button type="button" class="options" aria-label={`Options for ${person.name}`} onClick={() => onPerson(person)}><Icon name="more" /></button> : <Clock session={session} seat={seat} />}
       </div>}
-    {said && !me && !(chatting && said.line && !said.line.emote) && <Bubble said={said} seat={seat} />}
+    {table.stacked && person && room?.phase !== 'lobby' && <span class="sitting"><Portrait face={person.face} bare /></span>}
+    {said && !me && !(chatting && said.line && !said.line.emote) && <Bubble session={session} said={said} seat={seat} />}
   </div>
 }
 

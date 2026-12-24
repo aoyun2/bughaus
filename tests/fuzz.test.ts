@@ -71,7 +71,7 @@ class World {
     }
     if (online.length < 4 ? roll < .5 : roll < .01) {
       const away = [...this.ids.keys()].filter(key => !online.some(p => p.id === this.ids.get(key))), key = away.length && random() < .6 ? this.pick(away) : `key-${this.keys++}`.padEnd(20, 'x')
-      return this.do(`join ${key}`, () => { const id = room.join(key, this.pick(['Ann', 'ann', '', 'Bo', 'x'.repeat(40)]), () => {}); if (id) this.ids.set(key, id) })
+      return this.do(`join ${key}`, () => { const id = room.join(key, this.pick(['Ann', 'ann', '', 'Bo', 'x'.repeat(40)]), this.pick([0, 7, -1, NaN]), () => {}); if (id) this.ids.set(key, id) })
     }
     if (!online.length) return
     if (roll < .02) { const { id } = this.pick(online); return this.do(`leave ${id}`, () => { room.leave(id); this.views.delete(id) }) }
@@ -108,7 +108,7 @@ class World {
   message(): ClientMessage {
     const people = this.room.state.people.map(p => p.id), { pick, random } = this, scope = random() < .5 ? 'all' : 'team', of = pick.bind(this)
     const message = of<Record<string, unknown>>([
-      { t: 'name', name: of(['Cy', 'Ann', ' ', 'x'.repeat(50)]) }, { t: 'seat', seat: of([0, 1, 2, 3, null]) }, { t: 'seat', seat: of([0, 1, 2, 3]) },
+      { t: 'name', name: of(['Cy', 'Ann', ' ', 'x'.repeat(50)]), face: of([0, 5, -1, 1e9]) }, { t: 'seat', seat: of([0, 1, 2, 3, null]) }, { t: 'seat', seat: of([0, 1, 2, 3]) },
       { t: 'config', patch: random() < .2 ? { promotion: 'partner', time: 180 } : configs(random) }, { t: 'listed', listed: random() < .5 }, { t: 'line', join: random() < .5 }, { t: 'shuffle' }, { t: 'host', id: of(people) },
       { t: 'kick', id: of(people) }, { t: 'start' }, { t: 'lobby' }, { t: 'resign' }, { t: 'draw' }, { t: 'chat', scope, text: 'hello' }, { t: 'emote', scope, emote: of(EMOTES) }, { t: 'call', call: of([...CALLS, 'pawn']) },
       { t: 'sync' }, { t: 'leave' }, { t: 'ping', at: 1 }, { t: 'move', seat: of([0, 1, 2, 3]), ply: 0, lag: 0, move: { uci: 'e2e4' } },

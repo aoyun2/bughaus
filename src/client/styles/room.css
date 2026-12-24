@@ -3,25 +3,26 @@
 
 /* Before a game: the code, the rules and the button that starts it, on the empty board. */
 .setup{position:absolute;z-index:12;left:calc(var(--front-x) - var(--front)/2);top:calc(var(--front-y) - var(--front)/2);width:var(--front);height:var(--front);display:grid;place-items:center;container-type:size}
-.setup>div{width:min(94cqw,440px);height:min(94cqh,300px);display:flex;flex-direction:column;justify-content:space-between;padding:min(24px,6cqw);border-radius:var(--r);background:var(--ink);color:#fff;box-shadow:var(--lift)}
+.setup>div{width:min(94cqw,440px);height:min(97cqh,350px);display:flex;flex-direction:column;justify-content:space-between;padding:min(22px,5cqw);border-radius:var(--r);background:var(--card);box-shadow:var(--lift)}
 .setup .button{min-height:max(44px,min(54px,17cqh));padding:0 16px;font-size:16px}
-.setup-head{text-align:center}.setup-head h1{color:var(--table);font-size:min(32px,9cqw);font-weight:850;letter-spacing:-.035em;word-spacing:.08em;line-height:1.15}.setup-head p{font-weight:550}
-/* A pawn lands on a place for every player who has come. */
-.found{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.found i{display:block;height:min(84px,26cqh);border-radius:var(--r);background:var(--coal);transition:none}
-.found i[data-found=true]{background:var(--table)}
-.found i[data-found=true] .piece-icon{animation:land .28s cubic-bezier(.6,0,1,.6)}
-.found i[data-found=false] .piece-icon{filter:brightness(0) invert(1);opacity:.14}
-@keyframes land{from{transform:scale(2.6) translateY(-22%)}}
+.setup-head{text-align:center}.setup-head h1{font-size:min(32px,9cqw);font-weight:850;letter-spacing:-.035em;word-spacing:.08em;line-height:1.15}.setup-head p{font-weight:550}
+/* The players, side by side. A new one drops in. */
+.cast{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.cast li{display:grid;justify-items:center;min-width:0;text-align:center}
+.cast .critter{width:min(100%,96px,25cqh)}
+.cast [data-here=true] .critter{animation:land .3s cubic-bezier(.6,0,1,.6)}
+.cast bdi{width:100%;min-height:1.3em;font-size:13px;font-weight:700;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@keyframes land{from{transform:translateY(-120%) scale(1.3,.9)}}
+@container (max-height:236px){.setup .cast bdi{display:none}}
 .setup-code{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .setup-code small{display:block;font-size:14px;font-weight:600}
-.setup-code strong{display:block;color:var(--table);font-size:min(48px,13cqw);font-weight:900;letter-spacing:.01em;line-height:1;-webkit-user-select:text;user-select:text}
-.setup-rules{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;min-height:min(60px,20cqh);padding:6px 16px;border-radius:var(--r);background:var(--coal);text-align:left}
-.setup-rules b{font-size:25px;font-weight:850;letter-spacing:-.04em}
-.setup-rules small{font-size:14.5px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.setup-rules em{color:var(--table);font-style:normal;font-weight:750}
-@media(hover:hover){.setup-rules:hover{background:#423c2d}}
-.setup .waiting,.setup .button:disabled{min-height:min(50px,15cqh);background:none;color:#fff;font-weight:650;box-shadow:none}
+.setup-code strong{display:block;font-size:min(46px,13cqw);font-weight:900;letter-spacing:.01em;line-height:1;-webkit-user-select:text;user-select:text}
+.setup-rules{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;min-height:44px;padding:4px 14px;border-radius:var(--r);background:var(--cream);text-align:left}
+.setup-rules b{font-size:22px;font-weight:850;letter-spacing:-.04em}
+.setup-rules small{font-size:14.5px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.setup-rules em{color:var(--red);font-style:normal;font-weight:750}
+@media(hover:hover){.setup-rules:hover{background:#ffe9a8}}
+.setup .waiting{min-height:44px}
 
 /* The buttons. */
 .bar{position:absolute;z-index:22;display:flex;padding:0 10px;border-radius:var(--r);background:var(--cream);box-shadow:var(--edge)}
@@ -77,7 +78,7 @@
 .feed p>small{display:none}
 .asks{position:relative;flex:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:0 10px;padding:0 4px}
 .asks::before{content:'';position:absolute;inset:auto 0 3px;height:38px;border-radius:var(--r);background:var(--table)}
-.asks h3{grid-column:1/-1;padding:6px 0 1px;font-size:13px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.asks h3{grid-column:1/-1;display:flex;align-items:flex-end;justify-content:space-between;gap:4px;padding:6px 0 0;font-size:13px;font-weight:650}.asks h3 span{min-width:0;padding-bottom:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.asks h3 .critter{flex:none;width:46px;margin-bottom:-3px}
 .asks button{position:relative;height:44px;padding:0 1px}
 .side-talk .emote-grid{flex:1;min-height:0;overflow-y:auto;grid-template-columns:repeat(3,minmax(0,1fr));align-content:start;gap:6px;padding:10px 10px 0;touch-action:pan-y}
 .say{flex:none;display:flex;height:60px;padding:3px 10px 9px;font-size:14px;font-weight:650}
@@ -86,17 +87,18 @@
 .say .pick{flex:none;display:grid;place-items:center;width:46px;border-radius:0 var(--r) var(--r) 0;color:var(--red)}
 
 /* The result. */
-.result{position:absolute;z-index:26;left:clamp(12px,var(--front-x) - min(180px,50cqw - 12px),100cqw - min(360px,100cqw - 24px) - 12px);width:min(360px,100cqw - 24px);top:min(var(--front-y),100cqh - 230px);transform:translateY(-50%);max-height:calc(100cqh - 24px);overflow-y:auto;padding:24px 20px 22px;border-radius:var(--r);background:var(--ink);color:#fff;box-shadow:var(--lift);animation:slam .24s .7s cubic-bezier(.6,0,1,.6) backwards}
+.result{position:absolute;z-index:26;left:clamp(12px,var(--front-x) - min(180px,50cqw - 12px),100cqw - min(360px,100cqw - 24px) - 12px);width:min(360px,100cqw - 24px);top:min(var(--front-y),100cqh - 230px);transform:translateY(-50%);max-height:calc(100cqh - 24px);overflow-y:auto;padding:24px 20px 22px;border-radius:var(--r);background:var(--card);box-shadow:var(--lift);animation:slam .24s .7s cubic-bezier(.6,0,1,.6) backwards}
 @keyframes slam{from{transform:translateY(-50%) scale(1.5);opacity:0}}
 /* After a checkmate, the board first shows how it works. */
 .result[data-mate=true]{animation-delay:2.1s}
-.result h1{color:var(--table);font-size:50px;font-weight:900;letter-spacing:-.05em;word-spacing:.06em;line-height:1;text-wrap:balance}
+.result h1{font-size:50px;font-weight:900;letter-spacing:-.05em;word-spacing:.06em;line-height:1;text-wrap:balance}
 .result-head p{margin-top:6px}
 .score{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:18px 0}
-.score li{padding:12px 14px;border-radius:var(--r);background:var(--table);color:var(--ink)}.score [data-side=them]{background:#fff}
-.score strong{display:block;font-size:38px;font-weight:900;letter-spacing:-.03em;line-height:1.1;font-variant-numeric:tabular-nums}
+.score li{position:relative;padding:12px 14px;border-radius:var(--r);background:var(--table)}.score [data-side=them]{background:var(--inset)}
+.faces{display:flex;justify-content:flex-end;margin:0 -8px 6px 34px}.faces .critter{width:50%;max-width:62px}
+.score strong{position:absolute;left:14px;top:14px;font-size:38px;font-weight:900;letter-spacing:-.03em;line-height:1.1;font-variant-numeric:tabular-nums}
 .score span{display:block;font-weight:600;line-height:1.35;overflow-wrap:anywhere}
 .score em{font-style:normal;font-weight:900;margin-left:5px;white-space:nowrap;color:var(--red)}
 .coming{margin:-4px 0 16px;line-height:1.4}
 .result-actions{display:grid;gap:10px}.result .pair{gap:8px}.result .button{padding:0 12px}.result .waiting{min-height:44px}
-@container (max-height:480px){.result{padding:12px 16px;top:50cqh}.result h1{font-size:26px}.score{margin:8px 0}.score li{padding:5px}.score strong{font-size:24px}.result .button{min-height:44px}}
+@container (max-height:480px){.result{padding:12px 16px;top:50cqh}.result h1{font-size:26px}.score{margin:8px 0}.score li{padding:5px}.score strong{font-size:24px}.faces .critter{max-width:34px}.result .button{min-height:44px}}

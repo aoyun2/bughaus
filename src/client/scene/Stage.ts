@@ -354,7 +354,7 @@ export class Stage {
     this.inFlight.set(key, (this.inFlight.get(key) ?? 0) + 1)
     this.session.version.value++
     const { move } = event, at = middle(quad), came = 'from' in move ? middle(this.quad(event.board, move.from)) : at, far = Math.hypot(at.x - came.x, at.y - came.y) || 1
-    this.effects.knock(this.sprites(color, was as PocketRole, role), at, width(quad), slot.at, slot.size, { x: (at.x - came.x) / far, y: (at.y - came.y) / far }, wait, this.scene === 'menu' ? 2.7 : 2.3, () => {
+    this.effects.knock(this.sprites(color, was as PocketRole, role), at, width(quad), slot.at, slot.size, { x: (at.x - came.x) / far, y: (at.y - came.y) / far }, wait, this.scene === 'menu' ? 3 : 2.7, () => {
       this.inFlight.set(key, Math.max(0, (this.inFlight.get(key) ?? 1) - 1))
       this.session.version.value++
       const mine = seat === this.session.seat.value

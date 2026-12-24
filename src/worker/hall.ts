@@ -244,7 +244,7 @@ export class Hall extends DurableObject<Env> {
     if (typeof message.key !== 'string' || !KEY.test(message.key)) return socket.close(1008, 'refused')
     promised.shift()
     // The socket is attached before joining finishes, so the room's first message reaches it.
-    const id = room.join(message.key, message.name, person => {
+    const id = room.join(message.key, message.name, message.face, person => {
       // An older socket is replaced, as when a phone reconnects before the old link times out.
       for (const other of [...this.sockets.get(`${code}/${person}`) ?? []]) { this.detach(other); other.close(4001, 'replaced') }
       this.attach(socket, { room: code, person })

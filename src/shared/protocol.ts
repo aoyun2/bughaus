@@ -15,6 +15,15 @@ export const RETURN_TIME = 60_000
 export const EMOTES = ['son', 'who', 'sixseven', 'ez', 'loss', 'laugh', 'clown', 'cooked', 'skill', 'bruh', 'nah', 'gg'] as const
 export type Emote = (typeof EMOTES)[number]
 
+/**
+ * How many kinds there are of each part of a character: piece, colour, eyes, mouth, and what else is drawn on it. One number stands for a
+ * choice of all five, so that a character is sent as a number and looks the same to everyone.
+ */
+export const FACE_PARTS = [6, 2, 7, 9, 14] as const
+const FACES = FACE_PARTS.reduce((all, many) => all * many, 1)
+export const isFace = (face: unknown): face is number => Number.isInteger(face) && (face as number) >= 0 && (face as number) < FACES
+export const randomFace = (random: () => number = Math.random) => Math.floor(random() * FACES)
+
 /** Quick calls to a partner. A piece call asks for that piece; the others are about how to play right now. */
 export const CALLS = ['go', 'sit', 'trade', 'hold', 'mating', 'danger'] as const
 export type Call = (typeof CALLS)[number] | PocketRole
@@ -22,6 +31,8 @@ export type Call = (typeof CALLS)[number] | PocketRole
 export interface Person {
   id: string
   name: string
+  /** Their character. */
+  face: number
   seat: Seat | null
   online: boolean
   /** When they lost their connection, or null while they are here. */
@@ -31,7 +42,7 @@ export interface Person {
 export type Phase = 'lobby' | 'playing' | 'over'
 export type Scope = 'all' | 'team'
 
-export interface ChatLine { id: number; from: string; name: string; scope: Scope; team: Team | null; text?: string; emote?: Emote; at: number }
+export interface ChatLine { id: number; from: string; name: string; face: number; scope: Scope; team: Team | null; text?: string; emote?: Emote; at: number }
 
 export interface RoomState {
   code: string
@@ -59,8 +70,8 @@ export interface RoomState {
 }
 
 export type ClientMessage =
-  | { t: 'hello'; key: string; name: string }
-  | { t: 'name'; name: string }
+  | { t: 'hello'; key: string; name: string; face: number }
+  | { t: 'name'; name: string; face: number }
   | { t: 'seat'; seat: Seat | null }
   | { t: 'config'; patch: Partial<MatchConfig> }
   | { t: 'listed'; listed: boolean }

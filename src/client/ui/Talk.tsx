@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { PocketRole } from '../../shared/board'
 import { CALLS, CHAT_MAX, EMOTES, type ChatLine, type Scope } from '../../shared/protocol'
-import { colorOf, partnerOf } from '../../shared/seats'
+import { colorOf, opponentOf, partnerOf } from '../../shared/seats'
 import { sanMoves } from '../san'
+import { face } from '../identity'
 import type { Session } from '../session'
 import { CALL_NAMES, PIECE_NAMES } from './copy'
+import { Portrait } from './Critter'
 import { EmoteIcon, emoteLabel } from './Emote'
 import { Icon, PieceIcon } from './parts'
 
@@ -18,7 +20,10 @@ function useScope(session: Session) {
   return { scope: forced ?? chosen ?? (playing ? 'team' : 'all'), silent, choose: forced ? null : want }
 }
 
-const Line = ({ line }: { line: ChatLine }) => <p><b>{line.name}</b>{line.scope === 'team' && <small>to partner</small>}{line.emote ? <EmoteIcon emote={line.emote} /> : <span>{line.text}</span>}</p>
+const Line = ({ session, line }: { session: Session; line: ChatLine }) => <p><b>{line.name}</b>{line.scope === 'team' && <small>to partner</small>}{line.emote ? <EmoteIcon emote={line.emote} face={line.face} other={rival(session, line.from)} /> : <span>{line.text}</span>}</p>
+
+/** The character of whoever this person plays against. */
+const rival = (session: Session, id: string) => { const seat = session.person(id)?.seat ?? null; return seat === null ? undefined : session.at(opponentOf(seat))?.face }
 
 /** The moves on the board in front, on one line that keeps the latest in view. */
 function Moves({ session }: { session: Session }) {
@@ -30,9 +35,9 @@ function Moves({ session }: { session: Session }) {
   return <ol class="moves" ref={list} aria-label="Moves">{moves.map((san, i) => <li key={i}>{i % 2 === 0 && <i>{i / 2 + 1}</i>}<span>{san}</span></li>)}</ol>
 }
 
-/** The stickers. Each goes out as it is pressed. */
+/** The emotes, acted by the player's own character. Each goes out as it is pressed. */
 function EmotePicker({ session, scope, onSent }: { session: Session; scope: Scope; onSent: () => void }) {
-  return <div class="emote-grid" role="group" aria-label="Emotes">{EMOTES.map(emote => <button type="button" key={emote} aria-label={emoteLabel(emote)} title={emoteLabel(emote)} onClick={() => { session.send({ t: 'emote', scope, emote }); onSent() }}><EmoteIcon emote={emote} /></button>)}</div>
+  return <div class="emote-grid" role="group" aria-label="Emotes">{EMOTES.map(emote => <button type="button" key={emote} aria-label={emoteLabel(emote)} title={emoteLabel(emote)} onClick={() => { session.send({ t: 'emote', scope, emote }); onSent() }}><EmoteIcon emote={emote} face={face.value} other={rival(session, session.me.value)} /></button>)}</div>
 }
 
 /** Everything said at a table: the moves, the chat, ready-made messages to a partner, emotes, and a line to type. */
@@ -50,7 +55,7 @@ export function Talk({ session, focus, onSent }: { session: Session; focus?: boo
   }
   return <div class="talk" data-solid>
     <Moves session={session} />
-    <div class="chat-lines" ref={list} role="log" aria-label="Chat">{lines.map(line => <Line key={line.id} line={line} />)}</div>
+    <div class="chat-lines" ref={list} role="log" aria-label="Chat">{lines.map(line => <Line key={line.id} session={session} line={line} />)}</div>
     {calling && !picking && <div class="quick" role="group" aria-label="Tell your partner">
       {(Object.keys(PIECE_NAMES) as PocketRole[]).map(role => <button type="button" key={role} class="ask" aria-label={`Ask for a ${PIECE_NAMES[role]}`} onClick={() => { session.send({ t: 'call', call: role }); onSent?.() }}><PieceIcon color={colorOf(seat)} role={role} /></button>)}
       {CALLS.map(call => <button type="button" key={call} onClick={() => { session.send({ t: 'call', call }); onSent?.() }}>{CALL_NAMES[call]}</button>)}
@@ -69,9 +74,9 @@ export function Talk({ session, focus, onSent }: { session: Session; focus?: boo
 export function SideTalk({ session, onOpen }: { session: Session; onOpen: () => void }) {
   const { silent, scope } = useScope(session), [picking, pick] = useState(false), seat = session.seat.value, calling = seat !== null && session.room.value?.phase === 'playing' && !silent
   return <div class="side-talk" data-solid>
-    {picking ? <EmotePicker session={session} scope={scope} onSent={() => pick(false)} /> : <button type="button" class="feed" aria-label="Open chat" onClick={onOpen}>{session.chat.value.slice(-5).map(line => <Line key={line.id} line={line} />)}</button>}
+    {picking ? <EmotePicker session={session} scope={scope} onSent={() => pick(false)} /> : <button type="button" class="feed" aria-label="Open chat" onClick={onOpen}>{session.chat.value.slice(-5).map(line => <Line key={line.id} session={session} line={line} />)}</button>}
     {calling && !picking && <div class="asks" role="group" aria-label="Tell your partner">
-      <h3>Ask {session.at(partnerOf(seat))?.name} for</h3>
+      <h3><span>Ask for</span><Portrait face={session.at(partnerOf(seat))?.face ?? 0} /></h3>
       {(Object.keys(PIECE_NAMES) as PocketRole[]).map(role => <button type="button" key={role} aria-label={`Ask for a ${PIECE_NAMES[role]}`} onClick={() => session.send({ t: 'call', call: role })}><PieceIcon color={colorOf(seat)} role={role} /></button>)}
     </div>}
     <div class="say"><button type="button" aria-label="Chat" onClick={onOpen}>Chat</button>

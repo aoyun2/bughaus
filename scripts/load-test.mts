@@ -38,7 +38,7 @@ async function table(number: number) {
   for (let i = 0; i < 4; i++) {
     const player: Player = { socket: open(`rooms/${code}`), seat: -1 }
     players.push(player)
-    player.socket.on('open', () => player.socket.send(JSON.stringify({ t: 'hello', key: `load-test-${crypto.randomUUID()}`, name: `P${i}` })))
+    player.socket.on('open', () => player.socket.send(JSON.stringify({ t: 'hello', key: `load-test-${crypto.randomUUID()}`, name: `P${i}`, face: i })))
     player.socket.on('close', () => { if (!ending) counts.closed++ })
     player.socket.on('error', () => {})
     player.socket.on('message', data => {

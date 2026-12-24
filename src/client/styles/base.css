@@ -1,7 +1,7 @@
 /*
  * One theme for every screen.
  * Colours: yellow is the table, and everything stands on it. White is for whatever is pressed or read, and cream for the panels
- * beside the boards. Black is for what matters most: the running clock, and the card in the middle of a board. Red is the one main
+ * beside the boards. Black is for the running clock and for what is selected. Red is the one main
  * action of a screen, the logo's marks, icons, and a clock that is nearly out.
  * Shapes: one corner radius, and one solid edge under whatever can be pressed, which goes down when it is.
  */
@@ -34,7 +34,7 @@ svg{display:block;flex:none}
 .button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;padding:0 24px;border-radius:var(--r);background:var(--ink);color:#fff;font-size:17px;font-weight:750;white-space:nowrap;box-shadow:var(--edge)}
 .button.main{background:var(--red)}.button.second{background:var(--table);color:var(--ink)}
 .button.danger{background:var(--inset);color:var(--red)}
-.button:active:not(:disabled),.round:active,.tiles button:active:not(:disabled){transform:translateY(3px);box-shadow:none}
+.button:active:not(:disabled),.round:active{transform:translateY(3px);box-shadow:none}
 .button:disabled{background:var(--inset);color:var(--dim);box-shadow:none}
 .icon-button{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:var(--r);color:var(--dim)}
 .round{background:var(--card);color:var(--red);box-shadow:var(--edge)}

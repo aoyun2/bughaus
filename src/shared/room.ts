@@ -3,8 +3,7 @@ import { DEFAULT_CONFIG, isCustom, patchConfig, type MatchConfig } from './confi
 import { Match, MAX_LAG_CREDIT } from './match'
 import {
   CALLS, cleanName, cleanText, EMOTES, MAX_PEOPLE, RETURN_TIME,
-  type ChatLine, type ClientMessage, type ListedRoom, type Person, type RoomState, type ServerMessage, type WatchMessage,
-} from './protocol'
+  type ChatLine, type ClientMessage, type ListedRoom, type Person, type RoomState, type ServerMessage, type WatchMessage, isFace, randomFace } from './protocol'
 import { swaps } from './line'
 import { boardOf, opponentOf, partnerOf, SEATS, teamOf, type Seat } from './seats'
 
@@ -82,7 +81,7 @@ export class Room {
    * Admits a person, or brings them back when the key is known. Returns their id, or null when the
    * room is full. `admitted` runs before anything is sent, so the host can route messages to them.
    */
-  join(key: string, name: string, admitted: (id: string) => void = () => {}): string | null {
+  join(key: string, name: string, face: number, admitted: (id: string) => void = () => {}): string | null {
     if (this.saved.removed.includes(key)) return null
     const known = this.saved.keys[key]
     const back = known && this.person(known)
@@ -91,11 +90,12 @@ export class Room {
       back.online = true
       back.away = null
       if (clean) back.name = this.uniqueName(clean, back.id)
+      if (isFace(face)) back.face = face
     } else {
       if (this.state.people.length >= MAX_PEOPLE) return null
       const id = String(this.saved.nextId++)
       this.saved.keys[key] = id
-      this.state.people.push({ id, name: this.uniqueName(clean || 'Guest', id), seat: null, online: true, away: null })
+      this.state.people.push({ id, name: this.uniqueName(clean || 'Guest', id), face: isFace(face) ? face : randomFace(), seat: null, online: true, away: null })
       // Whoever opens a public game that is being played has come to watch. Anyone else has come to play.
       if (!(this.state.listed && this.state.phase === 'playing')) this.state.line.push(id)
     }
@@ -149,7 +149,9 @@ export class Room {
     switch (message.t) {
       case 'name': {
         const name = cleanName(message.name)
-        if (name) { person.name = this.uniqueName(name, id); this.publish() }
+        if (isFace(message.face)) person.face = message.face
+        if (name) person.name = this.uniqueName(name, id)
+        this.publish()
         return
       }
       case 'seat':
@@ -392,7 +394,7 @@ export class Room {
     if (person.seat === null) scope = 'all'
     if (!this.allowTalk(person.id)) return
     const line: ChatLine = {
-      id: this.saved.nextId++, from: person.id, name: person.name, scope,
+      id: this.saved.nextId++, from: person.id, name: person.name, face: person.face, scope,
       team: person.seat === null ? null : teamOf(person.seat), at: this.host.now(), ...content,
     }
     const to = scope === 'all' ? null : [person.seat!, partnerOf(person.seat!)].flatMap(seat => this.at(seat)?.id ?? [])
