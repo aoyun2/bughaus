@@ -1,0 +1,372 @@
+import { POCKET_ROLES } from './board'
+import { DEFAULT_CONFIG, patchConfig } from './config'
+import { Match, MAX_LAG_CREDIT } from './match'
+import {
+  CALLS, cleanName, cleanText, EMOTES, MAX_PEOPLE,
+  type BotLevel, type ChatLine, type ClientMessage, type ListedRoom, type Person, type RoomState, type ServerMessage,
+} from './protocol'
+import { boardOf, opponentOf, partnerOf, SEATS, teamOf, type Seat } from './seats'
+
+/** What a room needs from wherever it runs: the Durable Object online, or the page itself for practice. */
+export interface RoomHost {
+  now(): number
+  send(person: string, message: ServerMessage): void
+  /** Called after every change that must survive a restart. */
+  save(room: SavedRoom): void
+  /** Asks for `tick` to be called at a time; null cancels. */
+  wake(at: number | null): void
+  /** Called when the room's row in the public list may have changed. */
+  list?(row: ListedRoom | null): void
+}
+
+export interface SavedRoom { state: RoomState; chat: ChatLine[]; keys: Record<string, string>; nextId: number; emptySince: number | null }
+
+const COUNTDOWN = 3600
+const CHAT_KEPT = 60
+/** An empty room closes after this long. */
+const EMPTY_LIFE = 30 * 60_000
+/** Talk allowance per person: a burst, then one line per interval. */
+const TALK_BURST = 6, TALK_INTERVAL = 1200
+
+const BOT_NAMES = ['Pip', 'Juno', 'Moss', 'Wren', 'Otto', 'Fig', 'Bram', 'Tove']
+
+const isSeat = (value: unknown): value is Seat => SEATS.includes(value as Seat)
+const isLevel = (value: unknown): value is BotLevel => [1, 2, 3, 4, 5].includes(value as number)
+
+/**
+ * A room: who is here, where they sit, the settings and the current match. It trusts nothing in a message except
+ * its sender, which the host has identified.
+ */
+export class Room {
+  private match: Match | null
+  private talk = new Map<string, { left: number; at: number }>()
+
+  constructor(private saved: SavedRoom, private host: RoomHost) {
+    this.match = saved.state.match ? new Match(saved.state.match) : null
+  }
+
+  static blank(code: string, listed: boolean, now: number): SavedRoom {
+    return {
+      state: {
+        code, listed, phase: 'lobby', host: '', driver: null, people: [], config: DEFAULT_CONFIG, match: null,
+        wins: {}, games: 0, series: [0, 0], champion: null,
+      },
+      chat: [], keys: {}, nextId: 1, emptySince: now,
+    }
+  }
+
+  get state() { return this.saved.state }
+  get isEmpty() { return !this.state.people.some(p => p.online) }
+
+  /**
+   * Admits a person, or brings them back when the key is known. Returns their id, or null when the
+   * room is full. `admitted` runs before anything is sent, so the host can route messages to them.
+   */
+  join(key: string, name: string, admitted: (id: string) => void = () => {}): string | null {
+    const known = this.saved.keys[key]
+    const back = known && this.person(known)
+    const clean = cleanName(name)
+    if (back) {
+      back.online = true
+      if (clean) back.name = this.uniqueName(clean, back.id)
+    } else {
+      if (this.state.people.filter(p => !p.bot).length >= MAX_PEOPLE) return null
+      const id = String(this.saved.nextId++)
+      this.saved.keys[key] = id
+      const free = this.state.phase === 'lobby' ? this.openSeat() : null
+      this.state.people.push({ id, name: this.uniqueName(clean || 'Guest', id), seat: free, online: true, bot: null })
+    }
+    const id = this.saved.keys[key]
+    admitted(id)
+    this.settle()
+    this.publish()
+    this.host.send(id, { t: 'room', you: id, room: this.state, now: this.host.now(), chat: this.visibleChat(id) })
+    return id
+  }
+
+  leave(id: string) {
+    const person = this.person(id)
+    if (!person) return
+    person.online = false
+    // Seats are held during play so a dropped connection can return. In the lobby they free up.
+    if (person.seat === null || this.state.phase === 'lobby') this.remove(id)
+    this.settle()
+    this.publish()
+  }
+
+  tick() {
+    const now = this.host.now()
+    if (this.state.phase === 'playing' && this.match?.checkFlags(now - MAX_LAG_CREDIT)) this.afterChange()
+    this.schedule()
+  }
+
+  /** True once nobody has been here for long enough to close the room. */
+  get isExpired() { return this.saved.emptySince !== null && this.host.now() - this.saved.emptySince >= EMPTY_LIFE }
+
+  receive(id: string, message: ClientMessage) {
+    const person = this.person(id)
+    if (!person) return
+    const lead = id === this.state.host, idle = this.state.phase !== 'playing'
+    switch (message.t) {
+      case 'name': {
+        const name = cleanName(message.name)
+        if (name) { person.name = this.uniqueName(name, id); this.publish() }
+        return
+      }
+      case 'seat':
+        if (idle && (message.seat === null || isSeat(message.seat))) this.sit(person, message.seat)
+        return
+      case 'bot':
+        if (lead && idle && isSeat(message.seat) && (message.level === null || isLevel(message.level))) this.setBot(message.seat, message.level)
+        return
+      case 'config':
+        if (lead && idle) { this.state.config = patchConfig(this.state.config, message.patch); this.publish() }
+        return
+      case 'listed':
+        if (lead && typeof message.listed === 'boolean') { this.state.listed = message.listed; this.publish() }
+        return
+      case 'shuffle': if (lead && idle) this.shuffle(); return
+      case 'kick': if (lead && idle && message.id !== id) this.kick(message.id); return
+      case 'start': if (lead && idle) this.start(); return
+      case 'lobby': if (lead && this.state.phase === 'over') this.toLobby(); return
+      case 'move': return this.move(person, message)
+      case 'resign':
+        if (person.seat !== null && !idle && this.match?.resign(person.seat, this.host.now())) this.afterChange()
+        return
+      case 'draw':
+        if (person.seat !== null && !idle && this.match?.offerDraw(person.seat, this.host.now())) this.afterChange()
+        return
+      case 'chat': {
+        const text = cleanText(message.text)
+        if (text) this.say(person, message.scope === 'team' ? 'team' : 'all', { text })
+        return
+      }
+      case 'emote':
+        if (EMOTES.includes(message.emote)) this.say(person, message.scope === 'team' ? 'team' : 'all', { emote: message.emote })
+        return
+      case 'call': return this.call(person, message.call)
+      case 'sync': this.host.send(id, { t: 'room', you: id, room: this.state, now: this.host.now(), chat: this.visibleChat(id) }); return
+      case 'ping': this.host.send(id, { t: 'pong', at: message.at, now: this.host.now() }); return
+    }
+  }
+
+  // People and seats
+
+  private person(id: string) { return this.state.people.find(p => p.id === id) }
+  private at(seat: Seat) { return this.state.people.find(p => p.seat === seat) }
+  private openSeat(): Seat | null { return SEATS.find(seat => !this.at(seat)) ?? null }
+
+  private uniqueName(name: string, id: string) {
+    const taken = new Set(this.state.people.filter(p => p.id !== id).map(p => p.name.toLowerCase()))
+    if (!taken.has(name.toLowerCase())) return name
+    for (let n = 2; ; n++) {
+      const next = `${name.slice(0, 13)} ${n}`
+      if (!taken.has(next.toLowerCase())) return next
+    }
+  }
+
+  private remove(id: string) {
+    this.state.people = this.state.people.filter(p => p.id !== id)
+    for (const [key, value] of Object.entries(this.saved.keys)) if (value === id) delete this.saved.keys[key]
+    delete this.state.wins[id]
+    this.talk.delete(id)
+  }
+
+  /** Takes a seat. A bot there swaps or leaves, someone who has gone loses it, and a person who is here keeps it. */
+  private sit(person: Person, seat: Seat | null) {
+    if (seat !== null) {
+      const holder = this.at(seat)
+      if (holder && holder.id !== person.id) {
+        if (holder.bot && person.seat !== null) holder.seat = person.seat
+        else if (holder.bot || !holder.online) this.remove(holder.id)
+        else return
+      }
+    }
+    person.seat = seat
+    this.resetSeries()
+    this.publish()
+  }
+
+  private setBot(seat: Seat, level: BotLevel | null) {
+    const holder = this.at(seat)
+    if (holder && !holder.bot && holder.online) return
+    if (holder && !holder.bot) this.remove(holder.id)
+    if (level === null) { if (holder?.bot) this.remove(holder.id) }
+    else if (holder?.bot) holder.bot = level
+    else {
+      const id = String(this.saved.nextId++), used = this.state.people.map(p => p.name)
+      const name = BOT_NAMES.find(n => !used.includes(n)) ?? `Bot ${id}`
+      this.state.people.push({ id, name, seat, online: true, bot: level })
+    }
+    this.resetSeries()
+    this.publish()
+  }
+
+  private shuffle() {
+    const seated = this.state.people.filter(p => p.seat !== null)
+    const seats = [...SEATS].sort(() => Math.random() - .5)
+    seated.forEach((p, i) => { p.seat = seats[i] })
+    this.resetSeries()
+    this.publish()
+  }
+
+  private kick(id: string) {
+    const person = this.person(id)
+    if (!person) return
+    if (!person.bot) this.host.send(id, { t: 'error', code: 'kicked' })
+    this.remove(id)
+    this.settle()
+    this.publish()
+  }
+
+  /** Keeps a host and a bot driver chosen from the people who are online. */
+  private settle() {
+    const online = this.state.people.filter(p => p.online && !p.bot)
+    if (!online.some(p => p.id === this.state.host)) this.state.host = online[0]?.id ?? ''
+    if (!online.some(p => p.id === this.state.driver)) this.state.driver = this.state.host || null
+    if (!online.length) this.saved.emptySince ??= this.host.now()
+    else this.saved.emptySince = null
+  }
+
+  // Match
+
+  private start() {
+    if (SEATS.some(seat => !this.at(seat)?.online)) return
+    if (this.state.phase === 'over') {
+      if (this.state.champion !== null) this.resetSeries()
+      if (this.state.config.rotate) this.rotate()
+    }
+    this.match = Match.create(this.state.config, this.host.now() + COUNTDOWN)
+    this.state.match = this.match.state
+    this.state.phase = 'playing'
+    this.publish()
+  }
+
+  /** Swaps colours on both boards. Teams stay together, but each now holds the other's seats. */
+  private rotate() {
+    for (const p of this.state.people) if (p.seat !== null) p.seat = opponentOf(p.seat)
+    this.state.series.reverse()
+  }
+
+  private toLobby() {
+    this.state.phase = 'lobby'
+    this.state.match = this.match = null
+    for (const p of [...this.state.people]) if (!p.online) this.remove(p.id)
+    this.settle()
+    this.publish()
+  }
+
+  private resetSeries() { this.state.series = [0, 0]; this.state.champion = null }
+
+  private move(person: Person, message: Extract<ClientMessage, { t: 'move' }>) {
+    if (!this.match || this.state.phase !== 'playing' || !isSeat(message.seat) || typeof message.move?.uci !== 'string') return
+    const holder = this.at(message.seat)
+    const allowed = person.seat === message.seat || (holder?.bot && person.id === this.state.driver)
+    const board = this.match.state.boards[boardOf(message.seat)]
+    const now = this.host.now()
+    const lag = Number.isFinite(message.lag) ? Math.max(0, Math.min(message.lag, MAX_LAG_CREDIT)) : 0
+    const move = { uci: message.move.uci, ...(typeof message.move.donor === 'string' ? { donor: message.move.donor } : {}) }
+    const event = allowed && message.ply === board.moves.length ? this.match.play(message.seat, move, now, lag) : null
+    if (!event) {
+      this.host.send(person.id, { t: 'room', you: person.id, room: this.state, now, refused: message.seat })
+      return
+    }
+    this.broadcast({ t: 'move', seat: message.seat, ply: event.ply, move, at: now, credit: lag })
+    if (this.match.outcome || this.match.state.boards.some(b => b.outcome)) this.afterChange()
+    else { this.persist(); this.schedule() }
+  }
+
+  /** After anything other than a plain move changed the match: record a finished game and send everyone the state. */
+  private afterChange() {
+    if (this.match?.outcome && this.state.phase === 'playing') {
+      this.state.phase = 'over'
+      this.state.games++
+      const { winner } = this.match.outcome
+      if (winner !== null) {
+        this.state.series[winner]++
+        for (const p of this.state.people) if (p.seat !== null && teamOf(p.seat) === winner) this.state.wins[p.id] = (this.state.wins[p.id] ?? 0) + 1
+        const target = this.state.config.firstTo
+        if (target && this.state.series[winner] >= target) this.state.champion = winner
+      }
+    }
+    this.publish()
+  }
+
+  // Talk
+
+  private allowTalk(id: string) {
+    const now = this.host.now(), entry = this.talk.get(id) ?? { left: TALK_BURST, at: now }
+    entry.left = Math.min(TALK_BURST, entry.left + (now - entry.at) / TALK_INTERVAL)
+    entry.at = now
+    this.talk.set(id, entry)
+    if (entry.left < 1) { this.host.send(id, { t: 'error', code: 'slow-down' }); return false }
+    entry.left--
+    return true
+  }
+
+  private say(person: Person, scope: 'all' | 'team', content: Pick<ChatLine, 'text' | 'emote'>) {
+    const playing = this.state.phase === 'playing', { talk } = this.state.config
+    if (playing && talk === 'off') return
+    if (playing && talk === 'team' && person.seat !== null) scope = 'team'
+    if (playing && talk === 'team' && person.seat === null) return
+    if (person.seat === null) scope = 'all'
+    if (!this.allowTalk(person.id)) return
+    const line: ChatLine = {
+      id: this.saved.nextId++, from: person.id, name: person.name, scope,
+      team: person.seat === null ? null : teamOf(person.seat), at: this.host.now(), ...content,
+    }
+    this.saved.chat = [...this.saved.chat, line].slice(-CHAT_KEPT)
+    for (const p of this.state.people) if (this.canRead(p, line)) this.host.send(p.id, { t: 'chat', line })
+    this.persist()
+  }
+
+  private canRead(person: Person, line: ChatLine) {
+    return !person.bot && person.online && (line.scope === 'all' || (person.seat !== null && teamOf(person.seat) === line.team))
+  }
+
+  private visibleChat(id: string) {
+    const person = this.person(id)
+    return person ? this.saved.chat.filter(line => this.canRead(person, line)) : []
+  }
+
+  private call(person: Person, call: unknown) {
+    if (person.seat === null || this.state.phase !== 'playing' || this.state.config.talk === 'off') return
+    if (![...CALLS, ...POCKET_ROLES].includes(call as never) || !this.allowTalk(person.id)) return
+    for (const seat of [person.seat, partnerOf(person.seat)]) {
+      const p = this.at(seat)
+      if (p && !p.bot && p.online) this.host.send(p.id, { t: 'call', from: person.seat, call: call as never })
+    }
+  }
+
+  // Output
+
+  private broadcast(message: ServerMessage) {
+    for (const p of this.state.people) if (p.online && !p.bot) this.host.send(p.id, message)
+  }
+
+  private publish() {
+    const now = this.host.now()
+    for (const p of this.state.people) if (p.online && !p.bot) this.host.send(p.id, { t: 'room', you: p.id, room: this.state, now })
+    this.persist()
+    this.schedule()
+    this.host.list?.(this.row())
+  }
+
+  private persist() { this.host.save(this.saved) }
+
+  private schedule() {
+    const flag = this.state.phase === 'playing' ? this.match?.nextFlag() ?? null : null
+    const close = this.saved.emptySince === null ? null : this.saved.emptySince + EMPTY_LIFE
+    const times = [flag === null ? null : flag + MAX_LAG_CREDIT, close].filter(t => t !== null)
+    this.host.wake(times.length ? Math.min(...times) : null)
+  }
+
+  private row(): ListedRoom | null {
+    if (!this.state.listed || this.isEmpty) return null
+    const seated = this.state.people.filter(p => p.seat !== null), { time, increment, delay } = this.state.config
+    return {
+      code: this.state.code, host: this.person(this.state.host)?.name ?? '', playing: this.state.phase === 'playing', time, increment, delay,
+      seated: seated.filter(p => !p.bot).length, bots: seated.filter(p => p.bot).length,
+    }
+  }
+}

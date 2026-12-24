@@ -1,0 +1,15 @@
+import type { PocketRole } from '../../shared/board'
+import type { Call } from '../../shared/protocol'
+import type { EndReason } from '../../shared/match'
+
+export const PIECE_NAMES: Record<PocketRole, string> = { pawn: 'pawn', knight: 'knight', bishop: 'bishop', rook: 'rook', queen: 'queen' }
+
+export const CALL_NAMES: Record<Exclude<Call, PocketRole>, string> = {
+  go: 'Go', sit: 'Sit', trade: 'Trade', hold: 'No trades', mating: 'I can mate', danger: 'In danger',
+}
+
+export const END_NAMES: Record<EndReason, string> = {
+  mate: 'Checkmate', time: 'Out of time', resign: 'Resigned', draw: 'Draw agreed', repetition: 'Repetition', abandon: 'Left the game',
+}
+
+export const LEVEL_NAMES = ['', 'Beginner', 'Casual', 'Club', 'Strong', 'Master'] as const

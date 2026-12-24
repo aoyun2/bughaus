@@ -1,0 +1,68 @@
+/*
+ * Silviant's materials: a dark spruce table, solid blocks on it, and birch for text.
+ * Amber is the only accent. It marks whose turn it is, a choice being confirmed, and a great move.
+ */
+:root{
+  --night:#0b120f;--table:#13201a;--block:#1b2b24;--raised:#263a31;--well:#0c1511;
+  --birch:#efebdd;--dim:#a6b3a8;--faint:#74847a;
+  --amber:#f2a93b;--amber-deep:#b86f12;--on-amber:#241503;
+  --leaf:#8cc79b;--rust:#e8806a;--sky:#8fbbe0;
+  --line:#e6f5ea17;
+  --out:cubic-bezier(.2,.9,.2,1);
+  --sans:'Hanken Grotesk Variable','Segoe UI',system-ui,sans-serif;--display:'Bricolage Grotesque Variable','Hanken Grotesk Variable',sans-serif;
+  font-family:var(--sans);color:var(--birch);color-scheme:dark;font-synthesis:none;-webkit-text-size-adjust:100%;
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body,#root{height:100%;overflow:hidden;overscroll-behavior:none}
+body{margin:0;font-size:16px;line-height:1.4;background:var(--night);-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulation}
+button:disabled{cursor:default}
+input{-webkit-user-select:text;user-select:text;border-radius:0}
+h1,h2,p,ul{margin:0;padding:0}ul{list-style:none}
+svg{display:block;flex:none}
+.lucide{width:20px;height:20px;stroke-width:1.9}
+:focus{outline:none}:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
+::selection{background:#ffffff33}
+*{scrollbar-width:none}*::-webkit-scrollbar{display:none}
+[hidden]{display:none!important}
+
+.panel,.island,.sheet,.result{background:var(--block);box-shadow:inset 0 1px 0 #ffffff14,0 0 0 1px #0007,0 24px 50px -18px #000c}
+
+/* Controls are blocks with a visible lower edge. Pressing one pushes it down onto the table. */
+.primary,.tile,.chip{position:relative;display:flex;align-items:center;justify-content:center;gap:9px;font-weight:650;border-radius:12px;transform:translateY(0);transition:transform .07s,box-shadow .07s,background .15s,opacity .2s}
+.primary{min-height:52px;padding:0 22px;font-size:17.5px;color:var(--on-amber);background:var(--amber);box-shadow:inset 0 1px 0 #ffd994,0 4px 0 var(--amber-deep),0 9px 16px #0006}
+.primary:active:not(:disabled){transform:translateY(4px);box-shadow:inset 0 1px 0 #ffd994,0 0 0 var(--amber-deep),0 2px 5px #0006}
+.primary:disabled{color:var(--dim);background:var(--raised);box-shadow:0 4px 0 #14211b}
+.primary .lucide{width:19px;height:19px;fill:currentColor;stroke-width:1.6}
+.primary .lucide-rotate-ccw{fill:none;stroke-width:2.5}
+.tile{min-height:48px;padding:0 14px}
+.chip{display:inline-flex;gap:7px;min-height:40px;padding:0 14px;font-size:15px}
+.tile,.chip{background:var(--raised);box-shadow:inset 0 1px 0 #ffffff12,0 3px 0 #101b16}
+.tile:active:not(:disabled),.chip:active:not(:disabled){transform:translateY(3px);box-shadow:inset 0 1px 0 #ffffff12,0 0 0 #101b16}
+.tile:disabled{opacity:.5}
+.chip .lucide{width:17px;height:17px}
+.icon-button{position:relative;display:grid;place-items:center;width:44px;height:44px;border-radius:12px;color:var(--birch);transition:transform .09s,background .15s}
+.icon-button:active:not(:disabled){transform:scale(.92)}
+.icon-button:disabled{opacity:.4}
+@media(hover:hover){.tile:hover:not(:disabled),.chip:hover:not(:disabled){background:#30483d}.icon-button:hover:not(:disabled){background:#ffffff12}.primary:hover:not(:disabled){background:#f7b750}}
+.icon-button[aria-expanded=true]{background:var(--raised)}
+.flip{transform:scaleX(-1)}
+.unread{position:absolute;top:9px;right:9px;width:9px;height:9px;border-radius:3px;background:var(--amber)}
+
+/* Confirming: a line of light leaves the block. */
+[data-confirmed]::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:0 0 0 2px var(--amber);animation:confirm .5s var(--out) forwards}
+@keyframes confirm{from{opacity:.9}to{opacity:0;inset:-12px;border-radius:22px}}
+
+/* Waiting: a lit square steps round a two-by-two board. */
+.puck{display:inline-block;flex:none;width:18px;height:18px;border-radius:4px;background:conic-gradient(var(--raised) 25%,#3b564a 0 50%,var(--raised) 0 75%,#3b564a 0);position:relative}
+.puck::after{content:'';position:absolute;width:50%;height:50%;border-radius:2px;background:var(--amber);animation:step 1.2s cubic-bezier(.6,0,.2,1) infinite}
+@keyframes step{0%,12%{transform:translate(0,0)}25%,37%{transform:translate(100%,0)}50%,62%{transform:translate(100%,100%)}75%,87%{transform:translate(0,100%)}100%{transform:translate(0,0)}}
+.waiting{display:flex;align-items:center;justify-content:center;gap:10px;min-height:44px;color:var(--dim)}
+.piece-icon{display:block;width:100%;height:100%;pointer-events:none;-webkit-user-drag:none}
+
+.notice{position:fixed;z-index:60;top:calc(env(safe-area-inset-top) + 14px);left:0;right:0;display:flex;justify-content:center;pointer-events:none}
+.notice span{padding:9px 18px;border-radius:10px;background:var(--birch);color:var(--night);font-weight:650;font-size:15px;box-shadow:0 10px 30px #0009;animation:drop-in .3s var(--out)}
+@keyframes drop-in{from{opacity:0;transform:translateY(-14px)}}
+
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01s!important;transition-duration:.01s!important}.puck{animation-duration:3s!important}}

@@ -1,0 +1,110 @@
+import type { MatchConfig } from './config'
+import type { MatchState, MoveRequest, Outcome } from './match'
+import type { PocketRole } from './board'
+import type { Seat, Team } from './seats'
+
+export const NAME_MAX = 16
+export const CHAT_MAX = 200
+export const CODE_LENGTH = 4
+/** Consonants without look-alikes, so codes are easy to read out and do not spell words. */
+export const CODE_LETTERS = 'BCDFGHJKLMNPQRSTVWXZ'
+export const MAX_PEOPLE = 24
+
+export const EMOTES = ['grin', 'laugh', 'love', 'cool', 'wow', 'think', 'nervous', 'cry', 'angry', 'sleep', 'gg', 'party'] as const
+export type Emote = (typeof EMOTES)[number]
+
+/** Quick calls to a partner. A piece call asks for that piece; the others are about how to play right now. */
+export const CALLS = ['go', 'sit', 'trade', 'hold', 'mating', 'danger'] as const
+export type Call = (typeof CALLS)[number] | PocketRole
+
+export type BotLevel = 1 | 2 | 3 | 4 | 5
+
+export interface Person {
+  id: string
+  name: string
+  seat: Seat | null
+  online: boolean
+  bot: BotLevel | null
+}
+
+export type Phase = 'lobby' | 'playing' | 'over'
+export type Scope = 'all' | 'team'
+
+export interface ChatLine { id: number; from: string; name: string; scope: Scope; team: Team | null; text?: string; emote?: Emote; at: number }
+
+export interface RoomState {
+  code: string
+  listed: boolean
+  phase: Phase
+  /** Person who can change settings and start. */
+  host: string
+  /** Person whose device computes the bots' moves. */
+  driver: string | null
+  people: Person[]
+  config: MatchConfig
+  match: MatchState | null
+  /** Match wins, keyed by person, so they survive a change of teams. */
+  wins: Record<string, number>
+  /** Games finished in this room. */
+  games: number
+  /** Teams' wins in the current series, by team in the current seating. */
+  series: [number, number]
+  /** The winning team once the series target is reached. */
+  champion: Team | null
+}
+
+export type ClientMessage =
+  | { t: 'hello'; key: string; name: string }
+  | { t: 'name'; name: string }
+  | { t: 'seat'; seat: Seat | null }
+  | { t: 'bot'; seat: Seat; level: BotLevel | null }
+  | { t: 'config'; patch: Partial<MatchConfig> }
+  | { t: 'listed'; listed: boolean }
+  | { t: 'shuffle' }
+  | { t: 'kick'; id: string }
+  | { t: 'start' }
+  | { t: 'lobby' }
+  | { t: 'move'; seat: Seat; ply: number; lag: number; move: MoveRequest }
+  | { t: 'resign' }
+  | { t: 'draw' }
+  | { t: 'chat'; scope: Scope; text: string }
+  | { t: 'emote'; scope: Scope; emote: Emote }
+  | { t: 'call'; call: Call }
+  | { t: 'sync' }
+  | { t: 'ping'; at: number }
+
+export type ServerMessage =
+  /** `refused` names the seat whose move was not accepted. */
+  | { t: 'room'; you: string; room: RoomState; now: number; chat?: ChatLine[]; refused?: Seat }
+  | { t: 'move'; seat: Seat; ply: number; move: MoveRequest; at: number; credit: number }
+  | { t: 'chat'; line: ChatLine }
+  | { t: 'call'; from: Seat; call: Call }
+  | { t: 'pong'; at: number; now: number }
+  | { t: 'error'; code: ErrorCode }
+
+export type ErrorCode = 'full' | 'kicked' | 'missing' | 'slow-down'
+
+/** One row of the public room list. */
+export interface ListedRoom {
+  code: string
+  host: string
+  seated: number
+  bots: number
+  playing: boolean
+  time: number
+  increment: number
+  delay: number
+}
+
+export type { Outcome }
+
+export const cleanName = (name: unknown) =>
+  typeof name === 'string' ? name.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX) : ''
+
+export const cleanText = (text: unknown) =>
+  typeof text === 'string' ? text.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX) : ''
+
+export const isCode = (code: string) => code.length === CODE_LENGTH && [...code].every(c => CODE_LETTERS.includes(c))
+
+export const makeCode = (random: () => number = Math.random) =>
+  Array.from({ length: CODE_LENGTH }, () => CODE_LETTERS[Math.floor(random() * CODE_LETTERS.length)]).join('')

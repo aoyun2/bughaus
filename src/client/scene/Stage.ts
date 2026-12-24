@@ -1,0 +1,574 @@
+import { effect } from '@preact/signals'
+import type { Color, PocketRole, Square } from '../../shared/board'
+import type { MoveEvent } from '../../shared/match'
+import { boardOf, colorOf, teamOf, type BoardIndex, type Seat } from '../../shared/seats'
+import { play } from '../audio/sound'
+import { BoardView, NO_MARKS, type Marks } from '../board/BoardView'
+import { pieceUrl } from '../board/theme'
+import type { Hand, Held } from '../hand'
+import type { Session } from '../session'
+import { buzz, settings } from '../settings'
+import { Camera, cssMatrix, mixSlot, toPanel, toScreen, type Point, type Pose, type Projection, type Slot } from './camera'
+import { Effects, type Quad } from './Effects'
+import { arrange, type Insets, type Layout, type Scene } from './layout'
+import { animate, clamp, easeInOut, easeOut, mix } from './ticker'
+
+/** Parts of the page that follow a board's plane, by where they sit. */
+export type Panel = 'front-top' | 'front-bottom' | 'back-top' | 'back-bottom'
+
+const SWAP_SECONDS = .9
+/** Paths bow apart, as shares of the front board's width, so the boards pass beside each other. */
+const BOW = { front: { x: -.3, y: .04 }, back: { x: .36, y: -.05 } }
+/** Movement before a press becomes a drag, in px. */
+const DRAG_START = { mouse: 3, touch: 7 }
+
+interface Drag { held: Held; pointer: number; start: Point; at: Point; dragging: boolean; wasHeld: boolean; touch: boolean; home: Point; size: number }
+interface Station { element: HTMLElement; view: BoardView; projection: Projection; jolt: { z: number; v: number } }
+
+/**
+ * The 3D scene: both boards standing in one perspective, the player's in front and their partner's behind. It
+ * places everything, turns touches into squares, and stages moves, captures and effects. Panels of ordinary HTML
+ * are attached to the boards' planes by name.
+ */
+export class Stage {
+  layout: Layout
+  readonly effects = new Effects()
+  onLayout: (layout: Layout) => void = () => {}
+  private camera = new Camera()
+  private stations: [Station, Station]
+  private dragImage = document.createElement('img')
+  private drag: Drag | null = null
+  private swap: { started: number; from: [Slot, Slot] } | null = null
+  private front: BoardIndex
+  private pointer: Point = { x: 0, y: 0 }
+  private observer: ResizeObserver
+  private cleanup: (() => void)[] = []
+  private shown: [string, string] = ['', '']
+  private last: [Square[], Square[]] = [[], []]
+  /** Pieces still flying to a reserve; the reserve shows them on arrival. */
+  private inFlight = new Map<string, number>()
+
+  constructor(private host: HTMLElement, private session: Session, private hand: Hand | null, private scene: Scene, private quiet = false) {
+    this.front = session.focus.value
+    this.stations = [this.build(0), this.build(1)]
+    this.dragImage.className = 'drag-piece'
+    this.dragImage.alt = ''
+    this.dragImage.draggable = false
+    this.dragImage.hidden = true
+    host.append(this.effects.canvas, this.dragImage)
+    this.layout = arrange(scene, host.clientWidth || 1, host.clientHeight || 1, this.insets())
+
+    this.observer = new ResizeObserver(() => this.resize())
+    this.observer.observe(host)
+    this.listen()
+    this.cleanup.push(
+      session.on('move', ({ event, own }) => this.showMove(event, own)),
+      session.on('reset', () => this.syncBoards()),
+      session.on('over', () => this.showEnd()),
+      session.on('grade', ({ event, grade }) => this.showGrade(event, grade === 'brilliant')),
+      effect(() => { this.setFocus(session.focus.value) }),
+      effect(() => { void settings.value; this.sharpen() }),
+      effect(() => { void session.version.value; void hand?.held.value; void hand?.queued.value; void hand?.choice.value; this.updateMarks() }),
+      effect(() => { void session.seat.value; void session.room.value?.phase; this.orient() }),
+    )
+    this.resize()
+    this.syncBoards()
+  }
+
+  dispose() {
+    for (const stop of this.cleanup) stop()
+    this.observer.disconnect()
+    this.effects.clear()
+    for (const { element } of this.stations) element.remove()
+    this.effects.canvas.remove(); this.dragImage.remove()
+  }
+
+  private build(index: BoardIndex): Station {
+    const element = document.createElement('div'), view = new BoardView()
+    element.className = 'station'
+    element.dataset.board = String(index)
+    view.canvas.setAttribute('aria-label', `Board ${index + 1}`)
+    element.append(view.canvas)
+    this.host.append(element)
+    return { element, view, projection: [1, 0, 0, 0, 1, 0, 0, 0, 1], jolt: { z: 0, v: 0 } }
+  }
+
+  // Placement
+
+  private insets(): Insets {
+    const style = getComputedStyle(this.host), read = (side: string) => parseFloat(style.getPropertyValue(`padding-${side}`)) || 0
+    return { top: read('top'), right: read('right'), bottom: read('bottom'), left: read('left') }
+  }
+
+  private resize() {
+    const { clientWidth: width, clientHeight: height } = this.host
+    if (!width || !height) return
+    this.layout = arrange(this.scene, width, height, this.insets())
+    this.camera.resize(width, height)
+    this.effects.resize(width, height)
+    const { front, side, bar, chat, back, strips, backStrip } = this.layout, { style } = this.host
+    this.host.dataset.mode = this.layout.mode
+    const rects = { side, bar, chat }
+    for (const [name, rect] of Object.entries(rects)) for (const key of ['x', 'y', 'width', 'height'] as const) style.setProperty(`--${name}-${key}`, `${rect?.[key] ?? 0}px`)
+    const sizes = { front: front.size, back: back.size, 'strip-top': strips.top, 'strip-bottom': strips.bottom, 'back-strip': backStrip }
+    for (const [name, value] of Object.entries(sizes)) style.setProperty(`--${name}`, `${value}px`)
+    this.sharpen()
+    this.place()
+    this.onLayout(this.layout)
+  }
+
+  /** Draws each board at the resolution it is shown at. */
+  private sharpen() {
+    const ratio = Math.min(3, devicePixelRatio)
+    this.stations.forEach(({ view }, i) => { void view.resize(this.layout[i === this.front ? 'front' : 'back'].size * ratio) })
+  }
+
+  private setFocus(board: BoardIndex) {
+    if (board !== this.front) this.travel(() => { this.front = board })
+  }
+
+  /** Moves between the menu and the game; the boards travel to their new places. */
+  setScene(scene: Scene) {
+    if (scene !== this.scene) this.travel(() => { this.scene = scene; this.resize() })
+  }
+
+  /** Makes a change of places and carries both boards from where they were to where they now belong. */
+  private travel(change: () => void) {
+    const now: [Slot, Slot] = [this.slot(0), this.slot(1)]
+    this.dropDrag()
+    change()
+    this.swap = settings.value.effects === 'off' ? null : { started: performance.now(), from: now }
+    this.host.toggleAttribute('data-swapping', Boolean(this.swap))
+    this.sharpen()
+    animate(this.frame)
+  }
+
+  private rest(board: BoardIndex): Slot { return this.layout[board === this.front ? 'front' : 'back'] }
+
+  /** Where a board is right now: at rest, or partway along its path. */
+  private slot(board: BoardIndex): Slot {
+    const rest = this.rest(board)
+    if (!this.swap) return rest
+    const t = clamp((performance.now() - this.swap.started) / 1000 / SWAP_SECONDS), e = easeInOut(t), arc = Math.sin(Math.PI * e) * this.layout.front.size
+    const bow = BOW[board === this.front ? 'front' : 'back'], at = mixSlot(this.swap.from[board], rest, e)
+    return { ...at, x: at.x + bow.x * arc, y: at.y + bow.y * arc }
+  }
+
+  private pose(slot: Slot): Pose { return this.camera.pose(slot, this.layout.front.size) }
+
+  private frame = (now: number, dt: number) => {
+    if (this.swap && now - this.swap.started >= SWAP_SECONDS * 1000) this.swap = null
+    // Hidden panels change owner halfway, then fade back in.
+    this.host.toggleAttribute('data-swapping', Boolean(this.swap && now - this.swap.started < SWAP_SECONDS * 700))
+
+    let jolting = false
+    for (const { jolt } of this.stations) {
+      if (!jolt.z && !jolt.v) continue
+      jolt.v += (-420 * jolt.z - 24 * jolt.v) * dt
+      jolt.z += jolt.v * dt
+      if (Math.abs(jolt.z) < .05 && Math.abs(jolt.v) < 1) jolt.z = jolt.v = 0
+      else jolting = true
+    }
+
+    const k = 1 - Math.exp(-7 * dt), sway = this.camera.sway
+    const target = settings.value.sway && !this.drag?.dragging ? this.pointer : { x: 0, y: 0 }
+    const goal = { x: target.x * .011, y: target.y * .008 }
+    sway.x = mix(sway.x, goal.x, k); sway.y = mix(sway.y, goal.y, k)
+    const swaying = Math.abs(sway.x - goal.x) + Math.abs(sway.y - goal.y) > .00005
+
+    const dragging = this.moveDragImage(dt)
+    this.place()
+    return Boolean(this.swap) || jolting || swaying || dragging
+  }
+
+  private place() {
+    const { size } = this.layout.front, { strips, back } = this.layout
+    for (const index of [0, 1] as const) {
+      const station = this.stations[index], isFront = index === this.front
+      const at = this.pose(this.slot(index)), { z } = station.jolt
+      const pose = z ? { ...at, z: at.z + z, pitch: at.pitch + z * .0006 } : at
+      station.projection = this.camera.project(pose, size, size)
+      station.element.style.transform = cssMatrix(station.projection)
+      const passed = !this.swap || (performance.now() - this.swap.started) / 1000 > SWAP_SECONDS / 2
+      station.element.style.zIndex = isFront === passed ? '2' : '1'
+      station.element.toggleAttribute('data-front', isFront)
+    }
+    const front = this.pose(this.layout.front), rear = this.pose(back), shrink = size / back.size
+    this.attach('front-top', this.camera.project(front, size, size, { x: 0, y: -strips.top - strips.gap }), 1)
+    this.attach('front-bottom', this.camera.project(front, size, size, { x: 0, y: size + strips.gap }), 1)
+    if (this.layout.mode === 'wide') {
+      this.attach('back-top', this.camera.project(rear, size, size, { x: 0, y: -(this.layout.backStrip + 8) * shrink }), shrink)
+      this.attach('back-bottom', this.camera.project(rear, size, size, { x: 0, y: size + 8 * shrink }), shrink)
+    } else for (const name of ['back-top', 'back-bottom'] as const) this.panel(name)?.style.removeProperty('transform')
+  }
+
+  private panel(name: Panel) { return this.host.querySelector<HTMLElement>(`[data-panel="${name}"]`) }
+
+  private attach(name: Panel, [a, b, c, d, e, f, g, h, i]: Projection, scale: number) {
+    const panel = this.panel(name)
+    if (panel) panel.style.transform = cssMatrix([a * scale, b * scale, c, d * scale, e * scale, f, g * scale, h * scale, i])
+  }
+
+  /** Re-places panels after the page has rendered new ones. */
+  refresh() { this.place() }
+
+  /** Pushes a board back; it springs into place. */
+  private jolt(board: BoardIndex, strength: number) {
+    if (settings.value.effects !== 'full') return
+    this.stations[board].jolt.v -= strength
+    animate(this.frame)
+  }
+
+  // Position
+
+  private orient() {
+    for (const board of [0, 1] as const) this.stations[board].view.setOrientation(colorOf(this.session.bottomSeat(board)))
+  }
+
+  private syncBoards() {
+    const { match } = this.session
+    for (const board of [0, 1] as const) {
+      const fen = match?.boards[board].fen.split(' ')[0] ?? START
+      if (fen === this.shown[board]) continue
+      this.shown[board] = fen
+      this.last[board] = this.lastSquares(board)
+      this.stations[board].view.setPieces(match ? match.boards[board].pieces() : startPieces())
+    }
+    this.orient()
+    this.updateMarks()
+  }
+
+  private lastSquares(board: BoardIndex): Square[] {
+    const uci = this.session.match?.state.boards[board].moves.at(-1)?.uci
+    if (!uci) return []
+    const square = (name: string) => name.charCodeAt(0) - 97 + (name.charCodeAt(1) - 49) * 8
+    return uci.includes('@') ? [square(uci.slice(2, 4))] : [square(uci.slice(0, 2)), square(uci.slice(2, 4))]
+  }
+
+  private showMove(event: MoveEvent, own: boolean) {
+    const { match } = this.session
+    if (!match) return
+    const { board, move } = event, view = this.stations[board].view
+    const from = 'from' in move ? move.from : null
+    const moves = event.castle && from !== null
+      ? [{ from, to: event.castle.kingTo }, { from: event.castle.rookFrom, to: event.castle.rookTo }]
+      : from === null ? [] : [{ from, to: move.to }]
+    const to = event.castle ? event.castle.kingTo : move.to
+    view.play(match.boards[board].pieces(), {
+      moves, placed: from === null ? [move.to] : [], taken: event.captured ? [event.captured.square] : [], instant: own && this.placedByDrag,
+    })
+    this.placedByDrag = false
+    this.last[board] = from === null ? [to] : [from, to]
+    this.shown[board] = match.boards[board].fen.split(' ')[0]
+    if (event.donated) {
+      const other = this.stations[event.donated.board]
+      other.view.play(match.boards[event.donated.board].pieces(), { moves: [], placed: [], taken: [event.donated.square], instant: false })
+      this.shown[event.donated.board] = match.boards[event.donated.board].fen.split(' ')[0]
+    }
+
+    const quad = this.quad(board, to), front = board === this.front, level = front ? 1 : .34, pan = this.pan(quad)
+    if (this.quiet) { this.flyToReserveIfTaken(event); return }
+    const delay = own || !settings.value.speed ? 0 : settings.value.speed * .7
+    setTimeout(() => {
+      play(event.captured ? 'capture' : from === null ? 'drop' : 'move', { level, pan })
+      if (event.check) play('check', { level, pan })
+      if (event.captured || from === null) this.effects.impact(this.quad(board, to), front ? 1 : .6)
+      this.jolt(board, event.captured ? 190 : from === null ? 150 : 45)
+    }, delay)
+    if (own) buzz(event.captured ? [10, 20, 14] : 9)
+    this.flyToReserveIfTaken(event)
+  }
+
+  private flyToReserveIfTaken(event: MoveEvent) {
+    if (event.to && event.captured) this.flyToReserve(event, event.to.seat, event.to.role)
+  }
+
+  private flyToReserve(event: MoveEvent, seat: Seat, role: PocketRole) {
+    const { square, color } = event.captured!
+    const slot = this.host.querySelector(`[data-reserve="${seat}-${role}"]`)
+    if (!slot) return
+    const quad = this.quad(event.board, square), box = slot.getBoundingClientRect(), stage = this.host.getBoundingClientRect()
+    const from = middle(quad), image = new Image()
+    image.src = pieceUrl(settings.value.pieces, color, role)
+    const key = `${seat}-${role}`
+    this.inFlight.set(key, (this.inFlight.get(key) ?? 0) + 1)
+    this.session.version.value++
+    this.effects.fly(image, from, width(quad), { x: box.x - stage.x + box.width / 2, y: box.y - stage.y + box.height / 2 }, box.height * .86, () => {
+      this.inFlight.set(key, Math.max(0, (this.inFlight.get(key) ?? 1) - 1))
+      this.session.version.value++
+      const mine = seat === this.session.seat.value
+      play('receive', { level: mine ? 1 : .35, pan: this.pan(quad) })
+      if (mine) buzz(6)
+    })
+  }
+
+  /** Pieces on their way to a reserve, which should not be shown there yet. */
+  flying(seat: Seat, role: PocketRole) { return this.inFlight.get(`${seat}-${role}`) ?? 0 }
+
+  private showGrade(event: MoveEvent, brilliant: boolean) {
+    if (settings.value.effects === 'off') return
+    const quad = this.quad(event.board, event.castle ? event.castle.kingTo : event.move.to), level = event.board === this.front ? 1 : .5
+    this.effects.grade(quad, brilliant)
+    play(brilliant ? 'brilliant' : 'great', { level: settings.value.effects === 'full' ? level : level * .5, pan: this.pan(quad) })
+    if (brilliant) {
+      this.jolt(event.board, 420)
+      if (settings.value.effects === 'full') this.stations[event.board].view.ripple(event.castle ? event.castle.kingTo : event.move.to)
+      if (event.seat === this.session.seat.value) buzz([14, 40, 26])
+    }
+  }
+
+  private showEnd() {
+    const { match } = this.session, outcome = match?.outcome
+    if (!match || !outcome) return
+    this.dropDrag()
+    const seat = this.session.seat.value, board = outcome.board
+    if (outcome.reason === 'mate' && board !== null) {
+      const king = match.boards[board].kingOf(match.boards[board].turn)
+      if (king !== undefined) this.effects.mate(this.quad(board, king))
+      play('mate')
+      this.jolt(board, 520)
+    }
+    const side = seat === null ? null : teamOf(seat)
+    setTimeout(() => {
+      if (outcome.winner === null) return play('draw')
+      if (side !== null && side !== outcome.winner) return play('lose')
+      play('win')
+      this.effects.celebrate()
+    }, outcome.reason === 'mate' ? 520 : 60)
+  }
+
+  private updateMarks() {
+    const { match } = this.session, seat = this.session.seat.value, mine = seat === null ? null : boardOf(seat)
+    for (const board of [0, 1] as const) {
+      const position = match?.boards[board], marks: Marks = { ...NO_MARKS, last: this.last[board] }
+      if (position?.inCheck) marks.check = position.kingOf(position.turn) ?? null
+      if (board === mine && this.hand) {
+        const held = this.hand.held.value
+        marks.selected = held && 'from' in held ? held.from : null
+        marks.dests = this.hand.dests.value
+        marks.premove = this.hand.queuedSquares()
+        if (this.drag?.dragging) marks.over = this.squareUnder(this.drag.at, marks.dests)
+      } else if (this.hand?.choice.value) marks.offered = this.hand.choice.value.options.flatMap(o => (o.donor === null ? [] : [o.donor]))
+      this.stations[board].view.setMarks(marks)
+    }
+  }
+
+  // Geometry
+
+  private quad(board: BoardIndex, square: Square): Quad {
+    const { view, projection } = this.stations[board], cell = this.layout.front.size / 8, [x, y] = view.place(square)
+    const corner = (dx: number, dy: number) => toScreen(projection, { x: (x + dx) * cell, y: (y + dy) * cell })
+    return [corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1)]
+  }
+
+  /** The square of the front board at a stage point, or null. `reach` accepts points slightly outside. */
+  private squareAt(point: Point): Square | null {
+    const { view, projection } = this.stations[this.front], at = toPanel(projection, point), cell = this.layout.front.size / 8
+    return view.squareAt(at.x / cell, at.y / cell)
+  }
+
+  private squareUnder(point: Point, dests: Square[]): Square | null {
+    const square = this.squareAt(point)
+    return square !== null && dests.includes(square) ? square : null
+  }
+
+  private pan(quad: Quad) { return clamp((middle(quad).x / this.host.clientWidth * 2 - 1) * .55, -.6, .6) }
+
+  private toStage(event: PointerEvent): Point {
+    const box = this.host.getBoundingClientRect()
+    return { x: event.clientX - box.x, y: event.clientY - box.y }
+  }
+
+  /** Screen position of a square on the front board, for placing the promotion menu. */
+  anchor(square: Square) { return this.quad(this.front, square) }
+
+  // Input
+
+  private placedByDrag = false
+
+  private listen() {
+    const on = <K extends keyof HTMLElementEventMap>(type: K, handler: (event: HTMLElementEventMap[K]) => void, options?: AddEventListenerOptions) => {
+      this.host.addEventListener(type, handler, options)
+      this.cleanup.push(() => this.host.removeEventListener(type, handler, options))
+    }
+    on('pointerdown', event => this.press(event))
+    on('pointermove', event => this.move(event))
+    on('pointerup', event => this.release(event))
+    on('pointercancel', event => { if (event.pointerId === this.drag?.pointer) this.dropDrag() })
+    on('pointerleave', () => { this.pointer = { x: 0, y: 0 }; animate(this.frame) })
+    on('contextmenu', event => {
+      if ((event.target as Element).closest('input, textarea')) return
+      event.preventDefault()
+      this.hand?.clearQueue(); this.hand?.hold(null)
+    })
+    // Stops iOS from starting a scroll, zoom or text selection under a piece.
+    on('touchstart', event => { if (this.drag) event.preventDefault() }, { passive: false })
+  }
+
+  /** Called when the player taps an empty place in their own reserve. */
+  onAsk: (role: PocketRole) => void = () => {}
+
+  private press(event: PointerEvent) {
+    if (event.button !== 0 || this.drag) return
+    const target = event.target as Element
+    if (target.closest('[data-reserve]') === null && target.closest('button, input, a, [data-solid]')) return
+    const point = this.toStage(event), { hand, session } = this
+    const seat = session.seat.value
+
+    const slot = target.closest<HTMLElement>('[data-reserve]')
+    if (slot) {
+      const [owner, role] = slot.dataset.reserve!.split('-') as [string, PocketRole]
+      if (!hand?.active || Number(owner) !== seat) return
+      if (slot.dataset.count === '0') this.onAsk(role)
+      else this.pick({ role }, point, event, slot.getBoundingClientRect())
+      return
+    }
+
+    const board = target.closest<HTMLElement>('[data-board]')
+    if (!board) return void hand?.hold(null)
+    const index = Number(board.dataset.board) as BoardIndex
+    if (this.scene === 'menu') return
+    if (index !== this.front) { session.focus.value = index; play('press'); return }
+    if (!hand || seat === null || boardOf(seat) !== index) return
+    const square = this.squareAt(point)
+    if (square === null) return
+    if (hand.choice.value) return hand.choose(null)
+
+    if (hand.held.value && settings.value.moveBy !== 'drag' && !hand.isHeld({ from: square }) && hand.put(square)) return
+    if (hand.queued.value) hand.clearQueue()
+    const quad = this.quad(index, square), stage = this.host.getBoundingClientRect(), c = middle(quad), size = width(quad)
+    if (hand.canHold({ from: square })) this.pick({ from: square }, point, event, new DOMRect(stage.x + c.x - size / 2, stage.y + c.y - size / 2, size, size))
+    else if (hand.held.value) hand.hold(null)
+  }
+
+  private pick(held: Held, point: Point, event: PointerEvent, box: DOMRect) {
+    const hand = this.hand!
+    if (!hand.canHold(held)) return void hand.hold(null)
+    const stage = this.host.getBoundingClientRect(), wasHeld = hand.isHeld(held)
+    hand.hold(held)
+    buzz(5)
+    this.host.setPointerCapture(event.pointerId)
+    this.drag = {
+      held, pointer: event.pointerId, start: point, at: point, dragging: false, wasHeld, touch: event.pointerType !== 'mouse',
+      home: { x: box.x - stage.x + box.width / 2, y: box.y - stage.y + box.height / 2 }, size: this.layout.front.size / 8,
+    }
+    this.image = { x: this.drag.home.x, y: this.drag.home.y, scale: 1, tilt: 0 }
+  }
+
+  private move(event: PointerEvent) {
+    const point = this.toStage(event)
+    if (event.pointerType === 'mouse') {
+      this.pointer = { x: point.x / this.host.clientWidth * 2 - 1, y: point.y / this.host.clientHeight * 2 - 1 }
+      if (settings.value.sway) animate(this.frame)
+    }
+    const { drag } = this
+    if (!drag || event.pointerId !== drag.pointer) return
+    drag.at = point
+    if (!drag.dragging) {
+      const moved = Math.hypot(point.x - drag.start.x, point.y - drag.start.y)
+      if (settings.value.moveBy === 'tap' || moved < DRAG_START[drag.touch ? 'touch' : 'mouse']) return
+      this.beginDrag(drag)
+    }
+    const over = this.squareUnder(point, this.hand?.dests.value ?? [])
+    if (over !== this.over) { this.over = over; this.updateMarks() }
+    animate(this.frame)
+  }
+
+  private over: Square | null = null
+  private image = { x: 0, y: 0, scale: 1, tilt: 0 }
+
+  private beginDrag(drag: Drag) {
+    drag.dragging = true
+    this.stations[this.front].view.hide('from' in drag.held ? drag.held.from : null)
+    const color: Color = colorOf(this.session.seat.value!)
+    const role = 'role' in drag.held ? drag.held.role : this.session.match!.boards[this.front].piece(drag.held.from)!.role
+    this.dragImage.src = pieceUrl(settings.value.pieces, color, role)
+    this.dragImage.style.width = this.dragImage.style.height = `${drag.size}px`
+    this.dragImage.hidden = false
+    if ('role' in drag.held) this.host.dataset.dragging = drag.held.role
+    else delete this.host.dataset.dragging
+  }
+
+  /** The piece follows the pointer closely and leans with its speed. Under a finger it is larger and higher up. */
+  private moveDragImage(dt: number): boolean {
+    const { drag, image } = this
+    if (!drag?.dragging) return false
+    const big = drag.touch && settings.value.magnify
+    const goal = { x: drag.at.x, y: drag.at.y - (big ? drag.size * .72 : 0) }, k = 1 - Math.exp(-52 * dt)
+    const before = image.x
+    image.x = mix(image.x, goal.x, k); image.y = mix(image.y, goal.y, k)
+    image.scale = mix(image.scale, big ? 1.72 : 1.14, 1 - Math.exp(-22 * dt))
+    const speed = (image.x - before) / Math.max(dt, .004)
+    image.tilt = mix(image.tilt, clamp(speed * .012, -13, 13), 1 - Math.exp(-11 * dt))
+    this.drawDragImage()
+    return true
+  }
+
+  private drawDragImage() {
+    const { x, y, scale, tilt } = this.image, half = parseFloat(this.dragImage.style.width) / 2
+    this.dragImage.style.transform = `translate3d(${x - half}px,${y - half}px,0) rotate(${tilt}deg) scale(${scale})`
+  }
+
+  private release(event: PointerEvent) {
+    const { drag, hand } = this
+    if (!drag || !hand || event.pointerId !== drag.pointer) return
+    drag.at = this.toStage(event)
+    if (!drag.dragging) {
+      this.drag = null
+      if (drag.wasHeld) hand.hold(null)
+      return
+    }
+    const square = this.squareAt(drag.at), queueing = !hand.myTurn
+    this.drag = this.over = null
+    this.placedByDrag = true
+    const made = square !== null && hand.put(square)
+    this.placedByDrag = false
+    if (made && !queueing) return this.endDrag()
+    hand.hold(null)
+    if (!made && square !== null && !('from' in drag.held && drag.held.from === square)) play('refuse')
+    this.glideHome(drag)
+  }
+
+  private endDrag() {
+    this.dragImage.hidden = true
+    this.stations[this.front].view.hide(null)
+    delete this.host.dataset.dragging
+    this.updateMarks()
+  }
+
+  /** Returns a dragged piece to its square or reserve. */
+  private glideHome(drag: Drag) {
+    if (settings.value.effects === 'off') return this.endDrag()
+    const from = { ...this.image }, started = performance.now()
+    animate(now => {
+      // A new drag has taken over the image.
+      if (this.drag) return false
+      const t = clamp((now - started) / 170), e = easeOut(t)
+      this.image = { x: mix(from.x, drag.home.x, e), y: mix(from.y, drag.home.y, e), scale: mix(from.scale, 1, e), tilt: from.tilt * (1 - e) }
+      this.drawDragImage()
+      if (t < 1) return true
+      this.endDrag()
+      return false
+    })
+  }
+
+  private dropDrag() {
+    if (!this.drag) return
+    this.drag = this.over = null
+    this.hand?.hold(null)
+    this.endDrag()
+  }
+}
+
+const middle = (quad: Quad): Point => ({ x: (quad[0].x + quad[2].x) / 2, y: (quad[0].y + quad[2].y) / 2 })
+const width = (quad: Quad) => Math.hypot(quad[1].x - quad[0].x, quad[1].y - quad[0].y)
+
+const START = 'start'
+function startPieces(): [Square, { color: Color; role: PocketRole | 'king' }][] {
+  const back = ['rook', 'knight', 'bishop', 'queen', 'king', 'bishop', 'knight', 'rook'] as const
+  return back.flatMap((role, file) => [
+    [file, { color: 'white', role }], [file + 8, { color: 'white', role: 'pawn' }],
+    [file + 48, { color: 'black', role: 'pawn' }], [file + 56, { color: 'black', role }],
+  ] as [Square, { color: Color; role: PocketRole | 'king' }][])
+}
+

@@ -1,0 +1,217 @@
+import { describe, expect, it } from 'vitest'
+import { BughouseBoard, parseSquare, type BoardRules } from '../src/shared/board'
+import { DEFAULT_CONFIG, patchConfig, type MatchConfig } from '../src/shared/config'
+import { Match } from '../src/shared/match'
+import { partnerOf, seatsOf, teamOf, type Seat } from '../src/shared/seats'
+import { backRank, startFen } from '../src/shared/start'
+
+const T0 = 1_000_000
+const match = (config: Partial<MatchConfig> = {}) => Match.create({ ...DEFAULT_CONFIG, ...config }, T0)
+/** Plays alternating moves on one board, one second apart. */
+function line(m: Match, board: 0 | 1, moves: string, from = T0) {
+  let now = from
+  const events = moves.split(' ').map(uci => {
+    const seat = (board * 2 + (m.boards[board].turn === 'white' ? 0 : 1)) as Seat
+    const event = m.play(seat, { uci }, (now += 1000))
+    if (!event) throw new Error(`${uci} was refused`)
+    return event
+  })
+  return { events, now }
+}
+/** A match with one board replaced by a position. */
+function withFen(fen: string, config: Partial<MatchConfig> = {}, board: 0 | 1 = 0) {
+  const m = match(config)
+  m.state.boards[board].fen = fen
+  return new Match(structuredClone(m.state))
+}
+const rules = (over: Partial<BoardRules> = {}): BoardRules => ({ ...DEFAULT_CONFIG, supplied: true, ...over })
+const sq = (name: string) => parseSquare(name)!
+
+describe('seats', () => {
+  it('pairs opposite colours on different boards', () => {
+    expect([0, 1, 2, 3].map(s => partnerOf(s as Seat))).toEqual([3, 2, 1, 0])
+    expect(seatsOf(0)).toEqual([0, 3])
+    expect(teamOf(1)).toBe(teamOf(2))
+  })
+})
+
+describe('starting positions', () => {
+  it('numbers the standard rank 518', () => expect(backRank(518)).toBe('RNBQKBNR'))
+  it('makes 960 different legal ranks', () => {
+    const ranks = Array.from({ length: 960 }, (_, i) => backRank(i))
+    expect(new Set(ranks).size).toBe(960)
+    for (const rank of ranks) {
+      expect(rank.indexOf('R') < rank.indexOf('K') && rank.indexOf('K') < rank.lastIndexOf('R')).toBe(true)
+      expect((rank.indexOf('B') + rank.lastIndexOf('B')) % 2).toBe(1)
+    }
+    for (let i = 0; i < 960; i += 37) expect(BughouseBoard.fromFen(startFen(i)).dests(sq('e2')).length).toBe(2)
+  })
+})
+
+describe('reserves', () => {
+  it('sends a captured piece to the partner', () => {
+    const m = match()
+    const { events } = line(m, 0, 'e2e4 d7d5 e4d5')
+    expect(events[2].to).toEqual({ seat: 3, role: 'pawn' })
+    expect(m.boards[1].reserve('black', 'pawn')).toBe(1)
+    expect(m.boards[0].reserve('white', 'pawn')).toBe(0)
+  })
+  it('handles en passant', () => {
+    const m = match()
+    const { events } = line(m, 0, 'e2e4 a7a6 e4e5 d7d5 e5d6')
+    expect(events[4].captured).toEqual({ role: 'pawn', color: 'black', square: sq('d5') })
+    expect(m.boards[1].reserve('black', 'pawn')).toBe(1)
+  })
+  it('returns a promoted piece as a pawn, unless the room says otherwise', () => {
+    const fen = 'k6r/6P1/8/8/8/8/8/K6R[] w - - 0 1'
+    for (const demote of [true, false]) {
+      const m = withFen(fen, { demote })
+      line(m, 0, 'g7g8q h8g8')
+      expect(m.boards[1].reserve('white', demote ? 'pawn' : 'queen')).toBe(1)
+    }
+  })
+  it('drops from the reserve and uses it up', () => {
+    const m = match()
+    m.boards[0].addReserve('white', 'knight')
+    line(m, 0, 'N@e5')
+    expect(m.boards[0].reserve('white', 'knight')).toBe(0)
+    expect(m.boards[0].piece(sq('e5'))?.role).toBe('knight')
+  })
+  it('refuses pawn drops on the back ranks and above the chosen rank', () => {
+    const board = BughouseBoard.fromFen('4k3/8/8/8/8/8/8/4K3[Pp] w - - 0 1')
+    const ranks = (r: BoardRules) => new Set(board.drops('pawn', r).map(s => (s >> 3) + 1))
+    expect([...ranks(rules())]).toEqual([2, 3, 4, 5, 6, 7])
+    expect([...ranks(rules({ pawnRank: 5 }))]).toEqual([2, 3, 4, 5])
+    const black = BughouseBoard.fromFen('4k3/8/8/8/8/8/8/4K3[p] b - - 0 1')
+    expect(new Set(black.drops('pawn', rules({ pawnRank: 5 })).map(s => (s >> 3) + 1))).toEqual(new Set([4, 5, 6, 7]))
+  })
+  it('refuses drops with check or mate when the room forbids them', () => {
+    const board = BughouseBoard.fromFen('6k1/5ppp/8/8/8/8/8/6K1[R] w - - 0 1')
+    expect(board.drops('rook', rules())).toContain(sq('e8'))
+    expect(board.drops('rook', rules({ dropCheck: false }))).not.toContain(sq('e8'))
+    expect(board.drops('rook', rules({ dropMate: false, mate: 'now' }))).not.toContain(sq('e8'))
+    expect(board.drops('rook', rules({ dropMate: false, mate: 'wait' }))).toContain(sq('e8'))
+  })
+})
+
+describe('mate', () => {
+  it('ends the match on contact mate', () => {
+    const m = match()
+    line(m, 0, 'e2e4 e7e5 d1h5 b8c6 f1c4 g8f6 h5f7')
+    expect(m.outcome).toEqual({ winner: 0, reason: 'mate', board: 0 })
+    expect(m.state.boards[1].since).toBeNull()
+  })
+  const distant = '6k1/5ppp/8/8/8/8/8/R5K1[] w - - 0 1'
+  it('waits for a piece that could block, or not, as the room chooses', () => {
+    const waiting = withFen(distant, { mate: 'wait' })
+    line(waiting, 0, 'a1a8')
+    expect(waiting.outcome).toBeNull()
+    const strict = withFen(distant, { mate: 'now' })
+    line(strict, 0, 'a1a8')
+    expect(strict.outcome?.reason).toBe('mate')
+  })
+  it('lets the partner save a waiting player', () => {
+    const m = withFen(distant)
+    line(m, 0, 'a1a8')
+    line(m, 1, 'e2e4 d7d5 e4d5')
+    expect(m.boards[0].hasLegalMove(m.rules(0))).toBe(false)
+    line(m, 1, 'd8d5 b1c3 d5e5 f1e2 e5e2 g1e2')
+    expect(m.boards[0].drops('queen', m.rules(0))).toContain(sq('f8'))
+  })
+  it('mates a waiting player when the partner finishes and both boards count', () => {
+    const m = withFen(distant, { ends: 'both' })
+    const { now } = line(m, 0, 'a1a8')
+    m.resign(2, now + 1)
+    expect(m.state.boards[0].outcome).toMatchObject({ winner: 0, reason: 'mate' })
+    expect(m.outcome).toMatchObject({ winner: 0 })
+  })
+  it('scores both boards', () => {
+    const m = match({ ends: 'both' })
+    m.resign(0, T0 + 1)
+    expect(m.outcome).toBeNull()
+    m.resign(2, T0 + 2)
+    expect(m.score()).toEqual([1, 1])
+    expect(m.outcome?.winner).toBeNull()
+  })
+})
+
+describe('promotion from the partner board', () => {
+  const fen = 'k7/6P1/8/8/8/8/8/K7[] w - - 0 1'
+  it('takes the named piece and leaves a pawn', () => {
+    const m = withFen(fen, { promotion: 'partner' })
+    expect(m.play(0, { uci: 'g7g8q' }, T0 + 1)).toBeNull()
+    expect(m.play(0, { uci: 'g7g8q', donor: 'd8' }, T0 + 1)).toBeNull()
+    const event = m.play(0, { uci: 'g7g8q', donor: 'd1' }, T0 + 1)
+    expect(event?.donated).toEqual({ board: 1, square: sq('d1'), role: 'queen' })
+    expect(m.boards[1].piece(sq('d1'))).toBeUndefined()
+    expect(m.boards[1].reserve('white', 'pawn')).toBe(1)
+  })
+  it('does not offer a piece that shields a king', () => {
+    const board = BughouseBoard.fromFen('4r2k/8/8/8/8/8/4N3/4K3[] w - - 0 1')
+    expect(board.donors('white')).toEqual([])
+  })
+})
+
+describe('clocks', () => {
+  it('charges the mover and adds the increment', () => {
+    const m = match({ time: 60, increment: 2 })
+    m.play(0, { uci: 'e2e4' }, T0 + 5000)
+    expect(m.clock(0, T0 + 9000)).toBe(57_000)
+    expect(m.clock(1, T0 + 9000)).toBe(56_000)
+  })
+  it('waits out the delay first', () => {
+    const m = match({ time: 60, delay: 3 })
+    expect(m.clock(0, T0 + 2000)).toBe(60_000)
+    m.play(0, { uci: 'e2e4' }, T0 + 5000)
+    expect(m.clock(0, T0 + 9000)).toBe(58_000)
+    expect(m.nextFlag()).toBe(T0 + 60_000 + 3000)
+  })
+  it('gives back limited lag', () => {
+    const m = match({ time: 60 })
+    m.play(0, { uci: 'e2e4' }, T0 + 1000, 5000)
+    expect(m.clock(0, T0 + 1000)).toBe(59_150)
+  })
+  it('flags the right team', () => {
+    const m = match({ time: 60 })
+    expect(m.checkFlags(T0 + 59_999)).toBe(false)
+    expect(m.checkFlags(T0 + 60_000)).toBe(true)
+    expect(m.outcome).toMatchObject({ winner: 1, reason: 'time' })
+  })
+  it('applies handicaps', () => expect(match({ time: 60, odds: [.5, 1, 1, 1] }).clock(0, T0)).toBe(30_000))
+  it('refuses moves before the start', () => expect(match().play(0, { uci: 'e2e4' }, T0 - 1)).toBeNull())
+})
+
+describe('draws', () => {
+  it('needs one player from each team', () => {
+    const m = match()
+    m.offerDraw(0, T0); m.offerDraw(3, T0)
+    expect(m.outcome).toBeNull()
+    m.offerDraw(1, T0)
+    expect(m.outcome?.reason).toBe('draw')
+  })
+  it('counts repetition with reserves', () => {
+    const m = match()
+    line(m, 0, 'g1f3 g8f6 f3g1 f6g8 g1f3 g8f6 f3g1 f6g8')
+    expect(m.outcome?.reason).toBe('repetition')
+  })
+})
+
+it('survives a round trip through JSON', () => {
+  const m = match()
+  line(m, 0, 'e2e4 d7d5 e4d5'); line(m, 1, 'd2d4 P@e4')
+  const copy = new Match(JSON.parse(JSON.stringify(m.state)))
+  expect(copy.boards.map(b => b.fen)).toEqual(m.boards.map(b => b.fen))
+  expect(copy.play(2, { uci: 'b1c3' }, T0 + 60_000)).not.toBeNull()
+})
+
+it('castles by landing square and by rook', () => {
+  for (const uci of ['e1g1', 'e1h1']) {
+    const m = withFen('4k3/8/8/8/8/8/8/4K2R[] w K - 0 1')
+    expect(m.play(0, { uci }, T0 + 1)?.castle).toEqual({ rookFrom: 7, rookTo: 5, kingTo: 6 })
+  }
+})
+
+it('ignores invalid settings', () => {
+  const config = patchConfig(DEFAULT_CONFIG, { time: 60, increment: -5, odds: [1, 2, 3, 4], pawnRank: 6, evil: 1 })
+  expect(config).toEqual({ ...DEFAULT_CONFIG, time: 60, pawnRank: 6 })
+})
