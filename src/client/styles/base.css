@@ -1,7 +1,7 @@
 /* Bughaus: a cobalt card, a yellow pen and heavy type on a warm light field, with round white controls floating over it. */
 :root{
   --field:#e9e6dd;--box:#fff;--box-2:#f3f1ea;--ink:#16140f;--dim:#6a6558;--line:#16140f17;--tray:#aba596;
-  --blue:#1b57e0;--blue-2:#1548c2;--blue-side:#0f3893;--link:#1b57e0;--yellow:#ffd83a;--night:#16140f;--red:#e0361f;
+  --blue:#1b57e0;--blue-2:#1548c2;--link:#1b57e0;--yellow:#ffd83a;--night:#16140f;--red:#e0361f;
   --lift:0 1px 2px #3b331f1f,0 8px 18px -6px #3b331f33;--over:0 2px 4px #3b331f1a,0 34px 60px -18px #3b331f80;
   --sans:'Archivo Variable','Helvetica Neue',Arial,sans-serif;
   color:var(--ink);background:var(--field);color-scheme:light;font-family:var(--sans);font-synthesis:none;-webkit-text-size-adjust:100%;

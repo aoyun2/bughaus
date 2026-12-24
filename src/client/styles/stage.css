@@ -16,8 +16,7 @@
 .stage[data-flat] .slab-side{display:none}
 .stage[data-flat] .station{border-radius:8px;overflow:hidden}
 .stage[data-flat] .station[data-front]{box-shadow:var(--lift);border-radius:10px}
-.partner{z-index:0;border-radius:26px;background:var(--blue);box-shadow:0 7px 0 var(--blue-side),0 34px 40px -12px #3b331f80;outline:1px solid transparent}
-.stage[data-mode=tall] .partner{box-shadow:0 -7px 0 var(--blue-side),0 26px 34px -14px #3b331f80}
+.partner{z-index:0;border-radius:26px;background:var(--blue);box-shadow:var(--over);outline:1px solid transparent}
 .stage:not([data-scene=play]) .partner{display:none}
 .board-canvas{display:block;width:100%;height:100%;pointer-events:none}
 .stage[data-scene=play] .station:not([data-front]){cursor:pointer}

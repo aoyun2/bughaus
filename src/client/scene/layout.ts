@@ -1,8 +1,7 @@
 import { Camera, toScreen, type Point, type Pose, type Slot } from './camera'
 
-/** Thickness of a board on its own, as a share of its width, and the visible edge of the partner's panel in px. */
+/** Thickness of a board on its own, as a share of its width. */
 export const THICKNESS = .05
-export const PANEL_EDGE = 7
 
 export interface Rect { x: number; y: number; width: number; height: number }
 
@@ -75,10 +74,9 @@ function tilt(camera: Camera, eye: Point, room: Rect, yaw: number, pitch: number
   return { pose, width, height, ...inside(width, height) }
 }
 
-/** The part of the screen a panel covers, with its thick edge: along the top of a panel that faces down, and the bottom of any other. */
+/** The part of the screen a panel covers. */
 export function outline(camera: Camera, pose: Pose, width: number, height: number): Rect {
-  const face = camera.project(pose, width, height), above = pose.pitch < 0 ? PANEL_EDGE : 0, below = PANEL_EDGE - above
-  const points = [[0, -above], [width, -above], [width, height + below], [0, height + below]].map(([x, y]) => toScreen(face, { x, y }))
+  const face = camera.project(pose, width, height), points = [[0, 0], [width, 0], [width, height], [0, height]].map(([x, y]) => toScreen(face, { x, y }))
   const xs = points.map(p => p.x), ys = points.map(p => p.y), x = Math.min(...xs), y = Math.min(...ys)
   return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y }
 }
@@ -109,10 +107,10 @@ function tall(width: number, height: number, insets: Insets): Layout {
     // The two players line up with the ends of the board they play from.
     return { board: { x: pad, y: top, size: board }, top: { ...column, y: top, height: Math.min(each, board / 2 - 2) }, bottom: { ...column, y: top + board - Math.min(each, board / 2 - 2), height: Math.min(each, board / 2 - 2) } }
   }
-  let partner = tilt(camera, eye, space, 0, -.38, inside)
+  let partner = tilt(camera, eye, space, 0, -.17, inside)
   // A panel taller than its board needs is made shorter, and stays in the middle of its space.
   const needed = (partner.board.size + pad * 2) / partner.height
-  if (needed < 1) partner = tilt(camera, eye, { ...space, y: space.y + space.height * (1 - needed) / 2, height: space.height * needed }, 0, -.38, inside)
+  if (needed < 1) partner = tilt(camera, eye, { ...space, y: space.y + space.height * (1 - needed) / 2, height: space.height * needed }, 0, -.17, inside)
   const bar = Math.min(width, 760)
   return {
     mode: 'tall', beside: short, eye, partner, chat: null, front: { x: x + size / 2, y: boardTop + size / 2, size, yaw: 0, pitch: 0 },
@@ -141,7 +139,7 @@ function wide(width: number, height: number, insets: Insets): Layout {
   const share = compact ? barTop - gap - y : Math.min(room * .44, sideWidth * .8) + strip * 2 + pad * 3
   const space = { x: side, y, width: sideWidth, height: share }, eye = middle(space), camera = new Camera()
   camera.resize(width, height, eye)
-  const partner = tilt(camera, eye, space, -.34, .06, (w, h) => {
+  const partner = tilt(camera, eye, space, -.17, 0, (w, h) => {
     const board = Math.min(w - pad * 2, h - strip * 2 - pad * 3), inner = { x: pad, width: w - pad * 2, height: strip }
     return { board: { x: (w - board) / 2, y: (h - board) / 2, size: board }, top: { ...inner, y: pad * .75 }, bottom: { ...inner, y: h - pad * .75 - strip } }
   })
