@@ -78,7 +78,7 @@ const PAIRINGS = [['Bullet', [60, 0], [60, 1], [120, 1]], ['Blitz', [180, 0], [1
 /** The name of the site over a game on both boards. */
 const Splash = ({ session, children }: { session: Session; children?: ComponentChildren }) => <section class="splash">
   <h1 aria-label="Bughaus">Bug<em>haus<Brilliant /></em></h1>
-  <p>Bughouse chess for two teams of two. Pieces you capture go to your partner.</p>
+  <p>Bughouse chess for two teams of two. Pieces you capture go to your partner. <a href="/rules">Rules</a></p>
   <StageHost session={session} hand={null} scene="menu" quiet>{(stage, layout) => layout?.own && <Players session={session} stage={stage} layout={layout} />}</StageHost>
   {children}
 </section>

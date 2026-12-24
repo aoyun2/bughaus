@@ -1,8 +1,8 @@
 """
 Draws all of the site's art and prints it in ink. Run it from the top of the repository: `python3 art/make.py`, or with the names of the steps to run.
 
-It writes the sheet of parts that characters and emotes are put together from (src/client/art/), the ink pieces and board
-(public/piece/ink, public/board/ink.webp), the blocks behind buttons and cards, the small icons, the heading font and the app icon.
+It writes the sheet of parts that characters and emotes are put together from, the blocks behind buttons and cards and the small icons
+(src/client/art/), the heading font and the app icon.
 It needs numpy, scipy, opencv, pillow, cairosvg and fonttools.
 """
 import io
@@ -20,12 +20,12 @@ from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 from PIL import Image
 
-from draw import EYES, MOUTHS, NOSES, PIECES, brush, curve, fill, loop, word
+from draw import EYES, MOUTHS, NOSES, PIECES, brush, curve, fill, loop
 from ink import ink, smooth_noise
 
 ROOT = pathlib.Path(__file__).parent.parent
 ART, PUBLIC = ROOT / 'src/client/art', ROOT / 'public'
-BLACK, PAPER, RED, DEEP = '#17140f', '#fffdf6', '#e23b2a', '#9c150f'
+BLACK, PAPER, RED = '#17140f', '#fffdf6', '#e23b2a'
 BOX = (-2, -3, 45, 43)
 
 rgb = lambda h: np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], np.float32) / 255
@@ -134,32 +134,20 @@ def draw_parts():
     drop = blot('tear', [tear], (-3, -4, 3, 5), PAPER, 14)
     lay(drop, BLACK, ink(brush([[tuple(p) for p in tear]], .8, (-3, -4, 3, 5), 12, 14, .9), 15, .4))
 
-    for text in ('SON', 'WHO?', '6', '7', 'HAHA', 'NAH', 'GG', 'EZ'):
-        strokes, width = word(text)
-        lines(text, [['!'] * (s[0] == '!') + [(x - width / 2, y) for x, y in (s[1:] if s[0] == '!' else s)] for s in strokes], 2.9, (-width / 2 - 2.5, -2.5, width / 2 + 2.5, 12.5), RED, 20 + len(text), 13)
-    lines('ring', [loop(0, 0, 17, 14.5, -1.8, 6.7)], 2.4, (-20, -18, 20, 18), RED, 31, 10)
-    lines('L', [['!', (0, 0), (.6, 40.5), (27, 40)]], 6.5, (-5, -5, 32, 46), RED, 32, 10)
     lines('flames', [[(x, 6), (x + lean, 3), (x + lean * 1.6, 0)] for x, lean in ((-15, 1.6), (-7.6, 1), (0, -.3), (7.6, -1), (15, -1.6))], 3, (-19, -3, 19, 9), RED, 33)
-    blot('hairpuff', [loop(-1, -5, 5.6), loop(-4.5, 2.4, 5)], (-11, -12, 6, 9), RED, 34, dots=DEEP)
-    nose = blot('nose', [loop(0, 0, 3)], (-4, -4, 4, 4), RED, 35)
-    lay(nose, PAPER, ink(fill([loop(-.9, -1, .7, .5)], (-4, -4, 4, 4), 12), 36))
     lens = lambda x: curve([(x - 5, -2.6), (x, -3), (x + 5, -2.4), (x + 4.2, 1.8), (x + .3, 3.4), (x - 4, 2), (x - 5, -2.6)])
     art = blot('shades', [lens(-5.3), lens(5.2), [(-11.5, -3), (11.5, -2.5), (11.5, -1.3), (-11.5, -1.6)]], (-13, -5, 13, 6), BLACK, 37)
     lay(art, PAPER, ink(brush([[(x - 2.2, -1), (x - .6, 1.3)] for x in (-5.3, 5.2)], .9, (-13, -5, 13, 6), 12), 38, .4))
     pot = [curve([(-15.6, 3), (-15.4, 9), (-12.5, 16), (-7.5, 18.6), (7.5, 18.6), (12.5, 16), (15.4, 9), (15.6, 3)]), curve([(-18.6, .4), (-18.8, 3.2), (0, 3.9), (18.8, 3.2), (18.6, .4), (0, -.3), (-18.6, .4)])]
     art = blot('pot', pot, (-21, -3, 21, 21), '#1f1c17', 39)
     lay(art, '#7b7872', ink(brush([[(-12, 6.2), (-11.4, 10.5), (-9.5, 14)], [(-17, 1.7), (-6, 1.9)]], 1.1, (-21, -3, 21, 21), 12, 41, .3), 40))
-    sign = [(-23.5, -9.5), (0, -10.4), (23.8, -10), (23.5, 0), (23.9, 10.6), (0, 11), (-23.7, 10.5), (-23.3, 0)]
-    box = (-26, -13, 26, 36)
-    post = ink(brush([[(15, 9), (15.3, 22), (15.1, 35)]], 2.6, box, 11, 42), 42)
-    art = lay(sheet(post.shape), BLACK, post)
-    board = ink(fill([sign], box, 11), 43)
-    lay(art, RED, board)
-    lay(art, DEEP, grain(board.shape, np.full_like(board, .16), 44, 9000, .8, 2) * board * .7)
-    for text, top in (('SKILL', -7.7), ('ISSUE', 1.5)):
-        strokes, width = word(text)
-        lay(art, PAPER, ink(brush([['!'] * (s[0] == '!') + [((x - width / 2) * .7, top + y * .7) for x, y in (s[1:] if s[0] == '!' else s)] for s in strokes], 2, box, 11, 45, .8), 46, .4))
-    add('sign', art, box)
+    # A red wall with a window in it, for whoever looks in.
+    room, box = [(0, 0), (50, 0), (50, 50), (0, 50)], (0, 0, 50, 50)
+    frame = [(8.6, 7), (42, 6.2), (41.4, 41.8), (9.2, 42.4)]
+    wall = fill([room], box, 11) * (1 - fill([frame], box, 11)) * crayon((550, 550), 48)
+    art = lay(sheet(wall.shape), RED, wall)
+    lay(art, BLACK, ink(brush([['!', *frame, frame[0]], ['!', (25.4, 6.6), (25.2, 13.6)], ['!', (8.8, 14), (41.8, 13.4)], ['!', (5, 43.6), (45.4, 43)]], 1.7, box, 11, 49), 49))
+    add('window', art, box)
     lines('marks', [['!', (3.2, 0), (1.7, 12.5)], [(1.1, 17.6), (1.2, 17.7)], ['!', (10.6, -.3), (8.6, 12.4)], [(8, 17.5), (8.1, 17.6)]], 3.3, (-2, -3, 14, 21), RED, 47, 14, .75, .8)
 
 
@@ -186,57 +174,29 @@ def pack(width=1600):
     print('parts', out.shape, (ART / 'parts.webp').stat().st_size // 1024, 'KB')
 
 
-# The board and its pieces
-
-def draw_pieces():
-    folder = PUBLIC / 'piece/ink'
-    folder.mkdir(parents=True, exist_ok=True)
-    for i, (letter, piece) in enumerate(PIECES.items()):
-        for side in 'wb':
-            inside = fill(areas(piece), BOX)
-            art = lay(sheet(inside.shape), PAPER if side == 'w' else '#5b5852', inside)
-            if side == 'b': lay(art, '#1f1c17', inside * crayon(inside.shape, 40 + i, .8))
-            lay(art, BLACK, outline(piece, 10 + i, 1.7))
-            # A square, with the foot of the piece near its bottom edge.
-            square = np.zeros((470, 470, 4), np.float32)
-            square[5:465] = art
-            picture(square[18:456, 16:454]).resize((288, 288), Image.LANCZOS).save(folder / f'{side}{letter}.webp', quality=88, method=6)
-
-
-def draw_board():
-    cell = 128
-    board = lay(sheet((cell * 8, cell * 8)), '#fffdf6', np.ones((cell * 8, cell * 8), np.float32))
-    dark = np.zeros((cell * 8, cell * 8), np.float32)
-    for row in range(8):
-        for column in range(8):
-            if (row + column) % 2: dark[row * cell:(row + 1) * cell, column * cell:(column + 1) * cell] = 1
-    dark = ink(dark, 4, .35)
-    lay(board, '#fcbf1a', dark)
-    lay(board, '#ffe493', dark * (1 - crayon(dark.shape, 5, .8)) * .8)
-    picture(board[..., :3]).save(PUBLIC / 'board/ink.webp', quality=80, method=6)
-
-
 # Buttons, cards and icons
 
 def draw_blocks():
-    folder = ART
+    """What is behind buttons, cards and fields: a flat colour with one ink line around it."""
     size, scale = 96, 3
-    def block(name, color, wax, line=None, radius=13, thick=2.4):
-        n, pad = size * scale, 3 * scale
-        svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="{n}" height="{n}"><rect x="{pad}" y="{pad}" width="{n - 2 * pad}" height="{n - 2 * pad}" rx="{radius * scale}"/></svg>'
-        solid = raster(svg)
-        art = lay(sheet(solid.shape), color, ink(solid, 50 + len(name), .6))
-        if wax: lay(art, wax, solid * (1 - crayon(solid.shape, 51, .55)) * .6)
-        if line:
-            inner = f'<svg xmlns="http://www.w3.org/2000/svg" width="{n}" height="{n}"><rect x="{pad}" y="{pad}" width="{n - 2 * pad}" height="{n - 2 * pad}" rx="{radius * scale}" fill="none" stroke="#000" stroke-width="{thick * scale}"/></svg>'
-            lay(art, line, ink(raster(inner), 52, .7))
-        picture(art).save(folder / f'{name}.webp', quality=86, method=6)
-    block('block-red', RED, '#f59a86')
-    block('block-yellow', '#ffc31f', '#ffe390')
-    block('block-black', '#211d16', None)
-    block('block-paper', PAPER, None)
-    block('card', PAPER, None, BLACK)
-    block('field', PAPER, None, BLACK, thick=1.8)
+    n, edge = size * scale, 4.5 * scale
+    def box(style, x): return raster(f'<svg xmlns="http://www.w3.org/2000/svg" width="{n}" height="{n}"><rect x="{x}" y="{x}" width="{n - 2 * x}" height="{n - 2 * x}" rx="{13 * scale}" {style}/></svg>')
+    line = ink(box(f'fill="none" stroke="#000" stroke-width="{2.3 * scale}"', edge), 52, .7)
+    for name, color in (('paper', PAPER), ('yellow', '#ffcb2e'), ('red', RED), ('black', '#25211b')):
+        art = sheet((n, n))
+        lay(art, color, box('', edge + .6 * scale))
+        lay(art, BLACK, line)
+        picture(art).save(ART / f'block-{name}.webp', quality=90, method=6)
+
+
+def draw_arrow():
+    """The marks on the picture in the rules: a piece taken on one board, and where it goes on the other."""
+    box = (-2, 0, 402, 222)
+    square = lambda x, y: ['!', (x, y + .5), (x + 18.6, y), (x + 18, y + 18.4), (x - .3, y + 18), (x + .2, y - 1)]
+    marks = brush([[(62, 74), (95, 38), (150, 13), (205, 11), (252, 36), (277, 74), (287, 109)], ['!', (272, 98), (287.6, 111), (295, 92)]], 4, box, 4, 71, .75)
+    marks = np.maximum(marks, brush([square(41, 79), square(281, 119)], 2.7, box, 4, 72, .9))
+    drawn = ink(marks, 71, .6)
+    picture(lay(sheet(drawn.shape), RED, drawn)).save(PUBLIC / 'rules-marks.webp', quality=90, method=6)
 
 
 def raster(svg):
@@ -329,5 +289,5 @@ def draw_app_icon():
 
 
 if __name__ == '__main__':
-    steps = {'parts': lambda: (draw_parts(), pack()), 'pieces': draw_pieces, 'board': draw_board, 'blocks': draw_blocks, 'icons': draw_icons, 'font': make_font, 'app': draw_app_icon}
+    steps = {'parts': lambda: (draw_parts(), pack()), 'blocks': draw_blocks, 'arrow': draw_arrow, 'icons': draw_icons, 'font': make_font, 'app': draw_app_icon}
     for step in sys.argv[1:] or steps: steps[step]()

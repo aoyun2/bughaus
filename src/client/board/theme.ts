@@ -1,9 +1,9 @@
 import type { Color, Role } from '../../shared/board'
 import type { BoardTheme, PieceSet } from '../settings'
 
-/** Lichess' board colours. Textures carry their own squares. */
+/** The site's own board, then Lichess' boards. Textures carry their own squares. */
 export const BOARD_COLORS: Record<BoardTheme, { light: string; dark: string; image?: string }> = {
-  ink: { light: '#fffdf6', dark: '#fcbf1a', image: '/board/ink.webp' },
+  yellow: { light: '#fffdf6', dark: '#fcbf1a' },
   brown: { light: '#f0d9b5', dark: '#b58863' },
   blue: { light: '#dee3e6', dark: '#8ca2ad' },
   green: { light: '#ffffdd', dark: '#86a666' },
@@ -18,10 +18,10 @@ export const BOARD_COLORS: Record<BoardTheme, { light: string; dark: string; ima
 const LICHESS = { last: 'rgba(255,203,46,.5)', gold: '#ffcb2e', selected: 'rgba(20,85,30,.5)', premove: 'rgba(20,30,85,.5)', offered: 'rgba(255,226,154,.62)', dest: 'rgba(20,85,30,.5)', over: 'rgba(20,85,30,.38)', light: '255,203,46', strength: 1 }
 /** On the yellow and white board they are orange, red and black. Black is never see-through there, because over yellow it turns brown. */
 const PRINT: typeof LICHESS = { last: 'rgba(255,146,0,.45)', gold: 'rgba(226,59,42,.6)', selected: 'rgba(226,59,42,.5)', premove: 'rgba(226,59,42,.42)', offered: 'rgba(255,146,0,.22)', dest: 'rgba(23,20,15,.8)', over: 'rgba(226,59,42,.34)', light: '226,59,42', strength: .5 }
-export const markColors = (board: BoardTheme) => (board === 'ink' ? PRINT : LICHESS)
+export const markColors = (board: BoardTheme) => (board === 'yellow' ? PRINT : LICHESS)
 
 const LETTER: Record<Role, string> = { pawn: 'P', knight: 'N', bishop: 'B', rook: 'R', queen: 'Q', king: 'K' }
-export const pieceUrl = (set: PieceSet, color: Color, role: Role) => `${import.meta.env.BASE_URL}piece/${set}/${color[0]}${LETTER[role]}.${set === 'ink' ? 'webp' : 'svg'}`
+export const pieceUrl = (set: PieceSet, color: Color, role: Role) => `${import.meta.env.BASE_URL}piece/${set}/${color[0]}${LETTER[role]}.svg`
 
 const images = new Map<string, Promise<HTMLImageElement>>()
 export function loadImage(url: string) {

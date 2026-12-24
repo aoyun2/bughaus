@@ -1,4 +1,5 @@
 import '@fontsource-variable/archivo/wdth.css'
+import '@fontsource/tiktok-sans/latin-800.css'
 import './styles/base.css'
 import './styles/stage.css'
 import './styles/home.css'

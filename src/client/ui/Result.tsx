@@ -25,10 +25,9 @@ export function Result({ session, onLeave, onClose }: { session: Session; onLeav
     <div class="result-head"><h1>{title}</h1><p>{ending}{boards}</p></div>
     <ul class="score">{order.map(team => <li key={team} data-side={team === order[0] ? 'us' : 'them'}>
       <strong>{room.series[team]}</strong>
-      <div class="faces">{seatsOf(team).map(s => <Portrait key={s} face={session.at(s)?.face ?? 0} mood={outcome.winner === null ? undefined : outcome.winner === team ? 'won' : 'lost'} />)}</div>
       {seatsOf(team).map(s => {
         const { great, brilliant } = grades[s]
-        return <span key={s}>{session.at(s)?.name}{brilliant > 0 && <em title="Brilliant moves">{brilliant}!!</em>}{great > 0 && <em title="Great moves">{great}!</em>}</span>
+        return <div class="member" key={s}><Portrait face={session.at(s)?.face ?? 0} mood={outcome.winner === null ? undefined : outcome.winner === team ? 'won' : 'lost'} /><bdi>{session.at(s)?.name}</bdi>{brilliant > 0 && <em title="Brilliant moves">{brilliant}!!</em>}{great > 0 && <em title="Great moves">{great}!</em>}</div>
       })}
     </li>)}</ul>
     {coming.length > 0 && <p class="coming"><b>Next game:</b> {listed(coming.map(c => c.in.name))} in{leaving.length > 0 && `, ${listed(leaving)} out`}</p>}

@@ -17,8 +17,8 @@ function Toggle({ of, name, note }: { of: Flag; name: string; note?: string }) {
   return <Row name={name} note={note}><Switch label={name} value={settings.value[of]} onChange={value => change({ [of]: value })} /></Row>
 }
 
-const BOARD_NAMES: Record<BoardTheme, string> = { ink: 'Ink', brown: 'Brown', blue: 'Blue', green: 'Green', purple: 'Purple', grey: 'Grey', wood: 'Wood', maple: 'Maple', marble: 'Marble' }
-const PIECE_SET_NAMES: Record<PieceSet, string> = { ink: 'Ink', cburnett: 'Cburnett', merida: 'Merida', chessnut: 'Chessnut', mpchess: 'MPChess', fantasy: 'Fantasy', rhosgfx: 'RhosGFX' }
+const BOARD_NAMES: Record<BoardTheme, string> = { yellow: 'Yellow', brown: 'Brown', blue: 'Blue', green: 'Green', purple: 'Purple', grey: 'Grey', wood: 'Wood', maple: 'Maple', marble: 'Marble' }
+const PIECE_SET_NAMES: Record<PieceSet, string> = { cburnett: 'Cburnett', merida: 'Merida', chessnut: 'Chessnut', mpchess: 'MPChess', fantasy: 'Fantasy', rhosgfx: 'RhosGFX' }
 
 /** A board's squares, two to a side of the element unless told otherwise. */
 const squares = (board: BoardTheme, across = 2) => {

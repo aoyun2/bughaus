@@ -1,6 +1,7 @@
 import { DEFAULT_CONFIG, patchConfig } from '../shared/config'
 import { hallOf, isCode } from '../shared/protocol'
 import type { Env } from './env'
+import { roomPage } from './page'
 
 export { Hall } from './hall'
 export { Lobby } from './lobby'
@@ -10,10 +11,11 @@ const json = (data: unknown, status = 200) => Response.json(data, { status, head
 /** The rules of a room take less than this many bytes. */
 const BODY_MAX = 2048
 
-/** API and WebSockets. Everything else is the static site, served before this code runs. */
+/** API, WebSockets and the pages of rooms. The rest of the site is static and is served before this code runs. */
 export default {
   async fetch(request, env): Promise<Response> {
-    const url = new URL(request.url), [, , resource, code] = url.pathname.split('/')
+    const url = new URL(request.url), [, first, resource, code] = url.pathname.split('/')
+    if (first !== 'api') return page(request, env, url)
     const opening = request.method === 'POST', { success } = await env[opening ? 'OPENS' : 'JOINS'].limit({ key: networkOf(request) })
     if (!success) return json({ error: 'too many' }, 429)
     const lobby = env.LOBBY.getByName('lobby'), hall = resource === 'rooms' && code && isCode(code) ? env.HALL.getByName(String(hallOf(code))) : null
@@ -35,6 +37,16 @@ export default {
     return json({ error: 'not found' }, 404)
   },
 } satisfies ExportedHandler<Env>
+
+/** The page at any other address. It is the same document for all of them, and the browser goes by the address. */
+async function page(request: Request, env: Env, url: URL): Promise<Response> {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return json({ error: 'method' }, 405)
+  const code = url.pathname.slice(1).replace(/\/$/, '').toUpperCase(), home = await env.ASSETS.fetch(new URL('/', url))
+  if (!isCode(code)) return new Response(home.body, { status: 404, headers: home.headers })
+  // Someone who opens too many of them still gets the page, without a word about the room.
+  const { success } = await env.JOINS.limit({ key: networkOf(request) })
+  return roomPage(home, success ? await env.HALL.getByName(String(hallOf(code))).card(code).catch(() => null) : null, url)
+}
 
 /** Who is asking. A home with IPv6 has a whole block of addresses, which the first four groups identify. */
 const networkOf = (request: Request) => {

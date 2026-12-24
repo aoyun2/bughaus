@@ -23,8 +23,8 @@ const PIECES = ['P', 'R', 'B', 'Q', 'K', 'N']
 const WHITE = PAPER, GOLD = '#fcbf1a', BLACK = '#25211b'
 const PAINTS: [left: string, right: string][] = [[WHITE, WHITE], [RED, RED], [GOLD, GOLD], [WHITE, RED], [GOLD, WHITE], [RED, GOLD], [BLACK, WHITE], [GOLD, RED], [BLACK, BLACK], [WHITE, GOLD], [RED, WHITE], [WHITE, BLACK]]
 
-export type Eye = 'almond' | 'ring' | 'lashes' | 'lid' | 'shut' | 'spot' | 'happy' | 'cross' | 'cross_left' | 'cross_right' | 'sad_left' | 'sad_right'
-export type Mouth = 'lips' | 'smile' | 'teeth' | 'zigzag' | 'small' | 'slant' | 'frown' | 'long' | 'open'
+export type Eye = 'almond' | 'ring' | 'lashes' | 'lid' | 'shut' | 'spot' | 'happy' | 'cross' | 'cross_left' | 'cross_right' | 'sad_left' | 'sad_right' | 'side' | 'wide' | 'squeeze_left' | 'squeeze_right' | 'wet_left' | 'wet_right'
+export type Mouth = 'lips' | 'smile' | 'teeth' | 'zigzag' | 'small' | 'slant' | 'frown' | 'long' | 'open' | 'purse' | 'wince' | 'grin' | 'haw'
 /** Most pairs match. */
 const EYES: [left: Eye, right: Eye][] = [['almond', 'almond'], ['ring', 'ring'], ['lashes', 'lashes'], ['lid', 'lid'], ['spot', 'spot'], ['happy', 'happy'], ['cross_left', 'cross_right'], ['sad_left', 'sad_right'], ['shut', 'shut'], ['almond', 'shut'], ['ring', 'spot'], ['spot', 'ring'], ['lid', 'almond'], ['cross_left', 'ring']]
 const NOSES = ['left', 'right', 'corner', 'hook']
@@ -43,8 +43,9 @@ export function parts(number: number) {
 /** An expression instead of a character's own. */
 export interface Look { eyes?: [left: Eye, right: Eye]; mouth?: Mouth }
 export const LOOKS = {
-  smug: { eyes: ['lid', 'lid'], mouth: 'slant' }, bawling: { eyes: ['sad_left', 'sad_right'], mouth: 'frown' }, blank: { eyes: ['spot', 'spot'], mouth: 'small' }, amazed: { eyes: ['ring', 'ring'], mouth: 'small' }, calm: { eyes: ['shut', 'shut'], mouth: 'smile' },
-  scared: { eyes: ['ring', 'ring'], mouth: 'zigzag' }, tired: { eyes: ['lid', 'lid'], mouth: 'long' }, no: { eyes: ['shut', 'shut'], mouth: 'long' }, laughing: { eyes: ['happy', 'happy'], mouth: 'open' }, silly: { eyes: ['ring', 'spot'], mouth: 'teeth' }, out: { eyes: ['cross', 'cross'], mouth: 'long' }, kind: { eyes: ['happy', 'happy'], mouth: 'smile' },
+  bawling: { eyes: ['sad_left', 'sad_right'], mouth: 'frown' }, laughing: { eyes: ['happy', 'happy'], mouth: 'open' }, kind: { eyes: ['happy', 'happy'], mouth: 'smile' }, out: { eyes: ['cross', 'cross'], mouth: 'long' },
+  hurt: { eyes: ['wet_left', 'wet_right'], mouth: 'frown' }, blank: { eyes: ['spot', 'spot'], mouth: 'long' }, amazed: { eyes: ['wide', 'wide'], mouth: 'small' }, smug: { eyes: ['lid', 'lid'], mouth: 'wince' }, calm: { eyes: ['shut', 'shut'], mouth: 'wince' }, scared: { eyes: ['wide', 'wide'], mouth: 'zigzag' },
+  judging: { eyes: ['side', 'side'], mouth: 'long' }, lying: { eyes: ['side', 'side'], mouth: 'wince' }, haw: { eyes: ['happy', 'happy'], mouth: 'haw' }, holding: { eyes: ['squeeze_left', 'squeeze_right'], mouth: 'purse' }, fine: { eyes: ['wide', 'wide'], mouth: 'grin' },
 } satisfies Record<string, Look>
 
 function Features({ it, look, tone }: { it: ReturnType<typeof parts>; look: Look; tone: string }) {
@@ -84,8 +85,8 @@ export const Tears = () => <g class="tears"><Part name="tear" x={-5.6} y={2.8} s
 
 /** The part of a piece around its face. */
 const closeUp = (number: number) => {
-  const { at: { x, y, size }, side } = parts(number), across = (side ? 27 : 23.5) * size
-  return `${x - across / 2 - (side ? 2 : 0)} ${y - across / 2 + (side ? 2 : .8)} ${across} ${across}`
+  const { at: { x, y, size }, side } = parts(number), across = (side ? 40 : 25) * size
+  return `${x - across / 2 - (side ? 1 : 0)} ${y - across / 2 + (side ? 2 : .8)} ${across} ${across}`
 }
 
 /** A character on its own. `mood` is how it takes the result of a game. */

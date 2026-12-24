@@ -62,7 +62,9 @@ After a great or brilliant move, the board lights the squares along the piece's 
 
 ### Theme
 
-The page is yellow, which stands for the table. White is for whatever is pressed or read, and cream for the panels beside the boards. Black is for the running clock and for what is selected. Red marks the main action of a screen, the marks in the logo, icons, and a clock that is nearly out. The colours, the corner radius and the button edge are set once, at the top of `src/client/styles/base.css`.
+The page is yellow. White is for whatever is pressed or read. Black is for text, icons, the running clock and what is selected. Red marks the main action of a screen, half of the logo, and a clock that is nearly out. The colours, the corner radius and the button edge are set once, at the top of `src/client/styles/base.css`.
+
+`art/make.py` draws the characters, the buttons, the icons and the heading font. `art/share.mjs` makes `public/share.png`, the picture that shows where a link to the site is posted.
 
 ## Licence
 
@@ -75,4 +77,5 @@ Bughaus is licensed under AGPL-3.0-or-later. It includes work by others:
 - Piece sounds by [Enigmahack](https://github.com/Enigmahack), from [Lichess](https://github.com/lichess-org/lila), AGPL-3.0-or-later
 - Marimba from [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE), CC0
 - Icons drawn from [Lucide](https://github.com/lucide-icons/lucide), ISC
+- [TikTok Sans](https://github.com/tiktok/TikTokSans), OFL-1.1, for the words in emotes
 - [Archivo](https://github.com/Omnibus-Type/Archivo), OFL-1.1, from which `art/make.py` makes the font of the headings

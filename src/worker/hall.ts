@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers'
 import { makeCode, type ClientMessage, type ListedRoom, type ServerMessage, type WatchMessage } from '../shared/protocol'
+import type { RoomCard } from './page'
 import { Room, type RoomHost, type RoomOptions, type SavedRoom } from '../shared/room'
 import type { Env } from './env'
 
@@ -153,6 +154,12 @@ export class Hall extends DurableObject<Env> {
   }
 
   exists(code: string) { return this.tables.has(code) }
+
+  /** What the link to a room shows where it is posted. */
+  card(code: string): RoomCard | null {
+    const state = this.tables.get(code)?.room.state, host = state?.people.find(person => person.id === state.host)
+    return state && host ? { host: host.name, clock: { time: state.config.time, increment: state.config.increment, delay: state.config.delay } } : null
+  }
 
   /** Keeps a seat in the fullest waiting room with this clock, or returns null when there is none. */
   reserve(time: number, increment: number): string | null {

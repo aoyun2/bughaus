@@ -9,7 +9,8 @@
   ],
   "workers_dev": true,
   "build": { "command": "npm run build" },
-  "assets": { "directory": "dist", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
+  // The Worker answers the API and every address that is not one of these files, which are mostly links to rooms.
+  "assets": { "directory": "dist", "binding": "ASSETS", "not_found_handling": "none" },
   "durable_objects": {
     "bindings": [
       { "name": "HALL", "class_name": "Hall" },
