@@ -77,13 +77,13 @@ function Away({ session, since }: { session: Session; since: number }) {
 }
 
 /** One player: a row in their team's colour that continues the board, with the pieces they hold, their name and their clock. */
-export function Strip({ session, stage, seat, panel, table, leans }: { session: Session; stage: Stage | null; seat: Seat; panel: Panel; table: Table; leans: boolean }) {
+export function Strip({ session, stage, seat, panel, table, leans, chatting }: { session: Session; stage: Stage | null; seat: Seat; panel: Panel; table: Table; leans: boolean; /** Whether the chat is in view, so that text is not shown twice. */ chatting: boolean }) {
   void session.version.value
   const person = session.at(seat), said = useSaid(session, seat), mine = session.seat.value, me = mine === seat, partner = mine !== null && seat === partnerOf(mine), at = place(panel.endsWith('top') ? table.top : table.bottom, leans || panel.startsWith('back'))
-  return <div class="strip" {...at} style={{ ...at.style, fontSize: `${table.text}px`, '--column': `${table.board.size / 8}px` }} data-panel={panel} data-solid data-mine={me} data-stacked={table.stacked} data-side={teamOf(seat) === (mine === null ? 0 : teamOf(mine)) ? 'us' : 'them'}>
+  return <div class="strip" {...at} style={{ ...at.style, fontSize: `${table.text}px`, '--column': `${table.board.size / 8}px`, '--beside': `${table.side?.width ?? 0}px` }} data-panel={panel} data-solid data-mine={me} data-stacked={table.stacked} data-side={teamOf(seat) === (mine === null ? 0 : teamOf(mine)) ? 'us' : 'them'}>
     <Reserve session={session} stage={stage} seat={seat} own={me} />
     <div class="plate"><div class="who"><bdi data-offline={person ? !person.online : undefined}>{person?.name}</bdi>{person?.away ? <Away session={session} since={person.away} /> : partner && <small>Partner</small>}</div><Clock session={session} seat={seat} /></div>
-    {said && !me && <Bubble said={said} seat={seat} />}
+    {said && !me && !(chatting && said.line && !said.line.emote) && <Bubble said={said} seat={seat} />}
   </div>
 }
 
@@ -99,6 +99,6 @@ export function Players({ session, stage, layout }: { session: Session; stage: S
   const strips: [Panel, Seat, Table][] = [['front-top', opponentOf(bottom), own], ['front-bottom', bottom, own], ['back-top', opponentOf(rear), partner], ['back-bottom', rear, partner]]
   return <>
     <Frame table={own} leans={layout.joined} /><Frame table={partner} leans />
-    {strips.map(([panel, seat, table]) => <Strip key={`${panel}${seat}`} session={session} stage={stage} seat={seat} panel={panel} table={table} leans={layout.joined} />)}
+    {strips.map(([panel, seat, table]) => <Strip key={`${panel}${seat}`} session={session} stage={stage} seat={seat} panel={panel} table={table} leans={layout.joined} chatting={Boolean(layout.talk ?? partner.side)} />)}
   </>
 }

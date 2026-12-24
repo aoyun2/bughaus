@@ -68,6 +68,6 @@ export function SideTalk({ session, onOpen }: { session: Session; onOpen: () => 
       <h3>Ask {session.at(partnerOf(seat))?.name} for</h3>
       {(Object.keys(PIECE_NAMES) as PocketRole[]).map(role => <button type="button" key={role} aria-label={`Ask for a ${PIECE_NAMES[role]}`} onClick={() => session.send({ t: 'call', call: role })}><PieceIcon color={colorOf(seat)} role={role} /></button>)}
     </div>}
-    <button type="button" class="say" aria-label="Chat" onClick={onOpen}>{silent ? 'Chat' : 'Message'}</button>
+    <button type="button" class="say" aria-label="Chat" onClick={onOpen}><span>{silent ? 'Chat' : 'Message'}</span></button>
   </div>
 }
