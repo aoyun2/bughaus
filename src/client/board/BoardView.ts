@@ -2,7 +2,7 @@ import type { Color, Piece, Role, Square } from '../../shared/board'
 import type { Ray, Reason } from '../../shared/reason'
 import { settings } from '../settings'
 import { animate, clamp, easeOut, mix } from '../scene/ticker'
-import { BOARD_COLORS, loadImage, makeSprites, spriteKey, type Sprites } from './theme'
+import { BOARD_COLORS, loadImage, makeSprites, markColors, spriteKey, type Sprites } from './theme'
 
 export interface Marks {
   last: Square[]
@@ -33,7 +33,7 @@ export interface LetGo { x: number; y: number; scale: number }
 const LAND = 190, SETTLE = 60, GLIDE = 260, FLASH = 90
 /** Pieces gather speed and stop dead, so that they hit the board. */
 const strike = (t: number) => t ** 2.1
-const RED = '#e3241b', YELLOW = '255,203,46'
+const RED = '#e23b2a'
 /** Times for the light along attacks, in ms: to cross one square, before the attacks from other pieces, between two pulses, and the hold at the end. */
 const CROSS = 62, OTHERS = 260, AGAIN = 420, STAY = 900, LEAVE = 260
 
@@ -277,7 +277,7 @@ export class BoardView {
     for (const { square, started } of this.blows) if (now - started < FLASH) this.fill(square, '#fff', cell)
     if (this.fallen) for (let square = 0 as Square; square < 64; square++) {
       const light = this.shaken(square, now) ** 3
-      if (light > 0) this.fill(square, `rgba(${YELLOW},${light * .95})`, cell)
+      if (light > 0) this.fill(square, this.lit(light * .95), cell)
     }
     this.drawLights(now, cell)
 
@@ -344,7 +344,7 @@ export class BoardView {
       }
       for (const end of ends) targets.add(end)
     })
-    for (const [square, light] of lit) if (light > 0 && square !== lights.at) this.fill(square, `rgba(${YELLOW},${light * (1 - leave)})`, cell)
+    for (const [square, light] of lit) if (light > 0 && square !== lights.at) this.fill(square, this.lit(light * (1 - leave)), cell)
     for (const square of targets) {
       // A target fills from its middle, and empties the same way.
       const size = cell * easeOut(clamp((age - this.arrival(square)) / 150)) * (1 - easeOut(leave)), [x, y] = this.place(square)
@@ -372,6 +372,9 @@ export class BoardView {
     this.ctx.drawImage(sprite, x * cell + inset, y * cell + inset, size, size)
   }
 
+  /** The light on a square, from 0 to 1. */
+  private lit(light: number) { const { light: color, strength } = markColors(settings.value.board); return `rgba(${color},${light * strength})` }
+
   private fill(square: Square, color: string, cell: number) {
     const [x, y] = this.place(square)
     this.ctx.fillStyle = color
@@ -379,12 +382,12 @@ export class BoardView {
   }
 
   private drawMarks(cell: number) {
-    const { ctx, marks } = this, { lastMove, dests } = settings.value
-    if (lastMove) for (const square of new Set(marks.last)) this.fill(square, `rgba(${YELLOW},.5)`, cell)
-    if (marks.gold !== null) this.fill(marks.gold, '#ffcb2e', cell)
-    if (marks.selected !== null) this.fill(marks.selected, 'rgba(20,85,30,.5)', cell)
-    for (const square of marks.premove) this.fill(square, 'rgba(20,30,85,.5)', cell)
-    for (const square of marks.offered) this.fill(square, 'rgba(255,226,154,.62)', cell)
+    const { ctx, marks } = this, { lastMove, dests, board } = settings.value, colors = markColors(board)
+    if (lastMove) for (const square of new Set(marks.last)) this.fill(square, colors.last, cell)
+    if (marks.gold !== null) this.fill(marks.gold, colors.gold, cell)
+    if (marks.selected !== null) this.fill(marks.selected, colors.selected, cell)
+    for (const square of marks.premove) this.fill(square, colors.premove, cell)
+    for (const square of marks.offered) this.fill(square, colors.offered, cell)
     if (marks.check !== null) {
       const [x, y] = this.place(marks.check), cx = (x + .5) * cell, cy = (y + .5) * cell
       const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, cell * .7)
@@ -394,7 +397,7 @@ export class BoardView {
     }
     if (dests) for (const square of marks.dests) {
       const [x, y] = this.place(square)
-      ctx.fillStyle = 'rgba(20,85,30,.5)'
+      ctx.fillStyle = colors.dest
       ctx.beginPath()
       if (this.pieces.has(square)) {
         // A capture is marked by the square's corners: the square with a circle cut out of it.
@@ -411,7 +414,7 @@ export class BoardView {
         ctx.fill()
       }
     }
-    if (marks.over !== null) this.fill(marks.over, 'rgba(20,85,30,.38)', cell)
+    if (marks.over !== null) this.fill(marks.over, colors.over, cell)
   }
 
   private drawBase(image: HTMLImageElement | null) {

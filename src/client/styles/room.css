@@ -3,9 +3,9 @@
 
 /* Before a game: the code, the rules and the button that starts it, on the empty board. */
 .setup{position:absolute;z-index:12;left:calc(var(--front-x) - var(--front)/2);top:calc(var(--front-y) - var(--front)/2);width:var(--front);height:var(--front);display:grid;place-items:center;container-type:size}
-.setup>div{width:min(94cqw,440px);height:min(97cqh,350px);display:flex;flex-direction:column;justify-content:space-between;padding:min(22px,5cqw);border-radius:var(--r);background:var(--card);box-shadow:var(--lift)}
+.setup>div{width:min(94cqw,440px);height:min(97cqh,350px);display:flex;flex-direction:column;justify-content:space-between;padding:min(24px,6cqw)}
 .setup .button{min-height:max(44px,min(54px,17cqh));padding:0 16px;font-size:16px}
-.setup-head{text-align:center}.setup-head h1{font-size:min(32px,9cqw);font-weight:850;letter-spacing:-.035em;word-spacing:.08em;line-height:1.15}.setup-head p{font-weight:550}
+.setup-head{text-align:center}.setup-head h1{font-size:min(32px,9cqw);letter-spacing:-.025em;word-spacing:.06em;line-height:1.15}.setup-head p{font-weight:550}
 /* In quick pairing there is nothing to press on the boards, so the card is in the middle of the screen. */
 .setup[data-central=true]{z-index:23;inset:0;width:auto;height:auto}
 .setup[data-central=true]>div{width:min(440px,100cqw - 32px);height:min(336px,100cqh - 32px);padding:26px 22px 22px}
@@ -20,12 +20,12 @@
 @container (max-height:236px){.setup .cast bdi{display:none}}
 .setup-code{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .setup-code small{display:block;font-size:14px;font-weight:600}
-.setup-code strong{display:block;font-size:min(46px,13cqw);font-weight:900;letter-spacing:.01em;line-height:1;-webkit-user-select:text;user-select:text}
+.setup-code strong{display:block;font-size:min(46px,13cqw);letter-spacing:.02em;line-height:1;-webkit-user-select:text;user-select:text}
 .setup-rules{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;min-height:44px;padding:4px 14px;border-radius:var(--r);background:var(--cream);text-align:left}
 .setup-rules b{font-size:22px;font-weight:850;letter-spacing:-.04em}
 .setup-rules small{font-size:14.5px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .setup-rules em{color:var(--red);font-style:normal;font-weight:750}
-@media(hover:hover){.setup-rules:hover{background:#ffe9a8}}
+@media(hover:hover){.setup-rules:hover{background:#ffdd6b}}
 .setup .waiting{min-height:44px}
 
 /* The buttons. */
@@ -47,7 +47,7 @@
 .bar[data-upright=true]>:is([data-asked=true],[data-strong=true],.home-board){margin:4px}
 .bar[data-upright=true] .menu{left:auto;right:calc(100% + 8px);bottom:4px;width:216px}
 .shade{position:absolute;inset:0;z-index:21}
-.menu{position:absolute;left:0;right:0;bottom:calc(100% + 8px);padding:8px;border-radius:var(--r);background:var(--card);box-shadow:var(--lift);animation:sheet .14s ease-out}
+.menu{position:absolute;left:0;right:0;bottom:calc(100% + 8px);padding:10px;animation:sheet .14s ease-out}
 .bar .menu button{display:flex;flex-direction:row;justify-content:flex-start;gap:12px;width:100%;font-size:16px;min-height:50px;padding:0 16px;border-radius:var(--r);text-align:left}
 .menu button:active{background:var(--cream)}
 @media(hover:hover){.menu button:hover:not([data-asked=true]){background:var(--cream)}}
@@ -58,7 +58,7 @@
 .docked{position:absolute;z-index:4;overflow:hidden;background:var(--cream)}
 .docked:has(.side-talk){z-index:2}
 .talk{display:flex;flex-direction:column;flex:1;height:100%;min-height:0}
-.moves{display:flex;flex:none;align-items:center;gap:12px;height:46px;padding:0 18px;overflow-x:auto;overscroll-behavior:contain;background:#ffe9a8;touch-action:pan-x;white-space:nowrap}
+.moves{display:flex;flex:none;align-items:center;gap:12px;height:46px;padding:0 18px;overflow-x:auto;overscroll-behavior:contain;background:#ffdd6b;touch-action:pan-x;white-space:nowrap}
 .moves li{display:flex;gap:6px;font-weight:600;opacity:.75}.moves li:last-child{color:var(--red);font-weight:750;opacity:1}.moves i{font-style:normal;font-weight:450}
 .chat-lines{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 18px 6px;display:flex;flex-direction:column;gap:4px;touch-action:pan-y;-webkit-user-select:text;user-select:text}
 .chat-lines::before,.feed::before{content:'';margin-top:auto}
@@ -81,8 +81,7 @@
 .feed{flex:1;min-height:0;display:flex;flex-direction:column;width:100%;padding:8px 12px 2px;overflow:hidden;text-align:left;font-size:14px}
 .feed p>small{display:none}
 .asks{position:relative;flex:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:0 10px;padding:0 4px}
-.asks::before{content:'';position:absolute;inset:auto 0 3px;height:38px;border-radius:var(--r);background:var(--table)}
-.asks h3{grid-column:1/-1;display:flex;align-items:flex-end;justify-content:space-between;gap:4px;padding:6px 0 0;font-size:13px;font-weight:650}.asks h3 span{min-width:0;padding-bottom:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.asks h3 .critter{flex:none;width:46px;margin-bottom:-3px}
+.asks::before{content:'';position:absolute;inset:auto 0 3px;height:38px;padding:12px 14px;border-radius:var(--r);background:var(--table)}.asks h3{grid-column:1/-1;display:flex;align-items:flex-end;justify-content:space-between;gap:4px;padding:6px 0 0;font-size:13px;font-weight:650}.asks h3 span{min-width:0;padding-bottom:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.asks h3 .critter{flex:none;width:46px;margin-bottom:-3px}
 .asks button{position:relative;height:44px;padding:0 1px}
 .side-talk .emote-grid{flex:1;min-height:0;overflow-y:auto;grid-template-columns:repeat(3,minmax(0,1fr));align-content:start;gap:6px;padding:10px 10px 0;touch-action:pan-y}
 .say{flex:none;display:flex;height:60px;padding:3px 10px 9px;font-size:14px;font-weight:650}
@@ -91,16 +90,16 @@
 .say .pick{flex:none;display:grid;place-items:center;width:46px;border-radius:0 var(--r) var(--r) 0;color:var(--red)}
 
 /* The result. */
-.result{position:absolute;z-index:26;left:clamp(12px,var(--front-x) - min(180px,50cqw - 12px),100cqw - min(360px,100cqw - 24px) - 12px);width:min(360px,100cqw - 24px);top:min(var(--front-y),100cqh - 230px);transform:translateY(-50%);max-height:calc(100cqh - 24px);overflow-y:auto;padding:24px 20px 22px;border-radius:var(--r);background:var(--card);box-shadow:var(--lift);animation:slam .24s .7s cubic-bezier(.6,0,1,.6) backwards}
+.result{position:absolute;z-index:26;left:clamp(12px,var(--front-x) - min(180px,50cqw - 12px),100cqw - min(360px,100cqw - 24px) - 12px);width:min(360px,100cqw - 24px);top:min(var(--front-y),100cqh - 230px);transform:translateY(-50%);max-height:calc(100cqh - 24px);overflow-y:auto;padding:26px 22px 24px;animation:slam .24s .7s cubic-bezier(.6,0,1,.6) backwards}
 @keyframes slam{from{transform:translateY(-50%) scale(1.5);opacity:0}}
 /* After a checkmate, the board first shows how it works. */
 .result[data-mate=true]{animation-delay:2.1s}
-.result h1{font-size:50px;font-weight:900;letter-spacing:-.05em;word-spacing:.06em;line-height:1;text-wrap:balance}
+.result h1{font-size:50px;letter-spacing:-.03em;word-spacing:.05em;line-height:1;text-wrap:balance}
 .result-head p{margin-top:6px}
 .score{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:18px 0}
 .score li{position:relative;padding:12px 14px;border-radius:var(--r);background:var(--table)}.score [data-side=them]{background:var(--inset)}
 .faces{display:flex;justify-content:flex-end;margin:0 -8px 6px 34px}.faces .critter{width:50%;max-width:62px}
-.score strong{position:absolute;left:14px;top:14px;font-size:38px;font-weight:900;letter-spacing:-.03em;line-height:1.1;font-variant-numeric:tabular-nums}
+.score strong{position:absolute;left:14px;top:14px;font-size:38px;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}
 .score span{display:block;font-weight:600;line-height:1.35;overflow-wrap:anywhere}
 .score em{font-style:normal;font-weight:900;margin-left:5px;white-space:nowrap;color:var(--red)}
 .coming{margin:-4px 0 16px;line-height:1.4}

@@ -4,13 +4,8 @@
  */
 .critter,.emote{display:block;width:100%;overflow:visible}
 /* An emote is drawn on white paper. */
-.emote{overflow:hidden;border-radius:16%;background:#fff}
+.emote{overflow:hidden;border-radius:16%;background:var(--card)}
 .critter[data-close=true]{overflow:hidden}
-/* The takes of a drawing are shown in turn. */
-.take-1,.take-2{visibility:hidden}
-.take{animation:take .42s steps(1) infinite}.take-1{animation-delay:-.28s}.take-2{animation-delay:-.14s}
-@keyframes take{0%{visibility:visible}33.4%,100%{visibility:hidden}}
-.emote [class],.critter [class]{animation-iteration-count:infinite}
 /* Someone who is not here yet. */
 .critter[data-shadow=true]{filter:brightness(0);opacity:.13}
 
@@ -23,7 +18,7 @@
 .critter[data-mood=lost] .stand{animation:sob .3s steps(2,jump-none) infinite alternate}
 @keyframes sob{from{transform:none}to{transform:translateY(1px) scale(1.04,.95)}}
 .tears{animation:tears .5s steps(3) infinite}
-@keyframes tears{from{transform:translateY(-1px) scaleY(.6)}to{transform:translateY(3px)}}
+@keyframes tears{from{transform:translateY(-1px)}to{transform:translateY(4px)}}
 
 .emote-son .stomp{animation:stomp .6s infinite}.emote-son .bounce{animation:bounce .6s infinite}
 @keyframes stomp{0%,100%{transform:scale(1.06,.9);animation-timing-function:ease-out}20%{transform:none}55%{transform:translateY(-6px) rotate(6deg);animation-timing-function:ease-in}}

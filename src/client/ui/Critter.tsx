@@ -1,127 +1,96 @@
 import type { ComponentChildren } from 'preact'
 import { FACE_PARTS } from '../../shared/protocol'
-import { loop, mark, TAKES, type Stroke } from './doodle'
+import art from '../art/parts.json'
+import sheetUrl from '../art/parts.webp'
 
-export const RED = '#e3241b', INK = '#1d1912', YELLOW = '#ffd23f'
+export const INK = '#17140f', RED = '#e23b2a'
+const PAPER = '#fffdf6'
 export type Point = [x: number, y: number]
 
 /** Something the stylesheet moves. It turns and grows around `at`. */
 export const Move = ({ at: [x, y], as, children }: { at: Point; as: string; children?: ComponentChildren }) => <g transform={`translate(${x} ${y})`}><g class={as}><g transform={`translate(${-x} ${-y})`}>{children}</g></g></g>
 
-/** Marker lines. The stylesheet shows one take of them at a time. */
-export const Marks = ({ of, size = 2.9, color = RED }: { of: Stroke[]; size?: number; color?: string }) => <>{Array.from({ length: TAKES }, (_, take) => {
-  const d = of.map(stroke => mark(stroke, take, size)).join('')
-  return <g key={take} class={`take take-${take}`}><path d={d} fill={color} /></g>
-})}</>
-
-/** The pieces are those of the board, on their square of 45, without the lines that would be under the face. The pawn has a larger head. */
-const PIECES = ['P', 'N', 'B', 'R', 'Q', 'K']
-export const FLOOR = 40
-/** Where the eyes and the mouth go on each piece, how big the face is, and the top of its head. The knight is seen from the side, and has one eye. */
-interface Place { eyes: Point[]; mouth: Point; size: number; top: Point }
-const PLACES: Place[] = [
-  { eyes: [[18.6, 13.8], [26.4, 13.8]], mouth: [22.5, 19.4], size: .86, top: [22.5, 6] },
-  { eyes: [[16.6, 16.6]], mouth: [13.5, 27.4], size: 1.05, top: [20, 8] },
-  { eyes: [[18.4, 17.6], [26.6, 17.6]], mouth: [22.5, 24], size: .84, top: [22.5, 5] },
-  { eyes: [[18, 19.6], [27, 19.6]], mouth: [22.5, 26], size: .92, top: [22.5, 8.5] },
-  { eyes: [[17.2, 26], [27.8, 26]], mouth: [22.5, 32], size: .95, top: [22.5, 5] },
-  { eyes: [[14.4, 20.4], [30.6, 20.4]], mouth: [22.5, 31], size: 1.15, top: [22.5, 5] },
-]
-
-/** A spot, `long` high. */
-const dot = (x = 0, y = 0, long = 1.6): Stroke => `${x},${y - long / 2} ${x},${y + long / 2}`
-const both = (...of: Stroke[]): [Stroke[], Stroke[]] => [of, of]
-/** Eyes, around the point (0, 0): the left one and the right one. Few lines, because they are drawn with a thick marker and seen small. */
-const EYES: [left: Stroke[], right: Stroke[]][] = [
-  both(dot()),
-  [[loop(0, 0, 3)], [dot()]],
-  both('-2.4,-2.4 2.4,2.4', '2.4,-2.4 -2.4,2.4'),
-  [['-3.4,-3.2 2.8,-.8', dot(.4, 2)], ['3.4,-3.2 -2.8,-.8', dot(-.4, 2)]],
-  both('-3,1.2 0,-1.8 3,1.2'),
-  both('-3.2,-1.6 3.2,-1.6', dot(0, 1.2)),
-  both('-3,0 3,0'),
-  [['-3.2,-1 2.8,-3.6', dot(.4, 1.8)], ['3.2,-1 -2.8,-3.6', dot(-.4, 1.8)]],
-  both(loop(0, 0, 3)),
-  [[dot()], ['-3,.2 3,-.2']],
-  [['!-2.6,-2.6 1.8,0 -2.6,2.6'], ['!2.6,-2.6 -1.8,0 2.6,2.6']],
-  both('0,-2.8 0,2.8'),
-  both('-3,-1 0,1.8 3,-1'),
-  [[dot()], ['-3,-3.8 3,-4.8', dot(0, .6)]],
-]
-/** Mouths, around the point (0, 0). */
-const MOUTHS = {
-  flat: ['-3.6,.1 0,-.1 3.7,.1'],
-  grin: ['-5,-1.6 -2.6,1.2 0,2 2.7,1.1 5,-1.7'],
-  frown: ['-4.6,1.8 -2.5,-.6 0,-1.2 2.6,-.5 4.7,1.9'],
-  oh: [dot(0, .4, 2.4)],
-  wave: ['-5.4,.8 -3.2,-1.2 -1,.9 1.2,-1 3.2,.9 5.4,-.8'],
-  tongue: ['-4.6,-1.2 4.6,-1.2', '1.6,-.4 1.7,2.6'],
-  smirk: ['-3.6,1 -.6,1.3 2.4,.2 4.4,-2.2'],
-  long: ['-6.4,.2 0,-.1 6.4,.1'],
-  fang: ['-4.6,-1 4.6,-1.2', '2.8,-.6 2.6,2.2'],
-  open: ['-4,-1.2 0,-1.4 4,-1.2', '-3.4,.4 0,2.8 3.4,.4', '-2.6,1 2.6,1'],
-  zigzag: ['!-5.4,1 -2.8,-1.4 -.2,1.2 2.6,-1.3 5.4,1'],
-  cat: ['-4.8,-1.4 -3,1 -.2,-1 3,1 4.8,-1.4'],
-  slant: ['-3.8,1.6 3.8,-1.6'],
-  tiny: ['-1.4,0 1.4,0'],
-  laugh: ['-5,-2 0,-2.3 5,-2', '-4.8,-1.4 -2.8,2.4 0,3.4 2.8,2.4 4.8,-1.4', '-3,.4 3,.4'],
-  bawl: ['-4.8,3 -3.4,-1 0,-2.6 3.4,-1 4.8,3', '-4.4,3 4.4,3', '-2.6,1 2.6,1', '-1,-.6 1,-.6'],
-} satisfies Record<string, Stroke[]>
-export type Mouth = keyof typeof MOUTHS
-const OWN_MOUTHS: Mouth[] = ['flat', 'grin', 'frown', 'oh', 'wave', 'tongue', 'smirk', 'long', 'fang', 'open', 'zigzag', 'cat', 'slant', 'tiny']
-
-/** One more thing over the head of some of them, around the point (0, 0). The king and the queen have their crowns. */
-const HATS: Stroke[][] = [
-  ['-6.5,1.5 -8.5,-2 -7.5,-6', '6.5,1.5 8.5,-2 7.5,-6'],
-  [loop(0, -4.5, 7, 1.8)],
-  ['!-5,.5 0,-9 5,.5 -5,.5'],
-  ['-4.5,.5 -6,-4.5', '0,0 0,-6', '4.5,.5 6,-4.5'],
-  ['!-6.5,.5 -7.5,-6.5 -3,-2.5 0,-7.5 3,-2.5 7.5,-6.5 6.5,.5 -6.5,.5'],
-  ['-1,.5 -5,-6', '1,.5 5,-6', dot(-6, -8, .4), dot(6, -8, .4)],
-  ['-2.8,-7 0,-9 2.8,-6.5 0,-4 0,-2.5', dot(0, .8, .4)],
-  ['-2,-9 -1.6,-2.8', '2.5,-9 2,-2.8', dot(-1.5, .8, .4), dot(2, .8, .4)],
-  ['0,1 -1.5,-3 1.5,-6 4,-3.5 1.5,-1.5'],
-  ['!0,-2.5 -6,-6.5 -6,1 0,-2.5 6,-6.5 6,1 0,-2.5'],
-]
-
-/** What the number of a character stands for. Half have nothing more than a face. */
-export function parts(face: number) {
-  const [piece, black, ink, eyes, mouth, hat] = FACE_PARTS.map((many, i) => Math.floor((face || 0) / FACE_PARTS.slice(0, i).reduce((a, b) => a * b, 1)) % many)
-  return {
-    image: `${import.meta.env.BASE_URL}character/${black ? 'b' : 'w'}${PIECES[piece]}.svg`, at: PLACES[piece], eyes, mouth: OWN_MOUTHS[mouth], hat: piece < 4 ? HATS[hat] : undefined,
-    /** The marker, which shows up on this piece. */
-    marker: black ? (ink ? '#fff' : YELLOW) : ink ? INK : RED,
-  }
+/** A part from the sheet, with its own (0, 0) at `x`, `y`. */
+export function Part({ name, x = 0, y = 0, size = 1 }: { name: string; x?: number; y?: number; size?: number }) {
+  const [left, top, width, height, x0, y0, x1, y1] = (art.parts as Record<string, number[]>)[name]
+  return <svg x={x + x0 * size} y={y + y0 * size} width={(x1 - x0) * size} height={(y1 - y0) * size} viewBox={`${left} ${top} ${width} ${height}`} preserveAspectRatio="none"><image href={sheetUrl} width={art.size[0]} height={art.size[1]} /></svg>
 }
 
-export const X_EYES = 2, ARCS = 4, TIRED = 5
-export interface Pose { face: number; /** One of EYES by its number, or `none`. */ eyes?: number | 'none'; mouth?: Mouth | 'none'; bare?: boolean; children?: ComponentChildren }
-/** A player's character: a piece from the board that someone has drawn a face on. The number says which, so that everyone sees the same one. */
-export function Critter({ face, bare, children, ...pose }: Pose) {
-  const it = parts(face), { eyes, mouth, size, top } = it.at, kind = pose.eyes ?? it.eyes, says = pose.mouth ?? it.mouth
-  return <g>
-    <image href={it.image} width="45" height="45" />
-    {kind !== 'none' && eyes.map(([x, y], i) => <g key={i} transform={`translate(${x} ${y}) scale(${size})`}><Marks of={EYES[kind][i]} color={it.marker} /></g>)}
-    {says !== 'none' && <g transform={`translate(${mouth}) scale(${size})`}><Marks of={MOUTHS[says]} color={it.marker} /></g>}
-    {!bare && it.hat && <g transform={`translate(${top})`}><Marks of={it.hat} size={2.4} /></g>}
-    {children}
+/** The height the pieces stand at, on their square of 45. */
+export const FLOOR = 40
+const PIECES = ['P', 'R', 'B', 'Q', 'K', 'N']
+/** The two halves of a piece, in red, yellow, black and white. */
+const WHITE = PAPER, GOLD = '#fcbf1a', BLACK = '#25211b'
+const PAINTS: [left: string, right: string][] = [[WHITE, WHITE], [RED, RED], [GOLD, GOLD], [WHITE, RED], [GOLD, WHITE], [RED, GOLD], [BLACK, WHITE], [GOLD, RED], [BLACK, BLACK], [WHITE, GOLD], [RED, WHITE], [WHITE, BLACK]]
+
+export type Eye = 'almond' | 'ring' | 'lashes' | 'lid' | 'shut' | 'spot' | 'happy' | 'cross' | 'cross_left' | 'cross_right' | 'sad_left' | 'sad_right'
+export type Mouth = 'lips' | 'smile' | 'teeth' | 'zigzag' | 'small' | 'slant' | 'frown' | 'long' | 'open'
+/** Most pairs match. */
+const EYES: [left: Eye, right: Eye][] = [['almond', 'almond'], ['ring', 'ring'], ['lashes', 'lashes'], ['lid', 'lid'], ['spot', 'spot'], ['happy', 'happy'], ['cross_left', 'cross_right'], ['sad_left', 'sad_right'], ['shut', 'shut'], ['almond', 'shut'], ['ring', 'spot'], ['spot', 'ring'], ['lid', 'almond'], ['cross_left', 'ring']]
+const NOSES = ['left', 'right', 'corner', 'hook']
+const MOUTHS: Mouth[] = ['lips', 'smile', 'teeth', 'zigzag', 'small', 'slant', 'frown', 'long']
+/** Where the eyes go. Neither side is ever quite level with the other. */
+const PLACES: [left: Point, right: Point][] = [[[-5, -2.6], [4.9, -2]], [[-5, -1.8], [4.9, -2.8]], [[-4.8, -3.1], [5, -2]]]
+
+/** What the number of a character stands for. */
+export function parts(number: number) {
+  const [piece, paint, eyes, nose, mouth, place] = FACE_PARTS.map((many, i) => Math.floor((number || 0) / FACE_PARTS.slice(0, i).reduce((a, b) => a * b, 1)) % many)
+  const { shape, split, face: [x, y, size] } = art.pieces[piece], letter = PIECES[piece]
+  // A horse is drawn from the side, so it has one eye, and its mouth is on its muzzle.
+  return { letter, shape, split, paint: PAINTS[paint], eyes: EYES[eyes], nose: NOSES[nose], mouth: MOUTHS[mouth], place: PLACES[place], side: letter === 'N', at: { x, y, size } }
+}
+
+/** An expression instead of a character's own. */
+export interface Look { eyes?: [left: Eye, right: Eye]; mouth?: Mouth }
+export const LOOKS = {
+  smug: { eyes: ['lid', 'lid'], mouth: 'slant' }, bawling: { eyes: ['sad_left', 'sad_right'], mouth: 'frown' }, blank: { eyes: ['spot', 'spot'], mouth: 'small' }, amazed: { eyes: ['ring', 'ring'], mouth: 'small' }, calm: { eyes: ['shut', 'shut'], mouth: 'smile' },
+  scared: { eyes: ['ring', 'ring'], mouth: 'zigzag' }, tired: { eyes: ['lid', 'lid'], mouth: 'long' }, no: { eyes: ['shut', 'shut'], mouth: 'long' }, laughing: { eyes: ['happy', 'happy'], mouth: 'open' }, silly: { eyes: ['ring', 'spot'], mouth: 'teeth' }, out: { eyes: ['cross', 'cross'], mouth: 'long' }, kind: { eyes: ['happy', 'happy'], mouth: 'smile' },
+} satisfies Record<string, Look>
+
+function Features({ it, look, tone }: { it: ReturnType<typeof parts>; look: Look; tone: string }) {
+  const [left, right] = look.eyes ?? it.eyes, mouth = look.mouth ?? it.mouth, { x, y, size } = it.at
+  if (it.side) return <g transform={`translate(${x} ${y}) scale(${size})`}><Part name={`eye-${left}${tone}`} x={-.6} y={-2.6} size={1.35} /><Part name={`mouth-${mouth}${tone}`} x={-10.4} y={10.4} size={.95} /></g>
+  const [[lx, ly], [rx, ry]] = it.place
+  return <g transform={`translate(${x} ${y}) scale(${size})`}>
+    <Part name={`nose-${it.nose}${tone}`} x={.2} y={.6} /><Part name={`eye-${left}${tone}`} x={lx} y={ly} size={1.02} /><Part name={`eye-${right}${tone}`} x={rx} y={ry} size={.94} /><Part name={`mouth-${mouth}${tone}`} x={.5} y={7.4} size={.95} />
   </g>
 }
 
-/** Tears that run down from the eyes. */
-export function Tears({ face }: { face: number }) {
-  const { eyes, size } = parts(face).at
-  return <>{eyes.map(([x, y], i) => <g key={i} transform={`translate(${x} ${y + 3}) scale(${size})`}><g class="tears"><Marks of={['0,0 -.4,4.5 0,9']} color="#4a9fe0" size={2.4} /></g></g>)}</>
+let clips = 0
+export interface Pose { face: number; look?: Look; /** Drawn in the space of the face, whose middle is (0, 0) and which goes about nine units to each side. */ children?: ComponentChildren }
+/** A player's character: a chess piece as a child would draw it. The number says which, so that everyone sees the same one. */
+export function Critter({ face, look = {}, children }: Pose) {
+  const it = parts(face), clip = `piece-${++clips}`, { x, y, size } = it.at, [left, right] = it.paint, dark = left === BLACK || right === BLACK
+  return <g>
+    <clipPath id={clip}><path d={it.shape} /></clipPath>
+    {/* The colour is a little off the line, with paper under all of it. */}
+    <path d={it.shape} fill={PAPER} />
+    <g transform="translate(.7 .5)"><path d={it.shape} fill={left} />{left !== right && <g clip-path={`url(#${clip})`}><path d={it.split} fill={right} /></g>}</g>
+    <Part name={`${it.letter}-wax`} />
+    <Part name={`${it.letter}-line`} />
+    {left !== BLACK || right !== BLACK ? <Features it={it} look={look} tone="" /> : null}
+    {/* On black the face is white. */}
+    {dark && <g clip-path={`url(#${clip})`}><Half split={it.split} right={right === BLACK} left={left === BLACK} id={`${clip}-half`}><Features it={it} look={look} tone="-w" /></Half></g>}
+    {children && <g transform={`translate(${x} ${y}) scale(${size})`}>{children}</g>}
+  </g>
 }
 
+/** Shows only what is on the black side of a piece. */
+const Half = ({ split, left, right, id, children }: { split: string; left: boolean; right: boolean; id: string; children: ComponentChildren }) => left && right ? <>{children}</>
+  : <><clipPath id={id}><path d={right ? split : `M-5-8H50V50H-5z${split}`} clip-rule="evenodd" /></clipPath><g clip-path={`url(#${id})`}>{children}</g></>
+
+/** Tears that run down from the eyes, in the space of a face. */
+export const Tears = () => <g class="tears"><Part name="tear" x={-5.6} y={2.8} size={1} /><Part name="tear" x={5.8} y={3.2} size={1} /></g>
+
 /** The part of a piece around its face. */
-const closeUp = (face: number) => {
-  const { eyes, mouth, size } = parts(face).at, across = 25 * size, x = eyes.length === 1 ? 17.5 : 22.5, y = (eyes[0][1] + mouth[1]) / 2 - .5
-  return `${x - across / 2} ${y - across / 2} ${across} ${across}`
+const closeUp = (number: number) => {
+  const { at: { x, y, size }, side } = parts(number), across = (side ? 27 : 23.5) * size
+  return `${x - across / 2 - (side ? 2 : 0)} ${y - across / 2 + (side ? 2 : .8)} ${across} ${across}`
 }
 
 /** A character on its own. `mood` is how it takes the result of a game. */
-export const Portrait = ({ face, mood, shadow, bare, close }: { face: number; bare?: boolean; /** Only the face, for a small place. */ close?: boolean; mood?: 'won' | 'lost'; /** Only its shape, for a player who is not here yet. */ shadow?: boolean }) =>
-  <svg class="critter" data-mood={mood} data-shadow={shadow} data-close={close} viewBox={close ? closeUp(face) : '2 -6 41 47'} aria-hidden="true">
-    <Move at={[22.5, FLOOR]} as="stand">{shadow ? <image href={parts(face).image} width="45" height="45" /> : <><Critter face={face} bare={bare} {...(mood === 'won' ? { mouth: 'laugh' } as const : mood === 'lost' ? { mouth: 'bawl' } as const : {})} />{mood === 'lost' && <Tears face={face} />}</>}</Move>
+export const Portrait = ({ face, mood, shadow, close }: { face: number; /** Only the face, for a small place. */ close?: boolean; mood?: 'won' | 'lost'; /** Only its shape, for a player who is not here yet. */ shadow?: boolean }) =>
+  <svg class="critter" data-mood={mood} data-shadow={shadow} data-close={close} viewBox={close ? closeUp(face) : '1 -2 43 44'} aria-hidden="true">
+    <Move at={[22.5, FLOOR]} as="stand">{shadow ? <><path d={parts(face).shape} fill={INK} /><Part name={`${parts(face).letter}-line`} /></>
+      : mood === 'lost' ? <Critter face={face} look={LOOKS.bawling}><Tears /></Critter> : <Critter face={face} look={mood && LOOKS.laughing} />}</Move>
   </svg>

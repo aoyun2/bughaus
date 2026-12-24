@@ -74,6 +74,5 @@ Bughaus is licensed under AGPL-3.0-or-later. It includes work by others:
 - Wood, maple and marble boards from Lichess (the lila authors and pirouetti, AGPL-3.0+)
 - Piece sounds by [Enigmahack](https://github.com/Enigmahack), from [Lichess](https://github.com/lichess-org/lila), AGPL-3.0-or-later
 - Marimba from [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE), CC0
-- Icons from [Lucide](https://github.com/lucide-icons/lucide), ISC
-- [perfect-freehand](https://github.com/steveruizok/perfect-freehand), MIT, which draws the marker lines on the characters
-- [Archivo](https://github.com/Omnibus-Type/Archivo), OFL-1.1
+- Icons drawn from [Lucide](https://github.com/lucide-icons/lucide), ISC
+- [Archivo](https://github.com/Omnibus-Type/Archivo), OFL-1.1, from which `art/make.py` makes the font of the headings

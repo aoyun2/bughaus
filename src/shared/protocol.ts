@@ -16,10 +16,10 @@ export const EMOTES = ['son', 'who', 'sixseven', 'ez', 'loss', 'laugh', 'clown',
 export type Emote = (typeof EMOTES)[number]
 
 /**
- * How many kinds there are of each part of a character: piece, colour, marker, eyes, mouth and hat. One number stands for a
+ * How many kinds there are of each part of a character: piece, colours, eyes, nose, mouth, and where the eyes are. One number stands for a
  * choice of all six, so that a character is sent as a number and looks the same to everyone.
  */
-export const FACE_PARTS = [6, 2, 2, 14, 14, 20] as const
+export const FACE_PARTS = [6, 12, 14, 4, 8, 3] as const
 const FACES = FACE_PARTS.reduce((all, many) => all * many, 1)
 export const isFace = (face: unknown): face is number => Number.isInteger(face) && (face as number) >= 0 && (face as number) < FACES
 export const randomFace = (random: () => number = Math.random) => Math.floor(random() * FACES)

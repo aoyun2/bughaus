@@ -15,7 +15,7 @@ export function NameForm({ action, onDone }: { action: string; onDone: (name: st
     else input.current?.focus()
   }
   return <form class="name-form" onSubmit={submit}>
-    <button type="button" class="reroll" aria-label="Another character" onClick={() => setFace(randomFace())}><span key={face.value}><Portrait face={face.value} /></span><i><Icon name="shuffle" /></i></button>
+    <button type="button" class="reroll" aria-label="Another character" onClick={() => setFace(randomFace())}><span key={face.value}><Portrait face={face.value} /></span><Icon name="shuffle" /></button>
     <input ref={input} class="text" value={value} onInput={event => setValue(event.currentTarget.value)} maxLength={NAME_MAX} aria-label="Your name" autocomplete="nickname" autocapitalize="words" spellcheck={false} enterkeyhint="go" />
     <button type="submit" class="button main">{action}</button>
   </form>

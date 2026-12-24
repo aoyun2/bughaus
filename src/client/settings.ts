@@ -1,7 +1,7 @@
 import { effect, signal } from '@preact/signals'
 
-export const BOARDS = ['brown', 'blue', 'green', 'purple', 'grey', 'wood', 'maple', 'marble'] as const
-export const PIECE_SETS = ['cburnett', 'merida', 'chessnut', 'mpchess', 'fantasy', 'rhosgfx'] as const
+export const BOARDS = ['ink', 'brown', 'blue', 'green', 'purple', 'grey', 'wood', 'maple', 'marble'] as const
+export const PIECE_SETS = ['ink', 'cburnett', 'merida', 'chessnut', 'mpchess', 'fantasy', 'rhosgfx'] as const
 export type BoardTheme = (typeof BOARDS)[number]
 export type PieceSet = (typeof PIECE_SETS)[number]
 export const SPEEDS = [0, 80, 130, 220] as const
@@ -38,12 +38,12 @@ export interface Settings {
 const calm = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export const DEFAULTS: Settings = {
-  board: 'brown', pieces: 'cburnett', effects: calm ? 'subtle' : 'full', grades: true, volume: .8, moveBy: 'both', speed: 130,
+  board: 'ink', pieces: 'ink', effects: calm ? 'subtle' : 'full', grades: true, volume: .8, moveBy: 'both', speed: 130,
   dests: true, lastMove: true, coordinates: true, premove: true, autoQueen: false, confirmResign: true,
   magnify: true, sway: !calm, haptics: true, bubbles: true, lowTime: true,
 }
 
-const KEY = 'bughaus.settings'
+const KEY = 'bughaus.settings', LOOK = 'bughaus.look'
 
 /** Storage can be missing or refuse writes, as in private windows. The app then runs on defaults. */
 export function readStored<T>(key: string): T | null {
@@ -59,6 +59,12 @@ function restore(): Settings {
     if (typeof stored[key] === typeof DEFAULTS[key]) Object.assign(settings, { [key]: stored[key] })
   }
   if (!BOARDS.includes(settings.board)) settings.board = DEFAULTS.board
+  // Before there were ink pieces, everyone had these two. Whoever still has them gets the new ones, once.
+  if (readStored<string>(LOOK) !== 'ink') {
+    writeStored(LOOK, 'ink')
+    if (settings.board === 'brown') settings.board = 'ink'
+    if (settings.pieces === 'cburnett') settings.pieces = 'ink'
+  }
   if (!SPEEDS.includes(settings.speed)) settings.speed = DEFAULTS.speed
   if (!PIECE_SETS.includes(settings.pieces)) settings.pieces = DEFAULTS.pieces
   return settings

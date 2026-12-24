@@ -90,13 +90,13 @@ export function Strip({ session, stage, seat, panel, table, leans, chatting, onP
   return <div class="strip" {...at} style={{ ...at.style, fontSize: `${table.text}px`, '--column': `${table.board.size / 8}px`, '--beside': `${table.side?.width ?? 0}px` }} data-panel={panel} data-solid data-mine={me} data-stacked={table.stacked} data-side={teamOf(seat) === (mine === null ? 0 : teamOf(mine)) ? 'us' : 'them'}>
     <Reserve session={session} stage={stage} seat={seat} own={me} />
     {!person && room?.phase === 'lobby' && !isPairing(room) ? <button type="button" class="plate sit" onClick={() => session.send({ t: 'seat', seat })}><Icon name="plus" />Play {colorOf(seat)}</button>
-      : (person || !room || room.phase !== 'lobby') && <div class="plate">{!table.stacked && person && seated && <span class="beside tile"><Portrait face={person.face} bare close /></span>}<div class="who">
+      : (person || !room || room.phase !== 'lobby') && <div class="plate">{!table.stacked && person && seated && <span class="beside tile"><Portrait face={person.face} close /></span>}<div class="who">
         <bdi data-offline={person ? !person.online : undefined}>{person?.name}</bdi>
         {room?.phase === 'lobby' && !isPairing(room) && person?.id === room.host && <Icon name="crown" />}
         {person?.away ? <Away session={session} since={person.away} /> : partner && <small>Partner</small>}
       </div>{onPerson && person && !me ? <button type="button" class="options" aria-label={`Options for ${person.name}`} onClick={() => onPerson(person)}><Icon name="more" /></button> : <Clock session={session} seat={seat} />}
       </div>}
-    {table.stacked && person && seated && <span class="sitting tile"><Portrait face={person.face} bare close /></span>}
+    {table.stacked && person && seated && <span class="sitting tile"><Portrait face={person.face} close /></span>}
     {said && !me && !(chatting && said.line && !said.line.emote) && <Bubble session={session} said={said} seat={seat} />}
   </div>
 }

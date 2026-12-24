@@ -1,14 +1,16 @@
 /*
- * One theme for every screen.
- * Colours: yellow is the table, and everything stands on it. White is for whatever is pressed or read, and cream for the panels
- * beside the boards. Black is for the running clock and for what is selected. Red is the one main
- * action of a screen, the logo's marks, icons, and a clock that is nearly out.
- * Shapes: one corner radius, and one solid edge under whatever can be pressed, which goes down when it is.
+ * One theme for every screen: a picture book printed in ink on yellow paper. The art comes from art/make.py.
+ * Colours: yellow is the table, and everything stands on it. White paper is for whatever is pressed or read, and pale
+ * yellow for the panels beside the boards. Black is for the running clock and for what is selected. Red is the one main action of a screen, the
+ * second half of the name, icons, and a clock that is nearly out. There are no others.
+ * Shapes: buttons are printed blocks with uneven edges, and cards have an ink outline. Boards have none.
  */
+@font-face{font-family:'Bughaus Ink';src:url(../art/ink.woff2) format('woff2');font-display:swap}
 :root{
-  --table:#ffcb2e;--ink:#1d1912;--coal:#383226;--cream:#fff3cf;--red:#e3241b;--card:#fff;--inset:#f3f1ea;--dim:#625e53;--line:#16140f1a;
-  --us:#f2b50f;--them:#fff;
-  --r:14px;--edge:0 3px 0 #0000003d;--lift:0 6px 0 #0000002e;
+  --table:#ffcb2e;--ink:#17140f;--cream:#ffe896;--red:#e23b2a;--card:#fffdf6;--inset:#fff1bd;--dim:#595650;--line:#16140f1a;
+  --us:#fcbf1a;--them:#fffdf6;
+  --r:14px;--edge:0 3px 0 #e8a900;--lift:0 6px 0 #e8a900;
+  --head:'Bughaus Ink','Archivo Variable','Helvetica Neue',Arial,sans-serif;
   --sans:'Archivo Variable','Helvetica Neue',Arial,sans-serif;
   color:var(--ink);background:var(--table);color-scheme:light;font-family:var(--sans);font-synthesis:none;-webkit-text-size-adjust:100%;
 }
@@ -20,7 +22,8 @@ button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulati
 button:disabled{cursor:default}
 input{-webkit-user-select:text;user-select:text;border:0;background:none}
 h1,h2,h3,p,ul,ol{margin:0;padding:0}ul,ol{list-style:none}
-h2{font-size:24px;font-weight:850;letter-spacing:-.035em;word-spacing:.08em;line-height:1.15}
+h1,h2,.button,.clock,.pairing,.setup-code strong,.score strong{font-family:var(--head);font-weight:400}
+h2{font-size:25px;letter-spacing:-.025em;word-spacing:.06em;line-height:1.15}
 h3{font-size:16px;font-weight:700}
 svg{display:block;flex:none}
 :focus{outline:none}:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
@@ -28,22 +31,27 @@ svg{display:block;flex:none}
 [hidden]{display:none!important}
 *{scrollbar-width:none}*::-webkit-scrollbar{display:none}
 
-.icon{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.icon{display:block;flex:none;width:24px;height:24px;background:currentColor;--icons:url(../art/icons.webp) calc(var(--x)*100%/7) calc(var(--y)*50%)/800% 300%;-webkit-mask:var(--icons);mask:var(--icons)}
+/* What is printed behind buttons and cards. The middle of each picture is stretched, and its edges are not. */
+.button,.round,.watch-live{border:0 solid;border-image:url(../art/block-paper.webp) 45 fill/15px;background:none}
+.setup>div,.result,.sheet,.menu,.panel,.over-board>p,.promotion,.bubble{border:0 solid;border-image:url(../art/card.webp) 45 fill/15px}
+.text:focus-visible{outline:none}
+.code,.text{border:0 solid;border-image:url(../art/field.webp) 45 fill/15px}
 .piece-icon{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;-webkit-user-drag:none}
 .box{background:var(--card);border-radius:var(--r);box-shadow:var(--lift)}
-.button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;padding:0 24px;border-radius:var(--r);background:var(--ink);color:#fff;font-size:17px;font-weight:750;white-space:nowrap;box-shadow:var(--edge)}
-.button.main{background:var(--red)}.button.second{background:var(--table);color:var(--ink)}
-.button.danger{background:var(--inset);color:var(--red)}
-.button:active:not(:disabled),.round:active{transform:translateY(3px);box-shadow:none}
-.button:disabled{background:var(--inset);color:var(--dim);box-shadow:none}
+.button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;padding:0 24px;font-size:18px;letter-spacing:-.01em;white-space:nowrap}
+.button.main{border-image-source:url(../art/block-red.webp);color:#fff}.button.second{border-image-source:url(../art/block-yellow.webp)}
+.button.danger{color:var(--red)}
+.button:active:not(:disabled),.round:active{transform:scale(.96) rotate(-.6deg)}
+.button:disabled{filter:grayscale(1);opacity:.42}
 .icon-button{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:var(--r);color:var(--dim)}
-.round{background:var(--card);color:var(--red);box-shadow:var(--edge)}
-@media(hover:hover){.button:hover:not(:disabled){background:#000}.button.main:hover:not(:disabled){background:#c91a12}.button.second:hover:not(:disabled){background:#ffd95f}.button.danger:hover{background:#e9e6dc}.icon-button:hover:not(.round){color:var(--ink)}}
+.round{color:var(--red)}
+@media(hover:hover){.button:hover:not(:disabled),.round:hover{filter:brightness(1.06) saturate(1.1)}.icon-button:hover:not(.round){color:var(--ink)}}
 .stack{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.pair .button{padding:0 8px}
 .hint{color:var(--dim)}
 .waiting{display:grid;place-items:center;min-height:54px;font-weight:600;text-align:center}
-.text{width:100%;height:56px;padding:0 18px;border-radius:var(--r);background:var(--inset);font-size:19px;font-weight:650}
+.text{width:100%;height:56px;padding:0 18px;font-size:19px;font-weight:650}
 .notice{position:fixed;z-index:60;top:calc(env(safe-area-inset-top) + 10px);left:12px;right:12px;display:flex;justify-content:center;pointer-events:none}
 .notice span,.lost{padding:12px 20px;border-radius:var(--r);background:var(--ink);color:#fff;font-weight:650;box-shadow:var(--edge)}
 .notice span{animation:notice .2s ease-out}

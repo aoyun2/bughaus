@@ -33,7 +33,7 @@
 /* The label goes where it would leave no room for the name. */
 @container (max-width:84px){[data-stacked=true] .who small:not(.away){display:none}}
 @container (max-width:170px){[data-stacked=false] .who small:not(.away){display:none}}
-.clock{flex:none;font-size:1.55em;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.045em;line-height:1}
+.clock{flex:none;font-size:1.6em;font-variant-numeric:tabular-nums;letter-spacing:-.03em;line-height:1}
 .clock[data-low][data-running]{animation:low 1s ease-in-out infinite;transform-origin:0 50%}
 @keyframes low{50%{transform:scale(1.06)}}
 .reserve{flex:none;display:grid;grid-template-columns:repeat(5,var(--column))}
@@ -44,7 +44,7 @@
 /* Nobody holds pieces before a game. */
 .room[data-phase=lobby] .reserve{visibility:hidden}
 /* A player's face, close up on a square. */
-.tile{display:block;aspect-ratio:1;border-radius:calc(var(--r) - 5px);overflow:hidden;background:#d9b38c;pointer-events:none}
+.tile{display:block;aspect-ratio:1;border-radius:calc(var(--r) - 5px);overflow:hidden;background:var(--us);pointer-events:none}
 .beside{flex:none;height:78%;margin-left:-.35em}.beside+.who{margin-right:auto}
 .sitting{position:absolute;right:5px;top:5px;bottom:5px}
 .slot b{position:absolute;right:1px;bottom:1px;min-width:1.5em;padding:0 .3em;border-radius:.45em;background:var(--red);color:#fff;font-size:.72em;line-height:1.5;font-weight:800;text-align:center;font-variant-numeric:tabular-nums}
@@ -55,9 +55,9 @@
 [data-scene=menu] :is(.plate,.slot b){display:none}
 
 /* What a player says is shown over their board, clear of the buttons and chat beside it. */
-.bubble{position:absolute;z-index:6;right:calc(var(--beside) + 6px);bottom:calc(100% + 6px);width:max-content;max-width:min(240px,56cqw);max-height:3.6em;padding:8px 14px;border-radius:16px 16px 4px 16px;background:var(--card);color:var(--ink);font-size:15px;line-height:1.25;font-weight:600;overflow-wrap:anywhere;box-shadow:var(--edge);pointer-events:none;transform-origin:100% 100%;overflow:hidden;animation:pop .2s cubic-bezier(.3,1.5,.5,1)}
-.strip[data-panel$=top] .bubble{bottom:auto;top:calc(100% + 6px);border-radius:16px 4px 16px 16px;transform-origin:100% 0}
-.bubble.bubble-emote{max-height:none;max-width:none;padding:0;background:none;border-radius:16%;box-shadow:var(--lift);overflow:visible;width:clamp(92px,calc(var(--front)*.28),132px);animation:sticker .22s cubic-bezier(.6,0,1,.7)}
+.bubble{position:absolute;z-index:6;right:calc(var(--beside) + 6px);bottom:calc(100% + 6px);width:max-content;max-width:min(240px,56cqw);max-height:3.6em;padding:8px 14px;color:var(--ink);font-size:15px;line-height:1.25;font-weight:600;overflow-wrap:anywhere;box-shadow:var(--edge);pointer-events:none;transform-origin:100% 100%;overflow:hidden;animation:pop .2s cubic-bezier(.3,1.5,.5,1)}
+.strip[data-panel$=top] .bubble{bottom:auto;top:calc(100% + 6px);transform-origin:100% 0}
+.bubble.bubble-emote{max-height:none;max-width:none;padding:5px;overflow:visible;width:clamp(92px,calc(var(--front)*.28),132px);animation:sticker .22s cubic-bezier(.6,0,1,.7)}
 @keyframes sticker{from{transform:scale(2.4) rotate(14deg)}}
 .bubble.bubble-call{display:flex;align-items:center;gap:4px}
 .bubble-call .piece-icon{width:30px;height:30px;margin:-4px 0}
@@ -78,9 +78,9 @@
 .over-board{position:absolute;z-index:12;left:calc(var(--front-x) - var(--front)/2);width:var(--front);top:calc(var(--front-y) + var(--front)/2 - 62px);display:flex;justify-content:center;pointer-events:none}
 /* A checkmate plays out on the board first. */
 .over-board[data-late=true]{animation:fade .25s 2.1s ease-out backwards}
-.over-board>p{display:flex;align-items:center;gap:12px;min-height:50px;padding:3px 20px;border-radius:var(--r);background:var(--card);font-weight:700;pointer-events:auto;box-shadow:var(--lift)}
+.over-board>p{display:flex;align-items:center;gap:12px;min-height:50px;padding:3px 22px;font-weight:700;pointer-events:auto;box-shadow:var(--lift)}
 .over-board .button{min-height:44px;margin-right:-17px}
-.promotion{position:absolute;z-index:25;display:flex;flex-wrap:wrap;background:var(--card);border-radius:var(--r);box-shadow:var(--lift);overflow:hidden;animation:pop .14s ease-out}
+.promotion{position:absolute;z-index:25;display:flex;flex-wrap:wrap;animation:pop .14s ease-out}
 .promotion button{position:relative;width:var(--cell);height:var(--cell);padding:5px}
 .promotion button:active{background:var(--inset)}.promotion small{position:absolute;right:5px;bottom:2px;font-size:13px;font-weight:750}
 @media(hover:hover){.promotion button:hover{background:var(--inset)}}

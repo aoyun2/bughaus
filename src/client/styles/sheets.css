@@ -1,21 +1,21 @@
-/* Panels over the page, with settings and rules. A yellow head, and white below it. */
-.sheet-backdrop{position:fixed;inset:0;z-index:40;display:grid;grid-template-columns:minmax(0,1fr);place-items:end center;padding:0 8px calc(env(safe-area-inset-bottom) + 8px);background:#16140f80;animation:fade .12s}
+/* Panels over the page, with settings and rules.  */
+.sheet-backdrop{position:fixed;inset:0;z-index:40;display:grid;grid-template-columns:minmax(0,1fr);place-items:end center;padding:0 8px calc(env(safe-area-inset-bottom) + 8px);background:#ffcb2ed9;animation:fade .12s}
 @keyframes fade{from{opacity:0}}
-.sheet{display:flex;flex-direction:column;width:min(460px,100%);max-height:calc(100dvh - 48px);border-radius:var(--r);overflow:hidden;background:var(--card);box-shadow:var(--lift);animation:sheet .16s cubic-bezier(.3,0,.2,1)}
+.sheet{display:flex;flex-direction:column;width:min(460px,100%);max-height:calc(100dvh - 48px);padding:4px;overflow:hidden;animation:sheet .16s cubic-bezier(.3,0,.2,1)}
 .sheet:focus-visible{outline:none}
 @keyframes sheet{from{transform:translateY(40px);opacity:0}}
 @media(min-width:640px){.sheet-backdrop{place-items:center;padding:12px}}
 /* A field near the top stays clear of the keyboard on a phone. */
 .sheet-backdrop.sheet-top{place-items:start center;padding-top:calc(env(safe-area-inset-top) + 12svh)}.sheet-top .sheet{width:min(380px,100%)}
 .sheet-top .sheet-body{padding-top:20px}
-.sheet>header{flex:none;display:flex;align-items:center;justify-content:space-between;padding:8px 8px 8px 22px;background:var(--table)}
+.sheet>header{flex:none;display:flex;align-items:center;justify-content:space-between;padding:8px 8px 8px 22px;}
 .sheet>header .icon-button{color:inherit}
 .sheet h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sheet-body{overflow-y:auto;overscroll-behavior:contain;padding:10px 22px 22px}
 .sheet>footer{flex:none;padding:12px 22px 20px;border-top:1px solid var(--line)}.sheet>footer .button,.sheet-body>.button{width:100%}
 .sheet-body>.button{margin-top:8px}
 .sheet-settings .sheet{height:min(700px,100dvh - 48px)}.sheet-settings .sheet-body{flex:1}
-.sheet-chat .sheet{background:var(--cream)}.sheet-chat .talk{height:auto}.sheet-chat .chat-lines{min-height:56px;max-height:34dvh}
+.sheet-chat .talk{height:auto}.sheet-chat .chat-lines{min-height:56px;max-height:34dvh}
 .elsewhere{display:grid;gap:10px;padding:24px 22px 22px}.elsewhere p{margin-bottom:10px}
 
 .rules h3,.sheet-body>h3{padding:22px 0 2px;font-size:19px;font-weight:850;letter-spacing:-.025em}
@@ -45,10 +45,10 @@ input[type=range]::-moz-range-thumb{box-sizing:border-box;width:26px;height:26px
 input[type=range]:disabled{opacity:.7;cursor:default}
 .presets{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:6px 0 8px}
 .presets button{min-height:46px;border-radius:var(--r);background:var(--inset);font-weight:750;font-variant-numeric:tabular-nums}
-.tabs{flex:none;display:grid;grid-template-columns:repeat(3,auto);gap:4px;padding:0 12px 12px;background:var(--table)}
+.tabs{flex:none;display:grid;grid-template-columns:repeat(3,auto);gap:4px;padding:0 14px 10px}
 .tabs button{min-height:44px;border-radius:var(--r);font-weight:650}.tabs button[aria-selected=true]{background:var(--red);color:#fff}
 .preview{display:grid;grid-template-columns:repeat(6,1fr);margin:10px 0 4px;border-radius:var(--r);overflow:hidden}.preview img{display:block;width:100%;aspect-ratio:1}
-.samples{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:10px 0 6px}.samples.wide{grid-template-columns:repeat(3,minmax(0,1fr))}
+.samples{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;padding:10px 0 6px}.samples.wide{grid-template-columns:repeat(4,minmax(0,1fr))}
 .samples button{padding:5px 5px 7px;border-radius:var(--r);font-size:14px;font-weight:600;color:var(--dim)}
 .samples i{display:flex;align-items:center;justify-content:center;aspect-ratio:1.5;margin-bottom:5px;border-radius:calc(var(--r) - 5px)}.samples i img{width:50%}.samples.wide i{aspect-ratio:2}
 @media(hover:hover){.samples button:hover:not([aria-checked=true]){background:var(--inset);color:var(--ink)}}
