@@ -1,25 +1,54 @@
 import { DurableObject } from 'cloudflare:workers'
-import { makeCode, type ClientMessage, type ListedRoom, type LobbyMessage, type ServerMessage, type WatchMessage } from '../shared/protocol'
+import { makeCode, type ClientMessage, type ListedRoom, type ServerMessage, type WatchMessage } from '../shared/protocol'
 import { Room, type RoomHost, type RoomOptions, type SavedRoom } from '../shared/room'
 import type { Env } from './env'
 
 const MESSAGE_MAX = 4096
-/** Messages a socket may send in any ten seconds. */
-const RATE = 120
+/** Messages to players do not wait for a room to be written to storage. */
+const UNHURRIED = { allowUnconfirmed: true }
+/** What a socket may send in ten seconds. A move costs one. A message that makes the server send the whole room to everyone costs more. */
+const RATE = 120, ROOM_COST = 3
+const CHEAP = ['move', 'ping', 'here', 'chat', 'emote', 'call']
+/** What a player's key looks like. */
+const KEY = /^[\w-]{16,64}$/
 /** Changed rooms are stored together this long after the first change, so a busy game costs few writes. */
 const SAVE_AFTER = 15_000
-/** People on the front page hear about changes to the list at most this often. */
-const TELL_AFTER = 800
+/** The lobby hears about changes at most this often. */
+const REPORT_AFTER = 800
+/** How soon a full hall, or one that could not reach the lobby, reports again. */
+const REPORT_AGAIN = 10_000
 /** A quick pairing keeps a seat for whoever was sent there, until they arrive or this much time passes. */
 const RESERVED = 10_000
-/** A finished game stays on the home page this long before the next one takes its place. */
-const SHOWN_AFTER = 6000
+/** A hall with this many people opens no more rooms. Rooms it has can still fill up, so this is below what a hall can carry. */
+const PEOPLE_MAX = 1000
+/** A hall keeps at most this many rooms, which bounds its memory when many are opened and left empty. */
+const ROOMS_MAX = 2000
+/** A room that was just opened or left counts as a full table this long, because its people may be on their way. */
+const EXPECTED = 60_000
 
 /** A socket that has been silent this long is asked for an answer, and after twice as long it counts as dead. */
 const SILENT = 13_000
 
-/** What a socket belongs to: a person in a room, or nobody yet. The front page's sockets have no room. */
-interface Ticket { room: string | null; person: string | null }
+/** What a socket belongs to: a person in a room, or nobody yet. The lobby's own sockets only watch. */
+interface Ticket { room: string; person: string | null; watching?: true }
+
+/** What the lobby needs to know about a hall. */
+export interface HallReport {
+  /** The rooms to show in the public list. */
+  rows: ListedRoom[]
+  /** Clocks for which quick pairing may find a seat here. */
+  waiting: string[]
+  /** The public game with the most people in it. */
+  game: { code: string; seated: number } | null
+  full: boolean
+  empty: boolean
+}
+
+export const ROWS_MAX = 40
+export const clockKey = (time: number, increment: number) => `${time}+${increment}`
+/** Rooms to join first, fullest first, then games to watch. */
+export const inOrder = (rows: ListedRoom[]) =>
+  rows.sort((a, b) => Number(b.open && b.seated + b.bots < 4) - Number(a.open && a.seated + a.bots < 4) || b.seated - a.seated).slice(0, ROWS_MAX)
 
 /** One room, with everything the hall does for it. */
 class Table implements RoomHost {
@@ -37,7 +66,7 @@ class Table implements RoomHost {
   list(row: ListedRoom | null) {
     if (JSON.stringify(row) === JSON.stringify(this.row)) return
     this.row = row
-    this.hall.listChanged()
+    this.hall.reportSoon()
   }
   show(message: WatchMessage) { this.hall.show(this, message) }
   wake(at: number | null) {
@@ -45,6 +74,18 @@ class Table implements RoomHost {
     this.timer = at === null ? null : setTimeout(() => this.hall.tick(this.code), Math.max(0, at - Date.now()) + 5)
   }
   close() { this.wake(null) }
+
+  /** People here, or a full table while they are expected. */
+  get people() {
+    const { emptySince } = this.saved, { people } = this.room.state
+    return emptySince !== null && Date.now() - emptySince > EXPECTED ? 0 : Math.max(4, people.filter(p => p.online && !p.bot).length)
+  }
+
+  /** Whether quick pairing may bring people here: a public room with the usual rules, before its first game. */
+  get isWaiting() {
+    const { row, promised, room: { state } } = this
+    return state.people.filter(p => p.seat !== null).length < 4 && (row ? row.open && !row.custom : state.listed && state.phase === 'lobby' && promised.length > 0)
+  }
 
   get isPlaying() { return this.row !== null && this.room.state.phase === 'playing' }
 
@@ -57,98 +98,150 @@ class Table implements RoomHost {
 }
 
 /**
- * Every room and the public list, in one object. Cloudflare bills an object for the time it is awake, whatever it
- * holds, so one busy object for all rooms stays inside the free allowance where one object per room would not.
+ * A server for many rooms: their games, clocks and connections. Cloudflare bills an object for the time it is awake,
+ * whatever it holds, so the lobby fills one hall before it uses the next.
  */
 export class Hall extends DurableObject<Env> {
   private tables = new Map<string, Table>()
   private sockets = new Map<string, Set<WebSocket>>()
   private dirty = new Set<string>()
   private saving = false
-  private telling = false
-  /** The game on the home page. */
-  private live: Table | null = null
-  /** Whether a finished game is still being shown. */
-  private resting = false
+  private reporting = false
+  /** Whether something changed since the report being made. */
+  private stale = false
+  /** The last report the lobby has. */
+  private reported = ''
   /** When each socket in a room last sent something. */
   private heard = new Map<WebSocket, number>()
   private listening = 0
+  /** The last message sent, as text, because a move goes to everyone at the table. */
+  private last: { message: ServerMessage; text: string } | null = null
   private rate = new WeakMap<WebSocket, { count: number; from: number }>()
+  private readonly number = Number(this.ctx.id.name)
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
     void ctx.blockConcurrencyWhile(async () => {
-      for (const [key, saved] of await ctx.storage.list<SavedRoom>({ prefix: 'room:' })) this.tables.set(key.slice(5), new Table(key.slice(5), saved, this))
+      for (const [key, saved] of await ctx.storage.list<SavedRoom>({ prefix: 'room:' })) {
+        // A room saved by an older version may not load. The other rooms should.
+        try { this.tables.set(key.slice(5), new Table(key.slice(5), saved, this)) } catch (error) { console.error('Could not load', key, error); void ctx.storage.delete(key) }
+      }
       for (const socket of ctx.getWebSockets()) this.track(socket)
       // Anyone whose connection did not survive is treated as having dropped just now.
       for (const { code, room } of this.tables.values()) {
         for (const { id, online, bot } of [...room.state.people]) if (online && !bot && !this.sockets.has(`${code}/${id}`)) room.leave(id)
         room.tick()
       }
+      if (this.tables.size) this.reportSoon()
     })
   }
 
   // Opening and finding rooms
 
-  open(options: RoomOptions): string {
-    let code = makeCode()
-    while (this.tables.has(code)) code = makeCode()
+  /** Opens a room, or returns null when the hall is full. */
+  open(options: RoomOptions): string | null {
+    if (this.isFull) return null
+    let code = makeCode(this.number)
+    while (this.tables.has(code)) code = makeCode(this.number)
     const table = new Table(code, Room.blank(code, Date.now(), options), this)
     this.tables.set(code, table)
+    if (options.auto) table.promised.push(Date.now() + RESERVED)
     this.changed(code)
     table.room.tick()
+    this.reportSoon()
     return code
   }
 
   exists(code: string) { return this.tables.has(code) }
 
-  /** The fullest public room with this clock, the usual rules and a free seat, or a new one. */
-  quick(time: number, increment: number): string {
-    const fits = [...this.tables.values()].filter(({ row, promised, room, free }) => {
-      const { config, listed, phase } = room.state
-      if (!(row ? row.open && !row.custom : listed && phase === 'lobby' && promised.length)) return false
-      return config.time === time && config.increment === increment && free > 0
-    }).sort((a, b) => a.free - b.free)
-    const code = fits[0]?.code ?? this.open({ listed: true, auto: true, config: { time, increment } })
-    this.tables.get(code)!.promised.push(Date.now() + RESERVED)
-    return code
+  /** Keeps a seat in the fullest waiting room with this clock, or returns null when there is none. */
+  reserve(time: number, increment: number): string | null {
+    const table = [...this.tables.values()]
+      .filter(({ isWaiting, free, room: { state: { config } } }) => isWaiting && free > 0 && config.time === time && config.increment === increment)
+      .sort((a, b) => a.free - b.free)[0]
+    table?.promised.push(Date.now() + RESERVED)
+    return table?.code ?? null
+  }
+
+  // Reports to the lobby
+
+  report(): HallReport {
+    const tables = [...this.tables.values()], game = tables.filter(table => table.isPlaying).sort((a, b) => b.row!.seated - a.row!.seated)[0]
+    return {
+      rows: inOrder(tables.flatMap(({ row }) => row ?? [])),
+      waiting: [...new Set(tables.filter(table => table.isWaiting).map(({ room: { state: { config } } }) => clockKey(config.time, config.increment)))],
+      game: game ? { code: game.code, seated: game.row!.seated } : null,
+      full: this.isFull,
+      empty: !tables.length,
+    }
+  }
+
+  reportSoon(after = REPORT_AFTER) {
+    this.stale = true
+    if (this.reporting) return
+    this.reporting = true
+    setTimeout(async () => {
+      this.stale = false
+      const report = this.report(), text = JSON.stringify(report)
+      let reached = true
+      if (text !== this.reported) {
+        try { await this.env.LOBBY.getByName('lobby').hear(this.number, report); this.reported = text } catch { reached = false }
+      }
+      this.reporting = false
+      // Something may have changed while the lobby was answering. A full hall has to notice when people have gone.
+      if (!reached || report.full) this.reportSoon(REPORT_AGAIN)
+      else if (this.stale) this.reportSoon()
+    }, after)
+  }
+
+  private get isFull() {
+    if (this.tables.size >= ROOMS_MAX) return true
+    let people = 0
+    for (const table of this.tables.values()) people += table.people
+    return people >= PEOPLE_MAX
   }
 
   // Connections
 
   async fetch(request: Request) {
-    const [, , resource, code] = new URL(request.url).pathname.split('/'), { 0: client, 1: server } = new WebSocketPair()
+    const [, , resource, code] = new URL(request.url).pathname.split('/'), table = this.tables.get(code)
+    if (resource === 'watch' && !table?.isPlaying) return new Response(null, { status: 404 })
+    const { 0: client, 1: server } = new WebSocketPair()
     this.ctx.acceptWebSocket(server)
-    if (resource === 'lobby') {
-      this.attach(server, { room: null, person: null })
-      server.send(JSON.stringify({ t: 'rooms', rooms: this.rows() } satisfies LobbyMessage))
-      if (!this.live && !this.resting) this.live = this.pick()
-      server.send(JSON.stringify({ t: 'live', message: this.live?.room.view() ?? null } satisfies LobbyMessage))
-    } else if (this.tables.has(code)) this.attach(server, { room: code, person: null })
-    else {
+    if (!table) {
       server.send(JSON.stringify({ t: 'error', code: 'missing' } satisfies ServerMessage))
       server.close(4004, 'missing')
-    }
+    } else if (resource === 'watch') {
+      this.attach(server, { room: code, person: null, watching: true })
+      server.send(JSON.stringify(table.room.view()))
+    } else this.attach(server, { room: code, person: null })
     return new Response(null, { status: 101, webSocket: client })
   }
 
   webSocketMessage(socket: WebSocket, data: string | ArrayBuffer) {
     if (this.heard.has(socket)) this.heard.set(socket, Date.now())
-    const ticket = this.ticket(socket), table = ticket?.room ? this.tables.get(ticket.room) : undefined
-    if (!ticket || !table || typeof data !== 'string' || data.length > MESSAGE_MAX || !this.underRate(socket)) return socket.close(1008, 'refused')
+    const ticket = this.ticket(socket), table = ticket ? this.tables.get(ticket.room) : undefined
+    if (!ticket || !table || typeof data !== 'string' || data.length > MESSAGE_MAX) return socket.close(1008, 'refused')
     let message: ClientMessage
     try { message = JSON.parse(data) } catch { return socket.close(1007, 'refused') }
     if (typeof message !== 'object' || message === null) return
+    if (!this.underRate(socket, CHEAP.includes(message.t) ? 1 : ROOM_COST)) return socket.close(1008, 'too fast')
     if (message.t === 'here') return
-    if (message.t === 'hello') { if (!ticket.person) this.hello(socket, table, message) }
-    else if (ticket.person) table.room.receive(ticket.person, message)
+    try {
+      if (message.t === 'hello') { if (!ticket.person) this.hello(socket, table, message) }
+      else if (ticket.person) table.room.receive(ticket.person, message)
+    } catch (error) {
+      // The browser connects again and is sent the whole room, so both sides agree again.
+      console.error('Failed on', message.t, 'in', table.code, error)
+      socket.close(1011, 'failed')
+    }
   }
 
   webSocketClose(socket: WebSocket) { this.gone(socket) }
   webSocketError(socket: WebSocket) { this.gone(socket) }
 
   private hello(socket: WebSocket, { code, room, promised }: Table, message: Extract<ClientMessage, { t: 'hello' }>) {
-    if (typeof message.key !== 'string' || message.key.length < 16 || message.key.length > 64) return socket.close(1008, 'refused')
+    if (typeof message.key !== 'string' || !KEY.test(message.key)) return socket.close(1008, 'refused')
     promised.shift()
     // The socket is attached before joining finishes, so the room's first message reaches it.
     const id = room.join(message.key, message.name, person => {
@@ -166,11 +259,11 @@ export class Hall extends DurableObject<Env> {
   private gone(socket: WebSocket) {
     const ticket = this.ticket(socket)
     this.detach(socket)
-    if (ticket?.room && ticket.person && !this.sockets.has(`${ticket.room}/${ticket.person}`)) this.tables.get(ticket.room)?.room.leave(ticket.person)
+    if (ticket?.person && !this.sockets.has(`${ticket.room}/${ticket.person}`)) this.tables.get(ticket.room)?.room.leave(ticket.person)
   }
 
   private ticket(socket: WebSocket) { return socket.deserializeAttachment() as Ticket | null }
-  private keyOf({ room, person }: Ticket) { return room === null ? 'lobby' : person === null ? null : `${room}/${person}` }
+  private keyOf({ room, person, watching }: Ticket) { return watching ? `${room}/watching` : person === null ? null : `${room}/${person}` }
 
   private attach(socket: WebSocket, ticket: Ticket) {
     socket.serializeAttachment(ticket)
@@ -179,13 +272,16 @@ export class Hall extends DurableObject<Env> {
 
   private track(socket: WebSocket) {
     const ticket = this.ticket(socket), key = ticket && this.keyOf(ticket)
+    if (!ticket) return
+    // A connection that never says who it is counts as silent, and is closed.
+    if (!ticket.watching) {
+      this.heard.set(socket, Date.now())
+      this.listening ||= setInterval(() => this.listen(), SILENT / 2) as unknown as number
+    }
     if (!key) return
     const set = this.sockets.get(key) ?? new Set()
     this.sockets.set(key, set)
     set.add(socket)
-    if (key === 'lobby') return
-    this.heard.set(socket, Date.now())
-    this.listening ||= setInterval(() => this.listen(), SILENT / 2) as unknown as number
   }
 
   /** Finds connections that died without closing, as when a phone loses its signal, so that others are told. */
@@ -205,16 +301,17 @@ export class Hall extends DurableObject<Env> {
     socket.serializeAttachment(null)
   }
 
-  private underRate(socket: WebSocket) {
+  private underRate(socket: WebSocket, cost: number) {
     const now = Date.now(), entry = this.rate.get(socket)
-    if (!entry || now - entry.from > 10_000) { this.rate.set(socket, { count: 1, from: now }); return true }
-    return ++entry.count <= RATE
+    if (!entry || now - entry.from > 10_000) { this.rate.set(socket, { count: cost, from: now }); return true }
+    return (entry.count += cost) <= RATE
   }
 
   // What tables need
 
   deliver(code: string, person: string, message: ServerMessage) {
-    const text = JSON.stringify(message)
+    if (this.last?.message !== message) this.last = { message, text: JSON.stringify(message) }
+    const { text } = this.last
     for (const socket of [...this.sockets.get(`${code}/${person}`) ?? []]) {
       try { socket.send(text) } catch { /* The socket is closing; its close event follows. */ }
       if (message.t === 'error' && message.code === 'kicked') socket.close(4002, 'kicked')
@@ -228,9 +325,8 @@ export class Hall extends DurableObject<Env> {
     table.close()
     this.tables.delete(code)
     this.dirty.delete(code)
-    void this.ctx.storage.delete(`room:${code}`)
-    this.listChanged()
-    if (this.live === table) this.showNext()
+    void this.ctx.storage.delete(`room:${code}`, UNHURRIED)
+    this.reportSoon()
   }
 
   changed(code: string) {
@@ -239,51 +335,19 @@ export class Hall extends DurableObject<Env> {
     this.saving = true
     setTimeout(() => {
       this.saving = false
-      for (const dirty of this.dirty) void this.ctx.storage.put(`room:${dirty}`, this.tables.get(dirty)!.saved)
+      for (const dirty of this.dirty) void this.ctx.storage.put(`room:${dirty}`, this.tables.get(dirty)!.saved, UNHURRIED)
       this.dirty.clear()
     }, SAVE_AFTER)
   }
 
-  listChanged() {
-    if (this.telling) return
-    this.telling = true
-    setTimeout(() => {
-      this.telling = false
-      this.tellLobby({ t: 'rooms', rooms: this.rows() })
-    }, TELL_AFTER)
-  }
-
-  private tellLobby(message: LobbyMessage) {
+  /** Passes a move or a new state to the lobby while it shows this game, and stops when the game is over. */
+  show({ code, isPlaying }: Table, message: WatchMessage) {
+    const watching = this.sockets.get(`${code}/watching`)
+    if (!watching) return
     const text = JSON.stringify(message)
-    for (const socket of this.sockets.get('lobby') ?? []) try { socket.send(text) } catch { /* Closing. */ }
-  }
-
-  // The game on the home page
-
-  /** Passes on what happens in the game being shown, and looks for another when it ends. */
-  show(table: Table, message: WatchMessage) {
-    if (!this.live && !this.resting && table.isPlaying) return this.showNext()
-    if (this.live !== table) return
-    this.tellLobby({ t: 'live', message })
-    if (table.isPlaying) return
-    this.live = null
-    this.resting = true
-    setTimeout(() => { this.resting = false; this.showNext() }, SHOWN_AFTER)
-  }
-
-  private showNext() {
-    this.live = this.pick()
-    this.tellLobby({ t: 'live', message: this.live?.room.view() ?? null })
-  }
-
-  /** The public game with the most people in it. */
-  private pick(): Table | null {
-    return [...this.tables.values()].filter(table => table.isPlaying).sort((a, b) => b.row!.seated - a.row!.seated)[0] ?? null
-  }
-
-  /** Rooms to join first, fullest first, then games to watch. */
-  private rows(): ListedRoom[] {
-    return [...this.tables.values()].flatMap(({ row }) => row ?? [])
-      .sort((a, b) => Number(b.open && b.seated + b.bots < 4) - Number(a.open && a.seated + a.bots < 4) || b.seated - a.seated).slice(0, 40)
+    for (const socket of [...watching]) {
+      try { socket.send(text) } catch { /* Closing. */ }
+      if (!isPlaying) { this.detach(socket); socket.close(1000, 'over') }
+    }
   }
 }

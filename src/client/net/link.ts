@@ -6,6 +6,7 @@ export type LinkStatus = 'connecting' | 'open' | 'lost' | 'replaced'
 
 interface Events { message(message: ServerMessage): void; status(status: LinkStatus): void }
 
+/** Waits before each new attempt. Each is varied, so that everyone does not return at the same moment after a restart. */
 const RETRY = [300, 800, 1500, 3000, 5000]
 /** Close codes after which reconnecting would only fail again. */
 const REPLACED = 4001, FINAL = [REPLACED, 4002, 4003, 4004]
@@ -69,7 +70,7 @@ export class Link {
       clearTimeout(this.watchdog)
       if (FINAL.includes(code)) { this.close(); if (code === REPLACED) this.show('replaced'); return }
       this.show('lost')
-      this.timer = window.setTimeout(() => this.connect(), RETRY[Math.min(this.attempts++, RETRY.length - 1)])
+      this.timer = window.setTimeout(() => this.connect(), RETRY[Math.min(this.attempts++, RETRY.length - 1)] * (.7 + Math.random() * .6))
     }
   }
 
@@ -107,8 +108,13 @@ export class Link {
 
 const api = (path: string, init?: RequestInit) => fetch(`${import.meta.env.BASE_URL}api/${path}`, { ...init, signal: AbortSignal.timeout(8000) })
 
+/** A refusal with a message for the player. */
+export class Refused extends Error {}
+
 async function code(response: Promise<Response>): Promise<string> {
   const answer = await response
+  if (answer.status === 503) throw new Refused('The server is full. Try again in a few minutes.')
+  if (answer.status === 429) throw new Refused('Too many tries from your network. Wait a minute.')
   if (!answer.ok) throw new Error(`HTTP ${answer.status}`)
   return ((await answer.json()) as { code: string }).code
 }

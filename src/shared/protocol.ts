@@ -138,5 +138,13 @@ export const cleanText = (text: unknown) =>
 
 export const isCode = (code: string) => code.length === CODE_LENGTH && [...code].every(c => CODE_LETTERS.includes(c))
 
-export const makeCode = (random: () => number = Math.random) =>
-  Array.from({ length: CODE_LENGTH }, () => CODE_LETTERS[Math.floor(random() * CODE_LETTERS.length)]).join('')
+/** How many servers rooms can be spread over. The letters of a code add up to its server's number, so a code alone is enough to find its room. */
+export const HALLS = CODE_LETTERS.length
+const sum = (letters: string) => [...letters].reduce((total, c) => total + CODE_LETTERS.indexOf(c), 0)
+export const hallOf = (code: string) => sum(code) % HALLS
+
+/** A random code for a room on this server. */
+export const makeCode = (hall: number, random: () => number = Math.random) => {
+  const letters = Array.from({ length: CODE_LENGTH - 1 }, () => CODE_LETTERS[Math.floor(random() * CODE_LETTERS.length)]).join('')
+  return letters + CODE_LETTERS[(hall + HALLS * CODE_LENGTH - sum(letters)) % HALLS]
+}

@@ -3,7 +3,7 @@ import { startingClock, type MatchConfig } from './config'
 import { boardOf, colorOf, otherBoard, partnerOf, seatAt, teamOf, type BoardIndex, type Seat, type Team } from './seats'
 import { startFen } from './start'
 
-export type EndReason = 'mate' | 'time' | 'resign' | 'draw' | 'repetition' | 'stalemate' | 'left'
+export type EndReason = 'mate' | 'time' | 'resign' | 'draw' | 'repetition' | 'stalemate' | 'length' | 'left'
 
 /** How one board or the whole match ended. A null winner is a draw. */
 export interface Outcome { winner: Team | null; reason: EndReason; board: BoardIndex | null }
@@ -57,6 +57,9 @@ export interface MoveEvent extends Played {
 const COLORS = ['white', 'black'] as const
 const index = (color: Color) => (color === 'white' ? 0 : 1)
 
+/** A board is drawn after this many moves by both players together, so that no game can grow without end. */
+export const MOVES_MAX = 1000
+
 /** The most lag, in ms, that a move can win back. */
 export const MAX_LAG_CREDIT = 150
 
@@ -88,7 +91,8 @@ export class Match {
   get outcome() { return this.state.outcome }
 
   rules(board: BoardIndex): BoardRules {
-    return { ...this.config, supplied: this.state.boards[otherBoard(board)].outcome === null }
+    // A piece taken from the partner's board is a real one, and the pawn it replaced is already in a reserve.
+    return { ...this.config, demote: this.config.demote && this.config.promotion === 'free', supplied: this.state.boards[otherBoard(board)].outcome === null }
   }
 
   isRunning(board: BoardIndex) { return !this.state.outcome && !this.state.boards[board].outcome }
@@ -194,6 +198,7 @@ export class Match {
 
     if (this.config.repetition && state.seen[board.key] >= 3 && !board.isMate(this.rules(at))) this.finishBoard(at, { winner: null, reason: 'repetition', board: at }, now)
     else this.settle(at, now)
+    if (state.moves.length >= MOVES_MAX && this.isRunning(at)) this.finishBoard(at, { winner: null, reason: 'length', board: at }, now)
     // Losing a piece to a partner's promotion can leave the other board mated.
     if (donated && this.isRunning(other)) this.settle(other, now)
 

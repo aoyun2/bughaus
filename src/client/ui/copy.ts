@@ -9,7 +9,7 @@ export const CALL_NAMES: Record<Exclude<Call, PocketRole>, string> = {
 }
 
 export const END_NAMES: Record<EndReason, string> = {
-  mate: 'Checkmate', time: 'Out of time', resign: 'Resigned', draw: 'Draw agreed', repetition: 'Repetition', stalemate: 'Stalemate', left: 'Left',
+  mate: 'Checkmate', time: 'Out of time', resign: 'Resigned', draw: 'Draw agreed', repetition: 'Repetition', stalemate: 'Stalemate', length: 'Move limit reached', left: 'Left',
 }
 
 /** How the line works, by the room's setting. */

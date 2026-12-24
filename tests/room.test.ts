@@ -284,3 +284,16 @@ describe('lost connections', () => {
     expect(room.hasRemoved(key(3))).toBe(true)
   })
 })
+
+describe('people in line who have dropped', () => {
+  it('are passed over when the next game starts', () => {
+    const { room, ids, say } = started(), fifth = room.join(key(5), 'Gone')!, sixth = room.join(key(6), 'Here')!
+    if (!room.state.line.includes(fifth)) { room.receive(fifth, { t: 'line', join: true }); room.receive(sixth, { t: 'line', join: true }) }
+    room.leave(fifth)
+    say(0, { t: 'resign' })
+    room.receive(room.state.host, { t: 'start' })
+    expect(room.state.phase).toBe('playing')
+    expect(room.state.people.find(p => p.id === sixth)?.seat).not.toBeNull()
+    expect(ids).toContain(room.state.host)
+  })
+})

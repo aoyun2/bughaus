@@ -26,24 +26,26 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. The game server runs on port 8787. `npm test` runs the tests, and `node scripts/audit-layout.mjs` checks every screen for layout faults at 12 window sizes.
+Open http://localhost:5173. The game server runs on port 8787. `npm test` runs the tests, one of which plays games with random events and checks after each event that the room is still valid. `node scripts/audit-layout.mjs` checks every screen for layout faults at 12 window sizes.
 
 ## Hosting
 
 Bughaus runs on Cloudflare Workers and fits in the free plan. In the Cloudflare dashboard, create a Worker from this repository. `wrangler.jsonc` has all the settings it needs. To deploy from a terminal, run `npx wrangler login` once and then `npm run deploy`.
 
-One Durable Object holds every room, its clocks and its players' connections. The free plan allows 13,000 GB-s of Durable Object time a day, and an object that is always running uses about 10,800. Two objects would go over the limit, so all rooms share one. The object saves running games every 15 seconds and loads them again after a restart.
+Rooms are spread over up to 20 Durable Objects, called halls. A hall keeps the clocks and connections of its rooms, saves running games every 15 seconds and loads them again after a restart. Another Durable Object, the lobby, serves the home page and sends each new room to the first hall with space. A hall opens no more rooms once it has 1,000 people. The letters of a room code add up to the number of its hall, so players connect to the hall directly.
 
-The free plan also allows 100,000 requests a day. Page loads do not count. When a limit is reached, requests fail until the next day and nothing is billed.
+The halls are filled one at a time because Cloudflare bills an object for the time it is awake. The free plan allows 13,000 GB-s of Durable Object time and 100,000 requests a day, and one object that is awake all day uses about 10,800 GB-s. Loading the site does not count as a request. When a limit is reached, the game server stops until the next day and nothing is billed.
 
-For more players than one object can handle, use a paid plan and assign rooms to several `Hall` objects by room code in `src/worker/index.ts`.
+One network can open 60 rooms and make 180 other requests in a minute. The limits are in `wrangler.jsonc`.
+
+`scripts/load-test.mts` fills a local server with simulated games and measures how long moves take. The commands are at the top of the file.
 
 ## Code
 
 | Path | Contents |
 | --- | --- |
 | `src/shared` | The rules, clocks, matches and rooms. The server and the browser run the same code. |
-| `src/worker` | The HTTP API and the Durable Object that holds the rooms. |
+| `src/worker` | The HTTP API, the halls that hold the rooms, and the lobby. |
 | `src/client/session.ts` | One player's connection to a room. It shows your move immediately, and the server then confirms or corrects it. |
 | `src/client/scene` | The layout, the perspective, dragging, and the animations between boards. |
 | `src/client/board` | The drawing of one board on a canvas. |

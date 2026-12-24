@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { BughouseBoard, parseSquare, type BoardRules } from '../src/shared/board'
 import { DEFAULT_CONFIG, patchConfig, type MatchConfig } from '../src/shared/config'
-import { Match } from '../src/shared/match'
+import { Match, MOVES_MAX } from '../src/shared/match'
 import { partnerOf, seatsOf, teamOf, type Seat } from '../src/shared/seats'
 import { backRank, startFen } from '../src/shared/start'
 
@@ -237,5 +237,13 @@ describe('ends the review found missing', () => {
     const board = BughouseBoard.fromFen('bbqnnrkr/pppppppp/8/8/8/8/PPPPPPPP/5RKR[] w HFhf - 0 1'), all = { ...DEFAULT_CONFIG, supplied: true }
     for (const to of board.dests(6)) expect(board.isLegal({ from: 6, to }, all), String(to)).toBe(true)
     expect(board.dests(6)).toContain(2)
+  })
+})
+
+describe('a board that never ends', () => {
+  it('is drawn at the move limit', () => {
+    const match = Match.create({ ...DEFAULT_CONFIG, time: 3600, repetition: false }, 0), moves = ['g1f3', 'g8f6', 'f3g1', 'f6g8']
+    for (let i = 0; i < MOVES_MAX; i++) expect(match.play(i % 2 ? 1 : 0, { uci: moves[i % 4] }, i + 1)).toBeTruthy()
+    expect(match.outcome).toEqual({ winner: null, reason: 'length', board: 0 })
   })
 })

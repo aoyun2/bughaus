@@ -5,7 +5,7 @@ import { CODE_LENGTH, CODE_LETTERS, isCode, type ListedRoom, type RoomState } fr
 import { boardOf, type Seat } from '../../shared/seats'
 import type { Grade } from '../engine/grade'
 import { keptGame, name } from '../identity'
-import { hostRoom, watchLobby, quickRoom, roomExists } from '../net/link'
+import { Refused, hostRoom, watchLobby, quickRoom, roomExists } from '../net/link'
 import { go } from '../route'
 import { Session } from '../session'
 import { tell } from './App'
@@ -83,7 +83,7 @@ export function Home() {
   const enter = (key: string, find: () => Promise<string>) => named(async () => {
     if (busy) return
     setBusy(key)
-    try { go({ page: 'room', code: await find() }) } catch { tell('Could not reach the server'); setBusy(null) }
+    try { go({ page: 'room', code: await find() }) } catch (error) { tell(error instanceof Refused ? error.message : 'Could not reach the server'); setBusy(null) }
   })
   const game = keptGame()
   return <main class="page">

@@ -7,9 +7,15 @@
   "assets": { "directory": "dist", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
   "durable_objects": {
     "bindings": [
-      { "name": "HALL", "class_name": "Hall" }
+      { "name": "HALL", "class_name": "Hall" },
+      { "name": "LOBBY", "class_name": "Lobby" }
     ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hall"] }],
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hall", "Lobby"] }],
+  // Requests from one network in a minute. A school or a cafe can share one address, so these stop floods and not groups.
+  "ratelimits": [
+    { "name": "OPENS", "namespace_id": "1", "simple": { "limit": 60, "period": 60 } },
+    { "name": "JOINS", "namespace_id": "2", "simple": { "limit": 180, "period": 60 } }
+  ],
   "observability": { "enabled": true }
 }
