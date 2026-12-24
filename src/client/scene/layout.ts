@@ -34,7 +34,7 @@ export interface Layout {
 
 export interface Insets { top: number; right: number; bottom: number; left: number }
 
-/** `menu` shows both boards off; `away` keeps them out of sight below the page; `play` is the game. */
+/** `menu` shows both boards on the home page; `away` keeps them out of sight below the page; `play` is the game. */
 export type Scene = 'menu' | 'away' | 'play'
 
 const TILT = .17, GAP = 8
@@ -47,13 +47,14 @@ export function arrange(scene: Scene, width: number, height: number, insets: Ins
   return { ...play, front: below(play.front), back: below(play.back) }
 }
 
-/** The two boards by themselves, as they stand in a game, centred in whatever box the page gives them. */
+/** Both tables side by side, as on a wide screen, at the bottom of the box the page gives them, with room above for effects. Their blocks only hold pieces. */
 function menu(width: number, height: number): Layout {
-  const size = Math.min(width * .55, height), small = size * .72, gap = size * .07, x = (width - size - gap - small) / 2, y = height / 2
-  return {
-    eye: { x: width / 2, y }, own: null, plane: null, partner: null, leans: false, talk: null, feed: null, bar: null,
-    front: { x: x + size / 2, y, size, yaw: 0, pitch: 0 }, back: { x: x + size + gap + small / 2, y, size: small, yaw: -TILT * 1.6, pitch: 0 },
-  }
+  const small = .86, narrow = .16, between = .05, size = Math.min((width - GAP * 2) / ((1 + narrow) * (1 + small) + between), height * .86)
+  const own = size * (1 + narrow) + GAP, partner = own * small, x = (width - own - size * between - partner) / 2, top = height - size
+  return build(width, height, table(x, top, size, size * narrow, .5), { x: x + own + size * between, y: top + size * (1 - small) / 2, width: partner, height: size * small }, { yaw: -TILT * 1.5, pitch: 0 }, (w, h) => {
+    const across = Math.min(h, (w - GAP) / (1 + narrow))
+    return { partner: table((w - across * (1 + narrow) - GAP) / 2, (h - across) / 2, across, across * narrow, .5), talk: null, bar: null }
+  })
 }
 
 /** Places a board of `size` px and its players. `share` is the upper player's part of the column. */

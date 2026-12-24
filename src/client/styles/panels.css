@@ -9,8 +9,8 @@
 .hero{position:relative;border-radius:28px;background:radial-gradient(120% 90% at 50% 0,var(--us) 45%,transparent),radial-gradient(circle,#0a3bb0 34%,transparent 36%) 0 0/14px 14px,var(--us);color:#fff;padding:26px 18px 22px;text-align:center;box-shadow:var(--deep)}
 .hero h1{display:flex;justify-content:center;font-size:clamp(48px,15.5vw,76px);font-weight:900;letter-spacing:-.05em;line-height:.95}
 .brilliant{color:var(--yellow);width:.52em;height:.79em;margin:-.02em 0 0 .08em;overflow:visible}
-.hero p{margin:8px 0 18px;text-wrap:balance;font-weight:550}
-.hero .stage{position:relative;height:clamp(150px,46vw,250px);pointer-events:none}
+.hero p{margin:8px 0 0;text-wrap:balance;font-weight:550}
+.hero .stage{position:relative;height:49vw;margin:0 -10px;pointer-events:none}
 .home h2{margin:0 6px 14px}
 .return{width:100%;max-width:1060px;margin:0 auto 16px;background:var(--yellow);color:var(--ink)}
 .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
@@ -119,6 +119,8 @@ input[type=range]:disabled{opacity:.7;cursor:default}
 @media(hover:hover){.bar button:hover:not(:disabled):not([data-asked=true]){color:var(--us)}}
 .shade{position:absolute;inset:0;z-index:21}
 .menu{position:absolute;left:0;right:0;bottom:calc(100% + 8px);padding:8px;border-radius:28px;background:var(--card);box-shadow:var(--deep);animation:sheet .14s ease-out}
+/* A sideways phone has no room for icons as well as words. */
+@media(max-height:480px) and (orientation:landscape){.bar>button>.icon{display:none}}
 .bar .menu button{display:flex;justify-content:flex-start;width:100%;font-size:16px;min-height:50px;padding:0 18px;border-radius:16px;font-weight:650;text-align:left}
 .menu button:active{background:var(--inset)}
 @media(hover:hover){.menu button:hover{background:var(--inset)}}
@@ -163,8 +165,8 @@ input[type=range]:disabled{opacity:.7;cursor:default}
   .home{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:30px 36px;padding-top:8px}
   .hero{grid-row:1/3;align-self:start;padding:clamp(24px,4vw,48px) 26px clamp(22px,3vw,34px)}
   .hero h1{font-size:clamp(54px,8.2vw,100px)}
-  .hero p{margin:14px 0 clamp(18px,3vw,36px);font-size:17px}
-  .hero .stage{height:clamp(150px,25vw,280px)}
+  .hero p{margin:14px 0 0;font-size:17px}
+  .hero .stage{height:clamp(170px,26vw,290px)}
   .tiles button{min-height:88px}
   .room-page{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:stretch;padding-top:8px}
   .table{padding:28px}.room-talk{height:auto;min-height:0;max-height:640px}

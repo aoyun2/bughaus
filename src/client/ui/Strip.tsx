@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { POCKET_ROLES, type PocketRole } from '../../shared/board'
 import type { Call, ChatLine } from '../../shared/protocol'
-import { boardOf, colorOf, teamOf, type Seat } from '../../shared/seats'
-import type { Table } from '../scene/layout'
+import { boardOf, colorOf, opponentOf, otherBoard, teamOf, type Seat } from '../../shared/seats'
+import type { Layout, Table } from '../scene/layout'
 import type { Stage } from '../scene/Stage'
 import type { Session } from '../session'
 import { settings } from '../settings'
@@ -78,4 +78,11 @@ export function Strip({ session, stage, seat, panel, table }: { session: Session
     <Reserve session={session} stage={stage} seat={seat} own={me} />
     {said && !me && <Bubble said={said} seat={seat} />}
   </div>
+}
+
+/** All four players, each beside their board. */
+export function Players({ session, stage, layout }: { session: Session; stage: Stage | null; layout: Layout }) {
+  const front = session.focus.value, bottom = session.bottomSeat(front), rear = session.bottomSeat(otherBoard(front)), own = layout.own!, partner = layout.partner!
+  const strips: [Panel, Seat, Table][] = [['front-top', opponentOf(bottom), own], ['front-bottom', bottom, own], ['back-top', opponentOf(rear), partner], ['back-bottom', rear, partner]]
+  return <>{strips.map(([panel, seat, table]) => <Strip key={`${panel}${seat}`} session={session} stage={stage} seat={seat} panel={panel} table={table} />)}</>
 }

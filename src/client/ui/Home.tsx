@@ -8,35 +8,46 @@ import { hostRoom, watchRooms, quickRoom, roomExists } from '../net/link'
 import { go } from '../route'
 import { Session } from '../session'
 import { tell } from './App'
-import demo from './demo.json'
 import { Header, NameSheet } from './Header'
 import { Brilliant, Choices, Sheet } from './parts'
 import { ClockPicker, Row, RuleList } from './Rules'
 import { StageHost } from './StageHost'
+import { Players } from './Strip'
 
-/** Replays an engine game on the boards behind the menu. */
+/**
+ * How a bughouse game is won, for the home page: White gives up the queen to shut the king in, the partner takes a
+ * knight on the other board, and it is dropped for mate. The pieces in brackets are held at the start.
+ */
+const FINISH = {
+  boards: ['r1bq1r1k/ppp3pp/2np4/2bQp3/2B1P3/2N5/PPPP1PPP/R1B2RK1[Pp] w - - 0 12', 'r2qkbnr/ppp2ppp/2np4/4p3/2B1P1b1/3P1N2/PPP2PPP/RNBQK2R[Bp] w KQkq - 0 6'],
+  moves: [[2, 'h2h3'], [0, 'd5g8'], [1, 'f8g8'], [3, 'g4f3'], [0, 'N@f7']] as [Seat, string][],
+} as const
+
 function useDemo(): Session {
   const session = useMemo(() => new Session(), [])
   useEffect(() => {
     let timer = 0, at = 0
     const begin = () => {
-      const { state } = Match.create({ ...DEFAULT_CONFIG, time: 3600, grading: false }, Date.now() - 1000)
+      const now = Date.now(), { state } = Match.create({ ...DEFAULT_CONFIG, time: 3600, grading: false }, now - 1000)
+      FINISH.boards.forEach((fen, board) => { state.boards[board].fen = fen })
       at = 0
       session.receive({
-        t: 'room', you: '', now: Date.now(),
+        t: 'room', you: '', now,
         room: { code: '', listed: false, auto: false, phase: 'playing', host: '', driver: null, people: [], config: state.config, match: state, wins: {}, games: 0, series: [0, 0], champion: null },
       })
     }
     const step = () => {
-      timer = window.setTimeout(step, at >= demo.length ? 5000 : 900)
+      const last = at === FINISH.moves.length - 1
+      timer = window.setTimeout(step, last ? 5500 : at > FINISH.moves.length - 1 ? 1600 : 1300)
       if (document.hidden) return
-      if (at >= demo.length) return begin()
-      const [seat, uci] = demo[at++] as [Seat, string], board = session.match!.state.boards[seat < 2 ? 0 : 1]
+      if (at >= FINISH.moves.length) return begin()
+      const [seat, uci] = FINISH.moves[at++], board = session.match!.state.boards[seat < 2 ? 0 : 1]
       session.receive({ t: 'move', seat, ply: board.moves.length + 1, move: { uci }, at: Date.now(), credit: 0, clock: 0 })
     }
+    const stop = session.on('move', ({ event }) => { if (at === FINISH.moves.length) session.emit('grade', { event, grade: 'brilliant' }) })
     begin()
-    timer = window.setTimeout(step, 1400)
-    return () => { clearTimeout(timer); session.close() }
+    timer = window.setTimeout(step, 1600)
+    return () => { clearTimeout(timer); stop(); session.close() }
   }, [session])
   return session
 }
@@ -60,7 +71,7 @@ export function Home() {
     <Header />
     {game && <button type="button" class="button return" onClick={() => go({ page: 'room', code: game })}>Back to your game</button>}
     <div class="home">
-      <section class="hero"><h1>Bughaus<Brilliant /></h1><p>Bughouse chess, two against two. The pieces you capture go to your partner.</p><StageHost session={session} hand={null} scene="menu" quiet /></section>
+      <section class="hero"><h1>Bughaus<Brilliant /></h1><p>Bughouse chess, two against two. The pieces you capture go to your partner.</p><div aria-hidden="true"><StageHost session={session} hand={null} scene="menu" quiet>{(stage, layout) => layout?.own && <Players session={session} stage={stage} layout={layout} />}</StageHost></div></section>
       <section class="pairing">
         <h2>Quick pairing</h2>
         <div class="tiles">{PAIRINGS.map(([time, increment]) => {

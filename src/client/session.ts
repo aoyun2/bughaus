@@ -86,7 +86,7 @@ export class Session {
     return () => { set.delete(handler as Handler<never>) }
   }
 
-  private emit<K extends keyof SessionEvents>(type: K, detail: SessionEvents[K]) {
+  emit<K extends keyof SessionEvents>(type: K, detail: SessionEvents[K]) {
     for (const handler of this.handlers.get(type) ?? []) (handler as Handler<K>)(detail)
   }
 

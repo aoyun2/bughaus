@@ -1,14 +1,14 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import type { ErrorCode } from '../../shared/protocol'
-import { boardOf, colorOf, opponentOf, otherBoard, partnerOf, teamOf, type Seat } from '../../shared/seats'
+import { boardOf, colorOf, otherBoard, partnerOf, teamOf } from '../../shared/seats'
 import { makeSquare } from '../../shared/board'
 import { play } from '../audio/sound'
 import { Hand } from '../hand'
 import { keepGame, name, tabKey } from '../identity'
 import { Link } from '../net/link'
 import { go } from '../route'
-import type { Layout, Table } from '../scene/layout'
+import type { Layout } from '../scene/layout'
 import type { Stage } from '../scene/Stage'
 import { Session } from '../session'
 import { change, settings } from '../settings'
@@ -20,7 +20,7 @@ import { Icon, PieceIcon, place, Sheet } from './parts'
 import { Result } from './Result'
 import { settingsOpen } from './Settings'
 import { StageHost } from './StageHost'
-import { Strip, type Panel } from './Strip'
+import { Players } from './Strip'
 import { Feed, Talk } from './Talk'
 
 const ERRORS: Record<ErrorCode, string> = { full: 'That room is full', kicked: 'The host removed you', missing: 'No room has that code', 'slow-down': 'Wait a moment before sending more' }
@@ -97,14 +97,12 @@ function useWakeLock(session: Session) {
 }
 
 function Play({ session, hand, stage, layout }: { session: Session; hand: Hand; stage: Stage | null; layout: Layout }) {
-  const front = session.focus.value, back = otherBoard(front), bottom = session.bottomSeat(front), rear = session.bottomSeat(back)
   const over = session.room.value!.phase === 'over', [open, setOpen] = useState<'talk' | 'menu' | null>(null), [dismissed, dismiss] = useState(false)
   useEffect(() => { if (!over) dismiss(false); setOpen(null) }, [over])
   useEffect(() => { if (stage) stage.onRefuse = tell }, [stage])
-  const leave = () => go({ page: 'home' }), own = layout.own!, partner = layout.partner!
-  const strips: [Panel, Seat, Table][] = [['front-top', opponentOf(bottom), own], ['front-bottom', bottom, own], ['back-top', opponentOf(rear), partner], ['back-bottom', rear, partner]]
+  const leave = () => go({ page: 'home' })
   return <>
-    {strips.map(([panel, seat, table]) => <Strip key={`${panel}${seat}`} session={session} stage={stage} seat={seat} panel={panel} table={table} />)}
+    <Players session={session} stage={stage} layout={layout} />
     {layout.talk && <div class="docked box" {...place(layout.talk, layout.leans)}><Talk session={session} /></div>}
     {layout.feed && <div class="docked" {...place(layout.feed, false)}><Feed session={session} onOpen={() => setOpen('talk')} /></div>}
     <Countdown session={session} />

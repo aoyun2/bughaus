@@ -184,7 +184,7 @@ export class Stage {
   }
 
   private place() {
-    const { front: { size }, plane, partner, leans } = this.layout, flat = this.scene === 'play' && !this.swap, { sway } = this.camera
+    const { front: { size }, plane, partner, leans } = this.layout, flat = this.scene !== 'away' && !this.swap, { sway } = this.camera
     for (const index of [0, 1] as const) {
       const station = this.stations[index], isFront = index === this.front, { offset } = station
       let pose: Pose
@@ -306,11 +306,11 @@ export class Stage {
     const key = `${seat}-${role}`
     this.inFlight.set(key, (this.inFlight.get(key) ?? 0) + 1)
     this.session.version.value++
-    this.effects.fly(image, from, width(quad), { x: box.x - stage.x + box.width / 2, y: box.y - stage.y + box.height / 2 }, box.height * .86, () => {
+    this.effects.fly(image, from, width(quad), { x: box.x - stage.x + box.width / 2, y: box.y - stage.y + box.height / 2 }, (box.height || width(quad)) * .86, () => {
       this.inFlight.set(key, Math.max(0, (this.inFlight.get(key) ?? 1) - 1))
       this.session.version.value++
       const mine = seat === this.session.seat.value
-      play('receive', { level: mine ? 1 : .35, pan: this.pan(quad) })
+      if (!this.quiet) play('receive', { level: mine ? 1 : .35, pan: this.pan(quad) })
       if (mine) buzz(6)
     })
   }
@@ -324,7 +324,7 @@ export class Stage {
     // Only the latest move on a board is marked; a rating can arrive after the reply.
     if (match?.state.boards[board].moves.length !== event.ply) return
     const quad = this.quad(board, square), level = board === this.front ? 1 : .5, role = match.boards[board].piece(square)?.role ?? piece.role
-    this.effects.grade(quad, brilliant, pieceUrl(settings.value.pieces, piece.color, role), () => {
+    this.effects.grade(quad, brilliant, !this.quiet, pieceUrl(settings.value.pieces, piece.color, role), () => {
       if (match.state.boards[board].moves.length !== event.ply) return
       this.graded[board] = { square, brilliant }
       this.updateMarks()
@@ -333,15 +333,15 @@ export class Stage {
       this.knock(board, square, brilliant ? 2.6 : 1)
       if (!brilliant) return
       this.stations[board].view.ripple(square)
-      this.host.animate([[0, 0], [-7, 5], [6, -4], [-4, -3], [3, 2], [0, 0]].map(([x, y]) => ({ transform: `translate(${x * level}px,${y * level}px)` })), { duration: 340, easing: 'ease-out' })
+      if (!this.quiet) this.host.animate([[0, 0], [-7, 5], [6, -4], [-4, -3], [3, 2], [0, 0]].map(([x, y]) => ({ transform: `translate(${x * level}px,${y * level}px)` })), { duration: 340, easing: 'ease-out' })
       if (event.seat === this.session.seat.value) buzz([24, 30, 40])
     })
-    play(brilliant ? 'brilliant' : 'great', { level: settings.value.effects === 'full' ? level : level * .5, pan: this.pan(quad) })
+    if (!this.quiet) play(brilliant ? 'brilliant' : 'great', { level: settings.value.effects === 'full' ? level : level * .5, pan: this.pan(quad) })
   }
 
   private showEnd() {
     const { match } = this.session, outcome = match?.outcome
-    if (!match || !outcome) return
+    if (!match || !outcome || this.quiet) return
     this.dropDrag()
     const seat = this.session.seat.value, board = outcome.board
     if (outcome.reason === 'mate' && board !== null) {

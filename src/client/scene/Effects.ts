@@ -68,9 +68,10 @@ export class Effects {
   /**
    * A comic-book burst for a highly rated move. For a brilliant one the light drops, lines close in on the piece, it
    * is lifted and slammed down, and a jagged star breaks out behind it with "!!". The star then shrinks into the
-   * badge that `badge` leaves on the board. `slam` runs at the moment of impact.
+   * badge that `badge` leaves on the board. `slam` runs at the moment of impact. Without `wide`, nothing is drawn
+   * beyond the star.
    */
-  grade(quad: Quad, brilliant: boolean, piece: string, badge: () => void, slam: () => void) {
+  grade(quad: Quad, brilliant: boolean, wide: boolean, piece: string, badge: () => void, slam: () => void) {
     const { effects } = settings.value
     if (effects === 'off') return badge()
     const at = centre(quad), size = across(quad), sprite = new Image(), full = effects === 'full', hit = full && brilliant ? 330 : 90, length = full && brilliant ? 1750 : 1150
@@ -79,7 +80,7 @@ export class Effects {
     let struck = false
     this.act(length, t => {
       const ms = t * length, { ctx } = this
-      if (full && brilliant) this.focus(at, size, ms, hit)
+      if (full && brilliant && wide) this.focus(at, size, ms, hit)
       if (ms >= hit && !struck) {
         struck = true
         slam()
@@ -89,7 +90,7 @@ export class Effects {
         // Out past its size and back, then away to the corner of the square.
         const grown = 1 + 1.9 * Math.exp(-since / 70) * Math.cos(since / 46) - 1.9 * Math.exp(-since / 26), reach = size * (brilliant ? 2.45 : 1.15)
         const r = Math.max(0, mix(reach * clamp(since / 70) * grown, size * .25, leave)), x = at.x + corner.x * leave, y = at.y + corner.y * leave
-        if (full && brilliant) for (const lag of [0, 90]) if (since > lag) {
+        if (full && brilliant && wide) for (const lag of [0, 90]) if (since > lag) {
           const k = clamp((since - lag) / 520)
           ctx.globalAlpha = 1 - k
           this.ring(at.x, at.y, size * mix(.8, 7, easeOut(k)), lag ? YELLOW : '#ffffff', size * .22 * (1 - k) + 1)

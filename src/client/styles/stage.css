@@ -34,6 +34,12 @@
 .strip[data-mine=true][data-panel^=front] .slot:not([data-count="0"]){flex:0 1 3.2em;width:3.2em;min-height:0;height:auto;cursor:grab;touch-action:none}
 .stage[data-dragging=pawn] [data-mine=true] [data-reserve$=pawn],.stage[data-dragging=knight] [data-mine=true] [data-reserve$=knight],.stage[data-dragging=bishop] [data-mine=true] [data-reserve$=bishop],.stage[data-dragging=rook] [data-mine=true] [data-reserve$=rook],.stage[data-dragging=queen] [data-mine=true] [data-reserve$=queen]{opacity:.35}
 
+/* On the home page a block only holds pieces, one to a row. */
+[data-scene=menu] .strip{padding:3px;border-radius:8px}
+[data-scene=menu] .strip[data-side=us]{background:var(--dots),#0a3bb0}
+[data-scene=menu] :is(.who,.clock,.slot b){display:none}
+[data-scene=menu] .slot:not([data-count="0"]){width:100%;height:auto;aspect-ratio:1}
+
 .bubble{position:absolute;z-index:6;right:.3em;bottom:2.9em;width:max-content;max-width:min(240px,56cqw);max-height:3.6em;padding:8px 14px;border-radius:16px 16px 4px 16px;background:var(--yellow);color:var(--ink);font-size:15px;line-height:1.25;font-weight:600;overflow-wrap:anywhere;box-shadow:var(--shadow);pointer-events:none;transform-origin:100% 100%;overflow:hidden;animation:pop .2s cubic-bezier(.3,1.5,.5,1)}
 .strip[data-panel$=top] .bubble{bottom:auto;top:2.9em;border-radius:16px 4px 16px 16px;transform-origin:100% 0}
 .bubble.bubble-emote{max-height:none;padding:0;background:none;box-shadow:none;width:64px}
