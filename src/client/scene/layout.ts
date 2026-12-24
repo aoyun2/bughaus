@@ -9,6 +9,8 @@ export interface Table {
   bottom: Rect
   /** Text size for names, in px. Everything about a player is sized from it. */
   text: number
+  /** Whether the blocks show names and clocks as well as pieces. */
+  named: boolean
 }
 
 export interface Layout {
@@ -51,16 +53,16 @@ export function arrange(scene: Scene, width: number, height: number, insets: Ins
 function menu(width: number, height: number): Layout {
   const small = .86, narrow = .16, between = .05, size = Math.min((width - GAP * 2) / ((1 + narrow) * (1 + small) + between), height * .86)
   const own = size * (1 + narrow) + GAP, partner = own * small, x = (width - own - size * between - partner) / 2, top = height - size
-  return build(width, height, table(x, top, size, size * narrow, .5), { x: x + own + size * between, y: top + size * (1 - small) / 2, width: partner, height: size * small }, { yaw: -TILT * 1.5, pitch: 0 }, (w, h) => {
+  return build(width, height, table(x, top, size, size * narrow, .5, false), { x: x + own + size * between, y: top + size * (1 - small) / 2, width: partner, height: size * small }, { yaw: -TILT * 1.5, pitch: 0 }, (w, h) => {
     const across = Math.min(h, (w - GAP) / (1 + narrow))
-    return { partner: table((w - across * (1 + narrow) - GAP) / 2, (h - across) / 2, across, across * narrow, .5), talk: null, bar: null }
+    return { partner: table((w - across * (1 + narrow) - GAP) / 2, (h - across) / 2, across, across * narrow, .5, false), talk: null, bar: null }
   })
 }
 
 /** Places a board of `size` px and its players. `share` is the upper player's part of the column. */
-function table(x: number, y: number, size: number, column: number, share: number): Table {
+function table(x: number, y: number, size: number, column: number, share: number, named = true): Table {
   const side = { x: x + size + GAP, width: column }, upper = (size - GAP) * share
-  return { board: { x, y, size }, top: { ...side, y, height: upper }, bottom: { ...side, y: y + upper + GAP, height: size - GAP - upper }, text: Math.min(column / 5, size / 15, 21) }
+  return { board: { x, y, size }, top: { ...side, y, height: upper }, bottom: { ...side, y: y + upper + GAP, height: size - GAP - upper }, text: Math.min(column / 5, size / 15, 21), named }
 }
 
 /** A plane turned by `yaw` and `pitch`, sized so that it fills `room` on the screen. */

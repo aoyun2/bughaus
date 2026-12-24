@@ -37,6 +37,8 @@ GitHub Pages can only serve files. The rooms need a server, so it cannot run Bug
 
 The server decides every move and clock. Bots are computed by the host's browser and checked by the server like any other move.
 
+The home page follows the public game with the most people in it. When there is none, it plays recorded engine games from `scripts/record-games.mts`.
+
 Move ratings compare the engine's two best lines before a move. A great move is the engine's first choice and clearly better than the second. A brilliant one also gives up material. Each device searches a fixed number of nodes with an empty hash, so everyone sees the same ratings.
 
 ## Licence and credits

@@ -2,7 +2,7 @@ import type { Color, Piece, Role, Square } from '../../shared/board'
 import { settings } from '../settings'
 import { animate, clamp, easeOut, mix } from '../scene/ticker'
 import { BOARD_COLORS, loadImage, makeSprites, spriteKey, type Sprites } from './theme'
-import { drawMark } from '../logo'
+import { drawMarks as drawLogoMarks } from '../logo'
 
 export interface Marks {
   last: Square[]
@@ -16,7 +16,8 @@ export interface Marks {
   /** Pieces that may be chosen, as when promoting from the partner's board. */
   offered: Square[]
   /** A move the engine rated highly. */
-  grade: { square: Square; brilliant: boolean } | null
+  /** A highly rated move. A brilliant one's square turns blue; `badge` is off while the badge is still being drawn by the effects. */
+  grade: { square: Square; brilliant: boolean; badge: boolean } | null
 }
 export const NO_MARKS: Marks = { last: [], check: null, selected: null, dests: [], premove: [], over: null, offered: [], grade: null }
 
@@ -24,6 +25,16 @@ interface Motion { square: Square; piece: Piece; fromX: number; fromY: number; s
 interface Fade { square: Square; piece: Piece; started: number }
 
 const LAND = 170, FADE = 160, RIPPLE = 1100
+
+/** Radius of a badge that stays on the board, in squares. */
+export const BADGE = .25
+
+/** The mark of a highly rated move: the logo's two marks on its blue, or one blue mark on white. */
+export function drawBadge(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, brilliant: boolean, drawn: readonly number[] = brilliant ? [1, 1] : [1]) {
+  ctx.fillStyle = brilliant ? '#1b57e0' : '#fff'
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill()
+  drawLogoMarks(ctx, x, y, r * 1.34, brilliant ? '#ffd02f' : '#1b57e0', drawn)
+}
 
 /**
  * One board drawn on one canvas. The whole board is a single layer for the compositor, which keeps the 3D scene
@@ -194,14 +205,17 @@ export class BoardView {
     this.drawGrade(cell)
   }
 
-  /** The annotator's mark, on a badge at the corner of the square. */
+  /** Where the badge of a square is centred, in squares from the board's top left corner. */
+  badgeAt(square: Square) {
+    const [x, y] = this.place(square), edge = BADGE * 1.15
+    return { x: clamp(x + .93, edge, 8 - edge), y: clamp(y + .08, edge, 8 - edge) }
+  }
+
   private drawGrade(cell: number) {
-    const { ctx, marks: { grade } } = this
-    if (!grade) return
-    const [x, y] = this.place(grade.square), r = cell * .25, cx = clamp((x + .93) * cell, r * 1.15, this.pixels - r * 1.15), cy = clamp((y + .08) * cell, r * 1.15, this.pixels - r * 1.15)
-    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2)
-    ctx.fillStyle = grade.brilliant ? '#1b57e0' : '#fff'; ctx.fill()
-    drawMark(ctx, cx, cy, r * 1.25, grade.brilliant ? '#ffd02f' : '#1b57e0', grade.brilliant ? undefined : 0, !grade.brilliant)
+    const { grade } = this.marks
+    if (!grade?.badge) return
+    const { x, y } = this.badgeAt(grade.square)
+    drawBadge(this.ctx, x * cell, y * cell, cell * BADGE, grade.brilliant)
   }
 
   private stamp(color: Color, role: Role, x: number, y: number, scale: number) {
@@ -220,6 +234,7 @@ export class BoardView {
   private drawMarks(cell: number) {
     const { ctx, marks } = this, { lastMove, dests } = settings.value
     if (lastMove) for (const square of new Set(marks.last)) this.fill(square, 'rgba(155,199,0,.41)', cell)
+    if (marks.grade?.brilliant) this.fill(marks.grade.square, '#1b57e0', cell)
     if (marks.selected !== null) this.fill(marks.selected, 'rgba(20,85,30,.5)', cell)
     for (const square of marks.premove) this.fill(square, 'rgba(20,30,85,.5)', cell)
     for (const square of marks.offered) this.fill(square, 'rgba(255,226,154,.62)', cell)

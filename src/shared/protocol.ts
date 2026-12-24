@@ -86,8 +86,15 @@ export type ServerMessage =
   | { t: 'pong'; at: number; now: number }
   | { t: 'error'; code: ErrorCode }
 
-/** Sent to people on the front page whenever the public list changes. */
-export type LobbyMessage = { t: 'rooms'; rooms: ListedRoom[] }
+/** What it takes to follow a game without being in the room. */
+export type WatchMessage = Extract<ServerMessage, { t: 'room' | 'move' }>
+
+/** Sent to people on the home page. */
+export type LobbyMessage =
+  /** The public list, whenever it changes. */
+  | { t: 'rooms'; rooms: ListedRoom[] }
+  /** The public game shown on the home page, as it is played; null when there is none. */
+  | { t: 'live'; message: WatchMessage | null }
 
 export type ErrorCode = 'full' | 'kicked' | 'missing' | 'slow-down'
 

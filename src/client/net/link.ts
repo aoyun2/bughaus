@@ -1,5 +1,5 @@
 import type { MatchConfig } from '../../shared/config'
-import type { ClientMessage, ListedRoom, LobbyMessage, ServerMessage } from '../../shared/protocol'
+import type { ClientMessage, LobbyMessage, ServerMessage } from '../../shared/protocol'
 
 export type LinkStatus = 'connecting' | 'open' | 'lost'
 
@@ -91,14 +91,14 @@ export const hostRoom = (options: { listed: boolean; config: Partial<MatchConfig
 /** Joins an open public room with this clock, or opens one. */
 export const quickRoom = (time: number, increment: number) => code(api('quick', { method: 'POST', body: JSON.stringify({ time, increment }) }))
 export const roomExists = async (id: string) => ((await (await api(`rooms/${id}`)).json()) as { exists: boolean }).exists
-/** Follows the public list. Returns a function that stops. */
-export function watchRooms(onRooms: (rooms: ListedRoom[]) => void): () => void {
+/** Follows the public list and the game shown on the home page. Returns a function that stops. */
+export function watchLobby(onMessage: (message: LobbyMessage) => void): () => void {
   let socket: WebSocket | null = null, timer = 0, ended = false
   const connect = () => {
     const url = new URL(`${import.meta.env.BASE_URL}api/lobby`, location.href)
     url.protocol = url.protocol.replace('http', 'ws')
     socket = new WebSocket(url)
-    socket.onmessage = ({ data }) => onRooms((JSON.parse(data) as LobbyMessage).rooms)
+    socket.onmessage = ({ data }) => onMessage(JSON.parse(data))
     socket.onclose = () => { if (!ended) timer = window.setTimeout(connect, 3000 + Math.random() * 3000) }
   }
   connect()

@@ -44,10 +44,17 @@ function Bubble({ said, seat }: { said: Said; seat: Seat }) {
   return call ? <span class="bubble bubble-call" key={said.key}>{CALL_NAMES[call as keyof typeof CALL_NAMES]}</span> : null
 }
 
-function Reserve({ session, stage, seat, own }: { session: Session; stage: Stage | null; seat: Seat; own: boolean }) {
+/** The number of columns that makes five places largest in a space of this shape. */
+const columnsFor = (width: number, height: number) => [1, 2, 3, 5].reduce((best, n) => {
+  const size = (columns: number) => Math.min(width / columns, height / Math.ceil(5 / columns))
+  return size(n) > size(best) * 1.02 ? n : best
+})
+
+/** The five pieces a player can hold, each always in the same place, and faint while there are none. */
+function Reserve({ session, stage, seat, own, columns }: { session: Session; stage: Stage | null; seat: Seat; own: boolean; columns: number }) {
   void session.version.value
   const color = colorOf(seat), board = session.match?.boards[boardOf(seat)]
-  return <div class="reserve" role="group" aria-label={`${session.at(seat)?.name ?? ''} reserve`}>
+  return <div class="reserve" style={{ '--columns': columns, '--rows': Math.ceil(5 / columns) }} role="group" aria-label={`${session.at(seat)?.name ?? ''} reserve`}>
     {POCKET_ROLES.map(role => {
       const count = Math.max(0, (board?.reserve(color, role) ?? 0) - (stage?.flying(seat, role) ?? 0))
       return <Slot key={role} seat={seat} role={role} count={count} own={own} />
@@ -71,11 +78,11 @@ function Slot({ seat, role, count, own }: { seat: Seat; role: PocketRole; count:
 /** One player: a block in their team's colour with their name, clock and the pieces they hold. */
 export function Strip({ session, stage, seat, panel, table }: { session: Session; stage: Stage | null; seat: Seat; panel: Panel; table: Table }) {
   void session.version.value
-  const person = session.at(seat), said = useSaid(session, seat), mine = session.seat.value, me = mine === seat, at = place(panel.endsWith('top') ? table.top : table.bottom, panel.startsWith('back'))
+  const person = session.at(seat), said = useSaid(session, seat), mine = session.seat.value, me = mine === seat, box = panel.endsWith('top') ? table.top : table.bottom, at = place(box, panel.startsWith('back'))
   return <div class="strip" {...at} style={{ ...at.style, fontSize: `${table.text}px` }} data-panel={panel} data-solid data-mine={me} data-side={teamOf(seat) === (mine === null ? 0 : teamOf(mine)) ? 'us' : 'them'}>
     <bdi class="who" data-offline={person ? !person.online : undefined}>{person?.online === false ? `${person.name} left` : person?.name}</bdi>
     <Clock session={session} seat={seat} />
-    <Reserve session={session} stage={stage} seat={seat} own={me} />
+    <Reserve session={session} stage={stage} seat={seat} own={me} columns={columnsFor(box.width - table.text * .7, box.height - table.text * (table.named ? 4.4 : .6))} />
     {said && !me && <Bubble said={said} seat={seat} />}
   </div>
 }

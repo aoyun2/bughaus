@@ -306,7 +306,7 @@ export class Stage {
     const key = `${seat}-${role}`
     this.inFlight.set(key, (this.inFlight.get(key) ?? 0) + 1)
     this.session.version.value++
-    this.effects.fly(image, from, width(quad), { x: box.x - stage.x + box.width / 2, y: box.y - stage.y + box.height / 2 }, (box.height || width(quad)) * .86, () => {
+    this.effects.fly(image, from, width(quad), { x: box.x - stage.x + box.width / 2, y: box.y - stage.y + box.height / 2 }, Math.min(box.width, box.height), () => {
       this.inFlight.set(key, Math.max(0, (this.inFlight.get(key) ?? 1) - 1))
       this.session.version.value++
       const mine = seat === this.session.seat.value
@@ -324,18 +324,20 @@ export class Stage {
     // Only the latest move on a board is marked; a rating can arrive after the reply.
     if (match?.state.boards[board].moves.length !== event.ply) return
     const quad = this.quad(board, square), level = board === this.front ? 1 : .5, role = match.boards[board].piece(square)?.role ?? piece.role
-    this.effects.grade(quad, brilliant, !this.quiet, pieceUrl(settings.value.pieces, piece.color, role), () => {
+    const badge = this.stations[board].view.badgeAt(square), cell = this.layout.front.size / 8, corner = toScreen(this.stations[board].projection, { x: badge.x * cell, y: badge.y * cell })
+    const mark = (badge: boolean) => {
       if (match.state.boards[board].moves.length !== event.ply) return
-      this.graded[board] = { square, brilliant }
+      this.graded[board] = { square, brilliant, badge }
       this.updateMarks()
-    }, () => {
+    }
+    this.effects.grade(quad, corner, brilliant, pieceUrl(settings.value.pieces, piece.color, role), () => {
+      mark(false)
       if (settings.value.effects !== 'full') return
       this.knock(board, square, brilliant ? 2.6 : 1)
       if (!brilliant) return
       this.stations[board].view.ripple(square)
-      if (!this.quiet) this.host.animate([[0, 0], [-7, 5], [6, -4], [-4, -3], [3, 2], [0, 0]].map(([x, y]) => ({ transform: `translate(${x * level}px,${y * level}px)` })), { duration: 340, easing: 'ease-out' })
       if (event.seat === this.session.seat.value) buzz([24, 30, 40])
-    })
+    }, () => mark(true))
     if (!this.quiet) play(brilliant ? 'brilliant' : 'great', { level: settings.value.effects === 'full' ? level : level * .5, pan: this.pan(quad) })
   }
 

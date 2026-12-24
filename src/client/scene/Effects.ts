@@ -1,9 +1,9 @@
-import { drawMark } from '../logo'
+import { BADGE, drawBadge } from '../board/BoardView'
 import { settings } from '../settings'
 import type { Point } from './camera'
 import { animate, clamp, easeInOut, easeOut, mix } from './ticker'
 
-const BLUE = '#1b57e0', DEEP = '#0a3bb0', YELLOW = '#ffd02f'
+const BLUE = '#1b57e0'
 
 /** Something drawn for a set time. `t` runs from 0 to 1. */
 interface Act { started: number; duration: number; draw: (t: number) => void; done?: () => void }
@@ -66,114 +66,49 @@ export class Effects {
   }
 
   /**
-   * A comic-book burst for a highly rated move. For a brilliant one the light drops, lines close in on the piece, it
-   * is lifted and slammed down, and a jagged star breaks out behind it with "!!". The star then shrinks into the
-   * badge that `badge` leaves on the board. `slam` runs at the moment of impact. Without `wide`, nothing is drawn
-   * beyond the star.
+   * Marks a highly rated move in the logo's own terms. A brilliant one lifts the piece and slams it down, which sends a
+   * ring of halftone dots across the squares around it. Then a round badge opens at the corner of the square, the
+   * exclamation marks are drawn on it, and it shrinks to `corner`, where the board keeps it. `slam` runs at the impact
+   * and `done` when the board should take over the badge.
    */
-  grade(quad: Quad, brilliant: boolean, wide: boolean, piece: string, badge: () => void, slam: () => void) {
+  grade(quad: Quad, corner: Point, brilliant: boolean, piece: string, slam: () => void, done: () => void) {
     const { effects } = settings.value
-    if (effects === 'off') return badge()
-    const at = centre(quad), size = across(quad), sprite = new Image(), full = effects === 'full', hit = full && brilliant ? 330 : 90, length = full && brilliant ? 1750 : 1150
+    if (effects === 'off') return done()
+    const at = centre(quad), size = across(quad), sprite = new Image(), show = effects === 'full' && brilliant, hit = show ? 300 : 60, length = hit + (brilliant ? 1300 : 900)
     sprite.src = piece
-    const star = jagged(brilliant ? 15 : 11), corner = { x: (quad[1].x - at.x) * .86, y: (quad[1].y - at.y) * .84 }, side = at.x > this.width / 2 ? -1 : 1, tilt = side * .16
+    const out = { x: Math.sign(corner.x - at.x), y: Math.sign(corner.y - at.y) }, large = size * (brilliant ? .62 : .42)
     let struck = false
     this.act(length, t => {
-      const ms = t * length, { ctx } = this
-      if (full && brilliant && wide) this.focus(at, size, ms, hit)
-      if (ms >= hit && !struck) {
-        struck = true
-        slam()
-      }
-      const since = ms - hit, leave = easeInOut(clamp((ms - (length - 330)) / 330))
-      if (since >= 0) {
-        // Out past its size and back, then away to the corner of the square.
-        const grown = 1 + 1.9 * Math.exp(-since / 70) * Math.cos(since / 46) - 1.9 * Math.exp(-since / 26), reach = size * (brilliant ? 2.45 : 1.15)
-        const r = Math.max(0, mix(reach * clamp(since / 70) * grown, size * .25, leave)), x = at.x + corner.x * leave, y = at.y + corner.y * leave
-        if (full && brilliant && wide) for (const lag of [0, 90]) if (since > lag) {
-          const k = clamp((since - lag) / 520)
-          ctx.globalAlpha = 1 - k
-          this.ring(at.x, at.y, size * mix(.8, 7, easeOut(k)), lag ? YELLOW : '#ffffff', size * .22 * (1 - k) + 1)
-          ctx.globalAlpha = 1
-        }
-        ctx.save()
-        ctx.translate(x, y); ctx.rotate(tilt + since / 9000 * (1 - leave))
-        if (brilliant) this.star(star, r * 1.14, DEEP, .16)
-        this.star(star, r, brilliant ? BLUE : '#ffffff')
-        this.dots(star, r, brilliant ? DEEP : BLUE)
-        ctx.restore()
-        this.marks(brilliant ? 2 : 1, { x: mix(at.x + side * size * (brilliant ? 1.02 : .62), x, leave), y: mix(at.y - size * (brilliant ? 1.12 : .6), y, leave) }, mix(size * (brilliant ? 2.15 : .85), size * .31, leave), tilt * (1 - leave), since, brilliant ? YELLOW : BLUE)
-      }
-      // The piece itself, drawn over its star.
-      if (full && brilliant) {
-        const lift = ms < hit ? 1 + .95 * easeOut(clamp(ms / 190)) * (1 - clamp((ms - 230) / 100) ** 3) : 1 + .16 * Math.exp(-since / 90) * Math.cos(since / 45)
+      const ms = t * length, since = ms - hit, { ctx } = this
+      if (since >= 0 && !struck) { struck = true; slam() }
+      if (show && since >= 0) this.halftone(at, size, clamp(since / 460))
+      if (show && since < 160) {
+        const lift = since < 0 ? 1 + .8 * easeOut(clamp(ms / 180)) * (1 - clamp((ms - 200) / 100) ** 3) : 1 + .12 * Math.exp(-since / 50) * Math.cos(since / 30)
         const s = size * lift, up = (lift - 1) * size * .45
         ctx.save()
-        ctx.shadowColor = `rgba(0,0,0,${.5 * (1 - leave)})`; ctx.shadowBlur = 6 + up; ctx.shadowOffsetY = up * .9
+        ctx.shadowColor = '#0007'; ctx.shadowBlur = up; ctx.shadowOffsetY = up * .9
         if (sprite.complete) ctx.drawImage(sprite, at.x - s / 2, at.y - s / 2 - up, s, s)
         ctx.restore()
       }
-    }, badge)
+      if (since < 0) return
+      const leave = easeInOut(clamp((ms - (length - 260)) / 260)), open = clamp(since / 170), r = mix(large * (easeOut(open) + Math.sin(open * Math.PI) * .16), size * BADGE, leave)
+      const x = clamp(corner.x + out.x * size * .4 * (1 - leave), r, this.width - r), y = clamp(corner.y + out.y * size * .4 * (1 - leave), r, this.height - r)
+      drawBadge(ctx, x, y, r, brilliant, brilliant ? [clamp((since - 110) / 240), clamp((since - 230) / 240)] : [clamp((since - 90) / 240)])
+    }, done)
   }
 
-  /** The light drops everywhere but the square, and comic-book lines close in on it. */
-  private focus(at: Point, size: number, ms: number, hit: number) {
-    const { ctx, width, height } = this, dark = .5 * clamp(ms / 120) * (1 - clamp((ms - hit - 380) / 420))
-    if (dark <= 0) return
-    const far = Math.hypot(width, height), glow = ctx.createRadialGradient(at.x, at.y, size * .7, at.x, at.y, size * 4.5)
-    glow.addColorStop(0, 'rgba(22,20,15,0)'); glow.addColorStop(1, `rgba(22,20,15,${dark})`)
-    ctx.fillStyle = glow; ctx.fillRect(0, 0, width, height)
-    const lines = clamp(ms / 160) * (1 - clamp((ms - hit) / 160))
-    if (lines <= 0) return
-    ctx.fillStyle = `rgba(255,255,255,${.85 * lines})`
+  /** Dots like the ones printed on the home page, swelling and shrinking as a wave passes outwards from a square. */
+  private halftone(at: Point, size: number, t: number) {
+    if (t >= 1) return
+    const { ctx } = this, step = size / 4, reach = 10, front = mix(1.5, reach, easeOut(t))
+    ctx.fillStyle = BLUE
     ctx.beginPath()
-    for (let i = 0; i < 44; i++) {
-      // Uneven, but the same from frame to frame.
-      const jitter = Math.sin(i * 12.9898) * 43758.5453, noise = jitter - Math.floor(jitter), angle = (i + noise * .7) / 44 * Math.PI * 2, thick = .008 + noise * .022
-      const near = size * (mix(5.5, 2, easeOut(clamp(ms / hit))) + noise * 1.6)
-      ctx.moveTo(at.x + Math.cos(angle) * near, at.y + Math.sin(angle) * near)
-      ctx.lineTo(at.x + Math.cos(angle - thick) * far, at.y + Math.sin(angle - thick) * far)
-      ctx.lineTo(at.x + Math.cos(angle + thick) * far, at.y + Math.sin(angle + thick) * far)
+    for (let row = -reach; row <= reach; row++) for (let column = -reach; column <= reach; column++) {
+      if (Math.abs(row) <= 2 && Math.abs(column) <= 2) continue
+      const x = at.x + (column + (row & 1) / 2) * step, y = at.y + row * step, r = step * .42 * (1 - t) * Math.max(0, 1 - Math.abs(Math.hypot(row, column) - front) / 2.6)
+      if (r > .4) { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI * 2) }
     }
     ctx.fill()
-  }
-
-  private star(path: Path2D, radius: number, color: string, turn = 0) {
-    const { ctx } = this
-    ctx.save()
-    ctx.rotate(turn); ctx.scale(radius, radius)
-    ctx.fillStyle = color; ctx.fill(path)
-    ctx.restore()
-  }
-
-  /** Halftone: printed dots that grow towards the points of the star. */
-  private dots(path: Path2D, radius: number, color: string) {
-    const { ctx } = this, step = .115
-    if (radius < 14) return
-    ctx.save()
-    ctx.scale(radius, radius); ctx.clip(path)
-    ctx.fillStyle = color
-    ctx.beginPath()
-    for (let row = -9; row <= 9; row++) for (let column = -9; column <= 9; column++) {
-      const x = (column + (row & 1) / 2) * step, y = row * step * .87, d = Math.hypot(x, y), r = step * .5 * clamp((d - .42) / .5)
-      if (r > .004) { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI * 2) }
-    }
-    ctx.fill()
-    ctx.restore()
-  }
-
-  /** The logo's exclamation marks. The second lands just after the first. */
-  private marks(count: 1 | 2, at: Point, size: number, angle: number, since: number, color: string) {
-    const { ctx } = this
-    ctx.save()
-    ctx.translate(at.x, clamp(at.y, size * .55, this.height)); ctx.rotate(angle)
-    for (const i of count === 2 ? [0, 1] as const : [0] as const) {
-      const age = since - i * 75
-      if (age <= 0) continue
-      ctx.globalAlpha = clamp(age / 40)
-      drawMark(ctx, 0, 0, size * (1 + 1.5 * Math.exp(-age / 45)), color, i, count === 1)
-    }
-    ctx.restore()
   }
 
   /** The king's square breaks out in a shock when it is mated. */
@@ -234,15 +169,4 @@ export class Effects {
     ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2)
     ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke()
   }
-}
-
-/** A star with uneven points, of radius 1. */
-function jagged(points: number): Path2D {
-  const path = new Path2D()
-  for (let i = 0; i < points * 2; i++) {
-    const angle = i / (points * 2) * Math.PI * 2 - Math.PI / 2, r = i % 2 ? .62 : [1, .84, .95, .8, .98][(i / 2) % 5]
-    path[i ? 'lineTo' : 'moveTo'](Math.cos(angle) * r, Math.sin(angle) * r)
-  }
-  path.closePath()
-  return path
 }

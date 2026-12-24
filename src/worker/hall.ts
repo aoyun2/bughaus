@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers'
-import { makeCode, type ClientMessage, type ListedRoom, type LobbyMessage, type ServerMessage } from '../shared/protocol'
+import { makeCode, type ClientMessage, type ListedRoom, type LobbyMessage, type ServerMessage, type WatchMessage } from '../shared/protocol'
 import { Room, type RoomHost, type RoomOptions, type SavedRoom } from '../shared/room'
 import type { Env } from './env'
 
@@ -12,6 +12,8 @@ const SAVE_AFTER = 15_000
 const TELL_AFTER = 800
 /** A quick pairing keeps a seat for whoever was sent there, until they arrive or this much time passes. */
 const RESERVED = 10_000
+/** A finished game stays on the home page this long before the next one takes its place. */
+const SHOWN_AFTER = 6000
 
 /** What a socket belongs to: a person in a room, or nobody yet. The front page's sockets have no room. */
 interface Ticket { room: string | null; person: string | null }
@@ -34,11 +36,14 @@ class Table implements RoomHost {
     this.row = row
     this.hall.listChanged()
   }
+  show(message: WatchMessage) { this.hall.show(this, message) }
   wake(at: number | null) {
     if (this.timer) clearTimeout(this.timer)
     this.timer = at === null ? null : setTimeout(() => this.hall.tick(this.code), Math.max(0, at - Date.now()) + 5)
   }
   close() { this.wake(null) }
+
+  get isPlaying() { return this.row !== null && this.room.state.phase === 'playing' }
 
   /** Seats nobody has or has been promised. */
   get free() {
@@ -58,6 +63,10 @@ export class Hall extends DurableObject<Env> {
   private dirty = new Set<string>()
   private saving = false
   private telling = false
+  /** The game on the home page. */
+  private live: Table | null = null
+  /** Whether a finished game is still being shown. */
+  private resting = false
   private rate = new WeakMap<WebSocket, { count: number; from: number }>()
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -107,6 +116,8 @@ export class Hall extends DurableObject<Env> {
     if (resource === 'lobby') {
       this.attach(server, { room: null, person: null })
       server.send(JSON.stringify({ t: 'rooms', rooms: this.rows() } satisfies LobbyMessage))
+      if (!this.live && !this.resting) this.live = this.pick()
+      server.send(JSON.stringify({ t: 'live', message: this.live?.room.view() ?? null } satisfies LobbyMessage))
     } else if (this.tables.has(code)) this.attach(server, { room: code, person: null })
     else {
       server.send(JSON.stringify({ t: 'error', code: 'missing' } satisfies ServerMessage))
@@ -193,6 +204,7 @@ export class Hall extends DurableObject<Env> {
     this.dirty.delete(code)
     void this.ctx.storage.delete(`room:${code}`)
     this.listChanged()
+    if (this.live === table) this.showNext()
   }
 
   changed(code: string) {
@@ -211,9 +223,36 @@ export class Hall extends DurableObject<Env> {
     this.telling = true
     setTimeout(() => {
       this.telling = false
-      const text = JSON.stringify({ t: 'rooms', rooms: this.rows() } satisfies LobbyMessage)
-      for (const socket of this.sockets.get('lobby') ?? []) try { socket.send(text) } catch { /* Closing. */ }
+      this.tellLobby({ t: 'rooms', rooms: this.rows() })
     }, TELL_AFTER)
+  }
+
+  private tellLobby(message: LobbyMessage) {
+    const text = JSON.stringify(message)
+    for (const socket of this.sockets.get('lobby') ?? []) try { socket.send(text) } catch { /* Closing. */ }
+  }
+
+  // The game on the home page
+
+  /** Passes on what happens in the game being shown, and looks for another when it ends. */
+  show(table: Table, message: WatchMessage) {
+    if (!this.live && !this.resting && table.isPlaying) return this.showNext()
+    if (this.live !== table) return
+    this.tellLobby({ t: 'live', message })
+    if (table.isPlaying) return
+    this.live = null
+    this.resting = true
+    setTimeout(() => { this.resting = false; this.showNext() }, SHOWN_AFTER)
+  }
+
+  private showNext() {
+    this.live = this.pick()
+    this.tellLobby({ t: 'live', message: this.live?.room.view() ?? null })
+  }
+
+  /** The public game with the most people in it. */
+  private pick(): Table | null {
+    return [...this.tables.values()].filter(table => table.isPlaying).sort((a, b) => b.row!.seated - a.row!.seated)[0] ?? null
   }
 
   /** Rooms to join first, fullest first, then games to watch. */

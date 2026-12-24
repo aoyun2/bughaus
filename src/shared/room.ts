@@ -3,7 +3,7 @@ import { DEFAULT_CONFIG, isCustom, patchConfig, type MatchConfig } from './confi
 import { Match, MAX_LAG_CREDIT } from './match'
 import {
   CALLS, cleanName, cleanText, EMOTES, MAX_PEOPLE,
-  type BotLevel, type ChatLine, type ClientMessage, type ListedRoom, type Person, type RoomState, type ServerMessage,
+  type BotLevel, type ChatLine, type ClientMessage, type ListedRoom, type Person, type RoomState, type ServerMessage, type WatchMessage,
 } from './protocol'
 import { boardOf, opponentOf, partnerOf, SEATS, teamOf, type Seat } from './seats'
 
@@ -17,6 +17,8 @@ export interface RoomHost {
   wake(at: number | null): void
   /** Called when the room's row in the public list may have changed. */
   list?(row: ListedRoom | null): void
+  /** Given every move and every new state, for people who follow the game from the home page. */
+  show?(message: WatchMessage): void
 }
 
 /** How a room is opened. */
@@ -301,7 +303,9 @@ export class Room {
       this.host.send(person.id, { t: 'room', you: person.id, room: this.state, now, refused: message.seat })
       return
     }
-    this.broadcast({ t: 'move', seat: message.seat, ply: event.ply, move: { uci: move.uci, ...(event.donated ? { donor: move.donor } : {}) }, at: now, credit: lag, clock: board.moves[event.ply - 1].clock })
+    const played: WatchMessage = { t: 'move', seat: message.seat, ply: event.ply, move: { uci: move.uci, ...(event.donated ? { donor: move.donor } : {}) }, at: now, credit: lag, clock: board.moves[event.ply - 1].clock }
+    this.broadcast(played)
+    this.host.show?.(played)
     if (this.match.outcome || this.match.state.boards.some(b => b.outcome)) this.afterChange()
     else { this.persist(); this.schedule() }
   }
@@ -374,7 +378,11 @@ export class Room {
     this.persist()
     this.schedule()
     this.host.list?.(this.row())
+    this.host.show?.(this.view())
   }
+
+  /** The room as someone outside it sees it. */
+  view(): Extract<WatchMessage, { t: 'room' }> { return { t: 'room', you: '', room: this.state, now: this.host.now() } }
 
   private persist() { this.host.save(this.saved) }
 

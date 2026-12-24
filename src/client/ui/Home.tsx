@@ -1,55 +1,74 @@
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import { clockLabel, DEFAULT_CONFIG, speedName, type MatchConfig } from '../../shared/config'
-import { Match } from '../../shared/match'
-import { CODE_LENGTH, CODE_LETTERS, isCode, type ListedRoom } from '../../shared/protocol'
-import type { Seat } from '../../shared/seats'
+import { Match, type MatchState } from '../../shared/match'
+import { CODE_LENGTH, CODE_LETTERS, isCode, type ListedRoom, type RoomState } from '../../shared/protocol'
+import { boardOf, type Seat } from '../../shared/seats'
+import type { Grade } from '../engine/grade'
 import { keptGame, name } from '../identity'
-import { hostRoom, watchRooms, quickRoom, roomExists } from '../net/link'
+import { hostRoom, watchLobby, quickRoom, roomExists } from '../net/link'
 import { go } from '../route'
 import { Session } from '../session'
 import { tell } from './App'
+import recorded from './games.json'
 import { Header, NameSheet } from './Header'
 import { Brilliant, Choices, Sheet } from './parts'
 import { ClockPicker, Row, RuleList } from './Rules'
 import { StageHost } from './StageHost'
 import { Players } from './Strip'
 
-/**
- * How a bughouse game is won, for the home page: White gives up the queen to shut the king in, the partner takes a
- * knight on the other board, and it is dropped for mate. The pieces in brackets are held at the start.
- */
-const FINISH = {
-  boards: ['r1bq1r1k/ppp3pp/2np4/2bQp3/2B1P3/2N5/PPPP1PPP/R1B2RK1[Pp] w - - 0 12', 'r2qkbnr/ppp2ppp/2np4/4p3/2B1P1b1/3P1N2/PPP2PPP/RNBQK2R[Bp] w KQkq - 0 6'],
-  moves: [[2, 'h2h3'], [0, 'd5g8'], [1, 'f8g8'], [3, 'g4f3'], [0, 'N@f7']] as [Seat, string][],
-} as const
+type Recorded = [seat: Seat, uci: string, grade?: Grade]
+/** Moves of a recorded game played before it is shown, so it opens in the middle of the fight. */
+const SKIPPED = 16
 
-function useDemo(): Session {
-  const session = useMemo(() => new Session(), [])
+const table = (match: MatchState): RoomState =>
+  ({ code: '', listed: false, auto: false, phase: 'playing', host: '', driver: null, people: [], config: match.config, match, wins: {}, games: 0, series: [0, 0], champion: null })
+
+/** Plays recorded engine games one after another. Returns a function that stops. */
+function playRecorded(session: Session) {
+  let timer = 0, game = Math.floor(Math.random() * recorded.length), at = 0
+  const begin = () => {
+    const match = Match.create({ ...DEFAULT_CONFIG, time: 3600, grading: false }, Date.now() - 1000)
+    game = (game + 1) % recorded.length
+    for (at = 0; at < SKIPPED; at++) match.play((recorded[game] as Recorded[])[at][0], { uci: (recorded[game] as Recorded[])[at][1] }, Date.now())
+    session.receive({ t: 'room', you: '', now: Date.now(), room: table(match.state) })
+  }
+  const step = () => {
+    const moves = recorded[game] as Recorded[], done = at >= moves.length, last = at === moves.length - 1
+    timer = window.setTimeout(step, last ? 5000 : 650 + Math.random() * 900)
+    if (document.hidden) return
+    if (done) return begin()
+    const [seat, uci, grade] = moves[at++], board = session.match!.state.boards[boardOf(seat)]
+    const stop = session.on('move', ({ event }) => { if (grade) session.emit('grade', { event, grade }) })
+    session.receive({ t: 'move', seat, ply: board.moves.length + 1, move: { uci }, at: Date.now(), credit: 0, clock: 0 })
+    stop()
+  }
+  begin()
+  timer = window.setTimeout(step, 1200)
+  return () => clearTimeout(timer)
+}
+
+/** The public rooms, and a session that follows the game being played in one of them, or a recorded one when there is none. */
+function useLobby() {
+  const session = useMemo(() => new Session(), []), [rooms, setRooms] = useState<ListedRoom[] | null>(null), [live, setLive] = useState<string | null>(null)
   useEffect(() => {
-    let timer = 0, at = 0
-    const begin = () => {
-      const now = Date.now(), { state } = Match.create({ ...DEFAULT_CONFIG, time: 3600, grading: false }, now - 1000)
-      FINISH.boards.forEach((fen, board) => { state.boards[board].fen = fen })
-      at = 0
-      session.receive({
-        t: 'room', you: '', now,
-        room: { code: '', listed: false, auto: false, phase: 'playing', host: '', driver: null, people: [], config: state.config, match: state, wins: {}, games: 0, series: [0, 0], champion: null },
-      })
-    }
-    const step = () => {
-      const last = at === FINISH.moves.length - 1
-      timer = window.setTimeout(step, last ? 5500 : at > FINISH.moves.length - 1 ? 1600 : 1300)
-      if (document.hidden) return
-      if (at >= FINISH.moves.length) return begin()
-      const [seat, uci] = FINISH.moves[at++], board = session.match!.state.boards[seat < 2 ? 0 : 1]
-      session.receive({ t: 'move', seat, ply: board.moves.length + 1, move: { uci }, at: Date.now(), credit: 0, clock: 0 })
-    }
-    const stop = session.on('move', ({ event }) => { if (at === FINISH.moves.length) session.emit('grade', { event, grade: 'brilliant' }) })
-    begin()
-    timer = window.setTimeout(step, 1600)
-    return () => { clearTimeout(timer); stop(); session.close() }
+    let stopRecorded: (() => void) | null = playRecorded(session)
+    const stop = watchLobby(message => {
+      if (message.t === 'rooms') return setRooms(message.rooms)
+      const news = message.message
+      if (!news) { setLive(null); stopRecorded ??= playRecorded(session); return }
+      stopRecorded?.()
+      stopRecorded = null
+      if (news.t === 'room') {
+        setLive(news.room.code)
+        // This page does not load the engine, so it rates nothing.
+        news.room.config.grading = false
+        if (news.room.match) news.room.match.config.grading = false
+      }
+      session.receive(news)
+    })
+    return () => { stop(); stopRecorded?.(); session.close() }
   }, [session])
-  return session
+  return { session, rooms, live }
 }
 
 const PAIRINGS = [[60, 0], [60, 1], [120, 1], [180, 0], [180, 2], [300, 0], [300, 3], [600, 0], [600, 5]] as const
@@ -58,7 +77,7 @@ const PAIRINGS = [[60, 0], [60, 1], [120, 1], [180, 0], [180, 2], [300, 0], [300
 type Next = () => void
 
 export function Home() {
-  const session = useDemo(), [busy, setBusy] = useState<string | null>(null), [open, setOpen] = useState<'create' | 'join' | null>(null), [next, setNext] = useState<{ run: Next } | null>(null)
+  const { session, rooms, live } = useLobby(), [busy, setBusy] = useState<string | null>(null), [open, setOpen] = useState<'create' | 'join' | null>(null), [next, setNext] = useState<{ run: Next } | null>(null)
   /** Everyone at a table has a name, so ask for one before going there. */
   const named = (run: Next) => () => (name.value ? run() : setNext({ run }))
   const enter = (key: string, find: () => Promise<string>) => named(async () => {
@@ -71,7 +90,9 @@ export function Home() {
     <Header />
     {game && <button type="button" class="button return" onClick={() => go({ page: 'room', code: game })}>Back to your game</button>}
     <div class="home">
-      <section class="hero"><h1>Bughaus<Brilliant /></h1><p>Bughouse chess, two against two. The pieces you capture go to your partner.</p><div aria-hidden="true"><StageHost session={session} hand={null} scene="menu" quiet>{(stage, layout) => layout?.own && <Players session={session} stage={stage} layout={layout} />}</StageHost></div></section>
+      <section class="hero"><h1>Bughaus<Brilliant /></h1><p>Bughouse chess, two against two. The pieces you capture go to your partner.</p><div aria-hidden="true"><StageHost session={session} hand={null} scene="menu" quiet>{(stage, layout) => layout?.own && <Players session={session} stage={stage} layout={layout} />}</StageHost></div>
+        {live && <button type="button" class="watch-live" aria-label="Watch this game" title="Watch this game" onClick={named(() => go({ page: 'room', code: live }))} />}
+      </section>
       <section class="pairing">
         <h2>Quick pairing</h2>
         <div class="tiles">{PAIRINGS.map(([time, increment]) => {
@@ -83,7 +104,7 @@ export function Home() {
           <button type="button" class="button second" onClick={named(() => setOpen('join'))}>Join a room</button>
         </div>
       </section>
-      <OpenRooms onEnter={code => named(() => go({ page: 'room', code }))()} />
+      <OpenRooms rooms={rooms} onEnter={code => named(() => go({ page: 'room', code }))()} />
     </div>
     {open === 'create' && <Create busy={busy !== null} onClose={() => setOpen(null)} onCreate={options => enter('create', () => hostRoom(options))()} />}
     {open === 'join' && <Join onClose={() => setOpen(null)} />}
@@ -130,9 +151,7 @@ function Join({ onClose }: { onClose: () => void }) {
   </Sheet>
 }
 
-function OpenRooms({ onEnter }: { onEnter: (code: string) => void }) {
-  const [rooms, setRooms] = useState<ListedRoom[] | null>(null)
-  useEffect(() => watchRooms(setRooms), [])
+function OpenRooms({ rooms, onEnter }: { rooms: ListedRoom[] | null; onEnter: (code: string) => void }) {
   return <section class="lobby-list">
     <h2>Public rooms</h2>
     {rooms?.length ? <ul>{rooms.map(room => <li key={room.code}><button type="button" onClick={() => onEnter(room.code)}>
