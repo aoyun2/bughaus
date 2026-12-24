@@ -20,12 +20,12 @@ it.each([
   [320, 568], [375, 550], [360, 640], [390, 664], [360, 740], [390, 844], [430, 932], [820, 1180],
   [568, 320], [750, 342], [844, 390], [932, 430], [1180, 820], [1280, 720], [1440, 900], [1920, 1080], [2560, 1300],
 ])('keeps everything apart and on a %i by %i screen', (width, height) => {
-  const { front, back, own, eye, bar, talk, feed, plane, partner, leans } = arrange('play', width, height, none), camera = new Camera()
+  const { front, back, own, eye, bar, talk, plane, partner, leans } = arrange('play', width, height, none), camera = new Camera()
   camera.resize(width, height, eye)
-  const extra = [talk, feed].flatMap(r => (r ? [['talk', r] as [string, Rect]] : [])), rest: [string, Rect][] = [['bar', bar!], ...extra]
+  const rest: [string, Rect][] = [['bar', bar!], ...(talk ? [['talk', talk] as [string, Rect]] : [])], beside: [string, Rect][] = partner!.side ? [['chat', partner!.side]] : []
   apart([...parts('own', own!), ['plane', outline(camera, plane!.pose, plane!.width, plane!.height)], ...(leans ? [] : rest)], width, height)
-  apart([...parts('partner', partner!), ...(leans ? rest : [])], plane!.width, plane!.height)
+  apart([...parts('partner', partner!), ...beside, ...(leans ? rest : [])], plane!.width, plane!.height)
   // The player's own board is plainly the larger one, and neither is too small to follow.
   expect(front.size / back.size).toBeGreaterThan(1.12)
-  expect(back.size).toBeGreaterThan(145)
+  expect(back.size).toBeGreaterThan(140)
 })

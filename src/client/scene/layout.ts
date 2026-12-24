@@ -2,15 +2,20 @@ import { Camera, toScreen, type Point, type Pose, type Slot } from './camera'
 
 export interface Rect { x: number; y: number; width: number; height: number }
 
-/** A board with its two players beside it: a block each, which together are as tall as the board. */
+/**
+ * A board with its two players, each in a row that continues the board's grid past its last rank. The first five columns
+ * hold the five kinds of piece, one to a column, and the name and clock have the rest.
+ */
 export interface Table {
   board: { x: number; y: number; size: number }
   top: Rect
   bottom: Rect
-  /** Text size for names, in px. Everything about a player is sized from it. */
+  /** The space between the rows beside the board, when the rows are longer than the board is wide. */
+  side: Rect | null
+  /** Text size for names, in px. */
   text: number
-  /** Whether the blocks show names and clocks as well as pieces. */
-  named: boolean
+  /** Whether the name stands above the clock instead of beside it. */
+  stacked: boolean
 }
 
 export interface Layout {
@@ -31,8 +36,6 @@ export interface Layout {
   leans: boolean
   /** Where the talk panel stays open, when there is room for it. */
   talk: Rect | null
-  /** Where the latest lines of chat are shown when only a little room is left over. */
-  feed: Rect | null
   bar: Rect | null
 }
 
@@ -41,7 +44,16 @@ export interface Insets { top: number; right: number; bottom: number; left: numb
 /** `menu` shows both boards on the home page; `away` keeps them out of sight below the page; `play` is the game. */
 export type Scene = 'menu' | 'away' | 'play'
 
-const TILT = .17, GAP = 10
+const TILT = .17
+/** A row's height, as a share of the board's side. */
+const ROW = .13
+/** The least height that holds a name above a clock. */
+const LEAST = 37
+/** The largest board that fits with its two rows in this height, and the height of a row. */
+const fit = (width: number, height: number): [size: number, row: number] => {
+  const size = Math.floor(Math.min(width, height / (1 + 2 * ROW), height - 2 * LEAST))
+  return [size, Math.max(LEAST, size * ROW)]
+}
 
 export function arrange(scene: Scene, width: number, height: number, insets: Insets): Layout {
   if (scene === 'menu') return menu(width, height)
@@ -53,24 +65,24 @@ export function arrange(scene: Scene, width: number, height: number, insets: Ins
 
 /**
  * One table seen from a corner. The front board fills most of the box, and the partner's stands farther back on the same
- * table, partly past the edge. The pieces each player holds are in a row on their own side of the board.
+ * table, partly past the edge.
  */
 function menu(width: number, height: number): Layout {
-  const row = .15, apart = .035, size = Math.min(width * .7, height * .98), eye = { x: width / 2, y: height / 2 }, camera = new Camera(), h = size * (1 + 2 * (row + apart))
+  const size = Math.min(width * .7, height * .98), eye = { x: width / 2, y: height / 2 }, camera = new Camera(), h = size * (1 + 2 * ROW)
   camera.resize(width, height, eye)
   const pose: Pose = { x: width * -.13, y: height * .15, z: 0, yaw: 0, pitch: .72, roll: -.42 }
-  const at = (x: number, y: number): Table => {
-    const line = { x, width: size, height: size * row }, board = { x, y: y + size * (row + apart), size }
-    return { board, top: { ...line, y }, bottom: { ...line, y: board.y + size * (1 + apart) }, text: size / 15, named: false }
-  }
-  const own = at(0, 0), partner = at(size * 1.12, size * -.2), on = ({ board }: Table) => camera.onPlane(pose, size, h, board)
-  return { eye, own, plane: { pose, width: size, height: h }, partner, joined: true, leans: true, talk: null, feed: null, bar: null, front: on(own), back: on(partner) }
+  const own = table(0, 0, size, size, size * ROW, true), partner = table(size * 1.08, size * -.2, size, size, size * ROW, true), on = ({ board }: Table) => camera.onPlane(pose, size, h, board)
+  return { eye, own, plane: { pose, width: size, height: h }, partner, joined: true, leans: true, talk: null, bar: null, front: on(own), back: on(partner) }
 }
 
-/** Places a board of `size` px and its players. `share` is the upper player's part of the column. */
-function table(x: number, y: number, size: number, column: number, share: number): Table {
-  const side = { x: x + size + GAP, width: column }, upper = (size - GAP) * share
-  return { board: { x, y, size }, top: { ...side, y, height: upper }, bottom: { ...side, y: y + upper + GAP, height: size - GAP - upper }, text: Math.min(column / 5, size / 15, 21), named: true }
+/** Places a board of `size` px between two rows, `width` px long and `row` px high. */
+function table(x: number, y: number, size: number, width: number, row: number, stacked: boolean): Table {
+  const plate = width - size * 5 / 8, side = width - size
+  return {
+    board: { x, y: y + row, size }, top: { x, y, width, height: row }, bottom: { x, y: y + row + size, width, height: row },
+    side: side > 1 ? { x: x + size, y: y + row, width: side, height: size } : null,
+    text: Math.max(11.5, stacked ? Math.min(row * .32, plate / 6.6, 19) : Math.min(row * .4, plate / 9, 19)), stacked,
+  }
 }
 
 /** A plane turned by `yaw` and `pitch`, sized so that it fills `room` on the screen. */
@@ -96,41 +108,48 @@ const middle = ({ x, y, width, height }: Rect): Point => ({ x: x + width / 2, y:
 
 type OnPlane = Pick<Layout, 'talk' | 'bar'> & { partner: Table }
 
-function build(width: number, height: number, own: Table, room: Rect, turn: { yaw: number; pitch: number }, inside: (width: number, height: number) => OnPlane, flat?: Pick<Layout, 'feed' | 'bar'>): Layout {
+function build(width: number, height: number, own: Table, room: Rect, turn: { yaw: number; pitch: number }, inside: (width: number, height: number) => OnPlane, flatBar?: Rect): Layout {
   const eye = middle(room), camera = new Camera(), { board } = own
   camera.resize(width, height, eye)
   const plane = lean(camera, eye, room, turn.yaw, turn.pitch), { partner, talk, bar } = inside(plane.width, plane.height)
   return {
-    eye, own, plane, partner, joined: false, leans: !flat, talk, feed: flat?.feed ?? null, bar: flat?.bar ?? bar,
+    eye, own, plane, partner, joined: false, leans: !flatBar, talk, bar: flatBar ?? bar,
     front: { x: board.x + board.size / 2, y: board.y + board.size / 2, size: board.size, yaw: 0, pitch: 0 },
     back: camera.onPlane(plane.pose, plane.width, plane.height, partner.board),
   }
 }
 
-/** Upright: the partner's table above, facing down a little like a screen overhead, and the player's own below it. */
+/**
+ * Upright: the partner's table above, facing down a little like a screen overhead, and the player's own below it. Both are
+ * the same width. The space beside the player's board holds the buttons, and the space beside the partner's holds the chat.
+ */
 function tall(width: number, height: number, insets: Insets): Layout {
-  const edge = Math.round(Math.min(24, width * .037, height * .022)), gap = edge, span = Math.min(width, 720) - edge * 2, x = (width - span) / 2, barHeight = 52, top = insets.top + edge
-  const barTop = height - Math.max(insets.bottom, edge) - barHeight, room = barTop - gap - top - gap
-  const column = Math.max(64, span * .19), outer = Math.floor(Math.min(span - column - GAP, room * .575))
-  // The partner's table is limited by width on long screens. What is left then shows the latest chat.
-  const beside = Math.max(88, span * .32), left = room - outer, high = Math.min(left, span - beside - GAP, outer * .84), spare = left - high, feed = spare >= 60 ? spare - gap : 0
-  const lead = feed ? 0 : spare / 2, own = table((width - outer - GAP - column) / 2, barTop - gap - (feed ? feed + gap : 0) - outer, outer, column, .42)
-  return build(width, height, own, { x, y: top + lead, width: span, height: high }, { yaw: 0, pitch: -TILT }, (w, h) => {
-    const size = Math.min(h, w - beside - GAP)
-    return { partner: table((w - size - GAP - beside) / 2, (h - size) / 2, size, beside, .44), talk: null, bar: null }
-  }, { feed: feed ? { x, y: barTop - gap - feed, width: span, height: feed } : null, bar: { x, y: barTop, width: span, height: barHeight } })
+  const edge = Math.round(Math.min(24, width * .037, height * .022)), gap = Math.max(14, height * .024), rail = Math.min(76, Math.max(50, width * .145))
+  const top = insets.top + edge, room = height - Math.max(insets.bottom, edge) - top, size = Math.floor(Math.min(width - edge * 2 - rail, (room - gap) * .58 / (1 + 2 * ROW)))
+  // A phone with height to spare gets higher rows, which are easier to pick a piece from.
+  const row = Math.min(56, Math.max(size * ROW, 40, (room - size * 1.95) / 5)), across = size + rail, x = (width - across) / 2
+  const most = (across - 126) * (1 + 2 * ROW) + 10, high = Math.min(room - gap - size - row * 2, most), spare = room - gap - size - row * 2 - high
+  const own = table(x, top + spare * .7 + high + gap, size, across, row, false)
+  return build(width, height, own, { x, y: top + spare * .3, width: across, height: high }, { yaw: 0, pitch: -TILT }, (w, h) => {
+    const size = Math.min(w - 126, h - 56, h / (1 + 2 * ROW)), row = Math.min(44, (h - size) / 2)
+    return { partner: table(0, (h - size) / 2 - row, size, w, row, false), talk: null, bar: null }
+  }, own.side!)
 }
 
 /** Landscape and desktop: the player's table at the left, and at the right a tilted plane with the partner's table, talk and the bar. */
 function wide(width: number, height: number, insets: Insets): Layout {
-  const compact = height < 560, edge = compact ? 12 : 30, gap = compact ? 10 : 18
+  const compact = height < 560, edge = compact ? 10 : 30, gap = compact ? 10 : 18
   const left = insets.left + edge, right = width - insets.right - edge, y = insets.top + edge, room = height - insets.bottom - edge - y
-  const column = compact ? 66 : 112, side = Math.max(compact ? 236 : 340, Math.min(480, (right - left) * .35)), between = compact ? 18 : 40
-  const outer = Math.floor(Math.min(room, right - left - side - column - GAP - between)), across = outer + GAP + column + between + side
-  const x = Math.max(left, (width + insets.left - insets.right - across) / 2), own = table(x, y + (room - outer) / 2, outer, column, .42)
+  const barHeight = compact ? 46 : 54, talk = compact ? 0 : 262 + gap, between = compact ? 18 : 40
+  // The right side is as wide as the partner's board can be.
+  const side = Math.max(compact ? 226 : 272, Math.min(480, (right - left) * .36, fit(Infinity, room - barHeight - gap - talk)[0]))
+  const [size, row] = fit(right - left - side - between, room), across = size + between + side
+  const x = Math.max(left, (width + insets.left - insets.right - across) / 2), own = table(x, y + (room - size) / 2 - row, size, size, row, true)
   return build(width, height, own, { x: x + across - side, y, width: side, height: room }, { yaw: -TILT, pitch: 0 }, (w, h) => {
-    const barHeight = compact ? 46 : 54, beside = compact ? 62 : 96, size = Math.min(h - barHeight - gap, w - beside - GAP, compact ? Infinity : h * .5)
-    const talkTop = size + gap, talkHeight = h - barHeight - gap - talkTop, bar = { x: 0, y: h - barHeight, width: w, height: barHeight }
-    return { partner: table((w - size - GAP - beside) / 2, 0, size, beside, .44), talk: !compact && talkHeight >= 190 ? { x: 0, y: talkTop, width: w, height: talkHeight } : null, bar }
+    const [size, row] = fit(w, h - barHeight - gap - talk), talkTop = size + row * 2 + gap
+    return {
+      partner: table((w - size) / 2, 0, size, size, row, true), bar: { x: 0, y: h - barHeight, width: w, height: barHeight },
+      talk: compact ? null : { x: 0, y: talkTop, width: w, height: h - barHeight - gap - talkTop },
+    }
   })
 }

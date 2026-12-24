@@ -11,7 +11,7 @@ import { CALL_NAMES, PIECE_NAMES } from './copy'
 import { EmoteIcon } from './Emote'
 import { PieceIcon, place } from './parts'
 
-/** A player's place: beside the board in front, or on the tilted plane. */
+/** A player's place: at the board in front, or on the tilted plane. */
 export type Panel = 'front-top' | 'front-bottom' | 'back-top' | 'back-bottom'
 
 type Said = { key: number; line?: ChatLine; call?: Call }
@@ -44,17 +44,11 @@ function Bubble({ said, seat }: { said: Said; seat: Seat }) {
   return call ? <span class="bubble bubble-call" key={said.key}>{CALL_NAMES[call as keyof typeof CALL_NAMES]}</span> : null
 }
 
-/** The number of columns that makes the places largest in a space of this shape. With two or three, the pawn takes two places, so every row is full. */
-const columnsFor = (width: number, height: number) => [1, 2, 3, 5].reduce((best, n) => {
-  const size = (columns: number) => Math.min(width / columns, height / Math.ceil(5 / columns))
-  return size(n) > size(best) * 1.02 ? n : best
-})
-
-/** The five pieces a player can hold, each always in the same place, and faint while there are none. */
-function Reserve({ session, stage, seat, own, columns }: { session: Session; stage: Stage | null; seat: Seat; own: boolean; columns: number }) {
+/** The five pieces a player can hold, in the board's first five columns. Each has its own place, and is faint while there are none. */
+function Reserve({ session, stage, seat, own }: { session: Session; stage: Stage | null; seat: Seat; own: boolean }) {
   void session.version.value
   const color = colorOf(seat), board = session.match?.boards[boardOf(seat)]
-  return <div class="reserve" data-columns={columns} style={{ '--columns': columns, '--rows': Math.ceil(5 / columns) }} role="group" aria-label={`${session.at(seat)?.name ?? ''} reserve`}>
+  return <div class="reserve" role="group" aria-label={`${session.at(seat)?.name ?? ''} reserve`}>
     {POCKET_ROLES.map(role => {
       const count = Math.max(0, (board?.reserve(color, role) ?? 0) - (stage?.flying(seat, role) ?? 0))
       return <Slot key={role} seat={seat} role={role} count={count} own={own} />
@@ -82,20 +76,29 @@ function Away({ session, since }: { session: Session; since: number }) {
   return <small class="away">{session.room.value?.phase === 'playing' ? `Offline ${seconds}s` : 'Offline'}</small>
 }
 
-/** One player: a block in their team's colour with their name, clock and the pieces they hold. */
+/** One player: a row in their team's colour that continues the board, with the pieces they hold, their name and their clock. */
 export function Strip({ session, stage, seat, panel, table, leans }: { session: Session; stage: Stage | null; seat: Seat; panel: Panel; table: Table; leans: boolean }) {
   void session.version.value
-  const person = session.at(seat), said = useSaid(session, seat), mine = session.seat.value, me = mine === seat, box = panel.endsWith('top') ? table.top : table.bottom, partner = mine !== null && seat === partnerOf(mine), at = place(box, leans || panel.startsWith('back'))
-  return <div class="strip" {...at} style={{ ...at.style, fontSize: `${table.text}px` }} data-panel={panel} data-solid data-mine={me} data-side={teamOf(seat) === (mine === null ? 0 : teamOf(mine)) ? 'us' : 'them'}>
+  const person = session.at(seat), said = useSaid(session, seat), mine = session.seat.value, me = mine === seat, partner = mine !== null && seat === partnerOf(mine), at = place(panel.endsWith('top') ? table.top : table.bottom, leans || panel.startsWith('back'))
+  return <div class="strip" {...at} style={{ ...at.style, fontSize: `${table.text}px`, '--column': `${table.board.size / 8}px` }} data-panel={panel} data-solid data-mine={me} data-stacked={table.stacked} data-side={teamOf(seat) === (mine === null ? 0 : teamOf(mine)) ? 'us' : 'them'}>
+    <Reserve session={session} stage={stage} seat={seat} own={me} />
     <div class="plate"><div class="who"><bdi data-offline={person ? !person.online : undefined}>{person?.name}</bdi>{person?.away ? <Away session={session} since={person.away} /> : partner && <small>Partner</small>}</div><Clock session={session} seat={seat} /></div>
-    <Reserve session={session} stage={stage} seat={seat} own={me} columns={columnsFor(box.width - table.text * (table.named ? 1 : 0), box.height - table.text * (table.named ? 4.3 : .6))} />
     {said && !me && <Bubble said={said} seat={seat} />}
   </div>
 }
 
-/** All four players, each beside their board. */
+/** Behind a board, its rows and what is beside it, so that they are one object with one shadow. */
+function Frame({ table, leans }: { table: Table; leans: boolean }) {
+  const { x, y, width } = table.top
+  return <div class="frame" {...place({ x, y, width, height: table.bottom.y + table.bottom.height - y }, leans)} />
+}
+
+/** All four players, each at their own edge of their board. */
 export function Players({ session, stage, layout }: { session: Session; stage: Stage | null; layout: Layout }) {
   const front = session.focus.value, bottom = session.bottomSeat(front), rear = session.bottomSeat(otherBoard(front)), own = layout.own!, partner = layout.partner!
   const strips: [Panel, Seat, Table][] = [['front-top', opponentOf(bottom), own], ['front-bottom', bottom, own], ['back-top', opponentOf(rear), partner], ['back-bottom', rear, partner]]
-  return <>{strips.map(([panel, seat, table]) => <Strip key={`${panel}${seat}`} session={session} stage={stage} seat={seat} panel={panel} table={table} leans={layout.joined} />)}</>
+  return <>
+    <Frame table={own} leans={layout.joined} /><Frame table={partner} leans />
+    {strips.map(([panel, seat, table]) => <Strip key={`${panel}${seat}`} session={session} stage={stage} seat={seat} panel={panel} table={table} leans={layout.joined} />)}
+  </>
 }

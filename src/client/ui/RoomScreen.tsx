@@ -21,7 +21,7 @@ import { Result } from './Result'
 import { settingsOpen } from './Settings'
 import { StageHost } from './StageHost'
 import { Players } from './Strip'
-import { Feed, Talk } from './Talk'
+import { SideTalk, Talk } from './Talk'
 
 const ERRORS: Record<ErrorCode, string> = { full: 'That room is full', kicked: 'The host removed you', missing: 'No room has that code', 'slow-down': 'Wait a moment before sending more' }
 
@@ -126,12 +126,12 @@ function Play({ session, hand, stage, layout }: { session: Session; hand: Hand; 
   return <>
     <Players session={session} stage={stage} layout={layout} />
     {layout.talk && <div class="docked box" {...place(layout.talk, layout.leans)}><Talk session={session} /></div>}
-    {layout.feed && <div class="docked" {...place(layout.feed, false)}><Feed session={session} onOpen={() => setOpen('talk')} /></div>}
+    {layout.partner!.side && <div class="docked" {...place(layout.partner!.side, true)}><SideTalk session={session} onOpen={() => setOpen('talk')} /></div>}
     <Countdown session={session} />
     <Waiting session={session} />
     {hand.choice.value && stage && <Promotion hand={hand} stage={stage} color={colorOf(session.seat.value!)} />}
     {open === 'menu' && <div class="shade" data-solid onClick={() => setOpen(null)} />}
-    <Bar session={session} at={place(layout.bar!, layout.leans)} talk={!layout.talk} onTalk={() => setOpen('talk')} onResult={over && dismissed ? () => dismiss(false) : null}
+    <Bar session={session} at={place(layout.bar!, layout.leans)} upright={!layout.leans} talk={!layout.talk && !layout.partner!.side} onTalk={() => setOpen('talk')} onResult={over && dismissed ? () => dismiss(false) : null}
       menu={open === 'menu' ? <Menu session={session} onClose={() => setOpen(null)} onLeave={leave} /> : null} onMenu={() => setOpen(open === 'menu' ? null : 'menu')} />
     {open === 'talk' && !layout.talk && <Sheet title="Chat" kind="sheet-chat" onClose={() => setOpen(null)}><Talk session={session} onSent={() => setOpen(null)} /></Sheet>}
     {over && !dismissed && <Result session={session} onLeave={leave} onClose={() => dismiss(true)} />}
@@ -151,14 +151,14 @@ function Sure({ label, confirm, strong, disabled, children, onDo }: { label: str
 
 type Place = ReturnType<typeof place>
 
-function Bar({ session, at, talk, menu, onTalk, onMenu, onResult }: {
-  session: Session; at: Place; talk: boolean; menu: ComponentChildren; onTalk: () => void; onMenu: () => void; onResult: (() => void) | null
+function Bar({ session, at, upright, talk, menu, onTalk, onMenu, onResult }: {
+  session: Session; at: Place; upright: boolean; talk: boolean; menu: ComponentChildren; onTalk: () => void; onMenu: () => void; onResult: (() => void) | null
 }) {
   void session.version.value
   const seat = session.seat.value, { match } = session, running = seat !== null && session.room.value!.phase === 'playing' && match!.isRunning(boardOf(seat))
   const ahead = session.room.value!.line.indexOf(session.me.value)
   const draws = match?.state.draws ?? [], offered = seat !== null && draws.includes(seat), theirs = seat !== null && draws.some(s => teamOf(s) !== teamOf(seat)), away = running && session.focus.value !== boardOf(seat)
-  return <div class="bar" data-solid {...at}>
+  return <div class="bar" data-solid data-upright={upright} {...at}>
     {menu}
     {away && <button type="button" class="home-board" onClick={() => { session.focus.value = boardOf(seat) }}>Back to my board</button>}
     {talk && !away && <button type="button" data-unread={session.unread.value > 0} onClick={onTalk}><Icon name="chat" />Chat</button>}
