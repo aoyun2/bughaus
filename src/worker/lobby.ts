@@ -113,8 +113,6 @@ export class Lobby extends DurableObject<Env> {
     this.ctx.acceptWebSocket(server)
     server.send(this.rows())
     server.send(JSON.stringify(this.picture()))
-    server.send(this.here())
-    this.newsSoon()
     void this.showNext()
     return new Response(null, { status: 101, webSocket: client })
   }
@@ -124,6 +122,8 @@ export class Lobby extends DurableObject<Env> {
     const { said = 0, since } = (socket.deserializeAttachment() ?? {}) as Partial<Visitor>, hello = typeof data === 'string' && data.length < HELLO_MAX && said < HELLOS ? parse(data) : null
     if (hello?.t !== 'me' || typeof hello.name !== 'string' || typeof hello.key !== 'string' || !isFace(hello.face)) return socket.close(1008, 'refused')
     socket.serializeAttachment({ key: hello.key.slice(0, 40), name: cleanName(hello.name) || nickname(hello.face), face: hello.face, said: said + 1, since: since ?? Date.now() } satisfies Visitor)
+    // Whoever has just come or changed their name sees themselves at once. The others are told with the next news.
+    socket.send(this.here())
     this.newsSoon()
     void this.ctx.storage.getAlarm().then(at => (at === null ? this.ctx.storage.setAlarm(Date.now() + SILENT) : undefined))
   }
