@@ -1,6 +1,6 @@
 # Bughaus
 
-Bughaus is a website for playing bughouse, which is chess for two teams of two. Each team has one player on each of two boards, with opposite colours. When you capture a piece, your partner gets it and can place it on their own board instead of moving.
+[Bughaus](https://bugha.us) is a website for playing bughouse, which is chess for two teams of two. Each team has one player on each of two boards, with opposite colours. When you capture a piece, your partner gets it and can place it on their own board instead of moving.
 
 ![A game on a computer. Your board is on the left. Your partner's board, the chat and the buttons are on the right.](docs/desktop.webp)
 
@@ -30,7 +30,7 @@ Open http://localhost:5173. The game server runs on port 8787. `npm test` runs t
 
 ## Hosting
 
-Bughaus runs on Cloudflare Workers and fits in the free plan. In the Cloudflare dashboard, create a Worker from this repository. `wrangler.jsonc` has all the settings it needs. To deploy from a terminal, run `npx wrangler login` once and then `npm run deploy`.
+Bughaus runs on Cloudflare Workers and fits in the free plan. In the Cloudflare dashboard, create a Worker from this repository. `wrangler.jsonc` has all the settings it needs. Change the addresses under `routes` to your own domain, or remove them. To deploy from a terminal, run `npx wrangler login` once and then `npm run deploy`.
 
 Rooms are spread over up to 20 Durable Objects, called halls. A hall keeps the clocks and connections of its rooms, saves running games every 15 seconds and loads them again after a restart. Another Durable Object, the lobby, serves the home page and sends each new room to the first hall with space. A hall opens no more rooms once it has 1,000 people. The letters of a room code add up to the number of its hall, so players connect to the hall directly.
 
