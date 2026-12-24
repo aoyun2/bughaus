@@ -23,15 +23,17 @@ export const NO_MARKS: Marks = { last: [], check: null, selected: null, dests: [
 interface Motion { square: Square; piece: Piece; fromX: number; fromY: number; started: number; duration: number; drop: boolean }
 interface Fade { square: Square; piece: Piece; started: number }
 
-const LAND = 170, FADE = 160, STROKE = 300
-/** Time for the sweep to cross one square, and for each square to show its colours. */
-const SWEEP_STEP = 62, SWEEP_EACH = 460, SWEEP_COLORS = ['#ffcb2e', '#ffe28a', '#fff3cf']
+const LAND = 170, FADE = 160
 const ORANGE = '#f0480f'
 
 /** The marks on the square of a highly rated move: where they are centred on it, and their height, in squares. */
 const MARK = { x: .83, y: .24, height: .5 }
-/** Height of the marks painted across the board for a brilliant move, in squares, and how long they stay. */
-const PAINTED = 4.6, PAINT_HOLD = 1150, PAINT_LEAVE = 300
+/**
+ * A brilliant move turns the whole board into the logo for a moment. Yellow spreads from the square, taking WASH_STEP ms
+ * for each square of distance. The marks are drawn PAINTED squares tall across the middle. At SHOW_HOLD the yellow
+ * draws back in the same way, and the marks shrink to the square.
+ */
+const WASH = { light: '#ffdf74', dark: '#ffcb2e', moved: '#e9ae0c' }, WASH_STEP = 36, WASH_FADE = 90, PAINTED = 4.2, SHOW_HOLD = 1150, SHOW_LEAVE = 380
 
 /**
  * One board drawn on one canvas. The whole board is a single layer for the compositor, which keeps the 3D scene
@@ -48,8 +50,6 @@ export class BoardView {
   private fades: Fade[] = []
   private lands = new Map<Square, number>()
   private hidden: Square | null = null
-  private sweeps: { square: Square; started: number }[] = []
-  private strokes: { from: { x: number; y: number }; to: Square; started: number }[] = []
   private sprites: Sprites = new Map()
   private painting: { square: Square; brilliant: boolean; large: boolean; started: number } | null = null
   private pixels = 0
@@ -132,22 +132,9 @@ export class BoardView {
     this.redraw()
   }
 
-  /** Traces a move before its piece lands. A dropped piece comes from its owner's side of the board. */
-  trace(from: Square | null, to: Square, color: Color) {
-    const [x, y] = this.place(from ?? to), side = color === this.orientation ? 1 : -1
-    this.strokes.push({ from: { x: x + .5, y: from === null ? y + .5 + side * 2.2 : y + .5 }, to, started: performance.now() })
-    this.redraw()
-  }
-
   /** Draws the marks for a move, across the board when `large`. */
   paint(square: Square, brilliant: boolean, large: boolean) {
     this.painting = { square, brilliant, large, started: performance.now() }
-    this.redraw()
-  }
-
-  /** Colour sweeps out over the squares from one of them, under the pieces, and each piece jumps as it passes. */
-  sweep(square: Square) {
-    this.sweeps.push({ square, started: performance.now() })
     this.redraw()
   }
 
@@ -171,7 +158,7 @@ export class BoardView {
 
   private frame = (now: number) => {
     if (!this.pixels) return false
-    const moving = this.motions.length > 0 || this.fades.length > 0 || this.lands.size > 0 || this.sweeps.length > 0 || this.strokes.length > 0 || this.painting !== null
+    const moving = this.motions.length > 0 || this.fades.length > 0 || this.lands.size > 0 || this.painting !== null
     if (!moving && !this.dirty) return false
     this.dirty = false
     this.draw(now)
@@ -182,8 +169,7 @@ export class BoardView {
     const { ctx, pixels } = this, cell = pixels / 8
     ctx.drawImage(this.base, 0, 0)
     this.drawMarks(cell)
-    this.drawSweeps(now, cell)
-    this.drawStrokes(now, cell)
+    this.drawWash(now, cell)
     this.drawGrade(now, cell, false)
 
     const moving = new Set(this.motions.map(m => m.square))
@@ -198,9 +184,9 @@ export class BoardView {
         scale = 1 + .09 * (1 - easeOut(t)) - .05 * Math.sin(Math.PI * t)
         if (t >= 1) this.lands.delete(square)
       }
-      let hop = 0
-      for (const { t, distance } of this.sweeps.length ? this.swept(square, now) : []) if (distance) hop += Math.sin(Math.PI * clamp(t / .7)) * Math.max(.35, 1 - distance / 9)
-      this.stamp(piece.color, piece.role, x, y - hop * .2, scale + hop * .14)
+      // Each piece rises a little as the yellow reaches it.
+      const hop = Math.sin(Math.PI * this.washed(square, now))
+      this.stamp(piece.color, piece.role, x, y - hop * .07, scale + hop * .07)
     }
     for (const fade of this.fades) {
       const t = clamp((now - fade.started) / FADE), [x, y] = this.place(fade.square)
@@ -231,16 +217,14 @@ export class BoardView {
     const [x, y] = this.place(shown.square), rest = { x: x + MARK.x, y: y + MARK.y }
     if (!painting) { if (above) drawLogoMarks(ctx, rest.x * cell, rest.y * cell, MARK.height * cell, ORANGE, shown.brilliant ? [1, 1] : [1]); return }
     const age = now - painting.started, large = painting.large
-    const drawn = shown.brilliant ? [clamp((age - 60) / 320), clamp((age - 210) / 320)] : [clamp(age / 240)]
-    const leave = large ? easeInOut(clamp((age - PAINT_HOLD) / PAINT_LEAVE)) : 1
+    const drawn = shown.brilliant ? large ? [clamp((age - 260) / 280), clamp((age - 420) / 280)] : [clamp((age - 60) / 280), clamp((age - 200) / 280)] : [clamp(age / 240)]
+    const leave = large ? easeInOut(clamp((age - SHOW_HOLD) / SHOW_LEAVE)) : 1
     if (above !== leave > .6) return
-    // The dots land level with the piece, and the bars rise above it.
-    const half = PAINTED / 2 + .2, from = { x: clamp(x + .5, half * .7, 8 - half * .7), y: clamp(y + .5 - PAINTED * .37, half, 8 - half) }
     // The next move can come first. Then there is no square left to mark, and the paint fades instead.
     ctx.globalAlpha = grade ? 1 : 1 - leave
-    drawLogoMarks(ctx, mix(from.x, rest.x, leave) * cell, mix(from.y, rest.y, leave) * cell, mix(PAINTED, MARK.height, leave) * cell, ORANGE, drawn)
+    drawLogoMarks(ctx, mix(4, rest.x, leave) * cell, mix(4, rest.y, leave) * cell, mix(PAINTED, MARK.height, leave) * cell, ORANGE, drawn)
     ctx.globalAlpha = 1
-    if (age > (large ? PAINT_HOLD + PAINT_LEAVE : 400)) this.painting = null
+    if (age > (large ? SHOW_HOLD + 10 * WASH_STEP + WASH_FADE : 520)) this.painting = null
   }
 
   private stamp(color: Color, role: Role, x: number, y: number, scale: number) {
@@ -292,41 +276,24 @@ export class BoardView {
     if (marks.over !== null) this.fill(marks.over, 'rgba(20,85,30,.38)', cell)
   }
 
-  /** How far through the sweep a square is: 0 before colour reaches it, 1 once it has passed. */
-  private swept(square: Square, now: number) {
-    const [x, y] = this.place(square)
-    return this.sweeps.map(({ square: from, started }) => {
-      const [cx, cy] = this.place(from), distance = Math.hypot(x - cx, y - cy)
-      return { distance, t: clamp((now - started - distance * SWEEP_STEP) / SWEEP_EACH) }
-    })
+  /** How yellow a square is, from 0 to 1, while a brilliant move is shown. */
+  private washed(square: Square, now: number) {
+    if (!this.painting?.large) return 0
+    const [x, y] = this.place(square), [cx, cy] = this.place(this.painting.square), age = now - this.painting.started, distance = Math.hypot(x - cx, y - cy)
+    const back = SHOW_HOLD + Math.max(0, 10 - distance) * WASH_STEP
+    return clamp((age - distance * WASH_STEP) / WASH_FADE) * (1 - clamp((age - back) / WASH_FADE))
   }
 
-  /** Squares turn yellow and then paler in turn as the sweep passes, each colour growing over the last. */
-  private drawSweeps(now: number, cell: number) {
-    if (!this.sweeps.length) return
-    const { ctx } = this
-    for (let square = 0; square < 64; square++) for (const { t, distance } of this.swept(square, now)) {
-      if (t <= 0 || t >= 1 || !distance) continue
+  private drawWash(now: number, cell: number) {
+    if (!this.painting?.large) return
+    const { ctx } = this, moved = new Set(this.marks.last)
+    for (let square = 0; square < 64; square++) {
       const [x, y] = this.place(square)
-      SWEEP_COLORS.forEach((color, i) => {
-        const size = cell * easeOut(clamp((t - i * .2) / .2)) * (i === 2 ? 1 - easeOut(clamp((t - .68) / .32)) : t > .68 ? 0 : 1)
-        ctx.fillStyle = color
-        if (size > 0) ctx.fillRect((x + .5) * cell - size / 2, (y + .5) * cell - size / 2, size, size)
-      })
+      ctx.globalAlpha = this.washed(square, now)
+      ctx.fillStyle = moved.has(square) ? WASH.moved : (x + y) % 2 ? WASH.dark : WASH.light
+      ctx.fillRect(x * cell, y * cell, cell, cell)
     }
-    this.sweeps = this.sweeps.filter(({ started }) => now - started < SWEEP_EACH + SWEEP_STEP * 10)
-  }
-
-  /** A brush stroke along the move, drawn from its start and then drawn in at its end. */
-  private drawStrokes(now: number, cell: number) {
-    const { ctx } = this
-    this.strokes = this.strokes.filter(({ started }) => now - started < STROKE * 2)
-    for (const { from, to, started } of this.strokes) {
-      const t = (now - started) / STROKE, head = easeOut(clamp(t)), tail = easeOut(clamp(t - 1)), [x, y] = this.place(to).map(v => v + .5)
-      const at = (share: number): [number, number] => [mix(from.x, x, share) * cell, mix(from.y, y, share) * cell]
-      ctx.strokeStyle = ORANGE; ctx.lineCap = 'round'; ctx.lineWidth = cell * .42 * (1 - tail)
-      ctx.beginPath(); ctx.moveTo(...at(tail)); ctx.lineTo(...at(head)); ctx.stroke()
-    }
+    ctx.globalAlpha = 1
   }
 
   private drawBase(image: HTMLImageElement | null) {

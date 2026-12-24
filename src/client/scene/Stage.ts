@@ -336,10 +336,8 @@ export class Stage {
       if (full) this.knock(board, square, brilliant ? 2.6 : 1)
     }
     if (full && brilliant) {
-      view.trace('from' in event.move ? event.move.from : null, square, piece.color)
       this.effects.slam(quad, pieceUrl(settings.value.pieces, piece.color, role), () => {
         mark()
-        view.sweep(square)
         if (event.seat === this.session.seat.value) buzz([24, 30, 40])
       })
     } else mark()
