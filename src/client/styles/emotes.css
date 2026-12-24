@@ -19,14 +19,12 @@
 .tears{animation:tears .5s steps(3) infinite}
 @keyframes tears{from{transform:translateY(-1px)}to{transform:translateY(4px)}}
 
-.emote text{fill:#fff;stroke:var(--ink);stroke-linejoin:round;paint-order:stroke;font:600 1px 'TikTok Sans',Archivo,sans-serif;text-anchor:middle;letter-spacing:-.02em}
+.emote text{fill:#fff;stroke:var(--ink);stroke-linejoin:round;paint-order:stroke;font:600 1px 'TikTok Sans','Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif;text-anchor:middle;letter-spacing:-.02em}
 /* The view closes in a step at a time and stays. */
 .emote .closer{animation:closer 3s steps(1) infinite}
 @keyframes closer{0%{transform:none}25%{transform:scale(1.1)}45%{transform:scale(1.22)}}
 .emote-who .closer{animation-name:window}
 @keyframes window{0%{transform:none}35%{transform:scale(1.5)}65%{transform:scale(2.4)}}
-.emote-son .crying{animation:crying .3s steps(2,jump-none) infinite alternate}
-@keyframes crying{from{transform:translateY(-.7px)}to{transform:translateY(.7px)}}
 .emote-sixseven .rock{animation:rock .34s steps(3,jump-none) infinite alternate}
 .emote-sixseven .six{animation:weigh .34s steps(3,jump-none) infinite alternate}.emote-sixseven .seven{animation:weigh .34s steps(3,jump-none) infinite alternate-reverse}
 @keyframes rock{from{transform:rotate(-5deg)}to{transform:rotate(5deg)}}

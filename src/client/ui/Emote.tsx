@@ -24,9 +24,8 @@ const CROWNED: Record<string, Point | undefined> = { P: [22, 6.4], R: [22.8, 8.6
 
 /** Each emote is a meme acted by the piece of whoever sends it, or by their opponent's. */
 const EMOTE_ART: Record<Emote, { label: string; art: (me: number, them: number) => ComponentChildren }> = {
-  // About to cry, with a row of others who already are.
-  son: { label: 'Son', art: me => <><g transform="rotate(-7 25 20)"><Face of={me} look={LOOKS.hurt} as="closer" y={16}>{(parts(me).side ? [0] : [-5, 4.9]).map(x => <Part key={x} name="puffy" x={x} y={-.6} />)}</Face></g><Caption size={10.5} x={11} y={37}>son</Caption>
-    <g class="crying">{[24, 31.8, 39.6, 47.4].map(x => <Part key={x} name="cry" x={x - 1} y={33.8} size={.74} />)}</g></> },
+  // About to cry.
+  son: { label: 'Son', art: me => <><g transform="rotate(-7 25 20)"><Face of={me} look={LOOKS.hurt} as="closer" y={16}>{(parts(me).side ? [0] : [-5, 4.9]).map(x => <Part key={x} name="puffy" x={x} y={-.6} />)}</Face></g><Caption size={8.7} y={39}>son😭😭😭</Caption></> },
   // The opponent looks out of a house.
   who: { label: 'Who is he', art: (_, them) => <><Move at={[25, 26]} as="closer"><rect x="10" y="12" width="30" height="28" fill="#fffdf6" /><g clip-path="inset(0 0 0 0)"><At x={25} y={27 + (FLOOR - parts(them).at.y) * .56} size={.56}><Critter plain face={them} look={LOOKS.blank} /></At></g><Part name="window" /></Move><Caption size={7.4} y={47.4}>who is he?</Caption></> },
   // Two palms go up and down in turn, as if weighing the numbers.
