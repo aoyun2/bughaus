@@ -47,6 +47,10 @@ export interface RoomState {
   match: MatchState | null
   /** Match wins, keyed by person, so they survive a change of teams. */
   wins: Record<string, number>
+  /** People waiting for a seat, first in line first. Anyone else without a seat is only watching. */
+  line: string[]
+  /** Games each seated person has played in a row. */
+  streaks: Record<string, number>
   /** Games finished in this room. */
   games: number
   /** Teams' wins in the current series, by team in the current seating. */
@@ -62,7 +66,11 @@ export type ClientMessage =
   | { t: 'bot'; seat: Seat; level: BotLevel | null }
   | { t: 'config'; patch: Partial<MatchConfig> }
   | { t: 'listed'; listed: boolean }
+  /** Joins the end of the line for a seat, or leaves it. */
+  | { t: 'line'; join: boolean }
   | { t: 'shuffle' }
+  /** Makes someone else the host. */
+  | { t: 'host'; id: string }
   | { t: 'kick'; id: string }
   | { t: 'start' }
   | { t: 'lobby' }

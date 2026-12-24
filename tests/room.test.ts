@@ -174,3 +174,68 @@ describe('after the review', () => {
     expect(room.state.match!.boards[0].moves[0].donor).toBeUndefined()
   })
 })
+
+describe('more than four people', () => {
+  const crowd = (size: number, turns: 'even' | 'winners' | 'off' = 'even') => {
+    const { room, ids, say } = full()
+    for (let n = 4; n < size; n++) ids.push(room.join(key(n), `P${n}`)!)
+    say(0, { t: 'config', patch: { turns, rotate: false } })
+    const seated = () => [0, 1, 2, 3].map(seat => room.state.people.find(p => p.seat === seat)?.name)
+    /** Plays a game that the holder of `loser` resigns. */
+    const game = (loser: number) => {
+      say(0, { t: 'start' })
+      now = room.state.match!.startsAt + 1000
+      const played = seated()
+      room.receive(room.state.people.find(p => p.seat === loser)!.id, { t: 'resign' })
+      return played
+    }
+    return { room, ids, say, seated, game }
+  }
+  it('puts them in line, in order', () => {
+    const { room, ids } = crowd(6)
+    expect(room.state.line).toEqual([ids[4], ids[5]])
+  })
+  it('gives everyone the same number of games', () => {
+    const { game } = crowd(6), count: Record<string, number> = {}
+    for (let n = 0; n < 12; n++) for (const name of game(n % 4)) count[name!] = (count[name!] ?? 0) + 1
+    expect(Object.values(count)).toEqual([8, 8, 8, 8, 8, 8])
+  })
+  it('keeps the winners on when the host chose that', () => {
+    const { game, seated, say, room } = crowd(6, 'winners')
+    game(1)
+    say(0, { t: 'start' })
+    expect(seated()).toEqual(['P0', expect.stringMatching(/P[45]/), expect.stringMatching(/P[45]/), 'P3'])
+    expect(room.state.series).toEqual([1, 0])
+    expect(room.state.line.length).toBe(2)
+  })
+  it('leaves the seats alone when turns are off, and lets the host play on while waiting in line', () => {
+    const { game } = crowd(5, 'off')
+    expect(game(1)).toEqual(game(1))
+    const five = crowd(5)
+    for (let n = 0; n < 6; n++) five.game(0)
+    expect(five.room.state.games).toBe(6)
+  })
+  it('gives a seat that comes free in the lobby, or a bot’s, to the first in line', () => {
+    const { room, ids, say, seated } = crowd(6)
+    say(1, { t: 'seat', seat: null })
+    expect(seated()).toEqual(['P0', 'P4', 'P2', 'P3'])
+    expect(room.state.line).toEqual([ids[5]])
+    const other = new Room(Room.blank('BCDG', now), host), id = other.join(key(0), 'A')!
+    for (const seat of [1, 2, 3] as const) other.receive(id, { t: 'bot', seat, level: 1 })
+    other.join(key(1), 'B')
+    expect(other.state.people.filter(p => !p.bot).map(p => p.seat)).toEqual([0, 1])
+  })
+  it('lets people who open a public game only watch until they ask to play', () => {
+    const { room } = started(), id = room.join(key(8), 'Eve')!
+    expect(room.state.line).toEqual([])
+    room.receive(id, { t: 'line', join: true })
+    expect(room.state.line).toEqual([id])
+  })
+  it('lets the host hand over, and nobody else', () => {
+    const { room, ids, say } = crowd(5)
+    say(1, { t: 'host', id: ids[1] })
+    expect(room.state.host).toBe(ids[0])
+    say(0, { t: 'host', id: ids[4] })
+    expect(room.state.host).toBe(ids[4])
+  })
+})

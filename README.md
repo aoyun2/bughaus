@@ -39,6 +39,8 @@ The server decides every move and clock. Bots are computed by the host's browser
 
 The home page follows the public game with the most people in it. When there is none, it plays recorded engine games from `scripts/record-games.mts`.
 
+The first person in a room is its host. The host chooses the rules, starts games, adds bots and can make someone else the host. When more than four people are there, the rest wait in line and `src/shared/line.ts` decides who plays next.
+
 Move ratings compare the engine's two best lines before a move. A great move is the engine's first choice and clearly better than the second. A brilliant one also gives up material. Each device searches a fixed number of nodes with an empty hash, so everyone sees the same ratings.
 
 ## Licence and credits

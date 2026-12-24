@@ -127,11 +127,14 @@ function Sure({ label, confirm, strong, disabled, children, onDo }: { label: str
   return <button type="button" disabled={disabled} data-asked={asked} data-strong={strong} onClick={() => { if (confirm && !asked) return ask(true); ask(false); onDo() }}>{children}{asked ? `${label}?` : label}</button>
 }
 
+type Place = ReturnType<typeof place>
+
 function Bar({ session, at, talk, menu, onTalk, onMenu, onResult }: {
-  session: Session; at: ReturnType<typeof place>; talk: boolean; menu: ComponentChildren; onTalk: () => void; onMenu: () => void; onResult: (() => void) | null
+  session: Session; at: Place; talk: boolean; menu: ComponentChildren; onTalk: () => void; onMenu: () => void; onResult: (() => void) | null
 }) {
   void session.version.value
   const seat = session.seat.value, { match } = session, running = seat !== null && session.room.value!.phase === 'playing' && match!.isRunning(boardOf(seat))
+  const ahead = session.room.value!.line.indexOf(session.me.value)
   const draws = match?.state.draws ?? [], offered = seat !== null && draws.includes(seat), theirs = seat !== null && draws.some(s => teamOf(s) !== teamOf(seat)), away = running && session.focus.value !== boardOf(seat)
   return <div class="bar" data-solid {...at}>
     {menu}
@@ -139,6 +142,7 @@ function Bar({ session, at, talk, menu, onTalk, onMenu, onResult }: {
     {talk && !away && <button type="button" data-unread={session.unread.value > 0} onClick={onTalk}><Icon name="chat" />Chat</button>}
     {running && !away && <Sure label={offered ? 'Offered' : theirs ? 'Accept draw' : 'Draw'} confirm={!theirs} strong={theirs && !offered} disabled={offered} onDo={() => session.send({ t: 'draw' })}><b class="half">½</b></Sure>}
     {running && !away && <Sure label="Resign" confirm={settings.value.confirmResign} onDo={() => session.send({ t: 'resign' })}><Icon name="flag" /></Sure>}
+    {seat === null && (ahead < 0 ? <button type="button" onClick={() => session.send({ t: 'line', join: true })}>Join the line</button> : <span>{ahead === 0 ? 'You’re next' : `${ahead} ahead of you`}</span>)}
     {onResult && <button type="button" onClick={onResult}><Icon name="flag" />Result</button>}
     <button type="button" aria-expanded={menu !== null} onClick={onMenu}><Icon name="menu" />Menu</button>
   </div>

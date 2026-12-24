@@ -5,6 +5,7 @@ import {
   CALLS, cleanName, cleanText, EMOTES, MAX_PEOPLE,
   type BotLevel, type ChatLine, type ClientMessage, type ListedRoom, type Person, type RoomState, type ServerMessage, type WatchMessage,
 } from './protocol'
+import { swaps } from './line'
 import { boardOf, opponentOf, partnerOf, SEATS, teamOf, type Seat } from './seats'
 
 /** What a room needs from whatever runs it: a Durable Object on the server, or a test. */
@@ -67,7 +68,7 @@ export class Room {
     return {
       state: {
         code, listed, auto, phase: 'lobby', host: '', driver: null, people: [], config: patchConfig(DEFAULT_CONFIG, config), match: null,
-        wins: {}, games: 0, series: [0, 0], champion: null,
+        wins: {}, line: [], streaks: {}, games: 0, series: [0, 0], champion: null,
       },
       chat: [], keys: {}, nextId: 1, emptySince: now, gone: {},
     }
@@ -92,8 +93,9 @@ export class Room {
       if (this.state.people.filter(p => !p.bot).length >= MAX_PEOPLE) return null
       const id = String(this.saved.nextId++)
       this.saved.keys[key] = id
-      const free = this.state.phase === 'lobby' ? this.openSeat() : null
-      this.state.people.push({ id, name: this.uniqueName(clean || 'Guest', id), seat: free, online: true, bot: null })
+      this.state.people.push({ id, name: this.uniqueName(clean || 'Guest', id), seat: null, online: true, bot: null })
+      // Whoever opens a public game that is being played has come to watch. Anyone else has come to play.
+      if (!(this.state.listed && this.state.phase === 'playing')) this.state.line.push(id)
     }
     const id = this.saved.keys[key]
     admitted(id)
@@ -147,8 +149,14 @@ export class Room {
       case 'listed':
         if (lead && typeof message.listed === 'boolean') { this.state.listed = message.listed; this.publish() }
         return
+      case 'line': return this.queue(person, message.join === true)
+      case 'host': {
+        const next = this.person(message.id)
+        if (lead && next?.online && !next.bot) { this.state.host = next.id; this.publish() }
+        return
+      }
       case 'shuffle': if (lead && idle) this.shuffle(); return
-      case 'kick': if (lead && idle && message.id !== id) this.kick(message.id); return
+      case 'kick': if (lead && message.id !== id && (idle || this.person(message.id)?.seat === null)) this.kick(message.id); return
       case 'start': if (lead && idle) this.start(); return
       case 'lobby': if (lead && this.state.phase === 'over') this.toLobby(); return
       case 'move': return this.move(person, message)
@@ -192,6 +200,8 @@ export class Room {
     this.state.people = this.state.people.filter(p => p.id !== id)
     for (const [key, value] of Object.entries(this.saved.keys)) if (value === id) delete this.saved.keys[key]
     delete this.state.wins[id]
+    delete this.state.streaks[id]
+    this.state.line = this.state.line.filter(other => other !== id)
     delete this.saved.gone[id]
     this.talk.delete(id)
   }
@@ -207,7 +217,17 @@ export class Room {
       }
     }
     person.seat = seat
+    this.state.line = this.state.line.filter(id => id !== person.id)
     this.resetSeries()
+    this.settle()
+    if (!this.startWhenFull()) this.publish()
+  }
+
+  private queue(person: Person, join: boolean) {
+    if (person.seat !== null || this.state.line.includes(person.id) === join) return
+    if (join) this.state.line.push(person.id)
+    else this.state.line = this.state.line.filter(id => id !== person.id)
+    this.settle()
     if (!this.startWhenFull()) this.publish()
   }
 
@@ -223,6 +243,7 @@ export class Room {
       this.state.people.push({ id, name, seat, online: true, bot: level })
     }
     this.resetSeries()
+    this.settle()
     this.publish()
   }
 
@@ -243,12 +264,17 @@ export class Room {
     this.publish()
   }
 
-  /** Keeps a host and a bot driver. A host who dropped out of the lobby stays host while their seat is held. */
+  /** Keeps a host and a bot driver, and in the lobby gives free seats and bots' seats to the line. A host who dropped out of the lobby stays host while their seat is held. */
   private settle() {
     const online = this.state.people.filter(p => p.online && !p.bot)
     const held = this.state.host in this.saved.gone
     if (!held && !online.some(p => p.id === this.state.host)) this.state.host = online[0]?.id ?? ''
     if (!online.some(p => p.id === this.state.driver)) this.state.driver = online[0]?.id ?? null
+    while (this.state.phase === 'lobby' && this.state.line.length) {
+      const seat = this.openSeat() ?? SEATS.find(s => this.at(s)?.bot)
+      if (seat === undefined || seat === null) break
+      this.seatNext(seat)
+    }
     if (!online.length) this.saved.emptySince ??= this.host.now()
     else this.saved.emptySince = null
   }
@@ -262,12 +288,32 @@ export class Room {
     return ready
   }
 
+  /** Gives a seat to the first person in line. Whoever had it goes to the end of the line, or leaves if they are a bot or gone. */
+  private seatNext(seat: Seat) {
+    const holder = this.at(seat), next = this.person(this.state.line.shift()!)
+    if (holder && (holder.bot || !holder.online)) this.remove(holder.id)
+    else if (holder) { holder.seat = null; delete this.state.streaks[holder.id]; this.state.line.push(holder.id) }
+    if (next) next.seat = seat
+  }
+
+  /** Brings people in from the line after a game. A pair that stays keeps its score in the series. */
+  private takeTurns() {
+    const changes = swaps(this.state)
+    if (!changes.length) return
+    for (const { seat } of changes) this.seatNext(seat)
+    for (const team of [0, 1] as const) if (changes.some(({ seat }) => teamOf(seat) === team)) this.state.series[team] = 0
+  }
+
   private start() {
-    if (SEATS.some(seat => !this.at(seat)?.online)) return
-    if (this.state.phase === 'over') {
+    const after = this.state.phase === 'over'
+    if (after) {
+      const coming = swaps(this.state)
+      if (SEATS.some(seat => !this.at(seat)?.online && !coming.some(change => change.seat === seat))) return
       if (this.state.champion !== null) this.resetSeries()
+      this.takeTurns()
       if (this.state.config.rotate) this.rotate()
     }
+    if (SEATS.some(seat => !this.at(seat)?.online)) return
     this.match = Match.create(this.state.config, this.host.now() + COUNTDOWN)
     this.state.match = this.match.state
     this.state.phase = 'playing'
@@ -281,6 +327,7 @@ export class Room {
   }
 
   private toLobby() {
+    this.takeTurns()
     this.state.phase = 'lobby'
     this.state.match = this.match = null
     for (const p of [...this.state.people]) if (!p.online) this.remove(p.id)
@@ -315,6 +362,7 @@ export class Room {
     if (this.match?.outcome && this.state.phase === 'playing') {
       this.state.phase = 'over'
       this.state.games++
+      for (const p of this.state.people) if (p.seat !== null) this.state.streaks[p.id] = (this.state.streaks[p.id] ?? 0) + 1
       const { winner } = this.match.outcome
       if (winner !== null) {
         this.state.series[winner]++

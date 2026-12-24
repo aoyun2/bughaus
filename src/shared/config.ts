@@ -33,13 +33,15 @@ export interface MatchConfig {
   firstTo: number
   /** Swap colours between games. */
   rotate: boolean
+  /** How people in line get to play: `even` gives everyone the same number of games, `winners` replaces the losing pair. */
+  turns: 'even' | 'winners' | 'off'
 }
 
 export const DEFAULT_CONFIG: MatchConfig = {
   time: 180, increment: 0, delay: 0, odds: [1, 1, 1, 1],
   start: 'standard', ends: 'first', mate: 'wait', promotion: 'free',
   demote: true, dropCheck: true, dropMate: true, pawnRank: 7, repetition: true,
-  talk: 'all', grading: true, firstTo: 0, rotate: true,
+  talk: 'all', grading: true, firstTo: 0, rotate: true, turns: 'even',
 }
 
 /** Lichess's names, from the time a side needs for 40 moves. */
@@ -65,7 +67,7 @@ const CHECKS: { [K in keyof MatchConfig]: Check } = {
   odds: value => Array.isArray(value) && value.length === 4 && value.every(v => ODDS_STEPS.includes(v)),
   start: oneOf('standard', 'chess960'), ends: oneOf('first', 'both'), mate: oneOf('wait', 'now'), promotion: oneOf('free', 'partner'),
   demote: flag, dropCheck: flag, dropMate: flag, pawnRank: oneOf(4, 5, 6, 7), repetition: flag,
-  talk: oneOf('all', 'team', 'off'), grading: flag, firstTo: integer(0, 10), rotate: flag,
+  talk: oneOf('all', 'team', 'off'), grading: flag, firstTo: integer(0, 10), rotate: flag, turns: oneOf('even', 'winners', 'off'),
 }
 
 /** Applies the valid entries of an untrusted patch and ignores the rest. */

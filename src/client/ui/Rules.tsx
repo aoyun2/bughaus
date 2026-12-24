@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact'
 import { clockLabel, DEFAULT_CONFIG, TIME_STEPS, type MatchConfig } from '../../shared/config'
+import { TURNS } from './copy'
 import { Choices, Sheet, Slider, Switch } from './parts'
 
 const PRESETS = [[60, 0], [120, 1], [180, 0], [180, 2], [300, 0], [300, 3], [600, 0], [600, 5]] as const
@@ -32,7 +33,7 @@ export function ruleSummary(config: MatchConfig): string[] {
     config.pawnRank !== usual.pawnRank && `Pawn drops up to rank ${config.pawnRank}`, config.mate !== usual.mate && 'Immediate checkmate',
     config.promotion !== usual.promotion && 'Promote to a partner’s piece', config.demote !== usual.demote && 'Promoted pieces stay promoted',
     config.start !== usual.start && 'Chess960', !config.repetition && 'No repetition draws', config.delay > 0 && `${config.delay} sec delay`,
-    config.talk === 'team' && 'Team chat only', config.talk === 'off' && 'No chat', config.firstTo > 0 && `First to ${config.firstTo}`, config.odds.some(share => share !== 1) && 'Time odds',
+    config.talk === 'team' && 'Team chat only', config.talk === 'off' && 'No chat', config.firstTo > 0 && `First to ${config.firstTo}`, config.turns === 'winners' && 'Winners stay', config.odds.some(share => share !== 1) && 'Time odds',
   ].filter(rule => rule !== false)
 }
 
@@ -69,6 +70,9 @@ export function RuleList({ config, disabled: off, onChange }: { config: MatchCon
     <Row name="Chat during play">
       <Choices label="Chat during play" value={config.talk} disabled={off} onChange={talk => onChange({ talk })} options={[{ value: 'all', label: 'All' }, { value: 'team', label: 'Team' }, { value: 'off', label: 'Off' }]} />
     </Row>
+    <Row name="More than four players" note={TURNS[config.turns]}>
+      <Choices label="More than four players" value={config.turns} disabled={off} onChange={turns => onChange({ turns })} options={[{ value: 'even', label: 'Take turns' }, { value: 'winners', label: 'Winners stay' }, { value: 'off', label: 'Off' }]} />
+    </Row>
     {toggle('rotate', 'Swap colours each game')}
     {toggle('grading', 'Mark great moves', 'An engine rates each move')}
     <Slider label="Clock delay" text={seconds} steps={SECONDS} value={config.delay} disabled={off} onChange={delay => onChange({ delay })} />
@@ -76,12 +80,13 @@ export function RuleList({ config, disabled: off, onChange }: { config: MatchCon
   </div>
 }
 
-/** The room's clock and rules. Everyone can read them; only the host can change them. */
-export function Rules({ config, editable, onChange, onClose }: { config: MatchConfig; editable: boolean; onChange: Change; onClose: () => void }) {
+/** The room's clock and rules. Everyone can read them, and only the host can change them. `host` is the host's name, or null for the host. */
+export function Rules({ config, host, onChange, onClose }: { config: MatchConfig; host: string | null; onChange: Change; onClose: () => void }) {
   return <Sheet title="Clock and rules" onClose={onClose}>
     <div class="sheet-body">
-      <ClockPicker clock={config} disabled={!editable} onChange={onChange} />
-      <RuleList config={config} disabled={!editable} onChange={onChange} />
+      {host !== null && <p class="hint">{host} is the host and chooses these.</p>}
+      <ClockPicker clock={config} disabled={host !== null} onChange={onChange} />
+      <RuleList config={config} disabled={host !== null} onChange={onChange} />
     </div>
   </Sheet>
 }

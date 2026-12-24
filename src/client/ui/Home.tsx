@@ -21,7 +21,7 @@ type Recorded = [seat: Seat, uci: string, grade?: Grade]
 const SKIPPED = 16
 
 const table = (match: MatchState): RoomState =>
-  ({ code: '', listed: false, auto: false, phase: 'playing', host: '', driver: null, people: [], config: match.config, match, wins: {}, games: 0, series: [0, 0], champion: null })
+  ({ code: '', listed: false, auto: false, phase: 'playing', host: '', driver: null, people: [], config: match.config, match, wins: {}, line: [], streaks: {}, games: 0, series: [0, 0], champion: null })
 
 /** Plays recorded engine games one after another. Returns a function that stops. */
 function playRecorded(session: Session) {
