@@ -86,17 +86,17 @@ function Away({ session, since }: { session: Session; since: number }) {
 /** One player: a row in their team's colour that continues the board, with the pieces they hold, their name and their clock. */
 export function Strip({ session, stage, seat, panel, table, leans, chatting, onPerson }: { session: Session; stage: Stage | null; seat: Seat; panel: Panel; table: Table; leans: boolean; /** Whether the chat is in view, so that text is not shown twice. */ chatting: boolean; /** Opens what the host can do with a player. */ onPerson?: (person: Person) => void }) {
   void session.version.value
-  const room = session.room.value, person = session.at(seat), said = useSaid(session, seat), mine = session.seat.value, me = mine === seat, partner = mine !== null && seat === partnerOf(mine), at = place(panel.endsWith('top') ? table.top : table.bottom, leans || panel.startsWith('back'))
+  const room = session.room.value, seated = room?.phase !== 'lobby', person = session.at(seat), said = useSaid(session, seat), mine = session.seat.value, me = mine === seat, partner = mine !== null && seat === partnerOf(mine), at = place(panel.endsWith('top') ? table.top : table.bottom, leans || panel.startsWith('back'))
   return <div class="strip" {...at} style={{ ...at.style, fontSize: `${table.text}px`, '--column': `${table.board.size / 8}px`, '--beside': `${table.side?.width ?? 0}px` }} data-panel={panel} data-solid data-mine={me} data-stacked={table.stacked} data-side={teamOf(seat) === (mine === null ? 0 : teamOf(mine)) ? 'us' : 'them'}>
     <Reserve session={session} stage={stage} seat={seat} own={me} />
     {!person && room?.phase === 'lobby' ? <button type="button" class="plate sit" onClick={() => session.send({ t: 'seat', seat })}><Icon name="plus" />Play {colorOf(seat)}</button>
-      : <div class="plate"><div class="who">
+      : <div class="plate">{!table.stacked && person && seated && <span class="beside"><Portrait face={person.face} bare /></span>}<div class="who">
         <bdi data-offline={person ? !person.online : undefined}>{person?.name}</bdi>
         {room?.phase === 'lobby' && !isPairing(room) && person?.id === room.host && <Icon name="crown" />}
         {person?.away ? <Away session={session} since={person.away} /> : partner && <small>Partner</small>}
       </div>{onPerson && person && !me ? <button type="button" class="options" aria-label={`Options for ${person.name}`} onClick={() => onPerson(person)}><Icon name="more" /></button> : <Clock session={session} seat={seat} />}
       </div>}
-    {table.stacked && person && room?.phase !== 'lobby' && <span class="sitting"><Portrait face={person.face} bare /></span>}
+    {table.stacked && person && seated && <span class="sitting"><Portrait face={person.face} bare /></span>}
     {said && !me && !(chatting && said.line && !said.line.emote) && <Bubble session={session} said={said} seat={seat} />}
   </div>
 }

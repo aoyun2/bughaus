@@ -126,7 +126,7 @@ function tall(width: number, height: number, insets: Insets): Layout {
   // A phone with height to spare gets higher rows, which are easier to pick a piece from.
   const row = Math.min(56, Math.max(size * ROW, 40, (room - size * 1.95) / 5)), across = size + rail, x = (width - across) / 2
   const most = (across - 126) * (1 + 2 * ROW) + 10, high = Math.min(room - gap - size - row * 2, most), spare = room - gap - size - row * 2 - high
-  const own = table(x, top + spare * .7 + high + gap, size, across, row, false)
+  const own = table(x, top + spare * .7 + high + gap, size, across, row, true)
   return build(width, height, own, { x, y: top + spare * .3, width: across, height: high }, { yaw: 0, pitch: -TILT }, (w, h) => {
     const size = Math.min(w - 126, h - 56, h / (1 + 2 * ROW)), row = Math.min(44, (h - size) / 2)
     return { partner: table(0, (h - size) / 2 - row, size, w, row, false), talk: null, bar: null }

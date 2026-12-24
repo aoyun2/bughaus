@@ -43,8 +43,9 @@
 .slot[data-count="0"] .piece-icon{filter:brightness(0);opacity:.09}
 /* Nobody holds pieces before a game. */
 .room[data-phase=lobby] .reserve{visibility:hidden}
+.beside{flex:none;align-self:flex-end;height:112%;aspect-ratio:41/46;margin:0 -.3em 0 -.4em}.beside .critter{height:100%}.beside+.who{margin-right:auto}
 .sitting{position:absolute;right:4px;bottom:0;height:118%;aspect-ratio:41/46;pointer-events:none}.sitting .critter{height:100%}
-.plate:has([data-running])~.sitting{filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff)}
+:is(.plate:has([data-running])~.sitting,.plate:has([data-running]) .beside){filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff)}
 .slot b{position:absolute;right:1px;bottom:1px;min-width:1.5em;padding:0 .3em;border-radius:.45em;background:var(--red);color:#fff;font-size:.72em;line-height:1.5;font-weight:800;text-align:center;font-variant-numeric:tabular-nums}
 .strip[data-mine=true][data-panel^=front] .slot:not([data-count="0"]){cursor:grab;touch-action:none}
 .stage[data-dragging=pawn] [data-mine=true] [data-reserve$=pawn],.stage[data-dragging=knight] [data-mine=true] [data-reserve$=knight],.stage[data-dragging=bishop] [data-mine=true] [data-reserve$=bishop],.stage[data-dragging=rook] [data-mine=true] [data-reserve$=rook],.stage[data-dragging=queen] [data-mine=true] [data-reserve$=queen]{opacity:.35}
