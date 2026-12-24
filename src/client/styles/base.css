@@ -1,8 +1,13 @@
-/* Bughaus: a cobalt card, a yellow pen and heavy type on a warm light field, with round white controls floating over it. */
+/*
+ * Bughaus: flat poster colours with black type on a warm light field. Colours have jobs. Blue is your team, red is the
+ * other one, yellow marks what matters now, black is the main button, and white is anything you read or press.
+ * Corners: 28px for cards, 16px for what sits on them, round for buttons.
+ */
 :root{
-  --field:#e9e6dd;--box:#fff;--box-2:#f3f1ea;--ink:#16140f;--dim:#6a6558;--line:#16140f17;--tray:#aba596;
-  --blue:#1b57e0;--blue-2:#1548c2;--link:#1b57e0;--yellow:#ffd83a;--night:#16140f;--red:#e0361f;
-  --lift:0 1px 2px #3b331f1f,0 8px 18px -6px #3b331f33;--over:0 2px 4px #3b331f1a,0 34px 60px -18px #3b331f80;
+  --field:#ece8dd;--card:#fff;--inset:#f3f1ea;--ink:#16140f;--dim:#676255;--line:#16140f17;
+  --us:#1b57e0;--them:#ff5636;--yellow:#ffd02f;--bad:#d3301b;
+  --shadow:0 1px 2px #3b331f1f,0 10px 22px -10px #3b331f4d;--deep:0 2px 4px #3b331f1f,0 30px 50px -20px #3b331f99;
+  --dots:radial-gradient(circle,#0002 27%,transparent 29%) 0 0/9px 9px;
   --sans:'Archivo Variable','Helvetica Neue',Arial,sans-serif;
   color:var(--ink);background:var(--field);color-scheme:light;font-family:var(--sans);font-synthesis:none;-webkit-text-size-adjust:100%;
 }
@@ -13,39 +18,35 @@ button,input{font:inherit;color:inherit;border-radius:0;margin:0}
 button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulation}
 button:disabled{cursor:default}
 input{-webkit-user-select:text;user-select:text;border:0;background:none}
-a{color:inherit;text-decoration:none}
 h1,h2,h3,p,ul,ol{margin:0;padding:0}ul,ol{list-style:none}
+h2{font-size:24px;font-weight:900;letter-spacing:-.045em;line-height:1.15}
+h3{font-size:16px;font-weight:700}
 svg{display:block;flex:none}
-:focus{outline:none}:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
-::selection{background:var(--yellow);color:var(--night)}
+:focus{outline:none}:focus-visible{outline:3px solid var(--us);outline-offset:2px}
+::selection{background:var(--yellow);color:var(--ink)}
 [hidden]{display:none!important}
-/* Section headings are run over with the yellow pen. */
-h2{width:fit-content;font-size:23px;font-weight:850;letter-spacing:-.04em;line-height:1.1}
-h2 span{padding:0 5px;margin-left:-5px;background:linear-gradient(transparent 56%,var(--yellow) 0 94%,transparent 0)}
+*{scrollbar-width:none}*::-webkit-scrollbar{display:none}
 
-.icon{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;padding:0 22px;border-radius:999px;background:var(--blue);color:#fff;font-size:17px;font-weight:700;transition:transform .1s,background .12s}
-.button.second{background:var(--box-2)}.button.second{color:var(--ink)}
-.button.danger{background:none;color:var(--red);box-shadow:inset 0 0 0 1.5px var(--red)}
-.button.big{min-height:64px;font-size:20px;font-weight:800}
-.button:active:not(:disabled){transform:translateY(1px) scale(.985)}
-.button:disabled{background:var(--box-2);color:var(--dim)}
-.button .icon{width:20px;height:20px}
-@media(hover:hover){.button:hover:not(:disabled){background:var(--blue-2)}.button.second:hover:not(:disabled){background:var(--line)}.button.danger:hover{background:var(--red);color:#fff}}
+.icon{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.piece-icon{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;-webkit-user-drag:none}
+.box{background:var(--card);border-radius:28px;box-shadow:var(--shadow)}
+.button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;padding:0 24px;border-radius:999px;background:var(--ink);color:#fff;font-size:17px;font-weight:750;white-space:nowrap;transition:transform .1s,background .12s}
+.button.second{background:var(--inset);color:var(--ink)}
+.button.danger{background:var(--inset);color:var(--bad)}
+.button:active:not(:disabled){transform:scale(.97)}
+.button:disabled{background:var(--inset);color:var(--dim)}
 .icon-button{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:var(--dim)}
-.icon-button:active{background:var(--box-2)}
-@media(hover:hover){.icon-button:hover{color:var(--ink);background:var(--line)}}
-.round{background:var(--box);color:var(--ink);box-shadow:var(--lift);transition:transform .12s}
-.round:active{transform:scale(.93)}
-.box{background:var(--box);border-radius:30px;box-shadow:var(--lift)}
+.round{background:var(--card);color:var(--ink);box-shadow:var(--shadow);transition:transform .1s}
+.round:active{transform:scale(.94)}
+@media(hover:hover){.button:hover:not(:disabled){background:#000}.button.second:hover:not(:disabled),.button.danger:hover{background:var(--line)}.icon-button:hover{color:var(--ink)}}
 .stack{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.hint{color:var(--dim);font-size:15px}
-.waiting{display:grid;place-items:center;min-height:56px;color:var(--dim);font-weight:600;text-align:center}
-.piece-icon{display:block;width:100%;height:100%;pointer-events:none;-webkit-user-drag:none}
-.field{width:100%;height:56px;padding:0 20px;border-radius:18px;background:var(--box-2);font-size:19px;font-weight:650}
-.field:focus-visible{outline-offset:0}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.pair .button{padding:0 8px}
+.hint{color:var(--dim)}
+.waiting{display:grid;place-items:center;min-height:54px;color:var(--dim);font-weight:600;text-align:center}
+.text{width:100%;height:56px;padding:0 18px;border-radius:16px;background:var(--inset);font-size:19px;font-weight:650}
 .notice{position:fixed;z-index:60;top:calc(env(safe-area-inset-top) + 10px);left:12px;right:12px;display:flex;justify-content:center;pointer-events:none}
-.notice span{padding:12px 20px;border-radius:999px;background:var(--night);color:#fff;font-weight:650;box-shadow:var(--over);animation:notice .2s ease-out}
+.notice span,.lost{padding:12px 20px;border-radius:999px;background:var(--ink);color:#fff;font-weight:650;box-shadow:var(--deep)}
+.notice span{animation:notice .2s ease-out}
+.lost{position:absolute;z-index:50;top:calc(env(safe-area-inset-top) + 10px);left:50%;transform:translateX(-50%);white-space:nowrap}
 @keyframes notice{from{transform:translateY(-160%)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01s!important;transition-duration:.01s!important}}

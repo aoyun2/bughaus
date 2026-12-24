@@ -3,8 +3,8 @@ import { clockLabel, DEFAULT_CONFIG, speedName, type MatchConfig } from '../../s
 import { Match } from '../../shared/match'
 import { CODE_LENGTH, CODE_LETTERS, isCode, type ListedRoom } from '../../shared/protocol'
 import type { Seat } from '../../shared/seats'
-import { name } from '../identity'
-import { hostRoom, listRooms, quickRoom, roomExists } from '../net/link'
+import { keptGame, name } from '../identity'
+import { hostRoom, watchRooms, quickRoom, roomExists } from '../net/link'
 import { go } from '../route'
 import { Session } from '../session'
 import { tell } from './App'
@@ -32,7 +32,7 @@ function useDemo(): Session {
       if (document.hidden) return
       if (at >= demo.length) return begin()
       const [seat, uci] = demo[at++] as [Seat, string], board = session.match!.state.boards[seat < 2 ? 0 : 1]
-      session.receive({ t: 'move', seat, ply: board.moves.length + 1, move: { uci }, at: Date.now(), credit: 0 })
+      session.receive({ t: 'move', seat, ply: board.moves.length + 1, move: { uci }, at: Date.now(), credit: 0, clock: 0 })
     }
     begin()
     timer = window.setTimeout(step, 1400)
@@ -55,15 +55,17 @@ export function Home() {
     setBusy(key)
     try { go({ page: 'room', code: await find() }) } catch { tell('Could not reach the server'); setBusy(null) }
   })
+  const game = keptGame()
   return <main class="page">
-    <Header big />
+    <Header />
+    {game && <button type="button" class="button return" onClick={() => go({ page: 'room', code: game })}>Back to your game</button>}
     <div class="home">
-      <section class="hero"><h1>Bughaus<Brilliant /></h1><p>Two against two on two boards. What you capture, your partner can drop.</p><StageHost session={session} hand={null} scene="menu" quiet /></section>
+      <section class="hero"><h1>Bughaus<Brilliant /></h1><p>Bughouse chess, two against two. The pieces you capture go to your partner.</p><StageHost session={session} hand={null} scene="menu" quiet /></section>
       <section class="pairing">
-        <h2><span>Quick pairing</span></h2>
+        <h2>Quick pairing</h2>
         <div class="tiles">{PAIRINGS.map(([time, increment]) => {
           const clock = { time, increment, delay: 0 }, label = clockLabel(clock)
-          return <button type="button" key={label} disabled={busy !== null} data-busy={busy === label} onClick={enter(label, () => quickRoom(time, increment))}><b>{label}</b><span>{speedName(clock)}</span></button>
+          return <button type="button" key={label} disabled={busy !== null} data-busy={busy === label} data-speed={speedName(clock).toLowerCase()} onClick={enter(label, () => quickRoom(time, increment))}><b>{label}</b><span>{speedName(clock)}</span></button>
         })}</div>
         <div class="pair">
           <button type="button" class="button" onClick={named(() => setOpen('create'))}>Create a room</button>
@@ -83,7 +85,7 @@ function Create({ busy, onClose, onCreate }: { busy: boolean; onClose: () => voi
   return <Sheet title="Create a room" onClose={onClose}>
     <div class="sheet-body">
       <ClockPicker clock={config} onChange={change} />
-      <Row name="Who can join" note={listed ? 'Anyone, from the front page' : 'People with the code or link'}>
+      <Row name="Who can join" note={listed ? 'Listed on the home page' : 'Only people with the code or link'}>
         <Choices label="Who can join" value={listed} onChange={setListed} options={[{ value: false, label: 'Private' }, { value: true, label: 'Public' }]} />
       </Row>
       <RuleList config={config} onChange={change} />
@@ -112,28 +114,19 @@ function Join({ onClose }: { onClose: () => void }) {
         <input value={value} onInput={event => enter(event.currentTarget.value)} aria-label="Room code" autocomplete="off" autocapitalize="characters" spellcheck={false} autofocus />
         {Array.from({ length: CODE_LENGTH }, (_, i) => <b key={i} data-next={i === value.length} aria-hidden="true">{value[i] ?? ''}</b>)}
       </label>
-      <p class="hint" role="status">{wrong ? 'No room has that code.' : 'Four letters, from the person who made the room.'}</p>
+      <p class="hint" role="status">{wrong ? 'No room has that code.' : 'Enter the room’s four letters.'}</p>
     </div>
   </Sheet>
 }
 
 function OpenRooms({ onEnter }: { onEnter: (code: string) => void }) {
   const [rooms, setRooms] = useState<ListedRoom[] | null>(null)
-  useEffect(() => {
-    let timer = 0, ended = false
-    const load = async () => {
-      if (!document.hidden) { try { const next = await listRooms(); if (!ended) setRooms(next) } catch { /* The list stays as it was. */ } }
-      if (!ended) timer = window.setTimeout(load, 4000)
-    }
-    void load()
-    return () => { ended = true; clearTimeout(timer) }
-  }, [])
+  useEffect(() => watchRooms(setRooms), [])
   return <section class="lobby-list">
-    <h2><span>Public rooms</span></h2>
+    <h2>Public rooms</h2>
     {rooms?.length ? <ul>{rooms.map(room => <li key={room.code}><button type="button" onClick={() => onEnter(room.code)}>
       <bdi>{room.host}</bdi><span>{clockLabel(room)} {room.custom ? 'Custom rules' : speedName(room)}</span>
-      {room.playing ? <em>Playing</em> : <span class="places" aria-label={`${room.seated + room.bots} of 4 seats taken`}>{[0, 1, 2, 3].map(i => <i key={i} data-taken={i < room.seated + room.bots} />)}</span>}
-      <strong>{room.playing ? 'Watch' : 'Join'}</strong>
-    </button></li>)}</ul> : <p class="empty">{rooms ? 'No public rooms right now.' : ''}</p>}
+      <em>{room.open && room.seated + room.bots < 4 ? `${room.seated + room.bots} of 4` : 'Watch'}</em>
+    </button></li>)}</ul> : <p class="hint">{rooms ? 'There are no public rooms.' : ''}</p>}
   </section>
 }

@@ -1,7 +1,3 @@
-import type { LobbyObject } from './lobby'
-import type { RoomObject } from './room'
+import type { Hall } from './hall'
 
-export interface Env {
-  ROOM: DurableObjectNamespace<RoomObject>
-  LOBBY: DurableObjectNamespace<LobbyObject>
-}
+export interface Env { HALL: DurableObjectNamespace<Hall> }

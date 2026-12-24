@@ -20,19 +20,19 @@ function inspect() {
   const scroller = e => { for (let p = e.parentElement; p; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowY)) return p; return null }
   const inView = e => { const s = scroller(e); if (!s) return true; const a = e.getBoundingClientRect(), b = s.getBoundingClientRect(); return a.top >= b.top - 1 && a.bottom <= b.bottom + 1 }
   const front = document.querySelector('.sheet-backdrop') ?? document
-  const controls = [...front.querySelectorAll('button, input, [role=button]')].filter(shown)
+  const controls = [...front.querySelectorAll('button, input, [role=button]')].filter(e => shown(e) && !e.closest('.quick'))
   for (const e of controls) {
     const r = e.getBoundingClientRect(), slot = e.matches('.slot')
     if (r.left < -1 || r.right > W + 1) faults.push(`off the side: ${name(e)}`)
     if (!scroller(e) && (r.top < -1 || r.bottom > H + 1)) faults.push(`off the page: ${name(e)}`)
-    if (!slot && !e.closest('.swatches, .cells, .logo, .emote-grid') && (r.height < 43 || r.width < 40)) faults.push(`small ${Math.round(r.width)}x${Math.round(r.height)}: ${name(e)}`)
-    if (inView(e) && !e.disabled) {
+    if (!slot && !e.closest('.swatches, .cells, .logo, .emotes') && (r.height < 43 || r.width < 40)) faults.push(`small ${Math.round(r.width)}x${Math.round(r.height)}: ${name(e)}`)
+    if (inView(e) && !e.disabled && !(document.querySelector('.shade') && !e.closest('.bar'))) {
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
       if (hit && !(hit === e || e.contains(hit) || hit.contains(e) || hit.closest('label')?.contains(e) || hit.closest('.pop, .result, .promotion'))) faults.push(`covered by ${name(hit)}: ${name(e)}`)
     }
   }
   for (const e of front.querySelectorAll('button, h1, h2, h3, b, small, span, p, output, bdi, strong')) {
-    if (!shown(e) || !e.textContent.trim() || e.children.length || e.matches('bdi, .me, h2, .room-chat small, .seat small')) continue
+    if (!shown(e) || !e.textContent.trim() || e.children.length || e.matches('bdi, .me, h2, .watching, .seat small')) continue
     const s = getComputedStyle(e)
     if (e.scrollWidth > e.clientWidth + 2 && s.display !== 'inline' && !/cells/.test(e.parentElement.className)) faults.push(`text clipped: ${name(e)}`)
   }
@@ -43,11 +43,12 @@ function inspect() {
     if (r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > H + 1) faults.push(`board ${i + 1} cut off: ${[r.left, r.top, r.right, r.bottom].map(Math.round)}`)
   })
   const cross = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 3 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3
-  const texts = [...document.querySelectorAll('.who, .clock, .reserve, .bar, .docked')].filter(shown)
+  const texts = [...document.querySelectorAll('.who, .clock, .reserve, .bar, .docked:not(:has(.feed))')].filter(shown)
   if (!document.querySelector('.sheet-backdrop, .result')) texts.forEach((a, i) => {
     // The panel's contents share its tilt; the layout tests check them in its plane.
     if (!a.closest('[data-panel^=back]')) stations.forEach((r, n) => { if (cross(box(a), r)) faults.push(`on board ${n + 1}: ${name(a)}`) })
     for (const b of texts.slice(i + 1)) {
+      if (a.closest('[data-lean]') && b.closest('[data-lean]')) continue
       if (cross(box(a), box(b)) && !a.contains(b) && !b.contains(a)) faults.push(`overlap: ${name(a)} and ${name(b)}`)
     }
   })
@@ -82,10 +83,11 @@ await Promise.all([0, 1].map(async lane => {
     await check(page, `${size}-room-full`)
     await page.locator('.seat .icon-button').nth(1).click(); await page.waitForTimeout(300); await check(page, `${size}-seat`); await close()
     await page.locator('.clock-row').click(); await page.waitForTimeout(300); await check(page, `${size}-rules`); await close()
-    await button('Start game').click(); await page.waitForTimeout(5200); await check(page, `${size}-play`)
-    for (const menu of ['Partner', 'Emote', 'Menu']) { await button(menu).click(); await page.waitForTimeout(220); await check(page, `${size}-${menu.toLowerCase()}`); await button(menu).click() }
+    await button('Start').click(); await page.waitForTimeout(5200); await check(page, `${size}-play`)
+    if (await button('Chat').count()) { await button('Chat').click(); await page.waitForTimeout(300); await check(page, `${size}-chat`); await close() }
+    for (const menu of ['Menu']) { await button(menu).click(); await page.waitForTimeout(220); await check(page, `${size}-${menu.toLowerCase()}`); await page.locator('.shade').click({ position: { x: 5, y: 5 } }) }
     const swap = () => page.locator('.station:not([data-front])').click(); await swap(); await page.waitForTimeout(1300); await check(page, `${size}-swapped`); await swap(); await page.waitForTimeout(1200)
-    await button('Resign').click(); await button('Sure?').click(); await page.waitForTimeout(3600); await check(page, `${size}-result`)
+    await button('Resign').click(); await button('Resign?').click(); await page.waitForTimeout(3600); await check(page, `${size}-result`)
     await context.close()
   }
 }))

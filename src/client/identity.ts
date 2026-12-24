@@ -23,3 +23,10 @@ export function tabKey(): string {
   } catch { return (fallback ??= make()) }
 }
 let fallback: string | undefined
+
+const GAME = 'bughaus.game'
+/** The room of a game this tab is still playing, so the front page can lead back to it. */
+export function keepGame(code: string | null) {
+  try { if (code) sessionStorage.setItem(GAME, code); else sessionStorage.removeItem(GAME) } catch { /* Not kept. */ }
+}
+export function keptGame(): string | null { try { return sessionStorage.getItem(GAME) } catch { return null } }

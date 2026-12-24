@@ -215,3 +215,27 @@ it('ignores invalid settings', () => {
   const config = patchConfig(DEFAULT_CONFIG, { time: 60, increment: -5, odds: [1, 2, 3, 4], pawnRank: 6, evil: 1 })
   expect(config).toEqual({ ...DEFAULT_CONFIG, time: 60, pawnRank: 6 })
 })
+
+describe('ends the review found missing', () => {
+  const at = (boards: [string, string], config: Partial<MatchConfig>) => {
+    const match = Match.create({ ...DEFAULT_CONFIG, ...config }, 0), { state } = match
+    boards.forEach((fen, i) => { state.boards[i].fen = fen })
+    return new Match(state)
+  }
+  it('mates the other board when its only defender is taken by a promotion', () => {
+    const match = at(['7k/P7/8/8/8/8/8/K7[] w - - 0 1', 'k7/8/8/2B5/8/8/5nPP/6RK[] w - - 0 1'], { promotion: 'partner' })
+    expect(match.play(0, { uci: 'a7a8b', donor: 'c5' }, 1000)).not.toBeNull()
+    expect(match.outcome).toMatchObject({ reason: 'mate', board: 1 })
+  })
+  it('draws a board with no move left once no piece can arrive', () => {
+    const match = at(['7k/8/4Q3/8/8/8/8/K7[] w - - 0 1', '7k/8/8/8/8/8/8/K7[] w - - 0 1'], { ends: 'both' })
+    match.resign(2, 500)
+    match.play(0, { uci: 'e6f7' }, 1000)
+    expect(match.state.boards[0].outcome).toMatchObject({ reason: 'stalemate', winner: null })
+  })
+  it('castles in Chess960 by the king’s landing square, however far that is', () => {
+    const board = BughouseBoard.fromFen('bbqnnrkr/pppppppp/8/8/8/8/PPPPPPPP/5RKR[] w HFhf - 0 1'), all = { ...DEFAULT_CONFIG, supplied: true }
+    for (const to of board.dests(6)) expect(board.isLegal({ from: 6, to }, all), String(to)).toBe(true)
+    expect(board.dests(6)).toContain(2)
+  })
+})

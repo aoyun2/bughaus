@@ -2,6 +2,7 @@ import type { Color, Piece, Role, Square } from '../../shared/board'
 import { settings } from '../settings'
 import { animate, clamp, easeOut, mix } from '../scene/ticker'
 import { BOARD_COLORS, loadImage, makeSprites, spriteKey, type Sprites } from './theme'
+import { drawMark } from '../logo'
 
 export interface Marks {
   last: Square[]
@@ -14,8 +15,10 @@ export interface Marks {
   over: Square | null
   /** Pieces that may be chosen, as when promoting from the partner's board. */
   offered: Square[]
+  /** A move the engine rated highly. */
+  grade: { square: Square; brilliant: boolean } | null
 }
-export const NO_MARKS: Marks = { last: [], check: null, selected: null, dests: [], premove: [], over: null, offered: [] }
+export const NO_MARKS: Marks = { last: [], check: null, selected: null, dests: [], premove: [], over: null, offered: [], grade: null }
 
 interface Motion { square: Square; piece: Piece; fromX: number; fromY: number; started: number; duration: number; drop: boolean }
 interface Fade { square: Square; piece: Piece; started: number }
@@ -188,6 +191,17 @@ export class BoardView {
       if (t >= 1) this.lands.set(m.square, now - LAND / 3)
     }
     this.motions = this.motions.filter(m => now - m.started < m.duration)
+    this.drawGrade(cell)
+  }
+
+  /** The annotator's mark, on a badge at the corner of the square. */
+  private drawGrade(cell: number) {
+    const { ctx, marks: { grade } } = this
+    if (!grade) return
+    const [x, y] = this.place(grade.square), r = cell * .25, cx = clamp((x + .93) * cell, r * 1.15, this.pixels - r * 1.15), cy = clamp((y + .08) * cell, r * 1.15, this.pixels - r * 1.15)
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2)
+    ctx.fillStyle = grade.brilliant ? '#1b57e0' : '#fff'; ctx.fill()
+    drawMark(ctx, cx, cy, r * 1.25, grade.brilliant ? '#ffd02f' : '#1b57e0', grade.brilliant ? undefined : 0, !grade.brilliant)
   }
 
   private stamp(color: Color, role: Role, x: number, y: number, scale: number) {

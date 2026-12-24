@@ -104,9 +104,19 @@ export class BughouseBoard {
     return this.pos.board.get(from)?.role === 'pawn' && SquareSet.backranks().has(to)
   }
 
+  /** A move with castling written as king takes own rook, whichever way it was made. */
+  private normal(move: NormalMove): NormalMove {
+    const king = this.pos.board.get(move.from)
+    if (king?.role === 'king' && Math.abs(squareFile(move.from) - squareFile(move.to)) > 1 && this.pos.board.get(move.to)?.color !== king.color) {
+      const rook = this.pos.castles.rook[king.color][squareFile(move.to) === 2 ? 'a' : 'h']
+      if (rook !== undefined && [2, 6].includes(squareFile(move.to)) && squareRank(move.from) === squareRank(move.to)) return { from: move.from, to: rook }
+    }
+    return normalizeMove(this.pos, move) as NormalMove
+  }
+
   isLegal(move: Move, rules: BoardRules): boolean {
     if (isDrop(move)) return move.role !== 'king' && this.drops(move.role, rules).includes(move.to)
-    const normal = normalizeMove(this.pos, move) as NormalMove
+    const normal = this.normal(move)
     if (this.isPromotion(move.from, move.to) !== Boolean(move.promotion)) return false
     if (move.promotion && !PROMOTIONS.includes(move.promotion as PocketRole)) return false
     return this.pos.dests(move.from).has(normal.to)
@@ -145,7 +155,7 @@ export class BughouseBoard {
       this.pos.play(move)
       return { move, piece: { role: move.role, color: mover }, captured: null, check: this.pos.isCheck(), castle: null }
     }
-    const normal = normalizeMove(this.pos, move) as NormalMove
+    const normal = this.normal(move)
     const piece = { ...this.pos.board.get(normal.from)! }
     const side = castlingSide(this.pos, normal)
     const rank = squareRank(normal.from) * 8

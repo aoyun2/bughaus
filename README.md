@@ -15,7 +15,11 @@ npm run deploy   # needs `npx wrangler login` once
 
 ## Hosting
 
-Bughaus runs as one Cloudflare Worker, which serves the site and the rooms. Each room is a Durable Object that holds the match, the clocks and the players' WebSockets. It works on Cloudflare's free plan.
+Bughaus runs as one Cloudflare Worker, which serves the site and the rooms. One Durable Object holds every room, its clocks and its players' WebSockets. It saves running games every 15 seconds and restores them after a restart.
+
+The free plan includes 100,000 requests a day and 13,000 GB-s a day of Durable Object time. One object that never sleeps uses about 10,800 GB-s a day, which is why the rooms share one. When a free limit is reached, requests fail until the next day. Nothing is billed.
+
+To grow past one object, send each room code to one of several `Hall` objects in `src/worker/index.ts` on a paid plan.
 
 GitHub Pages can only serve files. The rooms need a server, so it cannot run Bughaus.
 
@@ -24,7 +28,7 @@ GitHub Pages can only serve files. The rooms need a server, so it cannot run Bug
 | Path | What it does |
 | --- | --- |
 | `src/shared` | Rules, clocks, match and room. The server and every client run this same code. It has no timers or I/O. |
-| `src/worker` | The HTTP API, one Durable Object per room, and one for the public room list. |
+| `src/worker` | The HTTP API, and the Durable Object that holds all rooms and the public room list. |
 | `src/client/session.ts` | Plays your moves immediately, then lets the server confirm or correct them. Runs bots and rates moves. |
 | `src/client/scene` | The 3D stage: camera, layouts, input and effects. |
 | `src/client/board` | One canvas per board. |

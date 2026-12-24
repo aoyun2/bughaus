@@ -37,7 +37,7 @@ describe('lobby', () => {
   })
   it('passes the host on and frees the seat when someone leaves', () => {
     const { room, ids } = full()
-    room.leave(ids[0])
+    room.leave(ids[0], true)
     expect(room.state.host).toBe(ids[1])
     expect(room.state.people.length).toBe(3)
   })
@@ -139,4 +139,38 @@ it('starts a quick pairing by itself once four people are seated', () => {
   room.join('quick-key-number-3', 'P3')
   expect(room.state.phase).toBe('playing')
   expect(room.state.match!.config.time).toBe(60)
+})
+
+describe('after the review', () => {
+  it('is empty once only bots are left, and no longer listed', () => {
+    const rows: unknown[] = [], room = new Room(Room.blank('BCDF', now, { listed: true }), { ...host, list: row => { rows.push(row) } })
+    const id = room.join(key(0), 'A')!
+    for (const seat of [1, 2, 3] as const) room.receive(id, { t: 'bot', seat, level: 1 })
+    room.leave(id, true)
+    expect(room.isEmpty).toBe(true)
+    expect(rows.at(-1)).toBeNull()
+  })
+  it('holds the seat and the room of a host who drops for a moment, then lets go', () => {
+    const { room, ids } = full()
+    room.leave(ids[0])
+    expect(room.state.host).toBe(ids[0])
+    now += 30_000; room.join(key(0), 'P0')
+    expect(room.state.people.find(p => p.id === ids[0])).toMatchObject({ online: true, seat: 0 })
+    room.leave(ids[0]); now += 91_000; room.tick()
+    expect(room.state.people.some(p => p.id === ids[0])).toBe(false)
+    expect(room.state.host).toBe(ids[1])
+  })
+  it('keeps team chat from the other team after colours swap', () => {
+    const { room, ids, say } = started()
+    say(0, { t: 'chat', scope: 'team', text: 'secret' }); say(0, { t: 'resign' }); say(0, { t: 'start' })
+    const reads = ids.map((id, n) => { say(n, { t: 'sync' }); const m = last(id, 'room'); return m?.t === 'room' && m.chat!.length })
+    expect(room.state.phase).toBe('playing')
+    expect(reads).toEqual([1, 0, 0, 1])
+  })
+  it('ignores a donor that nothing was taken for, and sends the mover’s clock', () => {
+    const { room, ids, say } = started()
+    now += 2000; say(0, { t: 'move', seat: 0, ply: 0, lag: 0, move: { uci: 'e2e4', donor: 'x'.repeat(3000) } })
+    expect(last(ids[1], 'move')).toMatchObject({ move: { uci: 'e2e4' }, clock: 178_000 })
+    expect(room.state.match!.boards[0].moves[0].donor).toBeUndefined()
+  })
 })

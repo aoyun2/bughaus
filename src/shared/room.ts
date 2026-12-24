@@ -22,12 +22,25 @@ export interface RoomHost {
 /** How a room is opened. */
 export interface RoomOptions { listed?: boolean; auto?: boolean; config?: Partial<MatchConfig> }
 
-export interface SavedRoom { state: RoomState; chat: ChatLine[]; keys: Record<string, string>; nextId: number; emptySince: number | null }
+/** A line with the people it is for, or null when everyone may read it. Teams change, so readers are kept by person. */
+interface SavedLine { line: ChatLine; to: string[] | null }
+
+export interface SavedRoom {
+  state: RoomState
+  chat: SavedLine[]
+  keys: Record<string, string>
+  nextId: number
+  emptySince: number | null
+  /** When each person who dropped out of the lobby did so. Their seat is held for a while. */
+  gone: Record<string, number>
+}
 
 const COUNTDOWN = 3600
 const CHAT_KEPT = 60
 /** An empty room closes after this long. */
 const EMPTY_LIFE = 30 * 60_000
+/** How long the lobby keeps the place of someone whose connection dropped, for example while they share the link. */
+const HOLD = 90_000
 /** Talk allowance per person: a burst, then one line per interval. */
 const TALK_BURST = 6, TALK_INTERVAL = 1200
 
@@ -54,12 +67,12 @@ export class Room {
         code, listed, auto, phase: 'lobby', host: '', driver: null, people: [], config: patchConfig(DEFAULT_CONFIG, config), match: null,
         wins: {}, games: 0, series: [0, 0], champion: null,
       },
-      chat: [], keys: {}, nextId: 1, emptySince: now,
+      chat: [], keys: {}, nextId: 1, emptySince: now, gone: {},
     }
   }
 
   get state() { return this.saved.state }
-  get isEmpty() { return !this.state.people.some(p => p.online) }
+  get isEmpty() { return !this.state.people.some(p => p.online && !p.bot) }
 
   /**
    * Admits a person, or brings them back when the key is known. Returns their id, or null when the
@@ -71,6 +84,7 @@ export class Room {
     const clean = cleanName(name)
     if (back) {
       back.online = true
+      delete this.saved.gone[back.id]
       if (clean) back.name = this.uniqueName(clean, back.id)
     } else {
       if (this.state.people.filter(p => !p.bot).length >= MAX_PEOPLE) return null
@@ -87,12 +101,13 @@ export class Room {
     return id
   }
 
-  leave(id: string) {
+  leave(id: string, forGood = false) {
     const person = this.person(id)
     if (!person) return
     person.online = false
-    // Seats are held during play so a dropped connection can return. In the lobby they free up.
-    if (person.seat === null || this.state.phase === 'lobby') this.remove(id)
+    // Seats are held so a dropped connection can return: through a whole game, and for a while in the lobby.
+    if (person.seat === null || (forGood && this.state.phase !== 'playing')) this.remove(id)
+    else if (this.state.phase === 'lobby') this.saved.gone[id] = this.host.now()
     this.settle()
     this.publish()
   }
@@ -100,6 +115,8 @@ export class Room {
   tick() {
     const now = this.host.now()
     if (this.state.phase === 'playing' && this.match?.checkFlags(now - MAX_LAG_CREDIT)) this.afterChange()
+    const late = Object.keys(this.saved.gone).filter(id => now - this.saved.gone[id] >= HOLD)
+    if (late.length) { late.forEach(id => this.remove(id)); this.settle(); this.publish() }
     this.schedule()
   }
 
@@ -148,6 +165,7 @@ export class Room {
         if (EMOTES.includes(message.emote)) this.say(person, message.scope === 'team' ? 'team' : 'all', { emote: message.emote })
         return
       case 'call': return this.call(person, message.call)
+      case 'leave': return this.leave(id, true)
       case 'sync': this.host.send(id, { t: 'room', you: id, room: this.state, now: this.host.now(), chat: this.visibleChat(id) }); return
       case 'ping': this.host.send(id, { t: 'pong', at: message.at, now: this.host.now() }); return
     }
@@ -172,6 +190,7 @@ export class Room {
     this.state.people = this.state.people.filter(p => p.id !== id)
     for (const [key, value] of Object.entries(this.saved.keys)) if (value === id) delete this.saved.keys[key]
     delete this.state.wins[id]
+    delete this.saved.gone[id]
     this.talk.delete(id)
   }
 
@@ -222,11 +241,12 @@ export class Room {
     this.publish()
   }
 
-  /** Keeps a host and a bot driver chosen from the people who are online. */
+  /** Keeps a host and a bot driver. A host who dropped out of the lobby stays host while their seat is held. */
   private settle() {
     const online = this.state.people.filter(p => p.online && !p.bot)
-    if (!online.some(p => p.id === this.state.host)) this.state.host = online[0]?.id ?? ''
-    if (!online.some(p => p.id === this.state.driver)) this.state.driver = this.state.host || null
+    const held = this.state.host in this.saved.gone
+    if (!held && !online.some(p => p.id === this.state.host)) this.state.host = online[0]?.id ?? ''
+    if (!online.some(p => p.id === this.state.driver)) this.state.driver = online[0]?.id ?? null
     if (!online.length) this.saved.emptySince ??= this.host.now()
     else this.saved.emptySince = null
   }
@@ -281,7 +301,7 @@ export class Room {
       this.host.send(person.id, { t: 'room', you: person.id, room: this.state, now, refused: message.seat })
       return
     }
-    this.broadcast({ t: 'move', seat: message.seat, ply: event.ply, move, at: now, credit: lag })
+    this.broadcast({ t: 'move', seat: message.seat, ply: event.ply, move: { uci: move.uci, ...(event.donated ? { donor: move.donor } : {}) }, at: now, credit: lag, clock: board.moves[event.ply - 1].clock })
     if (this.match.outcome || this.match.state.boards.some(b => b.outcome)) this.afterChange()
     else { this.persist(); this.schedule() }
   }
@@ -325,19 +345,13 @@ export class Room {
       id: this.saved.nextId++, from: person.id, name: person.name, scope,
       team: person.seat === null ? null : teamOf(person.seat), at: this.host.now(), ...content,
     }
-    this.saved.chat = [...this.saved.chat, line].slice(-CHAT_KEPT)
-    for (const p of this.state.people) if (this.canRead(p, line)) this.host.send(p.id, { t: 'chat', line })
+    const to = scope === 'all' ? null : [person.seat!, partnerOf(person.seat!)].flatMap(seat => this.at(seat)?.id ?? [])
+    this.saved.chat = [...this.saved.chat, { line, to }].slice(-CHAT_KEPT)
+    for (const p of this.state.people) if (p.online && !p.bot && (!to || to.includes(p.id))) this.host.send(p.id, { t: 'chat', line })
     this.persist()
   }
 
-  private canRead(person: Person, line: ChatLine) {
-    return !person.bot && person.online && (line.scope === 'all' || (person.seat !== null && teamOf(person.seat) === line.team))
-  }
-
-  private visibleChat(id: string) {
-    const person = this.person(id)
-    return person ? this.saved.chat.filter(line => this.canRead(person, line)) : []
-  }
+  private visibleChat(id: string) { return this.saved.chat.filter(({ to }) => !to || to.includes(id)).map(({ line }) => line) }
 
   private call(person: Person, call: unknown) {
     if (person.seat === null || this.state.phase !== 'playing' || this.state.config.talk === 'off') return
@@ -367,7 +381,8 @@ export class Room {
   private schedule() {
     const flag = this.state.phase === 'playing' ? this.match?.nextFlag() ?? null : null
     const close = this.saved.emptySince === null ? null : this.saved.emptySince + EMPTY_LIFE
-    const times = [flag === null ? null : flag + MAX_LAG_CREDIT, close].filter(t => t !== null)
+    const holds = Object.values(this.saved.gone).map(at => at + HOLD)
+    const times = [flag === null ? null : flag + MAX_LAG_CREDIT, close, ...holds].filter(t => t !== null)
     this.host.wake(times.length ? Math.min(...times) : null)
   }
 
@@ -375,7 +390,7 @@ export class Room {
     if (!this.state.listed || this.isEmpty) return null
     const seated = this.state.people.filter(p => p.seat !== null), { time, increment, delay } = this.state.config
     return {
-      code: this.state.code, host: this.person(this.state.host)?.name ?? '', playing: this.state.phase === 'playing', time, increment, delay, custom: isCustom(this.state.config),
+      code: this.state.code, host: this.person(this.state.host)?.name ?? '', open: this.state.phase === 'lobby', time, increment, delay, custom: isCustom(this.state.config),
       seated: seated.filter(p => !p.bot).length, bots: seated.filter(p => p.bot).length,
     }
   }

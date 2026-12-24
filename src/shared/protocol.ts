@@ -73,16 +73,21 @@ export type ClientMessage =
   | { t: 'emote'; scope: Scope; emote: Emote }
   | { t: 'call'; call: Call }
   | { t: 'sync' }
+  /** Leaves for good, rather than by losing the connection. */
+  | { t: 'leave' }
   | { t: 'ping'; at: number }
 
 export type ServerMessage =
   /** `refused` names the seat whose move was not accepted. */
   | { t: 'room'; you: string; room: RoomState; now: number; chat?: ChatLine[]; refused?: Seat }
-  | { t: 'move'; seat: Seat; ply: number; move: MoveRequest; at: number; credit: number }
+  | { t: 'move'; seat: Seat; ply: number; move: MoveRequest; at: number; credit: number; clock: number }
   | { t: 'chat'; line: ChatLine }
   | { t: 'call'; from: Seat; call: Call }
   | { t: 'pong'; at: number; now: number }
   | { t: 'error'; code: ErrorCode }
+
+/** Sent to people on the front page whenever the public list changes. */
+export type LobbyMessage = { t: 'rooms'; rooms: ListedRoom[] }
 
 export type ErrorCode = 'full' | 'kicked' | 'missing' | 'slow-down'
 
@@ -92,7 +97,8 @@ export interface ListedRoom {
   host: string
   seated: number
   bots: number
-  playing: boolean
+  /** False once its first game has started and it is not back in the lobby. */
+  open: boolean
   time: number
   increment: number
   delay: number

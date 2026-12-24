@@ -27,12 +27,12 @@ export function ClockPicker({ clock, disabled, onChange }: { clock: Pick<MatchCo
 export function ruleSummary(config: MatchConfig): string[] {
   const usual = DEFAULT_CONFIG
   return [
-    config.dropCheck ? (config.dropMate ? 'Drop mate allowed' : 'No drop mate') : 'No drops with check',
-    config.ends === 'first' ? 'First board to finish wins' : 'Both boards count',
-    config.pawnRank !== usual.pawnRank && `Pawn drops up to rank ${config.pawnRank}`, config.mate !== usual.mate && 'Mate counts at once',
+    config.dropCheck ? (config.dropMate ? 'Drop checkmate allowed' : 'No drop checkmate') : 'No drop check',
+    config.ends === 'first' ? 'First board wins' : 'Both boards scored',
+    config.pawnRank !== usual.pawnRank && `Pawn drops up to rank ${config.pawnRank}`, config.mate !== usual.mate && 'Immediate checkmate',
     config.promotion !== usual.promotion && 'Promote to a partner’s piece', config.demote !== usual.demote && 'Promoted pieces stay promoted',
     config.start !== usual.start && 'Chess960', !config.repetition && 'No repetition draws', config.delay > 0 && `${config.delay} sec delay`,
-    config.talk === 'team' && 'Team talk only', config.talk === 'off' && 'No talk', config.firstTo > 0 && `First to ${config.firstTo}`, config.odds.some(share => share !== 1) && 'Time odds',
+    config.talk === 'team' && 'Team chat only', config.talk === 'off' && 'No chat', config.firstTo > 0 && `First to ${config.firstTo}`, config.odds.some(share => share !== 1) && 'Time odds',
   ].filter(rule => rule !== false)
 }
 
@@ -46,32 +46,32 @@ export function RuleList({ config, disabled: off, onChange }: { config: MatchCon
     <h3>Dropping pieces</h3>
     {toggle('dropMate', 'Drop checkmate', 'A dropped piece may give checkmate', off || !config.dropCheck)}
     {toggle('dropCheck', 'Drop check', 'A dropped piece may give check')}
-    <Row name="Highest pawn drop" note="Rank, counted from your own side">
+    <Row name="Highest pawn drop" note="Counted from your side of the board">
       <Choices label="Highest rank for pawn drops" value={config.pawnRank} disabled={off} onChange={pawnRank => onChange({ pawnRank })} options={([4, 5, 6, 7] as const).map(rank => ({ value: rank, label: rank, name: `Rank ${rank}` }))} />
     </Row>
     <h3>Winning</h3>
-    <Row name="The match ends" note={config.ends === 'both' ? 'Each board is worth a point' : 'The first board to finish decides it'}>
-      <Choices label="The match ends" value={config.ends} disabled={off} onChange={ends => onChange({ ends })} options={[{ value: 'first', label: 'First board' }, { value: 'both', label: 'Both boards' }]} />
+    <Row name="Match result" note={config.ends === 'both' ? 'Each board is worth a point' : 'The match ends when either board ends'}>
+      <Choices label="Match result" value={config.ends} disabled={off} onChange={ends => onChange({ ends })} options={[{ value: 'first', label: 'First board' }, { value: 'both', label: 'Both boards' }]} />
     </Row>
-    <Row name="Checkmate" note={config.mate === 'wait' ? 'Only if no dropped piece could block it' : 'Unless a piece you already hold can block it'}>
-      <Choices label="Checkmate" value={config.mate} disabled={off} onChange={mate => onChange({ mate })} options={[{ value: 'wait', label: 'Can wait' }, { value: 'now', label: 'At once' }]} />
+    <Row name="Checkmate" note={config.mate === 'wait' ? 'Counts only if no dropped piece could block it' : 'Counts unless you hold a piece that can block it'}>
+      <Choices label="Checkmate" value={config.mate} disabled={off} onChange={mate => onChange({ mate })} options={[{ value: 'wait', label: 'Wait for pieces' }, { value: 'now', label: 'Immediate' }]} />
     </Row>
-    {toggle('repetition', 'Draw by repetition', 'The same position three times on a board')}
+    {toggle('repetition', 'Draw by repetition', 'Applies when a position occurs three times')}
     <h3>Promotion</h3>
-    <Row name="Pawns promote to" note={config.promotion === 'partner' ? 'It leaves your partner’s board' : undefined}>
+    <Row name="Pawns promote to" note={config.promotion === 'partner' ? 'The piece is taken from your partner’s board' : undefined}>
       <Choices label="Pawns promote to" value={config.promotion} disabled={off} onChange={promotion => onChange({ promotion })} options={[{ value: 'free', label: 'Any piece' }, { value: 'partner', label: 'Partner’s piece' }]} />
     </Row>
-    {toggle('demote', 'Promoted pieces revert', 'Once captured, they are dropped as pawns')}
-    <h3>Table</h3>
-    <Row name="Start" note={config.start === 'chess960' ? 'The same shuffled back rank on both boards' : undefined}>
+    {toggle('demote', 'Promoted pieces revert', 'A captured promoted piece becomes a pawn')}
+    <h3>Game</h3>
+    <Row name="Starting position" note={config.start === 'chess960' ? 'Both boards use the same starting position' : undefined}>
       <Choices label="Start" value={config.start} disabled={off} onChange={start => onChange({ start })} options={[{ value: 'standard', label: 'Standard' }, { value: 'chess960', label: 'Chess960' }]} />
     </Row>
-    <Row name="Talk during play">
-      <Choices label="Talk during play" value={config.talk} disabled={off} onChange={talk => onChange({ talk })} options={[{ value: 'all', label: 'All' }, { value: 'team', label: 'Team' }, { value: 'off', label: 'Off' }]} />
+    <Row name="Chat during play">
+      <Choices label="Chat during play" value={config.talk} disabled={off} onChange={talk => onChange({ talk })} options={[{ value: 'all', label: 'All' }, { value: 'team', label: 'Team' }, { value: 'off', label: 'Off' }]} />
     </Row>
     {toggle('rotate', 'Swap colours each game')}
-    {toggle('grading', 'Mark great moves', 'Rated by an engine after each move')}
-    <Slider label="Delay before the clock runs" text={seconds} steps={SECONDS} value={config.delay} disabled={off} onChange={delay => onChange({ delay })} />
+    {toggle('grading', 'Mark great moves', 'An engine rates each move')}
+    <Slider label="Clock delay" text={seconds} steps={SECONDS} value={config.delay} disabled={off} onChange={delay => onChange({ delay })} />
     <Slider label="Series" text={series} steps={[0, 2, 3, 4, 5, 7, 10]} value={config.firstTo} disabled={off} onChange={firstTo => onChange({ firstTo })} />
   </div>
 }

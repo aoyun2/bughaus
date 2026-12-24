@@ -23,8 +23,9 @@ const RECIPES = {
   draw: [['bell', { gain: .28, rate: 1, lowpass: 2600, space: .5 }]],
   great: [['confirm', { gain: .2, rate: 1.12, space: .45 }], ['glassLight', { gain: .22, space: .4, delay: .03 }]],
   brilliant: [
-    ['boom', { gain: .34, rate: 1.3, body: .5, space: .4 }], ['bell', { gain: .3, rate: 1.32, space: .7, delay: .02 }],
-    ['confirm', { gain: .26, rate: 1.26, space: .6, delay: .06 }], ['shimmer', { gain: .2, space: .8, delay: .1 }],
+    // The piece is lifted, and lands a third of a second later.
+    ['shimmer', { gain: .12, rate: .8, space: .5 }], ['boom', { gain: .5, rate: 1.35, body: .8, space: .4, delay: .33 }], ['woodHeavy', { gain: .9, rate: .8, body: .9, delay: .33 }],
+    ['bell', { gain: .32, rate: 1.32, space: .7, delay: .35 }], ['confirm', { gain: .28, rate: 1.26, space: .6, delay: .4 }], ['shimmer', { gain: .2, space: .8, delay: .46 }],
   ],
   tick: [['click', { gain: .2, rate: .8, space: .08 }]],
   lowTime: [['drop', { gain: .3, rate: 1.1, space: .15 }], ['drop', { gain: .3, rate: 1.1, space: .15, delay: .13 }]],

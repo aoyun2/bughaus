@@ -1,5 +1,5 @@
 import type { MatchConfig } from '../../shared/config'
-import type { ClientMessage, ListedRoom, ServerMessage } from '../../shared/protocol'
+import type { ClientMessage, ListedRoom, LobbyMessage, ServerMessage } from '../../shared/protocol'
 
 export type LinkStatus = 'connecting' | 'open' | 'lost'
 
@@ -62,7 +62,7 @@ export class Link {
   /** The session pings every few seconds, so a longer silence means the connection has died without closing. */
   private heard() {
     clearTimeout(this.watchdog)
-    this.watchdog = window.setTimeout(() => { this.socket?.close(); this.drop() }, 12_000)
+    this.watchdog = window.setTimeout(() => { this.socket?.close(); this.drop() }, 20_000)
   }
 
   private drop() {
@@ -91,8 +91,16 @@ export const hostRoom = (options: { listed: boolean; config: Partial<MatchConfig
 /** Joins an open public room with this clock, or opens one. */
 export const quickRoom = (time: number, increment: number) => code(api('quick', { method: 'POST', body: JSON.stringify({ time, increment }) }))
 export const roomExists = async (id: string) => ((await (await api(`rooms/${id}`)).json()) as { exists: boolean }).exists
-export async function listRooms(): Promise<ListedRoom[]> {
-  const answer = await api('rooms')
-  if (!answer.ok) throw new Error(`HTTP ${answer.status}`)
-  return answer.json()
+/** Follows the public list. Returns a function that stops. */
+export function watchRooms(onRooms: (rooms: ListedRoom[]) => void): () => void {
+  let socket: WebSocket | null = null, timer = 0, ended = false
+  const connect = () => {
+    const url = new URL(`${import.meta.env.BASE_URL}api/lobby`, location.href)
+    url.protocol = url.protocol.replace('http', 'ws')
+    socket = new WebSocket(url)
+    socket.onmessage = ({ data }) => onRooms((JSON.parse(data) as LobbyMessage).rooms)
+    socket.onclose = () => { if (!ended) timer = window.setTimeout(connect, 3000 + Math.random() * 3000) }
+  }
+  connect()
+  return () => { ended = true; clearTimeout(timer); socket?.close() }
 }

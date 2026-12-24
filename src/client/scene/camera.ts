@@ -29,8 +29,8 @@ export class Camera {
     this.distance = Math.max(width, height) / 2 / Math.tan(FOV / 2)
   }
 
-  /** How a square lying flat on a `width` by `height` px panel appears by itself, given its place on the panel. */
-  onPanel(pose: Pose, width: number, height: number, square: { x: number; y: number; size: number }): Slot {
+  /** How a square lying flat on a `width` by `height` px plane appears by itself, given its place there. */
+  onPlane(pose: Pose, width: number, height: number, square: { x: number; y: number; size: number }): Slot {
     const { right, down } = axes(pose), [x, y, z] = along(pose, right, square.x + square.size / 2 - width / 2, down, square.y + square.size / 2 - height / 2)
     const scale = this.distance / (this.distance - z)
     return { x: this.centre.x + x * scale, y: this.centre.y + y * scale, size: square.size * scale, yaw: pose.yaw, pitch: pose.pitch }
@@ -47,18 +47,6 @@ export class Camera {
   project(pose: Pose, width: number, height: number, origin: Point = { x: 0, y: 0 }): Projection {
     const { right, down } = axes(pose)
     return this.face(along(pose, right, origin.x - width / 2, down, origin.y - height / 2), right, down)
-  }
-
-  /**
-   * The four sides of a slab `depth` px thick whose top is a `size` px square at `pose`, each as a panel whose x runs
-   * along the edge and whose y runs down into the slab.
-   */
-  sides(pose: Pose, size: number): Projection[] {
-    const { right, down, back } = axes(pose), w = size / 2, h = size / 2, up = down.map(n => -n), left = right.map(n => -n)
-    return [
-      this.face(along(pose, right, -w, down, h), right, back), this.face(along(pose, right, w, down, h), up, back),
-      this.face(along(pose, right, w, down, -h), left, back), this.face(along(pose, right, -w, down, -h), down, back),
-    ]
   }
 
   /** Projection of the plane through `at` spanned by `right` and `down`. */
@@ -79,10 +67,10 @@ export class Camera {
   }
 }
 
-/** A pose's directions in the scene: right and down across its face, and back into it. */
+/** A pose's directions across its face. */
 function axes({ yaw, pitch }: Pose) {
   const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch)
-  return { right: [cy, 0, -sy], down: [sy * sp, cp, cy * sp], back: [-sy * cp, sp, -cy * cp] }
+  return { right: [cy, 0, -sy], down: [sy * sp, cp, cy * sp] }
 }
 
 const along = ({ x, y, z }: Pose, a: number[], m: number, b: number[], n: number) => [x, y, z].map((v, i) => v + a[i] * m + b[i] * n)

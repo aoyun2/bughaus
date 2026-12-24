@@ -50,6 +50,16 @@ export class Hand {
     if (held) play('lift')
   }
 
+  /** Why a dropped piece may not go on a square that only the room's rules forbid, or null. */
+  refusal(held: Held, to: Square): string | null {
+    const { board, seat } = this
+    if (!('role' in held) || !board || seat === null || !this.myTurn) return null
+    const rules = this.session.match!.rules(boardOf(seat)), drop = { role: held.role, to }
+    if (!board.isLegal(drop, { ...rules, dropCheck: true, dropMate: true, pawnRank: 7 })) return null
+    if (!board.isLegal(drop, { ...rules, dropCheck: true, dropMate: true })) return `Pawns can’t be dropped past rank ${rules.pawnRank} in this room`
+    return rules.dropCheck ? 'You can’t drop a piece to give checkmate in this room' : 'You can’t drop a piece to give check in this room'
+  }
+
   isHeld(held: Held) { return same(held, this.held.value) }
 
   /** Where the held piece can go: legal squares on the player's turn, reachable ones when queueing. */
@@ -133,9 +143,4 @@ export class Hand {
     return option ? { uci: BughouseBoard.formatMove({ ...move, promotion: option.role }), donor: makeSquare(option.donor!) } : queued
   }
 
-  reset() {
-    this.held.value = null
-    this.queued.value = null
-    this.choice.value = null
-  }
 }

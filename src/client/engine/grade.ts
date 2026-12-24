@@ -42,7 +42,8 @@ export function gradeMove(event: MoveEvent, lines: Line[], previousTo: number | 
   const first = chance(best.score), gap = first - chance(second.score)
   if (first < .45) return null
   const sacrifice = offered(event) >= 1.2
-  if (sacrifice && gap >= .12) return 'brilliant'
+  const onlyMate = 'mate' in best.score && best.score.mate > 0 && !('mate' in second.score && second.score.mate > 0)
+  if (sacrifice && (gap >= .06 || onlyMate)) return 'brilliant'
   // Taking back on the same square is expected, however large the gap.
   const recapture = event.captured !== null && event.move.to === previousTo
   if (recapture || event.captured?.role === 'queen') return null

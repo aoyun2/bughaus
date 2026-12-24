@@ -66,18 +66,18 @@ export class Session {
 
   connect(link: Link) {
     this.link = link
-    this.pinger = window.setInterval(() => this.ping(), 4000)
+    this.pinger = window.setInterval(() => this.ping(), 8000)
   }
 
   close() {
     this.closed = true
     clearInterval(this.pinger)
+    this.send({ t: 'leave' })
     this.link?.close()
     this.judge.stop()
     this.botEngine.stop()
     this.handlers.clear()
   }
-
 
   on<K extends keyof SessionEvents>(type: K, handler: Handler<K>) {
     const set = this.handlers.get(type) ?? new Set()
@@ -94,9 +94,6 @@ export class Session {
 
   /** The server's clock, as closely as the pings can tell. */
   now() { return Date.now() + this.offset }
-
-  /** The current trip to the server and back, in ms. */
-  get lag() { return this.trip }
 
   person(id: string): Person | undefined { return this.room.value?.people.find(p => p.id === id) }
   at(seat: Seat): Person | undefined { return this.room.value?.people.find(p => p.seat === seat) }
@@ -151,11 +148,16 @@ export class Session {
     if (this.bestTrip === Infinity) this.offset = now - Date.now()
     this.match = room.match ? new Match(room.match) : null
     if (refused !== undefined) this.botSent.delete(refused)
+    if (chat) this.botSent.clear()
     if (this.pending) {
       // Unless the server refused this move, the room was sent before the move reached it, so put the move back.
       const { seat, ply, move } = this.pending, moves = this.match?.state.boards[boardOf(seat)].moves
       const waiting = refused !== seat && moves?.length === ply && room.phase === 'playing'
-      if (waiting) this.match!.play(seat, move, this.now())
+      if (waiting) {
+        this.match!.play(seat, move, this.now())
+        // Chat comes with a fresh join, so the move may have been lost with the old connection. A repeat is ignored.
+        if (chat) this.send({ t: 'move', seat, ply, lag: 0, move })
+      }
       else this.pending = null
     }
     const started = room.phase === 'playing' && (before?.phase !== 'playing' || was?.startsAt !== room.match?.startsAt)
@@ -185,12 +187,18 @@ export class Session {
     this.runBots()
   }
 
-  private arrive({ seat, ply, move, at, credit }: Extract<ServerMessage, { t: 'move' }>) {
+  private arrive({ seat, ply, move, at, credit, clock }: Extract<ServerMessage, { t: 'move' }>) {
     if (!this.match) return
     const board = this.match.state.boards[boardOf(seat)]
     if (this.pending?.seat === seat && this.pending.ply === ply - 1) this.pending = null
     if (board.moves.length >= ply) {
-      if (board.moves[ply - 1].uci !== move.uci) this.send({ t: 'sync' })
+      if (board.moves[ply - 1].uci !== move.uci) { this.send({ t: 'sync' }); return }
+      // The user's own move, confirmed. The server's clock is the one that counts.
+      board.moves[ply - 1].clock = clock
+      if (board.moves.length === ply && !board.outcome) {
+        board.clocks[colorOf(seat) === 'white' ? 0 : 1] = clock
+        board.since = at
+      }
       return
     }
     const event = board.moves.length === ply - 1 ? this.match.play(seat, move, at, credit) : null

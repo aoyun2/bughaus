@@ -10,7 +10,7 @@ import type { Session } from '../session'
 import { buzz, settings } from '../settings'
 import { Camera, cssMatrix, mixSlot, toPanel, toScreen, type Point, type Pose, type Projection, type Slot } from './camera'
 import { Effects, type Quad } from './Effects'
-import { arrange, THICKNESS, type Insets, type Layout, type PartnerPanel, type Scene } from './layout'
+import { arrange, type Insets, type Layout, type Scene } from './layout'
 import { animate, clamp, easeInOut, easeOut, mix } from './ticker'
 
 const SWAP_SECONDS = .9
@@ -22,21 +22,22 @@ const DRAG_START = { mouse: 3, touch: 7 }
 interface Drag { held: Held; pointer: number; start: Point; at: Point; dragging: boolean; wasHeld: boolean; touch: boolean; home: Point; size: number }
 /** A board's displacement from rest, on springs: depth in px, and turns in radians. */
 interface Sway { z: number; yaw: number; pitch: number }
-interface Station { group: HTMLElement; element: HTMLElement; sides: HTMLElement[]; view: BoardView; projection: Projection; offset: Sway; speed: Sway }
+interface Station { element: HTMLElement; view: BoardView; projection: Projection; offset: Sway; speed: Sway }
 const REST: Sway = { z: 0, yaw: 0, pitch: 0 }
 
 /**
  * The 3D scene: both boards standing in one perspective, the player's in front and their partner's behind. It
  * places everything, turns touches into squares, and stages moves, captures and effects. Names, clocks and
- * reserves are ordinary flat HTML, placed by the layout.
+ * reserves are ordinary HTML.
  */
 export class Stage {
   layout: Layout
   readonly effects = new Effects()
   onLayout: (layout: Layout) => void = () => {}
+  /** Told why a rule of the room turned a drop away. */
+  onRefuse: (reason: string) => void = () => {}
   private camera = new Camera()
   private stations: [Station, Station]
-  private panel = Object.assign(document.createElement('div'), { className: 'partner' })
   private dragImage = document.createElement('img')
   private drag: Drag | null = null
   private swap: { started: number; from: [Slot, Slot] } | null = null
@@ -46,12 +47,13 @@ export class Stage {
   private cleanup: (() => void)[] = []
   private shown: [string, string] = ['', '']
   private last: [Square[], Square[]] = [[], []]
+  /** A move the engine rated highly keeps its mark until the next move on that board. */
+  private graded: [Marks['grade'], Marks['grade']] = [null, null]
   /** Pieces still flying to a reserve; the reserve shows them on arrival. */
   private inFlight = new Map<string, number>()
 
   constructor(private host: HTMLElement, private session: Session, private hand: Hand | null, private scene: Scene, private quiet = false) {
     this.front = session.focus.value
-    host.append(this.panel)
     this.stations = [this.build(0), this.build(1)]
     this.dragImage.className = 'drag-piece'
     this.dragImage.alt = ''
@@ -72,6 +74,8 @@ export class Stage {
       effect(() => { void settings.value; this.sharpen() }),
       effect(() => { void session.version.value; void hand?.held.value; void hand?.queued.value; void hand?.choice.value; this.updateMarks() }),
       effect(() => { void session.seat.value; void session.room.value?.phase; this.orient() }),
+      // The held piece can be taken, or its board can end, in the middle of a drag.
+      effect(() => { if (!hand?.held.value) this.dropDrag() }),
     )
     this.resize()
     this.syncBoards()
@@ -81,20 +85,17 @@ export class Stage {
     for (const stop of this.cleanup) stop()
     this.observer.disconnect()
     this.effects.clear()
-    for (const { group } of this.stations) group.remove()
-    this.panel.remove(); this.effects.canvas.remove(); this.dragImage.remove()
+    for (const { element } of this.stations) element.remove()
+    this.effects.canvas.remove(); this.dragImage.remove()
   }
 
   private build(index: BoardIndex): Station {
-    const div = (name: string) => Object.assign(document.createElement('div'), { className: name })
-    // The sides are behind the face, which covers whichever of them point away.
-    const group = div('slab'), element = div('station'), sides = [0, 1, 2, 3].map(() => div('slab-side')), view = new BoardView()
-    group.append(...sides, element)
+    const element = Object.assign(document.createElement('div'), { className: 'station' }), view = new BoardView()
     element.dataset.board = String(index)
     view.canvas.setAttribute('aria-label', `Board ${index + 1}`)
     element.append(view.canvas)
-    this.host.append(group)
-    return { group, element, sides, view, projection: [1, 0, 0, 0, 1, 0, 0, 0, 1], offset: { ...REST }, speed: { ...REST } }
+    this.host.append(element)
+    return { element, view, projection: [1, 0, 0, 0, 1, 0, 0, 0, 1], offset: { ...REST }, speed: { ...REST } }
   }
 
   // Placement
@@ -110,13 +111,8 @@ export class Stage {
     this.layout = arrange(this.scene, width, height, this.insets())
     this.camera.resize(width, height, this.layout.eye)
     this.effects.resize(width, height)
-    const { front, bar } = this.layout, { style } = this.host
-    this.host.dataset.mode = this.layout.mode
-    this.host.toggleAttribute('data-beside', this.layout.beside)
-    const { partner } = this.layout
-    if (partner) { this.panel.style.width = `${partner.width}px`; this.panel.style.height = `${partner.height}px` }
-    const sizes = { front: front.size, thickness: front.size * THICKNESS, 'front-x': front.x, 'front-y': front.y, bar: bar ? height - bar.y : 0 }
-    for (const [name, value] of Object.entries(sizes)) style.setProperty(`--${name}`, `${value}px`)
+    const { front } = this.layout, { style } = this.host
+    for (const [name, value] of Object.entries({ front: front.size, 'front-x': front.x, 'front-y': front.y })) style.setProperty(`--${name}`, `${value}px`)
     this.sharpen()
     this.place()
     this.onLayout(this.layout)
@@ -163,8 +159,8 @@ export class Stage {
 
   private frame = (now: number, dt: number) => {
     if (this.swap && now - this.swap.started >= SWAP_SECONDS * 1000) this.swap = null
-    // Hidden panels change owner halfway, then fade back in.
-    this.host.toggleAttribute('data-swapping', Boolean(this.swap && now - this.swap.started < SWAP_SECONDS * 700))
+    // The players' blocks come back once the boards have arrived.
+    this.host.toggleAttribute('data-swapping', Boolean(this.swap))
 
     let rocking = false
     for (const { offset, speed } of this.stations) for (const key of ['z', 'yaw', 'pitch'] as const) {
@@ -188,15 +184,15 @@ export class Stage {
   }
 
   private place() {
-    const { front: { size }, partner } = this.layout, flat = this.scene === 'play' && !this.swap, { sway } = this.camera
+    const { front: { size }, plane, partner, leans } = this.layout, flat = this.scene === 'play' && !this.swap, { sway } = this.camera
     for (const index of [0, 1] as const) {
       const station = this.stations[index], isFront = index === this.front, { offset } = station
       let pose: Pose
-      if (flat && !isFront && partner) {
-        // The partner's panel moves as one piece, and the board lies on it.
-        const base: Pose = { ...partner.pose, z: offset.z, yaw: partner.pose.yaw + offset.yaw, pitch: partner.pose.pitch + offset.pitch }
-        this.placePanel(partner, base)
-        pose = this.pose(this.camera.onPanel(base, partner.width, partner.height, partner.board))
+      if (flat && !isFront && plane && partner) {
+        // Everything on the plane moves as one piece. Under text that is being read, only a little.
+        const share = leans ? .25 : 1, base: Pose = { ...plane.pose, z: offset.z * share, yaw: plane.pose.yaw + offset.yaw * share, pitch: plane.pose.pitch + offset.pitch * share }
+        this.lean({ ...plane, pose: base })
+        pose = this.pose(this.camera.onPlane(base, plane.width, plane.height, partner.board))
       } else {
         const at = this.pose(this.slot(index))
         pose = flat ? { ...at, z: at.z + offset.z } : { ...at, z: at.z + offset.z, yaw: at.yaw + offset.yaw, pitch: at.pitch + offset.pitch }
@@ -205,21 +201,19 @@ export class Stage {
       this.camera.sway = flat && isFront ? { x: 0, y: 0 } : sway
       station.projection = this.camera.project(pose, size, size)
       station.element.style.transform = cssMatrix(station.projection)
-      if (!flat) this.camera.sides(pose, size).forEach((side, i) => { station.sides[i].style.transform = cssMatrix(side) })
       this.camera.sway = sway
       const passed = !this.swap || (performance.now() - this.swap.started) / 1000 > SWAP_SECONDS / 2
-      station.group.style.zIndex = isFront === passed ? '2' : '1'
+      station.element.style.zIndex = isFront === passed ? '2' : '1'
       station.element.toggleAttribute('data-front', isFront)
     }
-    if (this.swap && partner) this.placePanel(partner, partner.pose)
-    this.host.toggleAttribute('data-flat', flat)
+    if (this.swap && plane) this.lean(plane)
   }
 
-  private placePanel({ width, height, top, bottom }: PartnerPanel, pose: Pose) {
-    this.panel.style.transform = cssMatrix(this.camera.project(pose, width, height))
-    for (const [name, place] of [['back-top', top], ['back-bottom', bottom]] as const) {
-      const strip = this.host.querySelector<HTMLElement>(`[data-panel="${name}"]`)
-      if (strip) strip.style.transform = cssMatrix(this.camera.project(pose, width, height, place))
+  /** Gives each element that lies on the plane its transform. `data-lean` holds its place there. */
+  private lean({ pose, width, height }: NonNullable<Layout['plane']>) {
+    for (const element of this.host.querySelectorAll<HTMLElement>('[data-lean]')) {
+      const [x, y] = element.dataset.lean!.split(',').map(Number)
+      element.style.transform = cssMatrix(this.camera.project(pose, width, height, { x, y }))
     }
   }
 
@@ -277,6 +271,8 @@ export class Stage {
     this.placedByDrag = false
     this.last[board] = from === null ? [to] : [from, to]
     this.shown[board] = match.boards[board].fen.split(' ')[0]
+    this.graded[board] = null
+    this.updateMarks()
     if (event.donated) {
       const other = this.stations[event.donated.board]
       other.view.play(match.boards[event.donated.board].pieces(), { moves: [], placed: [], taken: [event.donated.square], instant: false })
@@ -324,14 +320,23 @@ export class Stage {
 
   private showGrade(event: MoveEvent, brilliant: boolean) {
     if (settings.value.effects === 'off') return
-    const quad = this.quad(event.board, event.castle ? event.castle.kingTo : event.move.to), level = event.board === this.front ? 1 : .5
-    this.effects.grade(quad, brilliant)
+    const { board, piece } = event, square = event.castle ? event.castle.kingTo : event.move.to, match = this.session.match
+    // Only the latest move on a board is marked; a rating can arrive after the reply.
+    if (match?.state.boards[board].moves.length !== event.ply) return
+    const quad = this.quad(board, square), level = board === this.front ? 1 : .5, role = match.boards[board].piece(square)?.role ?? piece.role
+    this.effects.grade(quad, brilliant, pieceUrl(settings.value.pieces, piece.color, role), () => {
+      if (match.state.boards[board].moves.length !== event.ply) return
+      this.graded[board] = { square, brilliant }
+      this.updateMarks()
+    }, () => {
+      if (settings.value.effects !== 'full') return
+      this.knock(board, square, brilliant ? 2.6 : 1)
+      if (!brilliant) return
+      this.stations[board].view.ripple(square)
+      this.host.animate([[0, 0], [-7, 5], [6, -4], [-4, -3], [3, 2], [0, 0]].map(([x, y]) => ({ transform: `translate(${x * level}px,${y * level}px)` })), { duration: 340, easing: 'ease-out' })
+      if (event.seat === this.session.seat.value) buzz([24, 30, 40])
+    })
     play(brilliant ? 'brilliant' : 'great', { level: settings.value.effects === 'full' ? level : level * .5, pan: this.pan(quad) })
-    if (brilliant) {
-      this.knock(event.board, event.castle ? event.castle.kingTo : event.move.to, 1.9)
-      if (settings.value.effects === 'full') this.stations[event.board].view.ripple(event.castle ? event.castle.kingTo : event.move.to)
-      if (event.seat === this.session.seat.value) buzz([14, 40, 26])
-    }
   }
 
   private showEnd() {
@@ -364,7 +369,7 @@ export class Stage {
   private updateMarks() {
     const { match } = this.session, seat = this.session.seat.value, mine = seat === null ? null : boardOf(seat)
     for (const board of [0, 1] as const) {
-      const position = match?.boards[board], marks: Marks = { ...NO_MARKS, last: this.last[board] }
+      const position = match?.boards[board], marks: Marks = { ...NO_MARKS, last: this.last[board], grade: this.graded[board] }
       if (position?.inCheck) marks.check = position.kingOf(position.turn) ?? null
       if (board === mine && this.hand) {
         const held = this.hand.held.value
@@ -429,9 +434,6 @@ export class Stage {
     on('touchstart', event => { if (this.drag) event.preventDefault() }, { passive: false })
   }
 
-  /** Called when the player taps an empty place in their own reserve. */
-  onAsk: (role: PocketRole) => void = () => {}
-
   private press(event: PointerEvent) {
     if (event.button !== 0 || this.drag) return
     const target = event.target as Element
@@ -443,9 +445,8 @@ export class Stage {
     if (slot) {
       const [owner, role] = slot.dataset.reserve!.split('-') as [string, PocketRole]
       if (!hand?.active || Number(owner) !== seat) return
-      if (slot.dataset.count === '0') this.onAsk(role)
       // The reserve belongs to the player's own board, so that board has to be in front to use it.
-      else if (boardOf(seat) !== this.front) session.focus.value = boardOf(seat)
+      if (boardOf(seat) !== this.front) session.focus.value = boardOf(seat)
       else this.pick({ role }, point, event, slot.getBoundingClientRect())
       return
     }
@@ -551,7 +552,11 @@ export class Stage {
     this.placedByDrag = false
     if (made && !queueing) return this.endDrag()
     hand.hold(null)
-    if (!made && square !== null && !('from' in drag.held && drag.held.from === square)) play('refuse')
+    if (!made && square !== null && !('from' in drag.held && drag.held.from === square)) {
+      play('refuse')
+      const reason = hand.refusal(drag.held, square)
+      if (reason) this.onRefuse(reason)
+    }
     this.glideHome(drag)
   }
 

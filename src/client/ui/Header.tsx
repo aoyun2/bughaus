@@ -3,13 +3,13 @@ import { NAME_MAX } from '../../shared/protocol'
 import { name, rename } from '../identity'
 import { go } from '../route'
 import { SettingsButton } from './Settings'
-import { Brilliant, Sheet } from './parts'
+import { Icon, Sheet } from './parts'
 
-/** The bar over every page outside a game: the name of the site, your own name, and settings. */
-export function Header({ onRename, big }: { onRename?: (name: string) => void; big?: boolean }) {
+/** The bar over every page outside a game: the way out of a room, your own name, and settings. */
+export function Header({ onRename, room }: { onRename?: (name: string) => void; room?: boolean }) {
   const [editing, edit] = useState(false)
   return <header class="top">
-    {big ? <span /> : <a class="logo" href={import.meta.env.BASE_URL} onClick={event => { event.preventDefault(); go({ page: 'home' }) }}>Bughaus<Brilliant /></a>}
+    {room ? <button type="button" class="icon-button round" aria-label="Leave" onClick={() => go({ page: 'home' })}><Icon name="back" /></button> : <span />}
     <div>
       <button type="button" class="me" onClick={() => edit(true)}>{name.value || 'Set your name'}</button>
       <SettingsButton />
@@ -29,7 +29,7 @@ export function NameSheet({ onClose, onDone }: { onClose: () => void; onDone?: (
     onDone?.(name.value)
   }
   return <Sheet title="Your name" onClose={onClose}><form class="sheet-body stack" onSubmit={submit}>
-    <input class="field" value={value} onInput={event => setValue(event.currentTarget.value)} maxLength={NAME_MAX} aria-label="Your name" autocomplete="nickname" spellcheck={false} autofocus />
+    <input class="text" value={value} onInput={event => setValue(event.currentTarget.value)} maxLength={NAME_MAX} aria-label="Your name" autocomplete="nickname" spellcheck={false} autofocus />
     <button type="submit" class="button" disabled={!value.trim()}>Save</button>
   </form></Sheet>
 }

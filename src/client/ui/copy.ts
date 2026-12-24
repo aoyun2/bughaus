@@ -9,7 +9,7 @@ export const CALL_NAMES: Record<Exclude<Call, PocketRole>, string> = {
 }
 
 export const END_NAMES: Record<EndReason, string> = {
-  mate: 'Checkmate', time: 'Out of time', resign: 'Resigned', draw: 'Draw agreed', repetition: 'Repetition', abandon: 'Left the game',
+  mate: 'Checkmate', time: 'Out of time', resign: 'Resigned', draw: 'Draw agreed', repetition: 'Repetition', stalemate: 'Stalemate',
 }
 
 export const LEVEL_NAMES = ['', 'Beginner', 'Casual', 'Club', 'Strong', 'Master'] as const

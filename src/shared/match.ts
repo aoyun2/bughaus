@@ -1,9 +1,9 @@
 import { BughouseBoard, isDrop, opposite, parseSquare, type BoardRules, type Color, type Move, type Played, type PocketRole } from './board'
 import { startingClock, type MatchConfig } from './config'
-import { boardOf, colorOf, otherBoard, seatAt, teamOf, type BoardIndex, type Seat, type Team } from './seats'
+import { boardOf, colorOf, otherBoard, partnerOf, seatAt, teamOf, type BoardIndex, type Seat, type Team } from './seats'
 import { startFen } from './start'
 
-export type EndReason = 'mate' | 'time' | 'resign' | 'draw' | 'repetition' | 'abandon'
+export type EndReason = 'mate' | 'time' | 'resign' | 'draw' | 'repetition' | 'stalemate'
 
 /** How one board or the whole match ended. A null winner is a draw. */
 export interface Outcome { winner: Team | null; reason: EndReason; board: BoardIndex | null }
@@ -25,6 +25,8 @@ export interface BoardState {
   moves: MoveRecord[]
   /** Position key to number of occurrences, for repetition. */
   seen: Record<string, number>
+  /** Pieces given to a partner's pawn: the square, and how many moves this board had seen. */
+  given: { square: number; ply: number }[]
   outcome: Outcome | null
 }
 
@@ -76,7 +78,7 @@ export class Match {
     const board = (index: BoardIndex): BoardState => {
       const parsed = BughouseBoard.fromFen(startFen(start))
       return {
-        fen: parsed.fen, since: startsAt, moves: [], seen: { [parsed.key]: 1 }, outcome: null,
+        fen: parsed.fen, since: startsAt, moves: [], seen: { [parsed.key]: 1 }, given: [], outcome: null,
         clocks: [startingClock(config, seatAt(index, 'white')), startingClock(config, seatAt(index, 'black'))],
       }
     }
@@ -172,6 +174,7 @@ export class Match {
     if (parsed.donor !== null) {
       donated = { board: other, square: parsed.donor, role: (parsed.move as { promotion: PocketRole }).promotion }
       this.boards[other].donate(parsed.donor)
+      this.state.boards[other].given.push({ square: parsed.donor, ply: this.state.boards[other].moves.length })
       this.state.boards[other].fen = this.boards[other].fen
     }
 
@@ -184,29 +187,40 @@ export class Match {
     }
 
     state.fen = board.fen
-    state.moves.push({ uci: request.uci, donor: request.donor, clock: state.clocks[mover] })
+    state.moves.push({ uci: request.uci, donor: parsed.donor === null ? undefined : request.donor, clock: state.clocks[mover] })
     state.seen[board.key] = (state.seen[board.key] ?? 0) + 1
-    this.state.draws = this.state.draws.filter(s => s !== seat)
+    // Moving takes back an offer of one's own and turns down the other team's.
+    this.state.draws = this.state.draws.filter(s => s === partnerOf(seat))
 
-    if (board.isMate(this.rules(at))) this.finishBoard(at, { winner: teamOf(seat), reason: 'mate', board: at }, now)
-    else if (this.config.repetition && state.seen[board.key] >= 3) this.finishBoard(at, { winner: null, reason: 'repetition', board: at }, now)
+    if (this.config.repetition && state.seen[board.key] >= 3 && !board.isMate(this.rules(at))) this.finishBoard(at, { winner: null, reason: 'repetition', board: at }, now)
+    else this.settle(at, now)
+    // Losing a piece to a partner's promotion can leave the other board mated.
+    if (donated && this.isRunning(other)) this.settle(other, now)
 
     return { ...played, board: at, seat, ply: state.moves.length, fenBefore, to, donated }
   }
 
-  resign(seat: Seat, now: number, reason: 'resign' | 'abandon' = 'resign') {
+  /** Ends a board whose side to move is mated, or has no move left and no piece that could still arrive. */
+  private settle(at: BoardIndex, now: number) {
+    const board = this.boards[at], rules = this.rules(at)
+    if (board.isMate(rules)) this.finishBoard(at, { winner: teamOf(seatAt(at, opposite(board.turn))), reason: 'mate', board: at }, now)
+    else if (!rules.supplied && !board.inCheck && !board.hasLegalMove(rules)) this.finishBoard(at, { winner: null, reason: 'stalemate', board: at }, now)
+  }
+
+  resign(seat: Seat, now: number) {
     if (!this.isRunning(boardOf(seat))) return false
-    this.finishBoard(boardOf(seat), { winner: (1 - teamOf(seat)) as Team, reason, board: boardOf(seat) }, now)
+    this.finishBoard(boardOf(seat), { winner: (1 - teamOf(seat)) as Team, reason: 'resign', board: boardOf(seat) }, now)
     return true
   }
 
-  /** Offers a draw. The match is drawn once one player on each team has offered. */
+  /** Offers a draw. Every board still in play is drawn once one player on each team has offered. */
   offerDraw(seat: Seat, now: number) {
-    if (this.state.outcome || this.state.draws.includes(seat)) return false
+    if (!this.isRunning(boardOf(seat)) || this.state.draws.includes(seat)) return false
     this.state.draws.push(seat)
     if (new Set(this.state.draws.map(teamOf)).size === 2) {
       for (const board of [0, 1] as const) if (this.isRunning(board)) this.stop(board, { winner: null, reason: 'draw', board: null }, now)
-      this.state.outcome = { winner: null, reason: 'draw', board: null }
+      const [a, b] = this.config.ends === 'both' ? this.score() : [0, 0]
+      this.state.outcome = { winner: a === b ? null : a > b ? 0 : 1, reason: 'draw', board: null }
     }
     return true
   }
@@ -245,11 +259,8 @@ export class Match {
       this.state.outcome = { winner: a === b ? null : a > b ? 0 : 1, reason: outcome.reason, board: null }
       return
     }
-    // No more pieces will arrive on the other board, so a check that was waiting for one may now be mate.
-    const turn = this.boards[other].turn
-    if (this.boards[other].isMate(this.rules(other))) {
-      this.finishBoard(other, { winner: teamOf(seatAt(other, opposite(turn))), reason: 'mate', board: other }, now)
-    }
+    // No more pieces will arrive on the other board, so its player may now be mated or out of moves.
+    this.settle(other, now)
   }
 
   /** `clock` without the running check, for freezing a board as the match ends. */
