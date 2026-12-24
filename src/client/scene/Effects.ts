@@ -1,9 +1,9 @@
 import { MARKS } from '../logo'
 import { settings } from '../settings'
 import type { Point } from './camera'
-import { animate, clamp, easeInOut, easeOut, mix } from './ticker'
+import { animate, clamp, easeOut, mix } from './ticker'
 
-const ORANGE = '#f0480f'
+const RED = '#e3241b'
 const BARS = MARKS.bars.map(bar => new Path2D(bar))
 /** A little longer than either bar. */
 const BAR = 55
@@ -47,21 +47,46 @@ export class Effects {
   }
 
   /**
+   * A captured piece. The blow knocks it up off the board towards the player, it hangs there for a moment, and then it is
+   * thrown into the reserve. `from` and `to` are its square and its place there, `push` is the way the blow went, `hit` is
+   * when it lands in ms from now, and `high` is how large it gets. A promoted piece turns into a pawn at the top.
+   */
+  knock(sprites: [CanvasImageSource, CanvasImageSource], from: Point, size: number, to: Point, toSize: number, push: Point, hit: number, high: number, done: () => void) {
+    if (settings.value.effects === 'off' || document.hidden) return done()
+    const UP = 130, HANG = 95, side = push.x < -.1 ? -1 : 1, top = { x: from.x + push.x * size * .7, y: from.y - size * .95 + push.y * size * .25 }
+    const throwing = clamp(Math.hypot(to.x - top.x, to.y - top.y) * .5, 130, 260), whole = hit + UP + HANG + throwing
+    this.act(whole, t => {
+      const age = t * whole - hit
+      if (age < 0) return
+      const { ctx } = this, up = 1 - (1 - clamp(age / UP)) ** 4, out = clamp((age - UP - HANG) / throwing) ** 2.4, hang = clamp((age - UP) / HANG)
+      const x = mix(mix(from.x, top.x, up), to.x, out), y = mix(mix(from.y, top.y, up) - hang * size * .06, to.y, out), s = mix(size * mix(1, high, up), toSize, out)
+      if (out < .5) {
+        // The shadow stays on the square it left, and gets smaller as the piece is thrown.
+        ctx.fillStyle = `rgba(22,20,15,${.3 * up * (1 - out * 2)})`
+        ctx.beginPath(); ctx.ellipse(from.x, from.y + size * .3, size * .42 * (1 - out), size * .15 * (1 - out), 0, 0, Math.PI * 2); ctx.fill()
+      }
+      ctx.save()
+      ctx.translate(x, y); ctx.rotate(side * (mix(0, .42, up) + hang * .06) * (1 - out) + side * Math.sin(Math.PI * out) * .5)
+      ctx.drawImage(sprites[age > UP ? 1 : 0], -s / 2, -s / 2, s, s)
+      ctx.restore()
+    }, done)
+  }
+
+  /**
    * Carries a piece through the air, from where it stands to where it will stand, and calls `done` as it arrives. It
    * keeps its size and angle at both ends, so nothing jumps. `sprites` are how it looks when it leaves and arrives,
    * `wait` holds it back, and `share` shortens the flight.
    */
   fly(sprites: [CanvasImageSource, CanvasImageSource], from: Point, size: number, to: Point, toSize: number, done: () => void, wait = 0, share = 1) {
     if (settings.value.effects === 'off' || document.hidden) return done()
-    const distance = Math.hypot(to.x - from.x, to.y - from.y), lift = Math.min(150, distance * .32), turn = clamp((to.x - from.x) / 260, -1, 1) * .5, time = clamp(distance * .9, 300, 560) * share
+    const distance = Math.hypot(to.x - from.x, to.y - from.y), lift = Math.min(150, distance * .32), turn = clamp((to.x - from.x) / 260, -1, 1) * .5, time = clamp(distance * .55, 190, 340) * share
     this.act(wait + time, whole => {
       const t = clamp((whole * (wait + time) - wait) / time)
       if (whole * (wait + time) < wait) return
-      const e = easeInOut(t), x = mix(from.x, to.x, e), y = mix(from.y, to.y, e) - Math.sin(Math.PI * e) * lift, s = mix(size, toSize, e) * (1 + .28 * Math.sin(Math.PI * e)), { ctx } = this
+      const e = t ** 1.9, x = mix(from.x, to.x, e), y = mix(from.y, to.y, e) - Math.sin(Math.PI * e) * lift, s = mix(size, toSize, e) * (1 + .55 * Math.sin(Math.PI * e)), { ctx } = this
       ctx.save()
       ctx.translate(x, y); ctx.rotate(Math.sin(Math.PI * e) * turn)
-      const changed = sprites[0] === sprites[1] ? 0 : clamp((t - .4) / .2)
-      for (const [sprite, alpha] of [[sprites[0], 1 - changed], [sprites[1], changed]] as const) if (alpha > 0) { ctx.globalAlpha = alpha; ctx.drawImage(sprite, -s / 2, -s / 2, s, s) }
+      ctx.drawImage(sprites[t < .5 ? 0 : 1], -s / 2, -s / 2, s, s)
       ctx.restore()
     }, done)
   }
@@ -122,11 +147,11 @@ export class Effects {
     const drawn = clamp(spring(age - 70, 62)), stretch = age - 70 < 62 * Math.PI / 2 ? 1 : spring(age - 70, 62), leave = easeIn(clamp(out / 230)), foot = i ? [43, 58] : [15, 57]
     ctx.save()
     ctx.translate(foot[0], foot[1]); ctx.rotate(Math.sin(age / 58) * .1 * Math.exp(-age / 210)); ctx.scale(1 / Math.sqrt(stretch), stretch); ctx.translate(-foot[0], -foot[1] - leave * 16)
-    ctx.strokeStyle = ctx.fillStyle = ORANGE; ctx.lineWidth = MARKS.weight * 1.15 * (1 - leave * .55)
+    ctx.strokeStyle = ctx.fillStyle = RED; ctx.lineWidth = MARKS.weight * 1.15 * (1 - leave * .55)
     // The path runs from the top down, so what is left of it shortens from its end.
     if (age > 70 && leave < 1) { ctx.setLineDash([BAR * drawn * (1 - leave), BAR * 2]); ctx.lineDashOffset = -BAR * (1 - drawn); ctx.stroke(BARS[i]) }
     ctx.restore()
-    if (dot > .1 && out < 250) { ctx.fillStyle = ORANGE; ctx.beginPath(); ctx.arc(x, y, dot * 1.12, 0, Math.PI * 2); ctx.fill() }
+    if (dot > .1 && out < 250) { ctx.fillStyle = RED; ctx.beginPath(); ctx.arc(x, y, dot * 1.12, 0, Math.PI * 2); ctx.fill() }
   }
 
   private act(duration: number, draw: Act['draw'], done?: () => void) {

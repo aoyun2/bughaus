@@ -1,6 +1,6 @@
 {
   "name": "Bughaus", "short_name": "Bughaus", "description": "Online bughouse: 2v2 chess where your partner plays the pieces you take.",
-  "start_url": "/", "display": "standalone", "background_color": "#ece8dd", "theme_color": "#ece8dd",
+  "start_url": "/", "display": "standalone", "background_color": "#ffcb2e", "theme_color": "#ffcb2e",
   "icons": [
     { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }

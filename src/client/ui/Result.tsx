@@ -31,7 +31,7 @@ export function Result({ session, onLeave, onClose }: { session: Session; onLeav
     </li>)}</ul>
     {coming.length > 0 && <p class="coming"><b>Next game:</b> {listed(coming.map(c => c.in.name))} in{leaving.length > 0 && `, ${listed(leaving)} out`}</p>}
     <div class="result-actions">
-      {host ? <button type="button" class="button" onClick={() => session.send({ t: everyone ? 'start' : 'lobby' })}>{everyone ? 'Play again' : 'Fill the empty seat'}</button>
+      {host ? <button type="button" class="button main" onClick={() => session.send({ t: everyone ? 'start' : 'lobby' })}>{everyone ? 'Play again' : 'Fill the empty seat'}</button>
         : <p class="waiting">Waiting for {session.person(room.host)?.name ?? 'the host'} to start the next game</p>}
       <div class="pair">
         <button type="button" class="button second" onClick={onClose}>View boards</button>

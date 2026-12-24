@@ -25,14 +25,14 @@ function inspect() {
     const r = e.getBoundingClientRect(), slot = e.matches('.slot')
     if (r.left < -1 || r.right > W + 1) faults.push(`off the side: ${name(e)}`)
     if (!scroller(e) && (r.top < -1 || r.bottom > H + 1)) faults.push(`off the page: ${name(e)}`)
-    if (!slot && !e.closest('.asks, .feed, .swatches, .cells, .logo, .emotes') && (r.height < 43 || r.width < 40)) faults.push(`small ${Math.round(r.width)}x${Math.round(r.height)}: ${name(e)}`)
+    if (!slot && !e.closest('.asks, .feed, .cells, .emote-grid, .plate') && (r.height < 43 || r.width < 40)) faults.push(`small ${Math.round(r.width)}x${Math.round(r.height)}: ${name(e)}`)
     if (inView(e) && !e.disabled && !(document.querySelector('.shade') && !e.closest('.bar'))) {
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
-      if (hit && !(hit === e || e.contains(hit) || hit.contains(e) || hit.closest('label')?.contains(e) || hit.closest('.pop, .result, .promotion'))) faults.push(`covered by ${name(hit)}: ${name(e)}`)
+      if (hit && !(hit === e || e.contains(hit) || hit.contains(e) || hit.closest('label')?.contains(e) || hit.closest('.result, .promotion, .options, .name-form, .setup, .bubble'))) faults.push(`covered by ${name(hit)}: ${name(e)}`)
     }
   }
   for (const e of front.querySelectorAll('button, h1, h2, h3, b, small, span, p, output, bdi, strong')) {
-    if (!shown(e) || !e.textContent.trim() || e.children.length || e.matches('bdi, .me, h2, .watching, .seat small')) continue
+    if (!shown(e) || !e.textContent.trim() || e.children.length || e.matches('bdi, h2, .asks h3, .setup-rules small')) continue
     const s = getComputedStyle(e)
     if (e.scrollWidth > e.clientWidth + 2 && s.display !== 'inline' && !/cells/.test(e.parentElement.className)) faults.push(`text clipped: ${name(e)}`)
   }
@@ -44,7 +44,7 @@ function inspect() {
   })
   const cross = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 3 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3
   const texts = [...document.querySelectorAll('.who, .clock, .reserve, .bar, .docked:not(:has(.side-talk))')].filter(shown)
-  if (!document.querySelector('.sheet-backdrop, .result')) texts.forEach((a, i) => {
+  if (!document.querySelector('.sheet-backdrop, .result, .name-form')) texts.forEach((a, i) => {
     // The panel's contents share its tilt; the layout tests check them in its plane.
     if (!a.closest('[data-panel^=back]')) stations.forEach((r, n) => { if (cross(box(a), r)) faults.push(`on board ${n + 1}: ${name(a)}`) })
     for (const b of texts.slice(i + 1)) {
@@ -68,26 +68,38 @@ const only = process.env.SIZE?.split(',')
 await Promise.all([0, 1].map(async lane => {
   for (const [size, width, height, touch] of SIZES.filter(s => !only || only.includes(s[0])).filter((_, i) => i % 2 === lane)) {
     const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: touch, isMobile: touch })
-    await context.addInitScript(() => { if (!localStorage.getItem('bughaus.name')) localStorage.setItem('bughaus.name', '"Wolfeschlegelst"') })
     const page = await context.newPage(), button = (text, exact = true) => page.getByRole('button', { name: text, exact })
     page.on('pageerror', e => { total++; console.log(`${size}: script error: ${e.message}`) })
-    await page.goto(base); await page.waitForTimeout(1300)
-    await check(page, `${size}-home`)
+    const look = async (name, wait = 300) => { await page.waitForTimeout(wait); await check(page, `${size}-${name}`) }
     const close = async () => { await button('Close').click(); await page.waitForTimeout(80) }
-    await button('Settings').click(); await page.waitForTimeout(300); await check(page, `${size}-settings`); await close()
-    await button('Join a room').click(); await page.waitForTimeout(300); await check(page, `${size}-join`); await close()
-    await button('Create a room').click(); await page.waitForTimeout(300); await check(page, `${size}-create`)
-    await check(page, `${size}-create`); await button('Create').click(); await page.waitForSelector('.seat')
-    await page.waitForTimeout(300); await check(page, `${size}-room`)
-    for (let i = 0; i < 3; i++) { await page.locator('.seat[data-free=true] .icon-button').first().click(); await page.waitForTimeout(160) }
-    await check(page, `${size}-room-full`)
-    await page.locator('.seat .icon-button').nth(1).click(); await page.waitForTimeout(300); await check(page, `${size}-seat`); await close()
-    await page.locator('.clock-row').click(); await page.waitForTimeout(300); await check(page, `${size}-rules`); await close()
-    await button('Start').click(); await page.waitForTimeout(5200); await check(page, `${size}-play`)
-    if (await button('Chat').count()) { await button('Chat').click(); await page.waitForTimeout(300); await check(page, `${size}-chat`); await close() }
-    for (const menu of ['Menu']) { await button(menu).click(); await page.waitForTimeout(220); await check(page, `${size}-${menu.toLowerCase()}`); await page.locator('.shade').click({ position: { x: 5, y: 5 } }) }
-    const swap = () => page.locator('.station:not([data-front])').click(); await swap(); await page.waitForTimeout(1300); await check(page, `${size}-swapped`); await swap(); await page.waitForTimeout(1200)
-    await button('Resign').click(); await button('Resign?').click(); await page.waitForTimeout(3600); await check(page, `${size}-result`)
+    await page.goto(base); await look('home', 1300)
+    await button('Settings').click(); await look('settings')
+    for (const tab of ['Game', 'Sound and motion']) { await page.getByRole('tab', { name: tab }).click(); await look(`settings-${tab.split(' ')[0].toLowerCase()}`) }
+    await close()
+    await page.locator('.tiles button').first().click(); await look('name'); await page.getByRole('textbox', { name: 'Your name' }).fill('Wolfeschlegelst'); await button('Play').click(); await page.waitForSelector('.setup'); await look('pairing', 700); await button('Cancel').click()
+    await button('Create a room').click(); await look('create'); await button('Create').click(); await page.waitForSelector('.setup')
+    await look('room', 700)
+    // Four more people, one of them without a seat, join over plain connections.
+    const code = new URL(page.url()).pathname.slice(1), others = []
+    for (const name of ['Maximilianus', 'Bo', 'Cassiopeia12', 'Dee']) {
+      const socket = new WebSocket(`${base.replace('http', 'ws')}/api/rooms/${code}`)
+      others.push(socket)
+      await new Promise(done => { socket.onopen = done })
+      socket.onmessage = ({ data }) => { if (JSON.parse(data).t === 'hey') socket.send('{"t":"here"}') }
+      socket.send(JSON.stringify({ t: 'hello', key: crypto.randomUUID(), name }))
+      await page.waitForTimeout(120)
+    }
+    await look('room-full')
+    await button('Options for', false).first().click(); await look('person'); await close()
+    await page.locator('.setup-rules').click(); await look('rules'); await close()
+    await button('Spectators', false).click(); await look('spectators'); await close()
+    await button('Start game').click(); await look('countdown', 700); await look('play', 4300)
+    if (await button('Chat').count()) { await button('Chat').click(); await look('chat'); await close() }
+    if (await button('Emotes').count()) { await button('Emotes').first().click(); await look('emotes'); await button('Emotes').first().click() }
+    await button('Menu').click(); await look('menu', 220); await page.locator('.shade').click({ position: { x: 5, y: 5 } })
+    const swap = () => page.locator('.station:not([data-front])').click(); await swap(); await look('swapped', 900); await swap(); await page.waitForTimeout(900)
+    await button('Resign').click(); await button('Resign?').click(); await look('result', 3600)
+    for (const socket of others) socket.close()
     await context.close()
   }
 }))

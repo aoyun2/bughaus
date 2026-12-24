@@ -1,35 +1,34 @@
 .room{position:fixed;inset:0;height:100dvh}
 .stage{touch-action:none}
-.room .stage{position:absolute;inset:0;overflow:hidden;overflow:clip;contain:strict;container-type:size;background:var(--field);
+.room .stage{position:absolute;inset:0;overflow:hidden;overflow:clip;contain:strict;container-type:size;background:var(--table);
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-.room[data-phase=lobby] .stage{visibility:hidden}
 
 /* The stage gives these their whole projection as one transform; nothing is nested in 3D. */
 .station,[data-lean]{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
 .station{width:var(--front);height:var(--front);}
 /* Between two places a board travels without its rows. */
-.stage[data-swapping] .station{box-shadow:var(--deep)}
+.stage[data-swapping] .station{box-shadow:var(--lift)}
 .station:not([data-front]){cursor:pointer}
 .board-canvas{display:block;width:100%;height:100%;pointer-events:none}
 .effects-canvas{position:absolute;inset:0;width:100%;height:100%;z-index:20;pointer-events:none}
 .drag-piece{position:absolute;left:0;top:0;z-index:30;pointer-events:none;will-change:transform;filter:drop-shadow(0 9px 6px #0006);-webkit-user-drag:none}
 
-.frame{position:absolute;z-index:0;/* The fill stops short of the edge, so that it does not show around the rows on top of it. */padding:1.5px;border-radius:14px;background:var(--card) content-box;box-shadow:var(--deep);transition:opacity .15s}
+.frame{position:absolute;z-index:0;/* The fill stops short of the edge, so that it does not show around the rows on top of it. */padding:1.5px;border-radius:var(--r);background:var(--card) content-box;box-shadow:var(--lift);transition:opacity .15s}
 /* A player: a row in their team's colour that continues the board's grid. Pieces have five of the eight columns. */
 .strip{position:absolute;z-index:3;display:flex;background:var(--us);color:var(--ink);transition:opacity .15s}
 .strip[data-side=them]{background:var(--them)}
-.strip[data-panel$=top],.strip[data-panel$=top] .plate{border-top-right-radius:14px}.strip[data-panel$=top]{border-top-left-radius:14px}
-.strip[data-panel$=bottom],.strip[data-panel$=bottom] .plate{border-bottom-right-radius:14px}.strip[data-panel$=bottom]{border-bottom-left-radius:14px}
+.strip[data-panel$=top],.strip[data-panel$=top] .plate{border-top-right-radius:var(--r)}.strip[data-panel$=top]{border-top-left-radius:var(--r)}
+.strip[data-panel$=bottom],.strip[data-panel$=bottom] .plate{border-bottom-right-radius:var(--r)}.strip[data-panel$=bottom]{border-bottom-left-radius:var(--r)}
 .strip:has(.bubble){z-index:23}
 .stage[data-swapping] :is(.strip,.frame,.docked:has(.side-talk),.bar[data-upright=true]){opacity:0}
-.plate{flex:1;min-width:0;container-type:inline-size;display:flex;align-items:center;justify-content:space-between;gap:.6em;padding:0 .75em;transition:background .12s,color .12s}
+.plate{flex:1;min-width:0;container-type:inline-size;display:flex;align-items:center;justify-content:space-between;gap:.6em;padding:0 .75em}
 [data-stacked=true] .plate{flex-direction:column;align-items:flex-start;justify-content:center;gap:.1em;padding:0 .55em}
 .plate:has([data-running]){background:var(--ink);color:#fff}
-.plate:has([data-running][data-low]){background:var(--accent)}
+.plate:has([data-running][data-low]){background:var(--red)}
 .who{display:flex;align-items:baseline;gap:.45em;min-width:0;max-width:100%;font-weight:700;line-height:1.15}
 .who bdi{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.who bdi[data-offline=true]{opacity:.65}
 .who small{flex:none;font-size:.85em;font-weight:600;white-space:nowrap}
-.who .away{color:var(--accent)}
+.who .away{color:var(--red)}
 :is(.strip[data-side=us],.plate:has([data-running])) .away{color:inherit}
 /* The label goes where it would leave no room for the name. */
 @container (max-width:84px){[data-stacked=true] .who small:not(.away){display:none}}
@@ -39,33 +38,43 @@
 @keyframes low{50%{transform:scale(1.06)}}
 .reserve{flex:none;display:grid;grid-template-columns:repeat(5,var(--column))}
 .slot{position:relative;min-width:0;min-height:0}
-.slot .piece-icon{position:absolute;inset:0;transition:opacity .15s}
+.slot .piece-icon{position:absolute;inset:0}
 /* An empty place is the flat shape of its piece. */
 .slot[data-count="0"] .piece-icon{filter:brightness(0);opacity:.1}
-.slot b{position:absolute;right:1px;bottom:1px;min-width:1.5em;padding:0 .3em;border-radius:1em;background:var(--ink);color:#fff;font-size:.72em;line-height:1.5;font-weight:800;text-align:center;font-variant-numeric:tabular-nums}
+.slot b{position:absolute;right:1px;bottom:1px;min-width:1.5em;padding:0 .3em;border-radius:.45em;background:var(--red);color:#fff;font-size:.72em;line-height:1.5;font-weight:800;text-align:center;font-variant-numeric:tabular-nums}
 .strip[data-mine=true][data-panel^=front] .slot:not([data-count="0"]){cursor:grab;touch-action:none}
 .stage[data-dragging=pawn] [data-mine=true] [data-reserve$=pawn],.stage[data-dragging=knight] [data-mine=true] [data-reserve$=knight],.stage[data-dragging=bishop] [data-mine=true] [data-reserve$=bishop],.stage[data-dragging=rook] [data-mine=true] [data-reserve$=rook],.stage[data-dragging=queen] [data-mine=true] [data-reserve$=queen]{opacity:.35}
 
 /* On the home page a row only holds pieces. */
-[data-scene=menu] .strip[data-side=us]{background:var(--deep-us)}
 [data-scene=menu] :is(.plate,.slot b){display:none}
 
 /* What a player says is shown over their board, clear of the buttons and chat beside it. */
-.bubble{position:absolute;z-index:6;right:calc(var(--beside) + 6px);bottom:calc(100% + 6px);width:max-content;max-width:min(240px,56cqw);max-height:3.6em;padding:8px 14px;border-radius:16px 16px 4px 16px;background:var(--card);color:var(--ink);font-size:15px;line-height:1.25;font-weight:600;overflow-wrap:anywhere;box-shadow:var(--shadow);pointer-events:none;transform-origin:100% 100%;overflow:hidden;animation:pop .2s cubic-bezier(.3,1.5,.5,1)}
+.bubble{position:absolute;z-index:6;right:calc(var(--beside) + 6px);bottom:calc(100% + 6px);width:max-content;max-width:min(240px,56cqw);max-height:3.6em;padding:8px 14px;border-radius:16px 16px 4px 16px;background:var(--card);color:var(--ink);font-size:15px;line-height:1.25;font-weight:600;overflow-wrap:anywhere;box-shadow:var(--edge);pointer-events:none;transform-origin:100% 100%;overflow:hidden;animation:pop .2s cubic-bezier(.3,1.5,.5,1)}
 .strip[data-panel$=top] .bubble{bottom:auto;top:calc(100% + 6px);border-radius:16px 4px 16px 16px;transform-origin:100% 0}
-.bubble.bubble-emote{max-height:none;padding:0;background:none;box-shadow:none;width:64px}
+.bubble.bubble-emote{max-height:none;max-width:none;padding:0;background:none;box-shadow:none;overflow:visible;width:clamp(84px,calc(var(--front)*.24),124px);animation:sticker .22s cubic-bezier(.6,0,1,.7)}
+@keyframes sticker{from{transform:scale(2.4) rotate(14deg)}}
 .bubble.bubble-call{display:flex;align-items:center;gap:4px}
 .bubble-call .piece-icon{width:30px;height:30px;margin:-4px 0}
 @keyframes pop{from{transform:scale(.4);opacity:0}}
 
-.countdown{position:absolute;z-index:15;left:calc(var(--front-x) - 50cqw);width:100cqw;top:calc(var(--front-y) - .5em);text-align:center;pointer-events:none;font-size:calc(var(--front)*.5);line-height:1;font-weight:900;letter-spacing:-.04em;color:var(--us);-webkit-text-stroke:.045em var(--ink);paint-order:stroke fill;text-shadow:.03em .04em 0 var(--ink);animation:count .3s cubic-bezier(.2,1.5,.4,1)}
-@keyframes count{from{transform:scale(1.5);opacity:0}}
+/* The middle of the board is empty while the pieces are set up. */
+.countdown{position:absolute;z-index:12;left:calc(var(--front-x) - var(--front)/2);top:calc(var(--front-y) - var(--front)/4);width:var(--front);height:calc(var(--front)/2);display:grid;place-content:center;text-align:center;pointer-events:none}
+.countdown b{color:var(--red);font-size:calc(var(--front)*.27);line-height:.95;font-weight:900;letter-spacing:-.05em;font-variant-numeric:tabular-nums;animation:count .2s cubic-bezier(.6,0,1,.6)}
+.countdown p{font-size:max(15px,calc(var(--front)*.042));font-weight:700}
+@keyframes count{from{transform:scale(2.2)}}
+.plate.sit{justify-content:center;align-items:center;white-space:nowrap;font-size:max(13px,1em);font-weight:800;background:var(--ink);color:var(--table)}
+.plate.sit:active{background:var(--red);color:#fff}
+@media(hover:hover){.plate.sit:hover{background:var(--red);color:#fff}}
+.who .icon{align-self:center;width:1.1em;height:1.1em;stroke-width:2.4}
+.options{position:absolute;inset:0;display:flex;align-items:center;justify-content:flex-end;padding:0 .7em}.options .icon{width:22px;height:22px}
+.plate:has(.options){position:relative}
+[data-stacked=false] .who bdi{font-stretch:80%}
 .over-board{position:absolute;z-index:12;left:calc(var(--front-x) - var(--front)/2);width:var(--front);top:calc(var(--front-y) + var(--front)/2 - 62px);display:flex;justify-content:center;pointer-events:none}
 /* A checkmate plays out on the board first. */
 .over-board[data-late=true]{animation:fade .25s 2.1s ease-out backwards}
-.over-board>p{display:flex;align-items:center;gap:12px;min-height:50px;padding:3px 20px;border-radius:999px;background:var(--card);font-weight:700;pointer-events:auto;box-shadow:var(--deep)}
+.over-board>p{display:flex;align-items:center;gap:12px;min-height:50px;padding:3px 20px;border-radius:var(--r);background:var(--card);font-weight:700;pointer-events:auto;box-shadow:var(--lift)}
 .over-board .button{min-height:44px;margin-right:-17px}
-.promotion{position:absolute;z-index:25;display:flex;flex-wrap:wrap;background:var(--card);border-radius:16px;box-shadow:var(--deep);overflow:hidden;animation:pop .14s ease-out}
+.promotion{position:absolute;z-index:25;display:flex;flex-wrap:wrap;background:var(--card);border-radius:var(--r);box-shadow:var(--lift);overflow:hidden;animation:pop .14s ease-out}
 .promotion button{position:relative;width:var(--cell);height:var(--cell);padding:5px}
 .promotion button:active{background:var(--inset)}.promotion small{position:absolute;right:5px;bottom:2px;font-size:13px;font-weight:750}
 @media(hover:hover){.promotion button:hover{background:var(--inset)}}

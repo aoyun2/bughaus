@@ -14,5 +14,3 @@ export const END_NAMES: Record<EndReason, string> = {
 
 /** How the line works, by the room's setting. */
 export const TURNS = { even: 'Everyone takes turns.', winners: 'Winners stay on. The losers go to the back.', off: 'Seats don’t change between games.' } as const
-
-export const LEVEL_NAMES = ['', 'Beginner', 'Casual', 'Club', 'Strong', 'Master'] as const

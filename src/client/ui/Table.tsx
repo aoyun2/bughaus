@@ -1,0 +1,74 @@
+import type { ComponentChildren } from 'preact'
+import { clockLabel, ODDS_STEPS, speedName, startingClock, type MatchConfig } from '../../shared/config'
+import type { Person, RoomState } from '../../shared/protocol'
+import { SEATS, type Seat } from '../../shared/seats'
+import { go, roomLink } from '../route'
+import type { Session } from '../session'
+import { tell } from './App'
+import { clockText } from './Clock'
+import { Choices, Icon, PieceIcon, Sheet } from './parts'
+import { Row, ruleSummary } from './Rules'
+
+async function copyLink(code: string) {
+  try { await navigator.clipboard.writeText(roomLink(code)); tell('Link copied') } catch { tell(roomLink(code)) }
+}
+
+async function shareLink(code: string) {
+  try { await navigator.share({ title: 'Bughaus', url: roomLink(code) }) } catch (error) { if ((error as Error).name !== 'AbortError') void copyLink(code) }
+}
+
+const Invite = ({ code }: { code: string }) => <button type="button" class="button second" onClick={() => ('share' in navigator && matchMedia('(pointer:coarse)').matches ? shareLink(code) : copyLink(code))}><Icon name="copy" />Invite</button>
+
+/** A room made by quick pairing, before its first game. Nobody there is in charge yet. */
+export const isPairing = ({ auto, games, phase }: RoomState) => auto && !games && phase === 'lobby'
+
+/** What stands on the empty board before a game: the room's code, its rules, and the button that starts it. */
+export function Setup({ session, onRules }: { session: Session; onRules: () => void }) {
+  const room = session.room.value!, { config, code } = room, host = session.isHost.value, ready = SEATS.filter(s => session.at(s)?.online).length, missing = 4 - ready
+  const card = (children: ComponentChildren) => <section class="setup" data-solid aria-label="Room"><div>{children}</div></section>
+  // In quick pairing the game starts by itself, so there is nothing to set.
+  if (isPairing(room)) return card(<>
+    <div class="setup-head"><h1>Finding players</h1><p>{clockLabel(config)} {speedName(config)}</p></div>
+    <div class="found" role="img" aria-label={`${ready} of 4 players`}>{SEATS.map(i => <i key={i} data-found={i < ready}><PieceIcon key={String(i < ready)} color="black" role="pawn" /></i>)}</div>
+    <div class="pair"><Invite code={code} /><button type="button" class="button second" onClick={() => go({ page: 'home' })}>Cancel</button></div>
+  </>)
+  return card(<>
+    <div class="setup-code"><div><small>Room code</small><strong aria-label={`Room code ${[...code].join(' ')}`}>{code}</strong></div><Invite code={code} /></div>
+    <button type="button" class="setup-rules" onClick={onRules}><b>{clockLabel(config)}</b><small>{ruleSummary(config)}</small><em>{host ? 'Edit' : 'View'}</em></button>
+    {host ? <button type="button" class="button main" disabled={missing > 0} onClick={() => session.send({ t: 'start' })}>{missing ? `${missing} more ${missing === 1 ? 'player' : 'players'} needed` : 'Start game'}</button>
+      : <p class="waiting">{missing ? `${missing} more ${missing === 1 ? 'player' : 'players'} needed` : `${session.person(room.host)?.name ?? 'The host'} starts the game`}</p>}
+  </>)
+}
+
+/** What the host can do with another player. */
+export function PersonSheet({ session, person, onClose }: { session: Session; person: Person; onClose: () => void }) {
+  const { config, host } = session.room.value!, { seat } = person, act = (run: () => void) => () => { run(); onClose() }
+  const setOdds = (at: Seat, value: number) => session.send({ t: 'config', patch: { odds: config.odds.map((odds, i) => (i === at ? value : odds)) as MatchConfig['odds'] } })
+  return <Sheet title={person.name} onClose={onClose}>
+    <div class="sheet-body">
+      {seat !== null && <Row name="Starting time"><Choices label="Starting time" value={config.odds[seat]} onChange={value => setOdds(seat, value)}
+        options={ODDS_STEPS.map(value => ({ value, label: clockText(startingClock({ ...config, odds: [value, value, value, value] }, seat)).replace(/\.0$/, '') }))} /></Row>}
+      {person.id !== host && <div class="stack">
+        {person.online && <button type="button" class="button" onClick={act(() => session.send({ t: 'host', id: person.id }))}><Icon name="crown" />Make host</button>}
+        <button type="button" class="button danger" onClick={act(() => session.send({ t: 'kick', id: person.id }))}><Icon name="close" />Remove from room</button>
+      </div>}
+    </div>
+  </Sheet>
+}
+
+/** Everyone without a seat: first the queue, in order, and then those who only watch. */
+export function CrowdSheet({ session, onPick, onClose }: { session: Session; onPick: (person: Person) => void; onClose: () => void }) {
+  const room = session.room.value!, me = session.me.value, queue = room.line.flatMap(id => session.person(id) ?? []), rest = room.people.filter(p => p.seat === null && !room.line.includes(p.id))
+  const list = (people: Person[], numbered: boolean) => <ol class="crowd">{people.map((person, i) => <li key={person.id}>
+    {numbered && <i>{i + 1}</i>}<bdi>{person.name}</bdi>{person.id === me && <small>You</small>}{person.id === room.host && <Icon name="crown" />}
+    {session.isHost.value && person.id !== me && <button type="button" class="icon-button" aria-label={`Options for ${person.name}`} onClick={() => onPick(person)}><Icon name="more" /></button>}
+  </li>)}</ol>
+  return <Sheet title="Spectators" onClose={onClose}>
+    <div class="sheet-body">
+      {queue.length > 0 && <><h3>Queue</h3>{list(queue, true)}</>}
+      {rest.length > 0 && <><h3>Watching</h3>{list(rest, false)}</>}
+      {session.seat.value === null && (room.line.includes(me) ? <button type="button" class="button" onClick={() => session.send({ t: 'line', join: false })}>Leave the queue</button>
+        : <button type="button" class="button main" onClick={() => session.send({ t: 'line', join: true })}>Join the queue</button>)}
+    </div>
+  </Sheet>
+}

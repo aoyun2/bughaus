@@ -12,14 +12,12 @@ export const MAX_PEOPLE = 24
 /** A player who loses their connection in a game has this long to come back before it counts as leaving. */
 export const RETURN_TIME = 60_000
 
-export const EMOTES = ['grin', 'laugh', 'love', 'cool', 'wow', 'think', 'nervous', 'cry', 'angry', 'sleep', 'gg', 'party'] as const
+export const EMOTES = ['son', 'who', 'sixseven', 'ez', 'loss', 'laugh', 'clown', 'cooked', 'skill', 'bruh', 'nah', 'gg'] as const
 export type Emote = (typeof EMOTES)[number]
 
 /** Quick calls to a partner. A piece call asks for that piece; the others are about how to play right now. */
 export const CALLS = ['go', 'sit', 'trade', 'hold', 'mating', 'danger'] as const
 export type Call = (typeof CALLS)[number] | PocketRole
-
-export type BotLevel = 1 | 2 | 3 | 4 | 5
 
 export interface Person {
   id: string
@@ -28,7 +26,6 @@ export interface Person {
   online: boolean
   /** When they lost their connection, or null while they are here. */
   away: number | null
-  bot: BotLevel | null
 }
 
 export type Phase = 'lobby' | 'playing' | 'over'
@@ -44,8 +41,6 @@ export interface RoomState {
   phase: Phase
   /** Person who can change settings and start. */
   host: string
-  /** Person whose device computes the bots' moves. */
-  driver: string | null
   people: Person[]
   config: MatchConfig
   match: MatchState | null
@@ -67,7 +62,6 @@ export type ClientMessage =
   | { t: 'hello'; key: string; name: string }
   | { t: 'name'; name: string }
   | { t: 'seat'; seat: Seat | null }
-  | { t: 'bot'; seat: Seat; level: BotLevel | null }
   | { t: 'config'; patch: Partial<MatchConfig> }
   | { t: 'listed'; listed: boolean }
   /** Joins the end of the line for a seat, or leaves it. */
@@ -118,7 +112,6 @@ export interface ListedRoom {
   code: string
   host: string
   seated: number
-  bots: number
   /** False once its first game has started and it is not back in the lobby. */
   open: boolean
   time: number

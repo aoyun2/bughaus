@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact'
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import { clockLabel, DEFAULT_CONFIG, speedName, type MatchConfig } from '../../shared/config'
 import { Match, type MatchState } from '../../shared/match'
@@ -10,9 +11,10 @@ import { go } from '../route'
 import { Session } from '../session'
 import { tell } from './App'
 import recorded from './games.json'
-import { Header, NameSheet } from './Header'
-import { Brilliant, Choices, Sheet } from './parts'
+import { NameForm, NameSheet } from './Name'
+import { Brilliant, Icon, Sheet, Switch } from './parts'
 import { ClockPicker, Row, RuleList } from './Rules'
+import { SettingsButton } from './Settings'
 import { StageHost } from './StageHost'
 import { Players } from './Strip'
 
@@ -21,7 +23,7 @@ type Recorded = [seat: Seat, uci: string, grade?: Grade]
 const SKIPPED = 16
 
 const table = (match: MatchState): RoomState =>
-  ({ code: '', listed: false, auto: false, phase: 'playing', host: '', driver: null, people: [], config: match.config, match, wins: {}, line: [], streaks: {}, games: 0, series: [0, 0], champion: null })
+  ({ code: '', listed: false, auto: false, phase: 'playing', host: '', people: [], config: match.config, match, wins: {}, line: [], streaks: {}, games: 0, series: [0, 0], champion: null })
 
 /** Plays recorded engine games one after another. Returns a function that stops. */
 function playRecorded(session: Session) {
@@ -73,42 +75,51 @@ function useLobby() {
 
 const PAIRINGS = [[60, 0], [60, 1], [120, 1], [180, 0], [180, 2], [300, 0], [300, 3], [600, 0], [600, 5]] as const
 
-/** Something to do once the player has a name. */
-type Next = () => void
+/** The name of the site over a game on both boards. */
+const Splash = ({ session, children }: { session: Session; children?: ComponentChildren }) => <section class="splash">
+  <h1>Bughaus<Brilliant /></h1>
+  <p>Bughouse chess for two teams of two. Pieces you capture go to your partner.</p>
+  <StageHost session={session} hand={null} scene="menu" quiet>{(stage, layout) => layout?.own && <Players session={session} stage={stage} layout={layout} />}</StageHost>
+  {children}
+</section>
+
+/** For someone who opened a link to a room and has no name yet. */
+export function Arrival({ onDone }: { onDone: () => void }) {
+  const { session } = useLobby()
+  return <main class="home"><Splash session={session} /><section class="play"><div class="panel"><h2>Your name</h2><NameForm action="Join" onDone={onDone} /></div></section></main>
+}
+
+/** What to do once the player has a name, and the word for it. */
+interface Next { action: string; run: () => void }
 
 export function Home() {
-  const { session, rooms, live } = useLobby(), [busy, setBusy] = useState<string | null>(null), [open, setOpen] = useState<'create' | 'join' | null>(null), [next, setNext] = useState<{ run: Next } | null>(null)
-  /** Everyone at a table has a name, so ask for one before going there. */
-  const named = (run: Next) => () => (name.value ? run() : setNext({ run }))
-  const enter = (key: string, find: () => Promise<string>) => named(async () => {
+  const { session, rooms, live } = useLobby(), [busy, setBusy] = useState<string | null>(null), [creating, create] = useState(false), [next, setNext] = useState<Next | null>(null)
+  /** The first time, asks for a name on the way in. */
+  const named = (action: string, run: () => void) => (name.value ? run() : setNext({ action, run }))
+  const enter = async (key: string, find: () => Promise<string>) => {
     if (busy) return
     setBusy(key)
     try { go({ page: 'room', code: await find() }) } catch (error) { tell(error instanceof Refused ? error.message : 'Could not reach the server'); setBusy(null) }
-  })
-  const game = keptGame()
-  return <main class="page">
-    <Header />
-    {game && <button type="button" class="button return" onClick={() => go({ page: 'room', code: game })}>Back to your game</button>}
-    <div class="home">
-      <section class="hero"><h1>Bughaus<Brilliant /></h1><p>2v2 chess. When you take a piece, your partner gets to play it.</p><div aria-hidden="true"><StageHost session={session} hand={null} scene="menu" quiet>{(stage, layout) => layout?.own && <Players session={session} stage={stage} layout={layout} />}</StageHost></div>
-        {live && <button type="button" class="watch-live" aria-label="Watch this game" title="Watch this game" onClick={named(() => go({ page: 'room', code: live }))} />}
-      </section>
-      <section class="pairing">
-        <h2>Quick pairing</h2>
-        <div class="tiles">{PAIRINGS.map(([time, increment]) => {
-          const clock = { time, increment, delay: 0 }, label = clockLabel(clock)
-          return <button type="button" key={label} disabled={busy !== null} data-busy={busy === label} data-speed={speedName(clock).toLowerCase()} onClick={enter(label, () => quickRoom(time, increment))}><b>{label}</b><span>{speedName(clock)}</span></button>
-        })}</div>
-        <div class="pair">
-          <button type="button" class="button" onClick={named(() => setOpen('create'))}>Create a room</button>
-          <button type="button" class="button second" onClick={named(() => setOpen('join'))}>Join a room</button>
-        </div>
-      </section>
-      <OpenRooms rooms={rooms} onEnter={code => named(() => go({ page: 'room', code }))()} />
-    </div>
-    {open === 'create' && <Create busy={busy !== null} onClose={() => setOpen(null)} onCreate={options => enter('create', () => hostRoom(options))()} />}
-    {open === 'join' && <Join onClose={() => setOpen(null)} />}
-    {next && <NameSheet onClose={() => setNext(null)} onDone={() => next.run()} />}
+  }
+  const visit = (code: string) => go({ page: 'room', code }), game = keptGame()
+  return <main class="home">
+    <Splash session={session}>{live && <button type="button" class="button watch-live" onClick={() => named('Watch', () => visit(live))}><Icon name="eye" />Watch</button>}</Splash>
+    <SettingsButton />
+    <section class="play">
+      {game && <button type="button" class="button main return" onClick={() => visit(game)}>Return to your game</button>}
+      <h2>Quick pairing</h2>
+      <div class="tiles">{PAIRINGS.map(([time, increment]) => {
+        const clock = { time, increment, delay: 0 }, label = clockLabel(clock)
+        return <button type="button" key={label} disabled={busy !== null} data-busy={busy === label} onClick={() => named('Play', () => void enter(label, () => quickRoom(time, increment)))}><b>{label}</b><span>{speedName(clock)}</span></button>
+      })}</div>
+      <div class="pair">
+        <button type="button" class="button main" onClick={() => create(true)}>Create a room</button>
+        <CodeField onEnter={code => named('Join', () => visit(code))} />
+      </div>
+      {rooms && rooms.length > 0 && <OpenRooms rooms={rooms} onEnter={code => named('Join', () => visit(code))} />}
+    </section>
+    {creating && <Create busy={busy !== null} onClose={() => create(false)} onCreate={options => { create(false); named('Create', () => void enter('create', () => hostRoom(options))) }} />}
+    {next && <NameSheet action={next.action} onClose={() => setNext(null)} onDone={() => { setNext(null); next.run() }} />}
   </main>
 }
 
@@ -117,46 +128,40 @@ function Create({ busy, onClose, onCreate }: { busy: boolean; onClose: () => voi
   return <Sheet title="Create a room" onClose={onClose}>
     <div class="sheet-body">
       <ClockPicker clock={config} onChange={change} />
-      <Row name="Who can join" note={listed ? 'Listed on the home page' : 'Only people with the code or link'}>
-        <Choices label="Who can join" value={listed} onChange={setListed} options={[{ value: false, label: 'Private' }, { value: true, label: 'Public' }]} />
-      </Row>
+      <Row name="Public" note="Anyone can join from the home page"><Switch label="Public" value={listed} onChange={setListed} /></Row>
       <RuleList config={config} onChange={change} />
     </div>
-    <footer><button type="button" class="button" disabled={busy} onClick={() => onCreate({ listed, config })}>Create</button></footer>
+    <footer><button type="button" class="button main" disabled={busy} onClick={() => onCreate({ listed, config })}>Create</button></footer>
   </Sheet>
 }
 
-/** The four boxes sit over one real input, so paste, autofill and phone keyboards work as usual. */
-function Join({ onClose }: { onClose: () => void }) {
+/** Takes a room code, or a pasted link, and goes there once the room is known to exist. */
+function CodeField({ onEnter }: { onEnter: (code: string) => void }) {
   const [value, setValue] = useState(''), [wrong, setWrong] = useState(false)
   const enter = async (text: string) => {
-    // A pasted link counts too: its code is the last part.
+    // The last part of a link is its code.
     const raw = text.toUpperCase().trim().split('/').at(-1) ?? '', code = [...raw].filter(c => CODE_LETTERS.includes(c)).join('').slice(0, CODE_LENGTH)
     setValue(code)
     setWrong(false)
     if (!isCode(code)) return
     try {
-      if (await roomExists(code)) return go({ page: 'room', code })
+      if (await roomExists(code)) return onEnter(code)
       setWrong(true)
+      tell('No room has that code')
     } catch { tell('Could not reach the server') }
   }
-  return <Sheet title="Join a room" onClose={onClose}>
-    <div class="sheet-body stack">
-      <label class="cells" data-wrong={wrong}>
-        <input value={value} onInput={event => enter(event.currentTarget.value)} aria-label="Room code" autocomplete="off" autocapitalize="characters" spellcheck={false} autofocus />
-        {Array.from({ length: CODE_LENGTH }, (_, i) => <b key={i} data-next={i === value.length} aria-hidden="true">{value[i] ?? ''}</b>)}
-      </label>
-      <p class="hint" role="status">{wrong ? 'No room has that code.' : 'Enter the room’s four letters.'}</p>
-    </div>
-  </Sheet>
+  return <form class="code" data-wrong={wrong} onSubmit={event => { event.preventDefault(); void enter(value) }}>
+    <input value={value} onInput={event => enter(event.currentTarget.value)} placeholder="Room code" aria-label="Room code" aria-invalid={wrong} autocomplete="off" autocapitalize="characters" spellcheck={false} enterkeyhint="go" />
+    <button type="submit" disabled={!isCode(value)}>Join</button>
+  </form>
 }
 
-function OpenRooms({ rooms, onEnter }: { rooms: ListedRoom[] | null; onEnter: (code: string) => void }) {
+function OpenRooms({ rooms, onEnter }: { rooms: ListedRoom[]; onEnter: (code: string) => void }) {
   return <section class="lobby-list">
     <h2>Public rooms</h2>
-    {rooms?.length ? <ul>{rooms.map(room => <li key={room.code}><button type="button" onClick={() => onEnter(room.code)}>
+    <ul>{rooms.map(room => <li key={room.code}><button type="button" onClick={() => onEnter(room.code)}>
       <bdi>{room.host}</bdi><span>{clockLabel(room)} {room.custom ? 'Custom rules' : speedName(room)}</span>
-      <em>{room.open && room.seated + room.bots < 4 ? `${room.seated + room.bots} of 4` : 'Watch'}</em>
-    </button></li>)}</ul> : <p class="hint">{rooms ? 'There are no public rooms.' : ''}</p>}
+      <em>{room.open && room.seated < 4 ? `${room.seated} of 4` : 'Watch'}</em>
+    </button></li>)}</ul>
   </section>
 }

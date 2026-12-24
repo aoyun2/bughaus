@@ -41,12 +41,6 @@ describe('lobby', () => {
     expect(room.state.host).toBe(ids[1])
     expect(room.state.people.length).toBe(3)
   })
-  it('swaps a bot out of the way', () => {
-    const room = new Room(Room.blank('BCDF', now, { listed: true }), host), id = room.join(key(0), 'A')!
-    room.receive(id, { t: 'bot', seat: 3, level: 2 })
-    room.receive(id, { t: 'seat', seat: 3 })
-    expect(room.state.people.map(p => [p.bot, p.seat])).toEqual([[null, 3], [2, 0]])
-  })
   it('will not start with an empty seat', () => {
     const room = new Room(Room.blank('BCDF', now, { listed: true }), host), id = room.join(key(0), 'A')!
     room.receive(id, { t: 'start' })
@@ -99,16 +93,6 @@ describe('play', () => {
     again.receive(saved!.keys[key(1)], { t: 'move', seat: 1, ply: 1, lag: 0, move: { uci: 'e7e5' } })
     expect(again.state.match!.boards[0].moves).toHaveLength(2)
   })
-  it('lets only the driver move bots', () => {
-    const room = new Room(Room.blank('BCDF', now, { listed: true }), host), a = room.join(key(0), 'A')!, b = room.join(key(1), 'B')!
-    room.receive(a, { t: 'bot', seat: 2, level: 1 }); room.receive(a, { t: 'bot', seat: 3, level: 1 }); room.receive(a, { t: 'start' })
-    now = room.state.match!.startsAt
-    const move = { t: 'move', seat: 2, ply: 0, lag: 0, move: { uci: 'e2e4' } } as const
-    room.receive(b, move)
-    expect(room.state.match!.boards[1].moves).toHaveLength(0)
-    room.receive(a, move)
-    expect(room.state.match!.boards[1].moves).toHaveLength(1)
-  })
 })
 
 describe('talk', () => {
@@ -142,10 +126,9 @@ it('starts a quick pairing by itself once four people are seated', () => {
 })
 
 describe('after the review', () => {
-  it('is empty once only bots are left, and no longer listed', () => {
+  it('is empty once everyone has left, and no longer listed', () => {
     const rows: unknown[] = [], room = new Room(Room.blank('BCDF', now, { listed: true }), { ...host, list: row => { rows.push(row) } })
     const id = room.join(key(0), 'A')!
-    for (const seat of [1, 2, 3] as const) room.receive(id, { t: 'bot', seat, level: 1 })
     room.leave(id, true)
     expect(room.isEmpty).toBe(true)
     expect(rows.at(-1)).toBeNull()
@@ -215,15 +198,11 @@ describe('more than four people', () => {
     for (let n = 0; n < 6; n++) five.game(0)
     expect(five.room.state.games).toBe(6)
   })
-  it('gives a seat that comes free in the lobby, or a bot’s, to the first in line', () => {
+  it('gives a seat that comes free in the lobby to the first in line', () => {
     const { room, ids, say, seated } = crowd(6)
     say(1, { t: 'seat', seat: null })
     expect(seated()).toEqual(['P0', 'P4', 'P2', 'P3'])
     expect(room.state.line).toEqual([ids[5]])
-    const other = new Room(Room.blank('BCDG', now), host), id = other.join(key(0), 'A')!
-    for (const seat of [1, 2, 3] as const) other.receive(id, { t: 'bot', seat, level: 1 })
-    other.join(key(1), 'B')
-    expect(other.state.people.filter(p => !p.bot).map(p => p.seat)).toEqual([0, 1])
   })
   it('lets people who open a public game only watch until they ask to play', () => {
     const { room } = started(), id = room.join(key(8), 'Eve')!

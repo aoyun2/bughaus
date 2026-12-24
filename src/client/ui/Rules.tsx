@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact'
 import { clockLabel, DEFAULT_CONFIG, TIME_STEPS, type MatchConfig } from '../../shared/config'
+import type { RoomState } from '../../shared/protocol'
 import { TURNS } from './copy'
 import { Choices, Sheet, Slider, Switch } from './parts'
 
@@ -24,17 +25,17 @@ export function ClockPicker({ clock, disabled, onChange }: { clock: Pick<MatchCo
   </div>
 }
 
-/** The rules in a few words: the ones people ask about first, then any others that were changed. */
-export function ruleSummary(config: MatchConfig): string[] {
+/** The rules that differ from the usual ones, in a few words. */
+export function ruleSummary(config: MatchConfig): string {
   const usual = DEFAULT_CONFIG
-  return [
-    config.dropCheck ? (config.dropMate ? 'Drop checkmate allowed' : 'No drop checkmate') : 'No drop check',
-    config.ends === 'first' ? 'First board wins' : 'Both boards scored',
+  const rules = [
+    config.dropCheck ? !config.dropMate && 'No drop checkmate' : 'No drop check', config.ends === 'both' && 'Both boards scored',
     config.pawnRank !== usual.pawnRank && `Pawn drops up to rank ${config.pawnRank}`, config.mate !== usual.mate && 'Immediate checkmate',
     config.promotion !== usual.promotion && 'Promote to a partner’s piece', config.demote !== usual.demote && 'Promoted pieces stay promoted',
     config.start !== usual.start && 'Chess960', !config.repetition && 'No repetition draws', config.delay > 0 && `${config.delay} sec delay`,
     config.talk === 'team' && 'Team chat only', config.talk === 'off' && 'No chat', config.firstTo > 0 && `First to ${config.firstTo}`, config.turns === 'winners' && 'Winners stay', config.odds.some(share => share !== 1) && 'Time odds',
   ].filter(rule => rule !== false)
+  return !rules.length ? 'Standard rules' : rules.map((rule, i) => (i && !rule.startsWith('Chess960') ? rule[0].toLowerCase() + rule.slice(1) : rule)).join(', ')
 }
 
 type Change = (patch: Partial<MatchConfig>) => void
@@ -47,7 +48,7 @@ export function RuleList({ config, disabled: off, onChange }: { config: MatchCon
     <h3>Dropping pieces</h3>
     {toggle('dropMate', 'Drop checkmate', 'A dropped piece may give checkmate', off || !config.dropCheck)}
     {toggle('dropCheck', 'Drop check', 'A dropped piece may give check')}
-    <Row name="Highest pawn drop" note="Counted from your side of the board">
+    <Row name="Highest pawn drop" >
       <Choices label="Highest rank for pawn drops" value={config.pawnRank} disabled={off} onChange={pawnRank => onChange({ pawnRank })} options={([4, 5, 6, 7] as const).map(rank => ({ value: rank, label: rank, name: `Rank ${rank}` }))} />
     </Row>
     <h3>Winning</h3>
@@ -81,11 +82,12 @@ export function RuleList({ config, disabled: off, onChange }: { config: MatchCon
 }
 
 /** The room's clock and rules. Everyone can read them, and only the host can change them. `host` is the host's name, or null for the host. */
-export function Rules({ config, host, onChange, onClose }: { config: MatchConfig; host: string | null; onChange: Change; onClose: () => void }) {
-  return <Sheet title="Clock and rules" onClose={onClose}>
+export function Rules({ room: { config, listed }, host, onListed, onChange, onClose }: { room: RoomState; host: string | null; onListed: (listed: boolean) => void; onChange: Change; onClose: () => void }) {
+  return <Sheet title="Rules" onClose={onClose}>
     <div class="sheet-body">
-      {host !== null && <p class="hint">{host} is the host and chooses these.</p>}
+      {host !== null && <p class="hint">{host} is the host and sets these.</p>}
       <ClockPicker clock={config} disabled={host !== null} onChange={onChange} />
+      {host === null && <Row name="Public" note="Anyone can join from the home page"><Switch label="Public" value={listed} onChange={onListed} /></Row>}
       <RuleList config={config} disabled={host !== null} onChange={onChange} />
     </div>
   </Sheet>

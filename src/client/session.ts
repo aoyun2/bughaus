@@ -1,8 +1,7 @@
 import { batch, computed, signal } from '@preact/signals'
-import { boardOf, colorOf, partnerOf, SEATS, type BoardIndex, type Seat } from '../shared/seats'
+import { boardOf, colorOf, partnerOf, type BoardIndex, type Seat } from '../shared/seats'
 import { Match, type MoveEvent, type MoveRequest } from '../shared/match'
 import type { Call, ChatLine, ClientMessage, ErrorCode, Person, RoomState, ServerMessage } from '../shared/protocol'
-import { chooseMove, thinkingTime } from './engine/bots'
 import { Engine } from './engine/Engine'
 import { gradeMove, type Grade } from './engine/grade'
 import type { Link, LinkStatus } from './net/link'
@@ -35,7 +34,7 @@ type Handler<K extends keyof SessionEvents> = (detail: SessionEvents[K]) => void
 
 /**
  * One visit to a room. It keeps a live copy of the match, plays the user's own moves immediately and lets the
- * server confirm or correct them, runs bots when this device is asked to, and rates moves.
+ * server confirm or correct them, and rates moves.
  */
 export class Session {
   readonly room = signal<RoomState | null>(null)
@@ -61,10 +60,6 @@ export class Session {
   private pinger = 0
   private pending: { seat: Seat; ply: number; move: MoveRequest } | null = null
   private judge = new Engine()
-  private botEngine = new Engine()
-  private thinking = new Set<Seat>()
-  /** The last bot move sent for each seat, so a move on its way is not sent twice. */
-  private botSent = new Map<Seat, string>()
   private outbox: { message: ClientMessage; game: number | undefined }[] = []
   private closed = false
 
@@ -79,7 +74,6 @@ export class Session {
     this.send({ t: 'leave' })
     this.link?.close()
     this.judge.stop()
-    this.botEngine.stop()
     this.handlers.clear()
   }
 
@@ -137,7 +131,6 @@ export class Session {
     this.version.value++
     this.emit('move', { event, own })
     void this.rate(event)
-    this.runBots()
   }
 
   receive(message: ServerMessage) {
@@ -160,8 +153,6 @@ export class Session {
     const before = this.room.value, was = this.match?.state
     if (this.bestTrip === Infinity) this.offset = now - Date.now()
     this.match = room.match ? new Match(room.match) : null
-    if (refused !== undefined) this.botSent.delete(refused)
-    if (chat) this.botSent.clear()
     if (this.pending) {
       // Unless the server refused this move, the room was sent before the move reached it, so put the move back.
       const { seat, ply, move } = this.pending, moves = this.match?.state.boards[boardOf(seat)].moves
@@ -181,11 +172,11 @@ export class Session {
       if (chat) this.chat.value = chat
       if (started) {
         this.grades.value = noGrades()
-        this.focus.value = this.seat.value === null ? this.focus.value : boardOf(this.seat.value)
       }
+      // Before a game and at its start, a player has their own board in front.
+      if ((started || room.phase === 'lobby') && this.seat.value !== null) this.focus.value = boardOf(this.seat.value)
       this.version.value++
     })
-    if (started) this.thinking.clear()
     this.emit('reset', undefined)
     if (started) {
       this.emit('start', undefined)
@@ -198,7 +189,6 @@ export class Session {
     }
     if (over) this.emit('over', undefined)
     if (chat) this.sendKept()
-    this.runBots()
   }
 
   private arrive({ seat, ply, move, at, credit, clock }: Extract<ServerMessage, { t: 'move' }>) {
@@ -246,37 +236,7 @@ export class Session {
     this.grades.value = { ...this.grades.value, [event.seat]: { ...mine, [grade]: mine[grade] + 1 } }
     this.emit('grade', { event, grade })
   }
-
-  /** Starts a search for every bot whose turn it is, when this device runs the bots. */
-  private runBots() {
-    const room = this.room.value
-    if (!room || room.phase !== 'playing' || room.driver !== this.me.value) return
-    for (const seat of SEATS) if (this.at(seat)?.bot && !this.thinking.has(seat)) void this.runBot(seat)
-  }
-
-  private async runBot(seat: Seat) {
-    const match = this.match, level = this.at(seat)?.bot
-    if (!match || !level || match.outcome || match.boards[boardOf(seat)].turn !== colorOf(seat)) return
-    const game = match.state.startsAt, board = match.state.boards[boardOf(seat)], ply = board.moves.length
-    if (board.outcome || this.botSent.get(seat) === `${game}/${ply}`) return
-    this.thinking.add(seat)
-    const early = Math.max(0, game - this.now())
-    const [move] = await Promise.all([
-      wait(early).then(() => (this.closed ? null : chooseMove(this.botEngine, this.match ?? match, seat, level))),
-      wait(early + thinkingTime(match.clock(seat, this.now()), ply)),
-    ])
-    if (this.closed || this.match?.state.startsAt !== game) return
-    this.thinking.delete(seat)
-    const now = this.match.state.boards[boardOf(seat)].moves.length
-    if (move && now === ply && this.match.parse(seat, move)) {
-      this.botSent.set(seat, `${game}/${ply}`)
-      this.send({ t: 'move', seat, ply, lag: 0, move })
-    }
-    else if (move) this.runBots()
-  }
 }
-
-const wait = (ms: number) => new Promise<void>(resolve => { setTimeout(resolve, ms) })
 
 /** The square a recorded move ended on. */
 function landing(uci: string): number {

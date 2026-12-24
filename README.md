@@ -8,7 +8,7 @@
 
 - **Quick pairing** puts you in a public room with the time control you choose. The game starts when four people are seated.
 - **Create a room** gives you a four-letter code to send to friends. The room is private unless you list it on the home page.
-- The first person in a room is its host. The host sets the rules, starts the games, fills empty seats with bots, and can make someone else the host.
+- The first person in a room is its host. The host sets the rules, starts the games, and can make someone else the host.
 - When a room has more than four people, the others wait in line. The host decides whether players take turns or the winners stay.
 
 The host can change the time control, the starting position, how drops and promotions work, whether a drop may give check or checkmate, how the match is scored, and who may chat.
@@ -49,16 +49,20 @@ One network can open 60 rooms and make 180 other requests in a minute. The limit
 | `src/client/session.ts` | One player's connection to a room. It shows your move immediately, and the server then confirms or corrects it. |
 | `src/client/scene` | The layout, the perspective, dragging, and the animations between boards. |
 | `src/client/board` | The drawing of one board on a canvas. |
-| `src/client/engine` | Fairy-Stockfish in a Web Worker. It plays for bots and rates moves. |
+| `src/client/engine` | Fairy-Stockfish in a Web Worker. It rates moves. |
 | `engine` | The changes to Fairy-Stockfish and the script that compiles it. |
 
-The server checks every move and keeps the clocks. Bot moves are calculated in one player's browser, and the server checks them like any other move.
+The server checks every move and keeps the clocks.
 
 ### Move ratings
 
 Each browser compares the engine's two best lines before a move. A move is great (!) when it is the engine's first choice and clearly better than the second. It is brilliant (!!) when it also gives up material. Every browser searches the same number of positions from an empty cache, so all four players see the same ratings.
 
 After a great or brilliant move, the board lights the squares along the piece's attacks and marks what it checks, forks, pins or uncovers. `src/shared/reason.ts` finds these from the position alone. It does not use the engine's next moves, because showing them would help a player during the game.
+
+### Theme
+
+The page is yellow, which stands for the table. White is for whatever is pressed or read, and cream for the panels beside the boards. Black is for what matters most: the running clock, and the card in the middle of a board. Red marks the main action of a screen, the marks in the logo, icons, and a clock that is nearly out. The colours, the corner radius and the button edge are set once, at the top of `src/client/styles/base.css`.
 
 ## Licence
 
@@ -70,4 +74,5 @@ Bughaus is licensed under AGPL-3.0-or-later. It includes work by others:
 - Wood, maple and marble boards from Lichess (the lila authors and pirouetti, AGPL-3.0+)
 - Piece sounds by [Enigmahack](https://github.com/Enigmahack), from [Lichess](https://github.com/lichess-org/lila), AGPL-3.0-or-later
 - Marimba from [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE), CC0
+- Icons from [Lucide](https://github.com/lucide-icons/lucide), ISC
 - [Archivo](https://github.com/Omnibus-Type/Archivo), OFL-1.1

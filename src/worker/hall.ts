@@ -48,7 +48,7 @@ export const ROWS_MAX = 40
 export const clockKey = (time: number, increment: number) => `${time}+${increment}`
 /** Rooms to join first, fullest first, then games to watch. */
 export const inOrder = (rows: ListedRoom[]) =>
-  rows.sort((a, b) => Number(b.open && b.seated + b.bots < 4) - Number(a.open && a.seated + a.bots < 4) || b.seated - a.seated).slice(0, ROWS_MAX)
+  rows.sort((a, b) => Number(b.open && b.seated < 4) - Number(a.open && a.seated < 4) || b.seated - a.seated).slice(0, ROWS_MAX)
 
 /** One room, with everything the hall does for it. */
 class Table implements RoomHost {
@@ -78,7 +78,7 @@ class Table implements RoomHost {
   /** People here, or a full table while they are expected. */
   get people() {
     const { emptySince } = this.saved, { people } = this.room.state
-    return emptySince !== null && Date.now() - emptySince > EXPECTED ? 0 : Math.max(4, people.filter(p => p.online && !p.bot).length)
+    return emptySince !== null && Date.now() - emptySince > EXPECTED ? 0 : Math.max(4, people.filter(p => p.online).length)
   }
 
   /** Whether quick pairing may bring people here: a public room with the usual rules, before its first game. */
@@ -129,7 +129,7 @@ export class Hall extends DurableObject<Env> {
       for (const socket of ctx.getWebSockets()) this.track(socket)
       // Anyone whose connection did not survive is treated as having dropped just now.
       for (const { code, room } of this.tables.values()) {
-        for (const { id, online, bot } of [...room.state.people]) if (online && !bot && !this.sockets.has(`${code}/${id}`)) room.leave(id)
+        for (const { id, online } of [...room.state.people]) if (online && !this.sockets.has(`${code}/${id}`)) room.leave(id)
         room.tick()
       }
       if (this.tables.size) this.reportSoon()

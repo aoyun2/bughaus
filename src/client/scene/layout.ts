@@ -41,8 +41,8 @@ export interface Layout {
 
 export interface Insets { top: number; right: number; bottom: number; left: number }
 
-/** `menu` shows both boards on the home page; `away` keeps them out of sight below the page; `play` is the game. */
-export type Scene = 'menu' | 'away' | 'play'
+/** `menu` shows both boards on the home page, and `play` is a room, before and during a game. */
+export type Scene = 'menu' | 'play'
 
 const TILT = .17
 /** A row's height, as a share of the board's side. */
@@ -57,21 +57,18 @@ const fit = (width: number, height: number): [size: number, row: number] => {
 
 export function arrange(scene: Scene, width: number, height: number, insets: Insets): Layout {
   if (scene === 'menu') return menu(width, height)
-  const play = width > height * 1.2 && width >= 560 ? wide(width, height, insets) : tall(width, height, insets)
-  if (scene === 'play') return play
-  const below = (slot: Slot): Slot => ({ ...slot, y: height + slot.size })
-  return { ...play, front: below(play.front), back: below(play.back) }
+  return width > height * 1.2 && width >= 560 ? wide(width, height, insets) : tall(width, height, insets)
 }
 
 /**
- * One table seen from a corner. The front board fills most of the box, and the partner's stands farther back on the same
- * table, partly past the edge.
+ * Both boards on one table, seen from the corner where the front one's player sits, so that the captured pieces beside the
+ * boards are in view. The partner's board stands farther back and goes past the edge.
  */
 function menu(width: number, height: number): Layout {
-  const size = Math.min(width * .7, height * .98), eye = { x: width / 2, y: height / 2 }, camera = new Camera(), h = size * (1 + 2 * ROW)
+  const flat = width > height * 1.5, size = flat ? Math.min(width * .56, height * 1.12) : Math.min(width * .5, height * .78), eye = { x: width / 2, y: height / 2 }, camera = new Camera(), h = size * (1 + 2 * ROW)
   camera.resize(width, height, eye)
-  const pose: Pose = { x: width * -.13, y: height * .15, z: 0, yaw: 0, pitch: .72, roll: -.42 }
-  const own = table(0, 0, size, size, size * ROW, true), partner = table(size * 1.08, size * -.2, size, size, size * ROW, true), on = ({ board }: Table) => camera.onPlane(pose, size, h, board)
+  const pose: Pose = flat ? { x: width * -.2, y: height * .02, z: 0, yaw: 0, pitch: .86, roll: -.3 } : { x: width * -.19, y: height * .06, z: 0, yaw: 0, pitch: .74, roll: -.36 }
+  const own = table(0, 0, size, size, size * ROW, true), partner = table(size * 1.12, size * -.12, size, size, size * ROW, true), on = ({ board }: Table) => camera.onPlane(pose, size, h, board)
   return { eye, own, plane: { pose, width: size, height: h }, partner, joined: true, leans: true, talk: null, bar: null, front: on(own), back: on(partner) }
 }
 
@@ -140,7 +137,7 @@ function tall(width: number, height: number, insets: Insets): Layout {
 function wide(width: number, height: number, insets: Insets): Layout {
   const compact = height < 560, edge = compact ? 10 : 30, gap = compact ? 10 : 18
   const left = insets.left + edge, right = width - insets.right - edge, y = insets.top + edge, room = height - insets.bottom - edge - y
-  const barHeight = compact ? 46 : 54, talk = compact ? 0 : 262 + gap, between = compact ? 18 : 40
+  const barHeight = compact ? 46 : 54, talk = compact ? 0 : 216 + gap, between = compact ? 18 : 40
   // The right side is as wide as the partner's board can be.
   const side = Math.max(compact ? 226 : 272, Math.min(480, (right - left) * .36, fit(Infinity, room - barHeight - gap - talk)[0]))
   const [size, row] = fit(right - left - side - between, room), across = size + between + side

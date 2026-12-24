@@ -4,6 +4,7 @@ export const BOARDS = ['brown', 'blue', 'green', 'purple', 'grey', 'wood', 'mapl
 export const PIECE_SETS = ['cburnett', 'merida', 'chessnut', 'mpchess', 'fantasy', 'rhosgfx'] as const
 export type BoardTheme = (typeof BOARDS)[number]
 export type PieceSet = (typeof PIECE_SETS)[number]
+export const SPEEDS = [0, 80, 130, 220] as const
 export type EffectsLevel = 'full' | 'subtle' | 'off'
 
 /** This device's own preferences. Nothing here affects other players. */
@@ -17,7 +18,7 @@ export interface Settings {
   volume: number
   moveBy: 'both' | 'drag' | 'tap'
   /** Piece animation in ms. */
-  speed: 0 | 100 | 180 | 280
+  speed: 0 | 80 | 130 | 220
   dests: boolean
   lastMove: boolean
   coordinates: boolean
@@ -37,7 +38,7 @@ export interface Settings {
 const calm = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export const DEFAULTS: Settings = {
-  board: 'brown', pieces: 'cburnett', effects: calm ? 'subtle' : 'full', grades: true, volume: .8, moveBy: 'both', speed: 180,
+  board: 'brown', pieces: 'cburnett', effects: calm ? 'subtle' : 'full', grades: true, volume: .8, moveBy: 'both', speed: 130,
   dests: true, lastMove: true, coordinates: true, premove: true, autoQueen: false, confirmResign: true,
   magnify: true, sway: !calm, haptics: true, bubbles: true, lowTime: true,
 }
@@ -58,6 +59,7 @@ function restore(): Settings {
     if (typeof stored[key] === typeof DEFAULTS[key]) Object.assign(settings, { [key]: stored[key] })
   }
   if (!BOARDS.includes(settings.board)) settings.board = DEFAULTS.board
+  if (!SPEEDS.includes(settings.speed)) settings.speed = DEFAULTS.speed
   if (!PIECE_SETS.includes(settings.pieces)) settings.pieces = DEFAULTS.pieces
   return settings
 }

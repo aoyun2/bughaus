@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'preact/hooks'
+import { startingClock } from '../../shared/config'
 import { colorOf, boardOf, type Seat } from '../../shared/seats'
 import { play } from '../audio/sound'
 import type { Session } from '../session'
@@ -27,8 +28,14 @@ export function Clock({ session, seat }: { session: Session; seat: Seat }) {
   useEffect(() => {
     let shown = '', previous = Infinity
     const update = () => {
-      const { match } = session, node = element.current
-      if (!match || !node) return
+      const { match } = session, node = element.current, config = session.room.value?.config
+      if (!node) return
+      if (!match) {
+        const text = config ? clockText(startingClock(config, seat)) : ''
+        if (text !== shown) node.textContent = shown = text
+        node.removeAttribute('data-running'); node.removeAttribute('data-low')
+        return
+      }
       const now = session.now(), left = match.clock(seat, now), board = boardOf(seat)
       const running = now >= match.state.startsAt && match.isRunning(board) && match.boards[board].turn === colorOf(seat)
       const text = clockText(left)

@@ -14,7 +14,7 @@ import { Effects, type Quad } from './Effects'
 import { arrange, type Insets, type Layout, type Scene } from './layout'
 import { animate, clamp, easeInOut, easeOut, mix } from './ticker'
 
-const SWAP_SECONDS = .9
+const SWAP_SECONDS = .5
 /** Paths bow apart, as shares of the front board's width, so the boards pass beside each other. */
 const BOW = { front: { x: -.3, y: .04 }, back: { x: .36, y: -.05 } }
 /** Movement before a press becomes a drag, in px. */
@@ -69,6 +69,7 @@ export class Stage {
     this.cleanup.push(
       session.on('move', ({ event, own }) => this.showMove(event, own)),
       session.on('reset', () => this.syncBoards()),
+      session.on('start', () => this.deal()),
       session.on('over', () => this.showEnd()),
       session.on('grade', ({ event, grade }) => this.showGrade(event, grade === 'brilliant')),
       effect(() => { this.setFocus(session.focus.value) }),
@@ -186,7 +187,7 @@ export class Stage {
   }
 
   private place() {
-    const { front: { size }, plane, own, partner, joined, leans } = this.layout, flat = this.scene !== 'away' && !this.swap, { sway } = this.camera
+    const { front: { size }, plane, own, partner, joined, leans } = this.layout, flat = !this.swap, { sway } = this.camera
     for (const index of [0, 1] as const) {
       const station = this.stations[index], isFront = index === this.front, { offset } = station
       let pose: Pose
@@ -245,15 +246,40 @@ export class Stage {
   private syncBoards() {
     const { match } = this.session
     for (const board of [0, 1] as const) {
-      const fen = match?.boards[board].fen.split(' ')[0] ?? START
+      // Before a game the boards are empty.
+      const fen = match?.boards[board].fen.split(' ')[0] ?? 'empty'
       if (fen === this.shown[board]) continue
-      const known = this.shown[board] !== '' && this.scene !== 'away'
+      const known = match !== null && !['', 'empty'].includes(this.shown[board])
       this.shown[board] = fen
       this.last[board] = this.lastSquares(board)
-      this.stations[board].view.setPieces(match ? match.boards[board].pieces() : startPieces(), known)
+      this.stations[board].view.setPieces(match ? match.boards[board].pieces() : [], known)
     }
     this.orient()
     this.updateMarks()
+  }
+
+  /** Sets up both boards during the countdown, one beat at a time: the pieces, the pawns, and the kings. */
+  private deal() {
+    const { match } = this.session, left = match ? match.state.startsAt - this.session.now() : 0
+    if (!match || left < 1200 || settings.value.effects === 'off' || document.hidden) return
+    const beats = [3000, 2000, 1000].map(before => Math.max(200, left - before))
+    for (const board of [0, 1] as const) {
+      const delays = new Map<Square, number>()
+      for (const [square, { role }] of match.boards[board].pieces()) {
+        const file = this.stations[board].view.place(square)[0]
+        delays.set(square, role === 'king' ? beats[2] : role === 'pawn' ? beats[1] + file * 26 : beats[0] + Math.abs(file - 3.5) * 40)
+      }
+      this.stations[board].view.deal(delays)
+    }
+    if (this.quiet) return
+    const from = performance.now()
+    for (const [beat, times, level] of [[beats[0], 4, .8], [beats[1], 8, .45], [beats[2], 1, 1]] as const) for (let i = 0; i < times; i++) {
+      const at = beat + i * (times === 4 ? 40 : 26)
+      // Sounds are timed from now, so that a slow frame does not bunch them up.
+      play('drop', { level, delay: Math.max(0, at - (performance.now() - from)) / 1000 })
+    }
+    const front = this.stations[this.front].view, king = match.boards[this.front].kingOf(this.session.seat.value === null ? 'white' : colorOf(this.session.bottomSeat(this.front)))
+    setTimeout(() => { if (this.session.match === match && king !== undefined && settings.value.effects === 'full') front.hit(king, 3) }, beats[2])
   }
 
   private lastSquares(board: BoardIndex): Square[] {
@@ -275,7 +301,7 @@ export class Stage {
     const held = own ? this.letGo : null, flies = settings.value.effects !== 'off' && !document.hidden && settings.value.speed > 0
     const slot = from === null && !held && flies ? this.slotOf(event.seat, event.piece.role as PocketRole) : null
     const wait = view.play(match.boards[board].pieces(), {
-      moves, placed: from === null ? [move.to] : [], taken: event.captured ? [event.captured.square] : [], held, carried: flies && event.to !== null, awaited: slot !== null,
+      moves, placed: from === null ? [move.to] : [], taken: event.captured ? [event.captured.square] : [], held, awaited: slot !== null,
     })
     this.letGo = null
     this.last[board] = from === null ? [to] : [from, to]
@@ -284,7 +310,7 @@ export class Stage {
     this.updateMarks()
     if (event.donated) {
       const other = this.stations[event.donated.board]
-      other.view.play(match.boards[event.donated.board].pieces(), { moves: [], placed: [], taken: [event.donated.square], held: null, carried: flies })
+      other.view.play(match.boards[event.donated.board].pieces(), { moves: [], placed: [], taken: [event.donated.square], held: null })
       const quad = this.quad(event.donated.board, event.donated.square), goal = this.quad(board, to)
       if (flies) this.effects.fly(this.sprites(event.piece.color, event.donated.role), middle(quad), width(quad), middle(goal), width(goal), () => {})
       this.shown[event.donated.board] = match.boards[event.donated.board].fen.split(' ')[0]
@@ -299,10 +325,11 @@ export class Stage {
         if (king !== undefined && settings.value.effects !== 'off') play('topple', { level, pan, delay: view.topple(king, Math.max(0, ...arrivals) + 160) / 1000 })
         play('mate', { level, pan })
       } else if (event.check) play('check', { level, pan })
-      this.knock(board, to, mated ? 2.4 : event.captured ? 1 : from === null ? .85 : .4)
+      if (settings.value.effects === 'full' && (event.captured || from === null)) view.hit(to, event.captured ? 3.2 : 2.2)
+      this.knock(board, to, mated ? 2.4 : event.captured ? 1.5 : from === null ? 1 : .4)
     }
     if (slot) this.effects.fly(this.sprites(event.piece.color, event.piece.role as PocketRole), slot.at, slot.size, middle(quad), width(quad), () => { view.arrive(to); land() }, 0, .5)
-    else setTimeout(land, own || !settings.value.speed ? 0 : settings.value.speed * .7)
+    else setTimeout(land, own && !event.captured ? 0 : wait)
     if (own && !this.quiet) buzz(event.captured ? [10, 20, 14] : 9)
     if (event.to && event.captured) this.flyToReserve(event, event.to.seat, event.to.role, wait)
   }
@@ -326,13 +353,14 @@ export class Stage {
     const quad = this.quad(event.board, square), key = `${seat}-${role}`
     this.inFlight.set(key, (this.inFlight.get(key) ?? 0) + 1)
     this.session.version.value++
-    this.effects.fly(this.sprites(color, was as PocketRole, role), middle(quad), width(quad), slot.at, slot.size, () => {
+    const { move } = event, at = middle(quad), came = 'from' in move ? middle(this.quad(event.board, move.from)) : at, far = Math.hypot(at.x - came.x, at.y - came.y) || 1
+    this.effects.knock(this.sprites(color, was as PocketRole, role), at, width(quad), slot.at, slot.size, { x: (at.x - came.x) / far, y: (at.y - came.y) / far }, wait, this.scene === 'menu' ? 2.7 : 2.3, () => {
       this.inFlight.set(key, Math.max(0, (this.inFlight.get(key) ?? 1) - 1))
       this.session.version.value++
       const mine = seat === this.session.seat.value
       if (!this.quiet) play('receive', { level: mine ? 1 : .35, pan: this.pan(quad) })
-      if (mine) buzz(6)
-    }, wait)
+      if (mine) buzz(12)
+    })
   }
 
   /** Pieces on their way to a reserve, which should not be shown there yet. */
@@ -468,6 +496,7 @@ export class Stage {
     if (!board) return void hand?.hold(null)
     const index = Number(board.dataset.board) as BoardIndex
     if (this.scene !== 'play') return
+    if (!session.match) return
     if (index !== this.front) { session.focus.value = index; play('press'); return }
     if (!hand || seat === null || boardOf(seat) !== index) return
     const square = this.squareAt(point)
@@ -607,13 +636,3 @@ export class Stage {
 
 const middle = (quad: Quad): Point => ({ x: (quad[0].x + quad[2].x) / 2, y: (quad[0].y + quad[2].y) / 2 })
 const width = (quad: Quad) => Math.hypot(quad[1].x - quad[0].x, quad[1].y - quad[0].y)
-
-const START = 'start'
-function startPieces(): [Square, { color: Color; role: PocketRole | 'king' }][] {
-  const back = ['rook', 'knight', 'bishop', 'queen', 'king', 'bishop', 'knight', 'rook'] as const
-  return back.flatMap((role, file) => [
-    [file, { color: 'white', role }], [file + 8, { color: 'white', role: 'pawn' }],
-    [file + 48, { color: 'black', role: 'pawn' }], [file + 56, { color: 'black', role }],
-  ] as [Square, { color: Color; role: PocketRole | 'king' }][])
-}
-

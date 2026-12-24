@@ -60,7 +60,7 @@ class World {
   pick<T>(list: readonly T[]): T { return list[Math.floor(this.random() * list.length)] }
 
   step() {
-    const { room, random } = this, online = room.state.people.filter(p => p.online && !p.bot), roll = random()
+    const { room, random } = this, online = room.state.people.filter(p => p.online), roll = random()
     this.now += random() < .02 ? random() * 100_000 : random() * 900
     while (this.wake !== null && this.wake <= this.now) {
       const at = this.wake
@@ -100,7 +100,7 @@ class World {
     const taking = moves.filter(m => m.uci.includes('@') || board.piece((m.uci.charCodeAt(2) - 97) + (Number(m.uci[3]) - 1) * 8)), move = taking.length && this.random() < .5 ? this.pick(taking) : this.pick(moves)
     const holder = state.people.find(p => p.seat === seat)!, before = state.match!.boards[boardOf(seat)].moves.length
     const left = match.clock(seat, this.now)
-    this.say(holder.bot ? state.driver! : holder.id, { t: 'move', seat, ply: before, lag: this.random() * 300, move })
+    this.say(holder.id, { t: 'move', seat, ply: before, lag: this.random() * 300, move })
     if (left > 0) expect(state.match === null || state.match.boards[boardOf(seat)].moves.length === before + 1, `a legal move was refused: ${JSON.stringify(move)}`).toBe(true)
   }
 
@@ -108,7 +108,7 @@ class World {
   message(): ClientMessage {
     const people = this.room.state.people.map(p => p.id), { pick, random } = this, scope = random() < .5 ? 'all' : 'team', of = pick.bind(this)
     const message = of<Record<string, unknown>>([
-      { t: 'name', name: of(['Cy', 'Ann', ' ', 'x'.repeat(50)]) }, { t: 'seat', seat: of([0, 1, 2, 3, null]) }, { t: 'seat', seat: of([0, 1, 2, 3]) }, { t: 'bot', seat: of([0, 1, 2, 3]), level: of([1, 5, null]) },
+      { t: 'name', name: of(['Cy', 'Ann', ' ', 'x'.repeat(50)]) }, { t: 'seat', seat: of([0, 1, 2, 3, null]) }, { t: 'seat', seat: of([0, 1, 2, 3]) },
       { t: 'config', patch: random() < .2 ? { promotion: 'partner', time: 180 } : configs(random) }, { t: 'listed', listed: random() < .5 }, { t: 'line', join: random() < .5 }, { t: 'shuffle' }, { t: 'host', id: of(people) },
       { t: 'kick', id: of(people) }, { t: 'start' }, { t: 'lobby' }, { t: 'resign' }, { t: 'draw' }, { t: 'chat', scope, text: 'hello' }, { t: 'emote', scope, emote: of(EMOTES) }, { t: 'call', call: of([...CALLS, 'pawn']) },
       { t: 'sync' }, { t: 'leave' }, { t: 'ping', at: 1 }, { t: 'move', seat: of([0, 1, 2, 3]), ply: 0, lag: 0, move: { uci: 'e2e4' } },
@@ -126,7 +126,7 @@ class World {
   }
 
   check() {
-    const { state } = this.room, { people, line, match } = state, humans = people.filter(p => !p.bot), unique = (list: unknown[]) => expect(new Set(list).size).toBe(list.length)
+    const { state } = this.room, { people, line, match } = state, unique = (list: unknown[]) => expect(new Set(list).size).toBe(list.length)
     unique(people.map(p => p.id))
     unique(people.map(p => p.name.toLowerCase()))
     unique(people.filter(p => p.seat !== null).map(p => p.seat))
@@ -138,13 +138,12 @@ class World {
       expect(p.online, 'only people who are gone have a time of leaving').toBe(p.away === null)
     }
     for (const id of line) expect(people.find(p => p.id === id)?.seat, 'someone in line has a seat or is gone').toBeNull()
-    expect(humans.length).toBeLessThanOrEqual(MAX_PEOPLE)
-    if (humans.some(p => p.online)) {
-      expect(humans.some(p => p.id === state.host), 'no host').toBe(true)
-      expect(humans.some(p => p.id === state.driver && p.online), 'nobody to run the bots').toBe(true)
+    expect(people.length).toBeLessThanOrEqual(MAX_PEOPLE)
+    if (people.some(p => p.online)) {
+      expect(people.some(p => p.id === state.host), 'no host').toBe(true)
     }
-    for (const id of Object.values(this.saved.keys)) expect(humans.some(p => p.id === id), 'a key without a person').toBe(true)
-    expect(Object.keys(this.saved.keys).length, 'people without keys').toBe(humans.length)
+    for (const id of Object.values(this.saved.keys)) expect(people.some(p => p.id === id), 'a key without a person').toBe(true)
+    expect(Object.keys(this.saved.keys).length, 'people without keys').toBe(people.length)
     expect(patchConfig(DEFAULT_CONFIG, state.config)).toEqual(state.config)
     expect(state.phase === 'playing').toBe(match !== null && match.outcome === null)
     expect(state.phase === 'lobby').toBe(match === null)
@@ -181,7 +180,7 @@ class World {
     }
 
     // Everyone here sees what the server has.
-    for (const p of humans) if (p.online) {
+    for (const p of people) if (p.online) {
       const view = this.views.get(p.id)
       expect(view, 'someone was never sent the room').toBeDefined()
       const { match: seen, ...rest } = view!.room, { match: real, ...now } = state

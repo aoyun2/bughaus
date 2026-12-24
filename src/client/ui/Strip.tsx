@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { POCKET_ROLES, type PocketRole } from '../../shared/board'
-import { RETURN_TIME, type Call, type ChatLine } from '../../shared/protocol'
+import { RETURN_TIME, type Call, type ChatLine, type Person } from '../../shared/protocol'
 import { boardOf, colorOf, opponentOf, otherBoard, partnerOf, teamOf, type Seat } from '../../shared/seats'
 import type { Layout, Table } from '../scene/layout'
 import type { Stage } from '../scene/Stage'
@@ -9,7 +9,8 @@ import { settings } from '../settings'
 import { Clock } from './Clock'
 import { CALL_NAMES, PIECE_NAMES } from './copy'
 import { EmoteIcon } from './Emote'
-import { PieceIcon, place } from './parts'
+import { Icon, PieceIcon, place } from './parts'
+import { isPairing } from './Table'
 
 /** A player's place: at the board in front, or on the tilted plane. */
 export type Panel = 'front-top' | 'front-bottom' | 'back-top' | 'back-bottom'
@@ -59,7 +60,7 @@ function Reserve({ session, stage, seat, own }: { session: Session; stage: Stage
 function Slot({ seat, role, count, own }: { seat: Seat; role: PocketRole; count: number; own: boolean }) {
   const before = useRef(count), element = useRef<HTMLSpanElement>(null)
   useEffect(() => {
-    if (count > before.current) element.current?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)', offset: .3 }, { transform: 'scale(.97)', offset: .7 }, { transform: 'scale(1)' }], { duration: 280, easing: 'ease-out' })
+    if (count > before.current) element.current?.animate([{ transform: 'scale(1.3,.62) translateY(16%)' }, { transform: 'scale(.9,1.16)', offset: .38 }, { transform: 'scale(1.05,.95)', offset: .68 }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' })
     before.current = count
   }, [count])
   const label = `${count} ${PIECE_NAMES[role]}${count === 1 ? '' : 's'}`
@@ -77,12 +78,18 @@ function Away({ session, since }: { session: Session; since: number }) {
 }
 
 /** One player: a row in their team's colour that continues the board, with the pieces they hold, their name and their clock. */
-export function Strip({ session, stage, seat, panel, table, leans, chatting }: { session: Session; stage: Stage | null; seat: Seat; panel: Panel; table: Table; leans: boolean; /** Whether the chat is in view, so that text is not shown twice. */ chatting: boolean }) {
+export function Strip({ session, stage, seat, panel, table, leans, chatting, onPerson }: { session: Session; stage: Stage | null; seat: Seat; panel: Panel; table: Table; leans: boolean; /** Whether the chat is in view, so that text is not shown twice. */ chatting: boolean; /** Opens what the host can do with a player. */ onPerson?: (person: Person) => void }) {
   void session.version.value
-  const person = session.at(seat), said = useSaid(session, seat), mine = session.seat.value, me = mine === seat, partner = mine !== null && seat === partnerOf(mine), at = place(panel.endsWith('top') ? table.top : table.bottom, leans || panel.startsWith('back'))
+  const room = session.room.value, person = session.at(seat), said = useSaid(session, seat), mine = session.seat.value, me = mine === seat, partner = mine !== null && seat === partnerOf(mine), at = place(panel.endsWith('top') ? table.top : table.bottom, leans || panel.startsWith('back'))
   return <div class="strip" {...at} style={{ ...at.style, fontSize: `${table.text}px`, '--column': `${table.board.size / 8}px`, '--beside': `${table.side?.width ?? 0}px` }} data-panel={panel} data-solid data-mine={me} data-stacked={table.stacked} data-side={teamOf(seat) === (mine === null ? 0 : teamOf(mine)) ? 'us' : 'them'}>
     <Reserve session={session} stage={stage} seat={seat} own={me} />
-    <div class="plate"><div class="who"><bdi data-offline={person ? !person.online : undefined}>{person?.name}</bdi>{person?.away ? <Away session={session} since={person.away} /> : partner && <small>Partner</small>}</div><Clock session={session} seat={seat} /></div>
+    {!person && room?.phase === 'lobby' ? <button type="button" class="plate sit" onClick={() => session.send({ t: 'seat', seat })}>Play {colorOf(seat)}</button>
+      : <div class="plate"><div class="who">
+        <bdi data-offline={person ? !person.online : undefined}>{person?.name}</bdi>
+        {room?.phase === 'lobby' && !isPairing(room) && person?.id === room.host && <Icon name="crown" />}
+        {person?.away ? <Away session={session} since={person.away} /> : partner && <small>Partner</small>}
+      </div>{onPerson && person && !me ? <button type="button" class="options" aria-label={`Options for ${person.name}`} onClick={() => onPerson(person)}><Icon name="more" /></button> : <Clock session={session} seat={seat} />}
+      </div>}
     {said && !me && !(chatting && said.line && !said.line.emote) && <Bubble said={said} seat={seat} />}
   </div>
 }
@@ -94,11 +101,11 @@ function Frame({ table, leans }: { table: Table; leans: boolean }) {
 }
 
 /** All four players, each at their own edge of their board. */
-export function Players({ session, stage, layout }: { session: Session; stage: Stage | null; layout: Layout }) {
+export function Players({ session, stage, layout, onPerson }: { session: Session; stage: Stage | null; layout: Layout; onPerson?: (person: Person) => void }) {
   const front = session.focus.value, bottom = session.bottomSeat(front), rear = session.bottomSeat(otherBoard(front)), own = layout.own!, partner = layout.partner!
   const strips: [Panel, Seat, Table][] = [['front-top', opponentOf(bottom), own], ['front-bottom', bottom, own], ['back-top', opponentOf(rear), partner], ['back-bottom', rear, partner]]
   return <>
     <Frame table={own} leans={layout.joined} /><Frame table={partner} leans />
-    {strips.map(([panel, seat, table]) => <Strip key={`${panel}${seat}`} session={session} stage={stage} seat={seat} panel={panel} table={table} leans={layout.joined} chatting={Boolean(layout.talk ?? partner.side)} />)}
+    {strips.map(([panel, seat, table]) => <Strip key={`${panel}${seat}`} session={session} stage={stage} seat={seat} panel={panel} table={table} leans={layout.joined} chatting={Boolean(layout.talk ?? partner.side)} onPerson={onPerson} />)}
   </>
 }
