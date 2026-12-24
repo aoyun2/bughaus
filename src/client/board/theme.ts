@@ -29,8 +29,10 @@ export function loadImage(url: string) {
   if (!pending) {
     pending = new Promise((resolve, reject) => {
       const image = new Image()
+      let tries = 0
       image.onload = () => resolve(image)
-      image.onerror = () => { images.delete(url); reject(new Error(url)) }
+      // A dropped connection often comes back within seconds.
+      image.onerror = () => { if (++tries < 6) setTimeout(() => { image.src = url }, 250 * 2 ** tries); else { images.delete(url); reject(new Error(url)) } }
       image.src = url
     })
     images.set(url, pending)
@@ -42,6 +44,9 @@ export type Sprites = Map<string, HTMLCanvasElement>
 export const spriteKey = (color: Color, role: Role) => color[0] + LETTER[role]
 
 const COLORS: Color[] = ['white', 'black'], ROLES = Object.keys(LETTER) as Role[]
+
+/** Fetches the pieces ahead of the first board. */
+export const fetchPieces = (set: PieceSet) => Promise.all(COLORS.flatMap(color => ROLES.map(role => loadImage(pieceUrl(set, color, role)))))
 
 /** Every piece drawn once at `size` px, so moving a piece costs one copy and never re-reads an SVG. */
 export async function makeSprites(set: PieceSet, size: number): Promise<Sprites> {

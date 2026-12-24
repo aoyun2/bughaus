@@ -1,5 +1,5 @@
 /* What is around and on the boards in a room. The boards and the players' rows are in stage.css. */
-.joining{position:absolute;inset:0;display:grid;place-items:center;font-weight:650}
+.joining{position:absolute;inset:0;display:grid;place-items:center;font-weight:650;animation:fade .2s .7s backwards}
 
 /* Before a game: the code, the rules and the button that starts it, on the empty board. */
 .setup{position:absolute;z-index:12;left:calc(var(--front-x) - var(--front)/2);top:calc(var(--front-y) - var(--front)/2);width:var(--front);height:var(--front);display:grid;place-items:center;container-type:size}
@@ -30,6 +30,7 @@
 .setup-code{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .setup-code small{display:block;font-size:14px;font-weight:600}
 .setup-code strong{display:block;font-size:min(46px,13cqw);letter-spacing:.02em;line-height:1;-webkit-user-select:text;user-select:text}
+@media(max-width:350px){.setup-code strong{font-size:34px}.setup-code .button{padding:0 16px}.setup-code .button .icon{display:none}}
 .setup-rules{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;min-height:52px;padding:4px 16px;text-align:left}
 .setup-rules b{font-size:22px;font-weight:850;letter-spacing:-.04em}
 .setup-rules small{font-size:14.5px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -59,13 +60,13 @@
 .menu button:active{background:var(--inset)}
 @media(hover:hover){.menu button:hover:not([data-asked=true]){background:var(--inset)}}
 /* A sideways phone has no room for icons as well as words. */
-@media(max-height:480px) and (orientation:landscape){.bar>button:not([aria-label])>.icon,.bar>button>.half{display:none}.bar{padding:0 4px}.bar>button{min-width:0;font-size:13.5px}}
+@media(max-height:480px) and (orientation:landscape){.bar>button:not([aria-label])>.icon,.bar>button>.half{display:none}.bar{padding:0 4px}.bar>button{min-width:42px;font-size:13.5px}.bar>.home-board{margin:1px 0}}
 
 /* Chat. */
 .docked{position:absolute;z-index:4;overflow:hidden}.docked:not(.box){background:var(--card);box-shadow:inset 2px 0 var(--line)}
-.docked:has(.side-talk){z-index:2}
+.docked:has(.side-talk){z-index:2;container-type:size}
 .talk{display:flex;flex-direction:column;flex:1;height:100%;min-height:0}
-.moves{display:flex;flex:none;align-items:center;gap:12px;height:46px;padding:0 18px;overflow-x:auto;overscroll-behavior:contain;border-bottom:1px solid var(--line);touch-action:pan-x;white-space:nowrap}
+.moves{display:flex;flex:none;align-items:center;gap:12px;height:46px;padding:0 18px 0 34px;overflow-x:auto;overscroll-behavior:contain;touch-action:pan-x;-webkit-mask:linear-gradient(90deg,#0000 6px,#000 34px);mask:linear-gradient(90deg,#0000 6px,#000 34px);white-space:nowrap}
 .moves li{display:flex;gap:6px;font-weight:600;opacity:.75}.moves li:last-child{font-weight:750;opacity:1}.moves i{font-style:normal;font-weight:450}
 .chat-lines{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 18px 6px;display:flex;flex-direction:column;gap:4px;touch-action:pan-y;-webkit-user-select:text;user-select:text}
 .chat-lines::before,.feed::before{content:'';margin-top:auto}
@@ -82,11 +83,14 @@
 .talk input::placeholder{color:var(--dim);opacity:1}
 .talk form button{min-height:46px;padding:0 16px 0 10px;font-size:15px;font-weight:750}.talk form .pick{min-width:44px;padding:0 8px}
 .emote-grid{display:grid;flex:none;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;padding:8px 14px}
+/* In the panel that stays open there is room for the emotes or the chat, but not for both. */
+.docked .talk:has(.emote-grid)>:not(.emote-grid,form){display:none}
+.docked .talk .emote-grid{flex:1;min-height:0;grid-template-rows:repeat(2,minmax(0,1fr));padding:12px 14px 2px}.docked .talk .emote-grid button{justify-self:center;height:100%;max-width:100%;aspect-ratio:1}
 /* The spectators, over the chat. */
 .watchers{flex:none;display:flex;align-items:center;gap:7px;width:100%;min-height:44px;padding:6px 18px 2px;font-size:14px;text-align:left}
 .watchers .icon{width:18px;height:18px}.watchers span{display:flex}.watchers .critter{width:32px;margin-right:-7px}.watchers b{margin-left:5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .side-talk .watchers{padding:4px 12px 0;gap:4px}.side-talk .watchers .critter{width:28px}
-:is(.talk,.feed) p.note{display:flex;align-items:center;gap:4px;white-space:nowrap;color:var(--dim)}.note .critter{flex:none;width:28px}.note b{color:var(--ink)}
+:is(.talk,.feed) p.note{display:flex;align-items:center;gap:4px;white-space:nowrap;min-width:0;color:var(--dim)}.note .critter{flex:none;width:28px}.note b{min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
 /* Beside the partner's board on a phone. */
 .side-talk{display:flex;flex-direction:column;height:100%}
 .feed{flex:1;min-height:0;display:flex;flex-direction:column;width:100%;padding:8px 12px 2px;overflow:hidden;text-align:left;font-size:14px}
@@ -95,6 +99,9 @@
 .asks::before{content:'';position:absolute;inset:auto 0 3px;height:42px}.asks h3{grid-column:1/-1;display:flex;align-items:flex-end;justify-content:space-between;gap:4px;padding:6px 0 0;font-size:13px;font-weight:650}.asks h3 span{min-width:0;padding-bottom:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.asks h3 .critter{flex:none;width:46px;margin-bottom:-3px}
 .asks button{position:relative;height:44px;padding:0 1px}
 .side-talk .emote-grid{flex:1;min-height:0;overflow-y:auto;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:6px;padding:10px 10px 0;touch-action:pan-y}
+/* The buttons matter most beside a small board. */
+@container (max-height:215px){.side-talk:has(.asks) .watchers{display:none}}
+@container (max-height:170px){.asks h3{display:none}}
 .say{flex:none;display:flex;height:50px;margin:2px 8px 7px;font-size:14px;font-weight:650}
 .say button{height:100%}
 .say button:first-child{flex:1;min-width:0;padding:0 14px;text-align:left}
@@ -107,7 +114,7 @@
 .result[data-mate=true]{animation-delay:2.1s}
 .result h1{font-size:50px;letter-spacing:-.03em;word-spacing:.05em;line-height:1;text-wrap:balance}
 .result-head p{margin-top:6px}
-.score{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:18px 0}
+.score{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:18px 0}
 .score li{position:relative;padding:14px 16px}
 /* Each player's piece is next to their name. */
 .member{display:flex;align-items:center;gap:8px;min-width:0;font-weight:650;line-height:1.2}.member .critter{flex:none;width:40px;margin-left:-4px}.member bdi{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

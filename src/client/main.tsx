@@ -8,10 +8,15 @@ import './styles/room.css'
 import './styles/sheets.css'
 import './styles/emotes.css'
 import { render } from 'preact'
+import { fetchArt } from './art/ready'
 import { installSound } from './audio/sound'
+import { route } from './route'
 import { App } from './ui/App'
 import { installPresses } from './ui/press'
 
 installSound()
 installPresses()
-render(<App />, document.getElementById('root')!)
+const start = () => render(<App />, document.getElementById('root')!), art = fetchArt()
+// The document already has the home page's title in it, which stays until the rest can join it. A room connects in the meantime.
+if (route.value.page === 'home') void art.then(start)
+else start()

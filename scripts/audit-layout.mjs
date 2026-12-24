@@ -28,11 +28,11 @@ function inspect() {
     if (!slot && !e.closest('.asks, .feed, .cells, .emote-grid, .plate') && (r.height < 43 || r.width < 40)) faults.push(`small ${Math.round(r.width)}x${Math.round(r.height)}: ${name(e)}`)
     if (inView(e) && !e.disabled && !(document.querySelector('.shade') && !e.closest('.bar'))) {
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
-      if (hit && !(hit === e || e.contains(hit) || hit.contains(e) || hit.closest('label')?.contains(e) || hit.closest('.result, .promotion, .options, .name-form, .setup, .bubble'))) faults.push(`covered by ${name(hit)}: ${name(e)}`)
+      if (hit && !(hit === e || e.contains(hit) || hit.contains(e) || hit.closest('label')?.contains(e) || hit.closest('.result, .promotion, .options, .setup, .bubble'))) faults.push(`covered by ${name(hit)}: ${name(e)}`)
     }
   }
   for (const e of front.querySelectorAll('button, h1, h2, h3, b, small, span, p, output, bdi, strong')) {
-    if (!shown(e) || !e.textContent.trim() || e.children.length || e.matches('bdi, h2, .asks h3, .setup-rules small')) continue
+    if (!shown(e) || !e.textContent.trim() || e.children.length || getComputedStyle(e).textOverflow === 'ellipsis' || e.matches('bdi, h2, .asks h3, .setup-rules small')) continue
     const s = getComputedStyle(e)
     if (e.scrollWidth > e.clientWidth + 2 && s.display !== 'inline' && !/cells/.test(e.parentElement.className)) faults.push(`text clipped: ${name(e)}`)
   }
@@ -44,7 +44,7 @@ function inspect() {
   })
   const cross = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 3 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3
   const texts = [...document.querySelectorAll('.who, .clock, .reserve, .bar, .docked:not(:has(.side-talk))')].filter(shown)
-  if (!document.querySelector('.sheet-backdrop, .result, .name-form')) texts.forEach((a, i) => {
+  if (!document.querySelector('.sheet-backdrop, .result')) texts.forEach((a, i) => {
     // The panel's contents share its tilt; the layout tests check them in its plane.
     if (!a.closest('[data-panel^=back]')) stations.forEach((r, n) => { if (cross(box(a), r)) faults.push(`on board ${n + 1}: ${name(a)}`) })
     for (const b of texts.slice(i + 1)) {
@@ -76,7 +76,8 @@ await Promise.all([0, 1].map(async lane => {
     await button('Settings').click(); await look('settings')
     for (const tab of ['Game', 'Sound and motion']) { await page.getByRole('tab', { name: tab }).click(); await look(`settings-${tab.split(' ')[0].toLowerCase()}`) }
     await close()
-    await page.locator('.pairing button').first().click(); await look('name'); await page.getByRole('textbox', { name: 'Your name' }).fill('Wolfeschlegelst'); await button('Play').click(); await page.waitForSelector('.setup'); await look('pairing', 700); await button('Cancel').click()
+    await button('Your player').click(); await look('player'); await page.getByRole('textbox', { name: 'Name' }).fill('Wolfeschlegelst'); await page.getByRole('tab', { name: 'Eyes' }).click(); await look('player-eyes'); await button('Save').click()
+    await page.locator('.pairing button').first().click(); await look('waiting', 900); await button('Cancel').click(); await page.waitForTimeout(400)
     await button('Create a room').click(); await look('create'); await button('Create').click(); await page.waitForSelector('.setup')
     await look('room', 700)
     // Four more people, one of them without a seat, join over plain connections.

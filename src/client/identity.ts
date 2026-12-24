@@ -1,5 +1,5 @@
-import { signal } from '@preact/signals'
-import { cleanName, isFace, randomFace } from '../shared/protocol'
+import { computed, signal } from '@preact/signals'
+import { cleanName, isFace, nickname, randomFace } from '../shared/protocol'
 import { readStored, writeStored } from './settings'
 
 export const name = signal(cleanName(readStored<string>('bughaus.name') ?? ''))
@@ -17,25 +17,32 @@ export function setFace(value: number) {
 }
 if (!isFace(kept)) setFace(face.value)
 
+/** What others see: the chosen name, or one that goes with the character. */
+export const shownName = computed(() => name.value || nickname(face.value))
+
 /**
- * A secret for this tab. The server uses it to give a returning player their seat back, so a reload or a dropped
- * connection rejoins as the same person while a second tab joins as someone new.
+ * A secret for this browser. With it a returning player gets their seat back. Every tab has the same one, so a person is one person however
+ * many tabs they open, and a room opened in a second tab moves there.
  */
-export function tabKey(): string {
-  const make = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('')
-  try {
-    const kept = sessionStorage.getItem('bughaus.key')
-    if (kept) return kept
-    const key = make()
-    sessionStorage.setItem('bughaus.key', key)
-    return key
-  } catch { return (fallback ??= make()) }
+export function playerKey(): string {
+  const kept = fallback ?? readStored<string>('bughaus.key')
+  if (typeof kept === 'string') return kept
+  writeStored('bughaus.key', fallback = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''))
+  return fallback
 }
 let fallback: string | undefined
 
-const GAME = 'bughaus.game'
-/** The room of a game this tab is still playing, so the front page can lead back to it. */
-export function keepGame(code: string | null) {
-  try { if (code) sessionStorage.setItem(GAME, code); else sessionStorage.removeItem(GAME) } catch { /* Not kept. */ }
+const ROOM = 'bughaus.room'
+/** Lets the other tabs know that this person is in a room, until the returned function is called. */
+export function beInRoom(): () => void {
+  let leave = () => {}
+  void navigator.locks?.request(ROOM, { mode: 'shared' }, () => new Promise<void>(done => { leave = done }))
+  return () => leave()
 }
-export function keptGame(): string | null { try { return sessionStorage.getItem(GAME) } catch { return null } }
+/** Whether any tab is in a room. */
+export const isInRoom = async () => Boolean((await navigator.locks?.query())?.held?.some(lock => lock.name === ROOM))
+
+const GAME = 'bughaus.game'
+/** The room of a game this person is still playing, so the front page can lead back to it. */
+export const keepGame = (code: string | null) => writeStored(GAME, code)
+export const keptGame = () => readStored<string>(GAME)

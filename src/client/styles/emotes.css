@@ -4,7 +4,6 @@
  */
 .critter,.emote{display:block;width:100%;overflow:visible}
 .emote{overflow:hidden;border-radius:16%;background:var(--table)}
-.critter[data-close=true]{overflow:hidden}
 /* Someone who is not here yet. */
 .critter[data-shadow=true]{filter:brightness(0);opacity:.13}
 

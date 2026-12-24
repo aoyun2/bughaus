@@ -1,4 +1,4 @@
-import { Camera, toScreen, type Point, type Pose, type Slot } from './camera'
+import { Camera, toScreen, turned, type Point, type Pose, type Projection, type Slot } from './camera'
 
 export interface Rect { x: number; y: number; width: number; height: number }
 
@@ -16,6 +16,8 @@ export interface Table {
   text: number
   /** Whether the name stands above the clock instead of beside it. */
   stacked: boolean
+  /** How far it is turned on the plane around the middle of its board, in radians. */
+  turn?: number
 }
 
 export interface Layout {
@@ -62,22 +64,36 @@ export function arrange(scene: Scene, width: number, height: number, insets: Ins
 
 /**
  * Both boards on one table, seen from the corner where the front one's player sits, so that the captured pieces beside the
- * boards are in view. The partner's board stands farther back. Both are as large as they can be in view as a whole.
+ * boards are in view. The partner's board stands farther back, and each is turned its own way, as boards on a table are.
  */
 function menu(width: number, height: number): Layout {
-  const flat = width > height * 1.5, eye = { x: width / 2, y: height / 2 }, camera = new Camera(), back = .2, gap = 1.1
+  const flat = width > height * 1.5, eye = { x: width / 2, y: height / 2 }, camera = new Camera(), back = .12, gap = 1.3
   camera.resize(width, height, eye)
-  const pose: Pose = { x: 0, y: 0, z: 0, yaw: 0, pitch: flat ? .8 : .7, roll: flat ? -.16 : -.24 }
+  const pose: Pose = { x: 0, y: 0, z: 0, yaw: 0, pitch: flat ? .8 : .7, roll: 0 }, plane = (size: number) => ({ pose, width: size * (1 + gap), height: size * (1 + 2 * ROW + back) })
+  const tables = (size: number): [Table, Table] => [{ ...table(0, size * back, size, size, size * ROW, true), turn: -.3 }, { ...table(size * gap, 0, size, size, size * ROW, true), turn: .16 }]
   let size = Math.min(width, height)
-  const plane = () => ({ width: size * (1 + gap), height: size * (1 + 2 * ROW + back) })
   for (let i = 0; i < 12; i++) {
-    const { width: w, height: h } = plane(), box = outline(camera, pose, w, h)
-    size *= Math.min(width * .94 / box.width, height * .84 / box.height)
+    const { width: w, height: h } = plane(size), base = camera.project(pose, w, h), box = around(tables(size).flatMap(t => corners(base, t)))
+    size *= Math.min(width * .95 / box.width, height * .86 / box.height)
     // There is room above and below for the characters, who stand at the ends of the boards.
-    pose.x += width / 2 - box.x - box.width / 2; pose.y += height * .54 - box.y - box.height / 2
+    pose.x += width / 2 - box.x - box.width / 2; pose.y += height * .53 - box.y - box.height / 2
   }
-  const { width: w, height: h } = plane(), own = table(0, size * back, size, size, size * ROW, true), partner = table(size * gap, 0, size, size, size * ROW, true), on = ({ board }: Table) => camera.onPlane(pose, w, h, board)
-  return { eye, own, plane: { pose, width: w, height: h }, partner, joined: true, leans: true, talk: null, bar: null, front: on(own), back: on(partner) }
+  const [own, partner] = tables(size), { width: w, height: h } = plane(size), on = ({ board, turn }: Table) => ({ ...camera.onPlane(pose, w, h, board), roll: turn })
+  return { eye, own, plane: plane(size), partner, joined: true, leans: true, talk: null, bar: null, front: on(own), back: on(partner) }
+}
+
+export const centreOf = ({ board: { x, y, size } }: Table): Point => ({ x: x + size / 2, y: y + size / 2 })
+
+/** Where the corners of a table, with its rows, are on the screen. */
+export function corners(plane: Projection, t: Table): Point[] {
+  const { x, y, width } = t.top, height = t.bottom.y + t.bottom.height - y, face = turned(plane, { x, y }, centreOf(t), t.turn ?? 0)
+  return [[0, 0], [width, 0], [width, height], [0, height]].map(([x, y]) => toScreen(face, { x, y }))
+}
+
+/** The rectangle around some points. */
+export function around(points: Point[]): Rect {
+  const xs = points.map(p => p.x), ys = points.map(p => p.y), x = Math.min(...xs), y = Math.min(...ys)
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y }
 }
 
 /** Places a board of `size` px between two rows, `width` px long and `row` px high. */
@@ -104,9 +120,8 @@ function lean(camera: Camera, eye: Point, room: Rect, yaw: number, pitch: number
 
 /** The part of the screen a plane covers. */
 export function outline(camera: Camera, pose: Pose, width: number, height: number): Rect {
-  const face = camera.project(pose, width, height), points = [[0, 0], [width, 0], [width, height], [0, height]].map(([x, y]) => toScreen(face, { x, y }))
-  const xs = points.map(p => p.x), ys = points.map(p => p.y), x = Math.min(...xs), y = Math.min(...ys)
-  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y }
+  const face = camera.project(pose, width, height)
+  return around([[0, 0], [width, 0], [width, height], [0, height]].map(([x, y]) => toScreen(face, { x, y })))
 }
 
 const middle = ({ x, y, width, height }: Rect): Point => ({ x: x + width / 2, y: y + height / 2 })

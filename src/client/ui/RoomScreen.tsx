@@ -3,9 +3,10 @@ import { useEffect, useMemo, useState } from 'preact/hooks'
 import type { ErrorCode, Person } from '../../shared/protocol'
 import { boardOf, colorOf, otherBoard, partnerOf, teamOf } from '../../shared/seats'
 import { makeSquare } from '../../shared/board'
+import { ready } from '../art/ready'
 import { play } from '../audio/sound'
 import { Hand } from '../hand'
-import { face, keepGame, name, tabKey } from '../identity'
+import { beInRoom, face, keepGame, playerKey, shownName } from '../identity'
 import { Link } from '../net/link'
 import { go } from '../route'
 import type { Layout } from '../scene/layout'
@@ -14,8 +15,7 @@ import { Session } from '../session'
 import { change, settings } from '../settings'
 import { tell } from './App'
 import { PIECE_NAMES } from './copy'
-import { Arrival } from './Home'
-import { NameSheet } from './Name'
+import { PlayerSheet } from './Player'
 import { Icon, PieceIcon, place, Sheet } from './parts'
 import { Rules } from './Rules'
 import { CrowdSheet, isPairing, Pairing, PersonSheet, Setup } from './Table'
@@ -28,15 +28,10 @@ import { SideTalk, Talk } from './Talk'
 const ERRORS: Record<ErrorCode, string> = { full: 'That room is full', kicked: 'The host removed you', missing: 'No room has that code', 'slow-down': 'Wait a moment before sending more' }
 
 export function RoomScreen({ code }: { code: string }) {
-  const [ready, start] = useState(Boolean(name.value))
-  return ready ? <Room code={code} /> : <Arrival onDone={() => start(true)} />
-}
-
-function Room({ code }: { code: string }) {
   const [visit, again] = useState(0), session = useMemo(() => new Session(), [visit]), hand = useMemo(() => new Hand(session), [session])
   useEffect(() => {
     const events = { message: (message: Parameters<Session['receive']>[0]) => session.receive(message), status: (status: Session['status']['value']) => { session.status.value = status } }
-    session.connect(new Link(code, () => ({ t: 'hello', key: tabKey(), name: name.value, face: face.value }), events))
+    session.connect(new Link(code, () => ({ t: 'hello', key: playerKey(), name: shownName.value, face: face.value }), events))
     const off = session.on('error', error => {
       tell(error === 'missing' && session.room.value ? 'That room has closed' : ERRORS[error])
       if (error !== 'slow-down') go({ page: 'home' }, true)
@@ -44,6 +39,7 @@ function Room({ code }: { code: string }) {
     if (import.meta.env.DEV) Object.assign(window, { session })
     return () => { off(); session.close() }
   }, [session])
+  useEffect(beInRoom, [])
   useSessionSounds(session)
   useWakeLock(session)
   const lost = useLost(session)
@@ -51,14 +47,16 @@ function Room({ code }: { code: string }) {
   const room = session.room.value, phase = room?.phase ?? 'lobby', playing = phase === 'playing' && session.seat.value !== null
   useEffect(() => { if (room) keepGame(playing ? code : null) }, [room === null, playing])
   return <main class="room" data-phase={phase}>
-    {room && isPairing(room) ? <Pairing session={session} /> : <StageHost session={session} hand={hand} scene="play">
-      {(stage, layout) => room && layout?.partner && layout.own && <Play session={session} hand={hand} stage={stage} layout={layout} />}
+    {!room || !ready.value ? <Joining lost={lost} /> : isPairing(room) ? <Pairing session={session} /> : <StageHost session={session} hand={hand} scene="play">
+      {(stage, layout) => layout?.partner && layout.own && <Play session={session} hand={hand} stage={stage} layout={layout} />}
     </StageHost>}
-    {!room && <p class="joining" role="status">{lost ? 'Can’t reach the server. Trying again.' : 'Joining the room'}</p>}
     {lost && room && <div class="lost" role="status">Connection lost. Reconnecting</div>}
     {session.status.value === 'replaced' && <Elsewhere onHere={() => again(visit + 1)} />}
   </main>
 }
+
+/** Joining is usually over before anyone could read a message, so the message waits. */
+const Joining = ({ lost }: { lost: boolean }) => <p key={String(lost)} class="joining" role="status">{lost ? 'Can’t reach the server. Trying again.' : 'Joining the room'}</p>
 
 /** True once the connection has been gone long enough to be worth mentioning. */
 function useLost(session: Session) {
@@ -134,7 +132,7 @@ function Play({ session, hand, stage, layout }: { session: Session; hand: Hand; 
     {open === 'talk' && !layout.talk && <Sheet title="Chat" kind="sheet-chat" onClose={close}><Talk session={session} onSent={close} onCrowd={() => setOpen('crowd')} /></Sheet>}
     {open === 'crowd' && <CrowdSheet session={session} onPick={setOpen} onClose={close} />}
     {open === 'rules' && <Rules room={room} host={host ? null : session.person(room.host)?.name ?? ''} onListed={listed => session.send({ t: 'listed', listed })} onChange={patch => session.send({ t: 'config', patch })} onClose={close} />}
-    {open === 'name' && <NameSheet action="Save" onDone={next => { session.send({ t: 'name', name: next, face: face.value }); close() }} onClose={close} />}
+    {open === 'name' && <PlayerSheet onDone={() => session.send({ t: 'name', name: shownName.value, face: face.value })} onClose={close} />}
     {person && <PersonSheet session={session} person={person} onClose={close} />}
     {over && !dismissed && <Result session={session} onLeave={leave} onClose={() => dismiss(true)} />}
   </>
@@ -180,7 +178,7 @@ function Menu({ session, onClose, onName, onLeave }: { session: Session; onClose
   return <div class="menu">
     {phase !== 'lobby' && <button type="button" onClick={() => { session.focus.value = otherBoard(session.focus.value); onClose() }}><Icon name="flip" />{seat === null || session.focus.value === boardOf(seat) ? 'Swap boards' : 'Back to my board'}</button>}
     {phase === 'lobby' && seat !== null && <button type="button" onClick={() => { session.send({ t: 'seat', seat: null }); onClose() }}><Icon name="eye" />Give up my seat</button>}
-    {phase === 'lobby' && <button type="button" onClick={onName}><Icon name="user" />Change name or character</button>}
+    {phase === 'lobby' && <button type="button" onClick={onName}><Icon name="user" />Your player</button>}
     <button type="button" onClick={() => change({ volume: muted ? .8 : 0 })}><Icon name={muted ? 'volume' : 'mute'} />{muted ? 'Turn sound on' : 'Turn sound off'}</button>
     <button type="button" onClick={() => { settingsOpen.value = true; onClose() }}><Icon name="settings" />Settings</button>
     <Sure label={playing ? 'Leave the game' : 'Leave the room'} confirm={playing} onDo={onLeave}><Icon name="leave" /></Sure>

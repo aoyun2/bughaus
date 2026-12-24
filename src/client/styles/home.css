@@ -1,6 +1,6 @@
 /* The home page: the name over a live game, and everything to press on the table beside or below it. */
 .home{position:fixed;inset:0;overflow-y:auto;overscroll-behavior:contain;background:var(--table)}
-.home>.round{position:absolute;z-index:14;top:calc(env(safe-area-inset-top) + 14px);right:max(14px,env(safe-area-inset-right))}
+.corner{display:flex;gap:8px;position:absolute;z-index:14;top:calc(env(safe-area-inset-top) + 14px);right:max(14px,env(safe-area-inset-right))}
 .splash{position:relative;height:clamp(262px,44svh,350px);padding:calc(env(safe-area-inset-top) + 16px) 18px 0}
 .splash h1{display:flex;font-size:43px;letter-spacing:-.035em;line-height:1.1}
 .splash h1 em{display:flex;font-style:normal;color:var(--red)}
@@ -17,7 +17,7 @@
 .pairing{display:grid;gap:10px;margin-bottom:20px}
 .pairing>div{display:grid;grid-template-columns:minmax(62px,.75fr) repeat(3,minmax(0,1fr));align-items:center;gap:8px}
 .pairing h3{display:grid;justify-items:center;font-family:var(--head);font-size:16px;font-weight:400;line-height:1;letter-spacing:-.02em}.pairing h3 svg{width:36px;margin-bottom:3px}
-.pairing button{height:62px;font-size:22px;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.pairing button{height:62px;font-size:clamp(17px,5.2vw,22px);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .code{display:flex;min-width:0;border-radius:var(--r)}
 .code input{flex:1;min-width:0;padding:0 0 0 14px;font-size:17px;font-weight:750;text-transform:uppercase}
 .code input::placeholder{text-transform:none;font-weight:600;color:var(--dim);opacity:1}.code input:focus-visible{outline:none}
@@ -33,19 +33,15 @@
 .about{flex:1;min-width:0}.about bdi{display:block;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.about small{display:block;font-size:14px;color:var(--dim)}
 .watching{display:flex;align-items:center;gap:4px;font-weight:650}.watching .icon{width:18px;height:18px}
 .lobby-list b{font-weight:800}
-.online ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px 4px}
+.online ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px 4px}
 .online li{display:grid;justify-items:center;min-width:0;animation:land .3s cubic-bezier(.6,0,1,.6)}
 .online .critter{width:52px}
-.online bdi{max-width:100%;font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.online bdi{max-width:100%;font-size:12.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .online p{margin-top:10px;font-weight:650}
-.panel{padding:20px 22px 24px}
-.reroll{position:relative;justify-self:center;width:104px}.reroll>span{display:block;animation:drop .22s cubic-bezier(.5,0,1,.6)}.reroll:active>span{transform:scale(1.06,.9)}
-.reroll i.icon{position:absolute;right:-36px;bottom:6px}
 @keyframes drop{from{transform:translateY(-34px) rotate(-9deg)}}
-.name-form{display:grid;gap:12px}.name-form .text{height:60px;font-size:22px;font-weight:750;text-align:center;color:var(--ink)}
 @media(min-width:760px){
   .home{display:grid;grid-template-columns:minmax(0,1fr) minmax(390px,37%);overflow:hidden}
-  .home>.round{top:24px;right:40px}
+  .corner{top:24px;right:40px}
   .splash{height:100%;padding:clamp(20px,5vh,56px) clamp(24px,4vw,64px) 0}
   .splash h1{font-size:clamp(56px,8.6vw,136px);line-height:.95}
   .splash p{margin-top:clamp(10px,2vh,20px);font-size:clamp(15px,1.35vw,19px);max-width:27em}
@@ -64,3 +60,8 @@
 .letter{display:inline-block}
 .poke{display:block;width:100%;transform-origin:50% 100%;touch-action:manipulation}
 .online .poke{width:56px}
+
+.corner .round{position:relative}
+.me{display:flex;align-items:center;gap:4px;width:auto;height:50px;padding:0 14px 0 8px;font-size:15px;font-weight:700}
+.me .critter{width:34px}.me bdi{max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:759px){.me{padding:0 7px}.me bdi{display:none}}

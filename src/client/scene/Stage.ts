@@ -8,10 +8,10 @@ import { pieceUrl } from '../board/theme'
 import type { Hand, Held } from '../hand'
 import type { Session } from '../session'
 import { buzz, settings } from '../settings'
-import { Camera, cssMatrix, mixSlot, toPanel, toScreen, type Point, type Pose, type Projection, type Slot } from './camera'
+import { Camera, cssMatrix, mixSlot, toPanel, toScreen, turned, type Point, type Pose, type Projection, type Slot } from './camera'
 import { reasonFor } from '../../shared/reason'
 import { Effects, type Quad } from './Effects'
-import { arrange, type Insets, type Layout, type Scene } from './layout'
+import { arrange, centreOf, type Insets, type Layout, type Scene } from './layout'
 import { animate, clamp, easeInOut, easeOut, mix } from './ticker'
 
 const SWAP_SECONDS = .5
@@ -50,6 +50,8 @@ export class Stage {
   private last: [Square[], Square[]] = [[], []]
   /** Where a brilliant move was played, until the next move on that board. */
   private graded: [Square | null, Square | null] = [null, null]
+  /** What lies on the plane, as of the last frame. */
+  private leaning = new Set<HTMLElement>()
   /** Pieces still flying to a reserve; the reserve shows them on arrival. */
   private inFlight = new Map<string, number>()
 
@@ -194,7 +196,8 @@ export class Stage {
       if (flat && joined && plane) {
         this.lean(plane)
         this.stand(plane)
-        pose = this.pose(this.camera.onPlane(plane.pose, plane.width, plane.height, (isFront ? own! : partner!).board))
+        const table = isFront ? own! : partner!
+        pose = this.pose({ ...this.camera.onPlane(plane.pose, plane.width, plane.height, table.board), roll: (plane.pose.roll ?? 0) + (table.turn ?? 0) })
       } else if (flat && !isFront && plane && partner) {
         // Everything on the plane moves as one piece. Under text that is being read, only a little.
         const share = leans ? .25 : 1, base: Pose = { ...plane.pose, z: offset.z * share, yaw: plane.pose.yaw + offset.yaw * share, pitch: plane.pose.pitch + offset.pitch * share }
@@ -216,11 +219,18 @@ export class Stage {
     if (this.swap && plane) this.lean(plane)
   }
 
+  /** The table that a place on the plane belongs to. Only when both lie there can it be the player's own. */
+  private tableAt(x: number) { const { own, partner, joined } = this.layout; return joined && x < partner!.top.x - 1 ? own! : partner! }
+
   /** Gives each element that lies on the plane its transform. `data-lean` holds its place there. */
   private lean({ pose, width, height }: NonNullable<Layout['plane']>) {
-    for (const element of this.host.querySelectorAll<HTMLElement>('[data-lean]')) {
-      const [x, y] = element.dataset.lean!.split(',').map(Number)
-      element.style.transform = cssMatrix(this.camera.project(pose, width, height, { x, y }))
+    const plane = this.camera.project(pose, width, height), elements = new Set(this.host.querySelectorAll<HTMLElement>('[data-lean]'))
+    // After a phone is turned, what lay on the plane can belong on the screen.
+    for (const element of this.leaning) if (!elements.has(element)) element.style.transform = ''
+    this.leaning = elements
+    for (const element of elements) {
+      const [x, y] = element.dataset.lean!.split(',').map(Number), table = this.tableAt(x)
+      element.style.transform = cssMatrix(turned(plane, { x, y }, centreOf(table), table.turn ?? 0))
     }
   }
 
@@ -228,7 +238,8 @@ export class Stage {
   private stand({ pose, width, height }: NonNullable<Layout['plane']>) {
     const plane = this.camera.project(pose, width, height)
     for (const element of this.host.querySelectorAll<HTMLElement>('[data-stand]')) {
-      const [x, y, wide] = element.dataset.stand!.split(',').map(Number), at = toScreen(plane, { x, y }), from = toScreen(plane, { x: x - wide / 2, y }), to = toScreen(plane, { x: x + wide / 2, y })
+      const [x, y, wide] = element.dataset.stand!.split(',').map(Number), table = this.tableAt(x), spot = turned(plane, { x, y }, centreOf(table), table.turn ?? 0)
+      const at = toScreen(spot, { x: 0, y: 0 }), from = toScreen(spot, { x: -wide / 2, y: 0 }), to = toScreen(spot, { x: wide / 2, y: 0 })
       element.style.transform = `translate(${at.x}px,${at.y}px) scale(${Math.hypot(to.x - from.x, to.y - from.y) / 100})`
     }
   }

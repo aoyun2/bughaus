@@ -5,7 +5,7 @@ import { Match, type MatchState } from '../../shared/match'
 import { CODE_LENGTH, CODE_LETTERS, isCode, randomFace, type Emote, type LobbyMessage, type ListedRoom, type RoomState } from '../../shared/protocol'
 import { boardOf, opponentOf, otherBoard, SEATS, type Seat } from '../../shared/seats'
 import type { Grade } from '../engine/grade'
-import { face, keptGame, name } from '../identity'
+import { face, keptGame, playerKey, shownName } from '../identity'
 import { Refused, hostRoom, watchLobby, quickRoom, roomExists } from '../net/link'
 import { go } from '../route'
 import type { Layout, Rect } from '../scene/layout'
@@ -14,7 +14,7 @@ import { tell } from './App'
 import recorded from './games.json'
 import { LOOKS, Part, Poke, Portrait, type Look } from './Critter'
 import { EmoteIcon } from './Emote'
-import { NameForm, NameSheet } from './Name'
+import { PlayerSheet } from './Player'
 import { Brilliant, Icon, Sheet, Switch } from './parts'
 import { ClockPicker, Row, RuleList } from './Rules'
 import { SettingsButton } from './Settings'
@@ -73,10 +73,10 @@ function useLobby() {
         if (news.room.match) news.room.match.config.grading = false
       }
       session.receive(news)
-    }, () => ({ name: name.value, face: face.value }))
+    }, () => ({ key: playerKey(), name: shownName.value, face: face.value }))
     return () => { lobby.current!.stop(); stopRecorded?.(); session.close() }
   }, [session])
-  useEffect(() => lobby.current?.introduce(), [name.value, face.value])
+  useEffect(() => lobby.current?.introduce(), [shownName.value, face.value])
   return { session, rooms, live, here }
 }
 
@@ -131,19 +131,8 @@ const Splash = ({ session, children }: { session: Session; children?: ComponentC
   {children}
 </section>
 
-/** For someone who opened a link to a room and has no name yet. */
-export function Arrival({ onDone }: { onDone: () => void }) {
-  const { session } = useLobby()
-  return <main class="home"><Splash session={session} /><section class="play"><div class="panel"><h2>Your name</h2><NameForm action="Join" onDone={onDone} /></div></section></main>
-}
-
-/** What to do once the player has a name, and the word for it. */
-interface Next { action: string; run: () => void }
-
 export function Home() {
-  const { session, rooms, live, here } = useLobby(), [busy, setBusy] = useState<string | null>(null), [creating, create] = useState(false), [next, setNext] = useState<Next | null>(null)
-  /** The first time, asks for a name on the way in. */
-  const named = (action: string, run: () => void) => (name.value ? run() : setNext({ action, run }))
+  const { session, rooms, live, here } = useLobby(), [busy, setBusy] = useState<string | null>(null), [creating, create] = useState(false), [editing, edit] = useState(false)
   const enter = async (key: string, find: () => Promise<string>) => {
     if (busy) return
     setBusy(key)
@@ -151,8 +140,8 @@ export function Home() {
   }
   const visit = (code: string) => go({ page: 'room', code }), game = keptGame()
   return <main class="home">
-    <Splash session={session}>{live && <button type="button" class="button watch-live" onClick={() => named('Watch', () => visit(live))}><Icon name="eye" />Watch</button>}</Splash>
-    <SettingsButton />
+    <Splash session={session}>{live && <button type="button" class="button watch-live" onClick={() => visit(live)}><Icon name="eye" />Watch</button>}</Splash>
+    <div class="corner"><button type="button" class="round me" aria-label="Your player" onClick={() => edit(true)}><Portrait face={face.value} /><bdi>{shownName.value}</bdi></button><SettingsButton /></div>
     <section class="play">
       {game && <button type="button" class="button main return" onClick={() => visit(game)}>Return to your game</button>}
       <h2>Quick pairing</h2>
@@ -160,18 +149,18 @@ export function Home() {
         <h3><svg viewBox="0 0 40 40" aria-hidden="true"><Part name={`mode-${speed.toLowerCase()}`} /></svg>{speed}</h3>
         {clocks.map(([time, increment]) => {
           const label = clockLabel({ time, increment, delay: 0 })
-          return <button type="button" key={label} disabled={busy !== null} data-busy={busy === label} onClick={() => named('Play', () => void enter(label, () => quickRoom(time, increment)))}>{label}</button>
+          return <button type="button" key={label} disabled={busy !== null} data-busy={busy === label} onClick={() => void enter(label, () => quickRoom(time, increment))}>{label}</button>
         })}
       </div>)}</div>
       <div class="pair">
         <button type="button" class="button main" onClick={() => create(true)}>Create a room</button>
-        <CodeField onEnter={code => named('Join', () => visit(code))} />
+        <CodeField onEnter={code => visit(code)} />
       </div>
-      {rooms && rooms.length > 0 && <OpenRooms rooms={rooms} onEnter={code => named('Join', () => visit(code))} />}
+      {rooms && rooms.length > 0 && <OpenRooms rooms={rooms} onEnter={code => visit(code)} />}
       {here && <Online here={here} />}
     </section>
-    {creating && <Create busy={busy !== null} onClose={() => create(false)} onCreate={options => { create(false); named('Create', () => void enter('create', () => hostRoom(options))) }} />}
-    {next && <NameSheet action={next.action} onClose={() => setNext(null)} onDone={() => { setNext(null); next.run() }} />}
+    {creating && <Create busy={busy !== null} onClose={() => create(false)} onCreate={options => { create(false); void enter('create', () => hostRoom(options)) }} />}
+    {editing && <PlayerSheet onClose={() => edit(false)} />}
   </main>
 }
 
@@ -221,9 +210,12 @@ function OpenRooms({ rooms, onEnter }: { rooms: ListedRoom[]; onEnter: (code: st
   </section>
 }
 
-/** Everyone on the site: the people on this page with their characters, and how many are in rooms. */
-const Online = ({ here: { total, inRooms, people } }: { here: Here }) => <section class="online">
-  <h2>{total} online</h2>
-  <ul>{people.map((person, i) => <li key={i}><Poke face={person.face} name={person.name || 'Guest'} /><bdi>{person.name || 'Guest'}</bdi></li>)}</ul>
-  {inRooms > 0 && <p>{inRooms} in a room</p>}
-</section>
+/** Everyone on the site: the people on this page with their characters, the player first, and how many are in rooms. */
+function Online({ here: { total, inRooms, people } }: { here: Here }) {
+  const mine = people.findIndex(p => p.name === shownName.value && p.face === face.value), list = mine < 0 ? people : [people[mine], ...people.filter((_, i) => i !== mine)]
+  return <section class="online">
+    <h2>{total} online</h2>
+    <ul>{list.map((person, i) => <li key={`${person.name}${person.face}${i}`}><Poke face={person.face} name={person.name} /><bdi>{person.name}</bdi></li>)}</ul>
+    {inRooms > 0 && <p>{inRooms} in {inRooms === 1 ? 'a room' : 'rooms'}</p>}
+  </section>
+}

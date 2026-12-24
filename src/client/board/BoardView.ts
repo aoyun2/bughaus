@@ -70,37 +70,48 @@ export class BoardView {
   private lights: Lights | null = null
   private fallen: Fallen | null = null
   private pixels = 0
+  /** The size last asked for, which `pixels` takes on once its pieces have loaded. */
+  private wanted = 0
   private look = ''
   private dirty = true
 
   constructor() {
     this.canvas.className = 'board-canvas'
     this.canvas.setAttribute('role', 'img')
+    // An empty canvas is black, so it stays out of sight until the first drawing.
+    this.canvas.style.visibility = 'hidden'
+    // A phone short of memory can throw a canvas away.
+    this.canvas.addEventListener('contextrestored', () => { this.look = ''; if (this.wanted) void this.resize(this.wanted) })
   }
 
   /** Sets the drawing resolution, in device pixels per side, and the theme. */
   async resize(pixels: number) {
     // A multiple of eight keeps square edges on whole pixels.
     pixels = Math.max(8, Math.round(pixels / 8) * 8)
-    const { board, pieces, coordinates } = settings.value, look = [pixels, board, pieces, coordinates].join()
+    const { board, pieces, coordinates } = settings.value, look = [pixels, board, pieces, coordinates, this.orientation].join()
+    this.wanted = pixels
     if (look === this.look) return
     this.look = look
-    const [sprites, image] = await Promise.all([
+    const loaded = await Promise.all([
       makeSprites(pieces, pixels / 8),
       BOARD_COLORS[board].image ? loadImage(import.meta.env.BASE_URL + BOARD_COLORS[board].image!.slice(1)).catch(() => null) : null,
-    ])
+    ]).catch(() => null)
     if (look !== this.look) return
+    if (!loaded) { this.look = ''; return }
+    const [sprites, image] = loaded
     this.sprites = sprites
     this.pixels = this.canvas.width = this.canvas.height = this.base.width = this.base.height = pixels
     this.drawBase(image)
+    // Setting a canvas's size blanks it, so it is drawn again before the screen updates.
+    this.draw(performance.now())
+    this.canvas.style.visibility = ''
     this.redraw()
   }
 
   setOrientation(color: Color) {
     if (color === this.orientation) return
     this.orientation = color
-    this.look = ''
-    if (this.pixels) void this.resize(this.pixels)
+    if (this.wanted) void this.resize(this.wanted)
   }
 
   /** Replaces the position. Pieces glide to their new squares when `glide` is set. */

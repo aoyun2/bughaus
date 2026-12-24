@@ -76,6 +76,12 @@ function axes({ yaw, pitch, roll = 0 }: Pose) {
 
 const along = ({ x, y, z }: Pose, a: number[], m: number, b: number[], n: number) => [x, y, z].map((v, i) => v + a[i] * m + b[i] * n)
 
+/** What a plane's projection does to something that lies on it at `at` and is turned by `angle` around `centre`. */
+export function turned([a, b, c, d, e, f, g, h, i]: Projection, at: Point, centre: Point, angle: number): Projection {
+  const p = Math.cos(angle), q = Math.sin(angle), dx = at.x - centre.x, dy = at.y - centre.y, x = centre.x + p * dx - q * dy, y = centre.y + q * dx + p * dy
+  return [a * p + b * q, b * p - a * q, a * x + b * y + c, d * p + e * q, e * p - d * q, d * x + e * y + f, g * p + h * q, h * p - g * q, g * x + h * y + i]
+}
+
 export const cssMatrix = ([a, b, c, d, e, f, g, h, i]: Projection) =>
   `matrix3d(${[a, d, 0, g, b, e, 0, h, 0, 0, 1, 0, c, f, 0, i].map(n => +n.toFixed(8)).join(',')})`
 

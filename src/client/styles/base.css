@@ -5,7 +5,7 @@
  * nearly out. There are no others.
  * Shapes: buttons, cards and fields are flat and have the same ink outline. Boards have none.
  */
-@font-face{font-family:'Bughaus Ink';src:url(../art/ink.woff2) format('woff2');font-display:swap}
+@font-face{font-family:'Bughaus Ink';src:url(../art/ink.woff2) format('woff2');font-display:block}
 :root{
   --table:#ffcb2e;--ink:#17140f;--red:#e23b2a;--card:#fffdf6;--inset:#efeeeb;--dim:#595650;--line:#16140f1a;
   --us:#fcbf1a;--them:#fffdf6;

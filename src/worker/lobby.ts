@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers'
 import { Match } from '../shared/match'
-import { cleanName, HALLS, hallOf, isFace, type Guest, type Hello, type LobbyMessage, type RoomState, type WatchMessage } from '../shared/protocol'
+import { BEAT, BEAT_EVERY, cleanName, HALLS, hallOf, isFace, nickname, type Guest, type Hello, type LobbyMessage, type RoomState, type WatchMessage } from '../shared/protocol'
 import type { RoomOptions } from '../shared/room'
 import type { Env } from './env'
 import { clockKey, inOrder, type HallReport } from './hall'
@@ -10,6 +10,8 @@ const SHOWN_AFTER = 6000
 
 /** The home page gets news at most this often, plus this long for each person on it, in ms. */
 const NEWS_AFTER = 1200, NEWS_EACH = 4
+/** A page that has not been heard from for this long is gone, in ms. */
+const SILENT = BEAT_EVERY * 2.25
 /** How many of the people on the home page are shown. */
 const HERE_MAX = 24
 /** A name and a character take less than this many characters, and nobody changes theirs this often in one visit. */
@@ -18,7 +20,7 @@ const HELLO_MAX = 300, HELLOS = 60
 const NOTHING: HallReport = { rows: [], waiting: [], game: null, online: 0, full: false, empty: false }
 
 /** What is kept with the connection of someone on the home page. */
-interface Visitor extends Guest { said: number }
+interface Visitor extends Guest { key: string; said: number; since: number }
 
 const parse = (text: string): Partial<Hello> | null => { try { return JSON.parse(text) as Partial<Hello> } catch { return null } }
 
@@ -41,6 +43,7 @@ export class Lobby extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(BEAT, BEAT))
     void ctx.blockConcurrencyWhile(async () => {
       const known = await ctx.storage.get<number[]>('halls') ?? []
       const reports = await Promise.all(known.map(hall => this.hall(hall).report().catch(() => NOTHING)))
@@ -118,10 +121,11 @@ export class Lobby extends DurableObject<Env> {
 
   /** The only thing someone here may say is who they are. */
   webSocketMessage(socket: WebSocket, data: string | ArrayBuffer) {
-    const { said = 0 } = (socket.deserializeAttachment() ?? {}) as Partial<Visitor>, hello = typeof data === 'string' && data.length < HELLO_MAX && said < HELLOS ? parse(data) : null
-    if (hello?.t !== 'me' || typeof hello.name !== 'string' || !isFace(hello.face)) return socket.close(1008, 'refused')
-    socket.serializeAttachment({ name: cleanName(hello.name), face: hello.face, said: said + 1 } satisfies Visitor)
+    const { said = 0, since } = (socket.deserializeAttachment() ?? {}) as Partial<Visitor>, hello = typeof data === 'string' && data.length < HELLO_MAX && said < HELLOS ? parse(data) : null
+    if (hello?.t !== 'me' || typeof hello.name !== 'string' || typeof hello.key !== 'string' || !isFace(hello.face)) return socket.close(1008, 'refused')
+    socket.serializeAttachment({ key: hello.key.slice(0, 40), name: cleanName(hello.name) || nickname(hello.face), face: hello.face, said: said + 1, since: since ?? Date.now() } satisfies Visitor)
     this.newsSoon()
+    void this.ctx.storage.getAlarm().then(at => (at === null ? this.ctx.storage.setAlarm(Date.now() + SILENT) : undefined))
   }
   webSocketClose(socket: WebSocket) { this.gone(socket) }
   webSocketError(socket: WebSocket) { this.gone(socket) }
@@ -140,9 +144,28 @@ export class Lobby extends DurableObject<Env> {
 
   /** Who is on the site. The newest visitors come first. */
   private here() {
-    const open = this.ctx.getWebSockets().filter(socket => socket.readyState === WebSocket.OPEN), inRooms = [...this.halls.values()].reduce((sum, { online }) => sum + online, 0)
-    const people = open.flatMap(socket => (socket.deserializeAttachment() as Visitor | null) ?? []).slice(-HERE_MAX).reverse().map(({ name, face }): Guest => ({ name, face }))
-    return JSON.stringify({ t: 'here', total: open.length + inRooms, inRooms, people } satisfies LobbyMessage)
+    // A person can have several tabs open. The latest one counts.
+    const visitors = new Map<string, Visitor>()
+    for (const socket of this.ctx.getWebSockets()) {
+      const visitor = socket.readyState === WebSocket.OPEN ? socket.deserializeAttachment() as Visitor | null : null
+      if (visitor && visitor.since >= (visitors.get(visitor.key)?.since ?? 0)) visitors.set(visitor.key, visitor)
+    }
+    const inRooms = [...this.halls.values()].reduce((sum, { online }) => sum + online, 0)
+    const people = [...visitors.values()].sort((a, b) => b.since - a.since).slice(0, HERE_MAX).map(({ name, face }): Guest => ({ name, face }))
+    return JSON.stringify({ t: 'here', total: visitors.size + inRooms, inRooms, people } satisfies LobbyMessage)
+  }
+
+  /** Lets go of pages that have gone silent, such as those on a phone that went to sleep. */
+  override async alarm() {
+    const now = Date.now()
+    let left = 0
+    for (const socket of this.ctx.getWebSockets()) {
+      const heard = Math.max(this.ctx.getWebSocketAutoResponseTimestamp(socket)?.getTime() ?? 0, (socket.deserializeAttachment() as Visitor | null)?.since ?? 0)
+      if (now - heard < SILENT) left++
+      else { socket.serializeAttachment(null); socket.close(4005, 'silent') }
+    }
+    this.newsSoon()
+    if (left) await this.ctx.storage.setAlarm(now + SILENT)
   }
 
   /** Sends the list and who is here, if they changed. What changes in the meantime goes out together, and the more people there are, the longer that takes. */

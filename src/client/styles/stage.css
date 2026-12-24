@@ -32,9 +32,9 @@
 .who .away{color:var(--red)}
 :is(.strip[data-side=us],.plate:has([data-running])) .away{color:inherit}
 /* The label goes where it would leave no room for the name. */
-@container (max-width:84px){[data-stacked=true] .who small:not(.away){display:none}}
+@container (max-width:150px){[data-stacked=true] .who small:not(.away){display:none}}
 @container (max-width:170px){[data-stacked=false] .who small:not(.away){display:none}}
-.clock{flex:none;font-size:1.6em;font-variant-numeric:tabular-nums;letter-spacing:-.03em;line-height:1}
+.clock{flex:none;font-size:min(1.6em,25cqw);font-variant-numeric:tabular-nums;letter-spacing:-.03em;line-height:1}
 .clock[data-low][data-running]{animation:low 1s ease-in-out infinite;transform-origin:0 50%}
 @keyframes low{50%{transform:scale(1.06)}}
 .reserve{flex:none;display:grid;grid-template-columns:repeat(5,var(--column))}
@@ -44,10 +44,12 @@
 .slot[data-count="0"] .piece-icon{filter:brightness(0);opacity:.09}
 /* Nobody holds pieces before a game. */
 .room[data-phase=lobby] .reserve{visibility:hidden}
-/* A player's face, close up on a square. */
-.tile{display:block;aspect-ratio:1;border-radius:calc(var(--r) - 5px);overflow:hidden;background:var(--table);pointer-events:none}
-.plate>.tile{flex:none;height:calc(var(--column)*.8)}[data-stacked=false] .plate>.tile{margin-left:-.35em}.tile+.who{margin-right:auto}
-.slot b{position:absolute;right:1px;bottom:1px;min-width:1.5em;padding:0 .3em;border-radius:.45em;background:var(--red);color:#fff;font-size:.72em;line-height:1.5;font-weight:800;text-align:center;font-variant-numeric:tabular-nums}
+/* A player's character, standing in their row. On black it stands on yellow. */
+.tile{display:block;aspect-ratio:1;pointer-events:none}.plate:has([data-running])>.tile{border-radius:calc(var(--r) - 5px);background:var(--table)}
+.plate>.tile{flex:none;height:calc(var(--column)*.92)}[data-stacked=false] .plate>.tile{margin-left:-.35em}.tile+.who{margin-right:auto}
+.slot b{position:absolute;right:3%;bottom:4%;font:400 calc(var(--column)*.54)/.75 var(--head);color:var(--ink);-webkit-text-stroke:.3em var(--them);paint-order:stroke fill}
+.slot:has(b) .piece-icon{translate:-9% 0}
+.strip[data-side=us] .slot b{-webkit-text-stroke-color:var(--us)}
 .strip[data-mine=true][data-panel^=front] .slot:not([data-count="0"]){cursor:grab;touch-action:none}
 .stage[data-dragging=pawn] [data-mine=true] [data-reserve$=pawn],.stage[data-dragging=knight] [data-mine=true] [data-reserve$=knight],.stage[data-dragging=bishop] [data-mine=true] [data-reserve$=bishop],.stage[data-dragging=rook] [data-mine=true] [data-reserve$=rook],.stage[data-dragging=queen] [data-mine=true] [data-reserve$=queen]{opacity:.35}
 

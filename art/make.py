@@ -155,7 +155,7 @@ def draw_parts():
         for area, color in fills: lay(art, color, fill([area], box, 12))
         add(name, lay(art, BLACK, ink(brush([[tuple(p) if not isinstance(p, str) else p for p in s] for s in strokes], size, box, 12, seed, .85), seed, .5)), box)
     palm = curve([(-9, -4.6), (-6.4, -5.4), (-3.4, -1), (2.6, -.8), (5, -5.4), (7.8, -5), (7.6, .6), (3.6, 4.6), (-3, 4.8), (-7.6, 1.4), (-9, -4.6)])
-    solid('palm', [(palm, PAPER)], [palm, [(-7.4, -1.8), (-5, .6)], [(-1.6, 4.8), (-1.8, 9)], [(3, 4.8), (3.4, 9)]], 1.5, (-11, -8, 10, 10), 50)
+    solid('palm', [(palm, PAPER)], [palm, [(-7.4, -1.8), (-5, .6)]], 1.5, (-11, -8, 10, 10), 50)
     crown = [(-8, 1), (-9.4, -8), (-4, -4), (0, -11), (4.4, -4), (9.6, -8.4), (8, .6)]
     solid('crown', [(crown + [crown[0]], '#ffcb2e')], [['!', *crown, crown[0]], [(-7.6, -1.6), (7.8, -2)]], 1.6, (-12, -14, 12, 4), 51)
     mouth = [(-6.6, -3.4), (6.8, -3.8), *curve([(6.8, -3.8), (5.6, 2.8), (.2, 6.4), (-5.2, 3), (-6.6, -3.4)])]
@@ -226,14 +226,15 @@ def draw_blocks():
             picture(art).save(ART / f'{name}-{take + 1}.webp', quality=88, method=6)
 
 
-def draw_arrow():
-    """The marks on the picture in the rules: a piece taken on one board, and where it goes on the other."""
-    box = (-2, 0, 402, 222)
-    square = lambda x, y: ['!', (x, y + .5), (x + 18.6, y), (x + 18, y + 18.4), (x - .3, y + 18), (x + .2, y - 1)]
-    marks = brush([[(62, 74), (95, 38), (150, 13), (205, 11), (252, 36), (277, 74), (287, 109)], ['!', (272, 98), (287.6, 111), (295, 92)]], 4, box, 4, 71, .75)
-    marks = np.maximum(marks, brush([square(41, 79), square(281, 119)], 2.7, box, 4, 72, .9))
-    drawn = ink(marks, 71, .6)
-    picture(lay(sheet(drawn.shape), RED, drawn)).save(PUBLIC / 'rules-marks.webp', quality=90, method=6)
+def draw_arrows():
+    """The arrows on the three pictures in the rules, which are 100 by 131 units: a piece is taken, goes to the partner, and is dropped."""
+    box = (0, 0, 100, 131)
+    steps = {'take': [[(37, 78), (38.4, 66), (37.6, 53)], ['!', (30.5, 60), (37.4, 51), (45, 59.4)]],
+             'give': [[(1.5, 84), (4, 101), (9, 110)], ['!', (1, 105.4), (10.4, 112), (12.6, 101)]],
+             'drop': [[(20, 106), (36, 88), (52, 72)], ['!', (42.4, 71), (54, 69.6), (52.4, 81)]]}
+    for i, (name, strokes) in enumerate(steps.items()):
+        drawn = ink(brush(strokes, 3.4, box, 6, 71 + i, .8), 71 + i, .6)
+        picture(lay(sheet(drawn.shape), RED, drawn)).save(PUBLIC / f'rules-{name}.webp', quality=90, method=6)
 
 
 def raster(svg):
@@ -326,5 +327,5 @@ def draw_app_icon():
 
 
 if __name__ == '__main__':
-    steps = {'parts': lambda: (draw_parts(), draw_modes(), pack()), 'blocks': draw_blocks, 'arrow': draw_arrow, 'icons': draw_icons, 'font': make_font, 'app': draw_app_icon}
+    steps = {'parts': lambda: (draw_parts(), draw_modes(), pack()), 'blocks': draw_blocks, 'arrows': draw_arrows, 'icons': draw_icons, 'font': make_font, 'app': draw_app_icon}
     for step in sys.argv[1:] or steps: steps[step]()

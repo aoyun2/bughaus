@@ -7,7 +7,7 @@ import index from './sprite.json'
  * marimba. The notes all belong to one major chord, so two that overlap are in tune.
  */
 type Sample = keyof typeof index
-interface Layer { gain: number; rate?: number; lowpass?: number; space?: number; delay?: number; /** Plays at exactly this pitch, as notes must. */ exact?: boolean }
+interface Layer { gain: number; rate?: number; lowpass?: number; space?: number; delay?: number; /** A short low tone under a knock, as from the table below the board. */ body?: number; /** Plays at exactly this pitch, as notes must. */ exact?: boolean }
 type Recipe = [Sample, Layer][]
 
 /** The recorded notes, in semitones from C5. */
@@ -16,35 +16,35 @@ const NOTES: [Sample, number][] = [['B3', -13], ['C5', 0], ['G5', 7], ['B5', 11]
 /** A note some semitones from C5, played from the nearest recording. */
 function note(semitones: number, gain: number, delay = 0): Recipe[number] {
   const [sample, pitch] = NOTES.reduce((best, other) => (Math.abs(other[1] - semitones) < Math.abs(best[1] - semitones) ? other : best))
-  return [sample, { gain, delay, rate: 2 ** ((semitones - pitch) / 12), space: .22, lowpass: 5200, exact: true }]
+  return [sample, { gain, delay, rate: 2 ** ((semitones - pitch) / 12), space: .22, lowpass: 2600, exact: true }]
 }
 
 const RECIPES = {
-  lift: [['knock', { gain: .1, rate: 1.7, lowpass: 3200 }]],
-  move: [['knock', { gain: .8, space: .03 }]],
-  capture: [['take', { gain: .95, space: .04 }]],
-  drop: [['take', { gain: .5, rate: 1.12, space: .04 }], ['knock', { gain: .6, rate: .9 }]],
-  receive: [['knock', { gain: .22, rate: 1.4 }]],
-  check: [note(7, .3), note(12, .3, .07)],
-  mate: [['take', { gain: .9, rate: .85, space: .1 }], note(-12, .5), note(-5, .4, .02)],
+  lift: [['knock', { gain: .12, rate: 1.15, lowpass: 1500 }]],
+  move: [['knock', { gain: .95, rate: .8, lowpass: 2600, space: .05, body: .5 }]],
+  capture: [['take', { gain: .85, rate: .8, lowpass: 2900, space: .07, body: .85 }], ['knock', { gain: .5, rate: .66, lowpass: 1600, delay: .028 }]],
+  drop: [['knock', { gain: .85, rate: .7, lowpass: 2200, space: .06, body: .8 }], ['take', { gain: .22, rate: .9, lowpass: 2400, space: .05 }]],
+  receive: [['knock', { gain: .26, rate: .95, lowpass: 1700, body: .15 }]],
+  check: [note(0, .3), note(7, .3, .085)],
+  mate: [['take', { gain: .9, rate: .72, lowpass: 2600, space: .12, body: 1 }], note(-12, .55), note(-5, .4, .03)],
   /** The king hits the board, and bounces twice. */
-  topple: [['take', { gain: 1, rate: .78, space: .14 }], ['knock', { gain: .5, rate: .85, delay: .26 }], ['knock', { gain: .25, rate: .95, delay: .41 }]],
-  win: [note(0, .32), note(4, .32, .1), note(7, .32, .2), note(12, .42, .3), note(0, .25, .3)],
-  lose: [note(4, .3), note(0, .3, .16), note(-5, .36, .32)],
-  draw: [note(7, .3), note(0, .3, .16)],
-  great: [['knock', { gain: .4 }]],
-  brilliant: [['take', { gain: 1, rate: .9, space: .08 }], note(-12, .4)],
-  tick: [note(0, .26)],
-  start: [note(12, .36), note(0, .24)],
-  lowTime: [note(16, .3), note(16, .3, .13)],
-  premove: [['knock', { gain: .1, rate: 1.9, lowpass: 3000 }]],
-  refuse: [['knock', { gain: .3, rate: .62, lowpass: 900 }], ['knock', { gain: .25, rate: .56, lowpass: 900, delay: .09 }]],
-  message: [note(16, .13)],
-  emote: [note(12, .12), note(16, .12, .06)],
-  call: [note(7, .26), note(16, .28, .09)],
-  press: [['knock', { gain: .09, rate: 2, lowpass: 4200 }]],
-  confirm: [['knock', { gain: .3, rate: 1.3 }]],
-  seat: [['knock', { gain: .5, rate: 1.05 }]],
+  topple: [['take', { gain: 1, rate: .66, lowpass: 2400, space: .16, body: 1 }], ['knock', { gain: .5, rate: .72, lowpass: 1800, delay: .26, body: .35 }], ['knock', { gain: .25, rate: .8, lowpass: 1600, delay: .41 }]],
+  win: [note(-12, .34), note(-5, .34, .1), note(0, .34, .2), note(7, .4, .3), note(-12, .3, .3)],
+  lose: [note(4, .3), note(0, .3, .17), note(-5, .36, .34), note(-12, .3, .34)],
+  draw: [note(4, .3), note(-3, .3, .17)],
+  great: [['knock', { gain: .5, rate: .8, lowpass: 2400, body: .4 }]],
+  brilliant: [['take', { gain: .95, rate: .76, lowpass: 2700, space: .1, body: 1 }], note(-12, .45)],
+  tick: [note(-12, .34)],
+  start: [note(0, .36), note(-12, .32)],
+  lowTime: [note(4, .32), note(4, .32, .15)],
+  premove: [['knock', { gain: .13, rate: 1.25, lowpass: 1500 }]],
+  refuse: [['knock', { gain: .4, rate: .55, lowpass: 700, body: .25 }], ['knock', { gain: .32, rate: .5, lowpass: 700, delay: .1 }]],
+  message: [note(7, .17)],
+  emote: [note(0, .17), note(7, .17, .07)],
+  call: [note(0, .28), note(7, .3, .1)],
+  press: [['knock', { gain: .11, rate: .98, lowpass: 1500, body: .1 }]],
+  confirm: [['knock', { gain: .27, rate: .82, lowpass: 1900, body: .25 }]],
+  seat: [['knock', { gain: .6, rate: .75, lowpass: 2000, space: .05, body: .4 }]],
 } satisfies Record<string, Recipe>
 
 export type Sound = keyof typeof RECIPES
@@ -97,12 +97,14 @@ function perform(recipe: Recipe, { level = 1, pan = 0, delay = 0 }: Playing = {}
     // A small change of pitch and volume keeps repeated moves from sounding identical.
     const vary = layer.exact ? 0 : Math.random() - .5
     source.playbackRate.value = (layer.rate ?? 1) * (1 + vary * .08)
-    gain.gain.value = layer.gain * level * (1 + vary * .2)
+    const at = now + delay + (layer.delay ?? 0), loud = layer.gain * level * (1 + vary * .2)
+    // It swells for a few milliseconds, which takes the click off its start.
+    gain.gain.setValueAtTime(0, at); gain.gain.linearRampToValueAtTime(loud, at + ATTACK)
     panner.pan.value = pan
     let node: AudioNode = source
     if (layer.lowpass) {
       const filter = ctx.createBiquadFilter()
-      filter.type = 'lowpass'; filter.frequency.value = layer.lowpass
+      filter.type = 'lowpass'; filter.frequency.value = layer.lowpass; filter.Q.value = .5
       node = node.connect(filter)
     }
     node.connect(gain).connect(panner).connect(bus.dry)
@@ -111,12 +113,25 @@ function perform(recipe: Recipe, { level = 1, pan = 0, delay = 0 }: Playing = {}
       send.gain.value = layer.space
       panner.connect(send).connect(bus.space)
     }
-    source.start(now + delay + (layer.delay ?? 0), offset, length)
+    source.start(at, offset, length)
+    if (layer.body) thump(ctx, at, layer.body * level, panner)
   }
 }
 
+/** How long a sound takes to reach its volume, in seconds. */
+const ATTACK = .004
+
+/** A low tone that falls and fades within a tenth of a second. */
+function thump(ctx: AudioContext, at: number, level: number, to: AudioNode) {
+  const tone = ctx.createOscillator(), gain = ctx.createGain()
+  tone.frequency.setValueAtTime(168, at); tone.frequency.exponentialRampToValueAtTime(78, at + .07)
+  gain.gain.setValueAtTime(0, at); gain.gain.linearRampToValueAtTime(level * .34, at + .006); gain.gain.exponentialRampToValueAtTime(.0008, at + .13)
+  tone.connect(gain).connect(to)
+  tone.start(at); tone.stop(at + .14)
+}
+
 /** Steps up a major chord. */
-const CHORD = [0, 4, 7, 12, 16]
+const CHORD = [-12, -5, 0, 4, 7]
 
 /** The sound of a highly rated move: the piece landing, then a higher note as the light gets to each target. */
 export function playGrade(brilliant: boolean, arrivals: number[], { level = 1, pan = 0 }: Playing = {}) {
@@ -166,11 +181,12 @@ function makeBus(ctx: AudioContext) {
   chain(glue, out, limiter, ctx.destination)
 
   const dry = ctx.createGain()
-  chain(dry, filter('highpass', 45, 0, .6), glue)
+  // Warm: a little more below, and less of the brightness that makes wood sound like glass.
+  chain(dry, filter('highpass', 45, 0, .6), filter('lowshelf', 190, 2.5), filter('highshelf', 3200, -7), glue)
 
   const space = ctx.createGain(), convolver = ctx.createConvolver(), level = ctx.createGain()
   convolver.buffer = room(ctx); level.gain.value = .5
-  chain(space, filter('highpass', 220), convolver, filter('lowpass', 6500), level, glue)
+  chain(space, filter('highpass', 220), convolver, filter('lowpass', 3200), level, glue)
 
   return { dry, space, out }
 }

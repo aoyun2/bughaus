@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { Camera } from '../src/client/scene/camera'
-import { arrange, outline, type Rect, type Table } from '../src/client/scene/layout'
+import { arrange, around, corners, outline, type Rect, type Table } from '../src/client/scene/layout'
 
 const none = { top: 0, right: 0, bottom: 0, left: 0 }
 const meets = (a: Rect, b: Rect) => a.x < b.x + b.width - .5 && b.x < a.x + a.width - .5 && a.y < b.y + b.height - .5 && b.y < a.y + a.height - .5
@@ -31,7 +31,7 @@ it.each([
 })
 
 it.each([[390, 180], [360, 160], [820, 300], [860, 560], [1200, 800], [1600, 980]])('shows both boards whole on a %i by %i home page', (width, height) => {
-  const { eye, plane } = arrange('menu', width, height, none), camera = new Camera()
+  const { eye, plane, own, partner } = arrange('menu', width, height, none), camera = new Camera()
   camera.resize(width, height, eye)
-  within(outline(camera, plane!.pose, plane!.width, plane!.height), width, height, 'boards')
+  within(around([own!, partner!].flatMap(t => corners(camera.project(plane!.pose, plane!.width, plane!.height), t))), width, height, 'boards')
 })

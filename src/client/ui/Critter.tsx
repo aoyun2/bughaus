@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { FACE_PARTS } from '../../shared/protocol'
+import { partsOf } from '../../shared/protocol'
 import art from '../art/parts.json'
 import sheetUrl from '../art/parts.webp'
 
@@ -35,10 +35,10 @@ const PLACES: [left: Point, right: Point][] = [[[-5, -2.6], [4.9, -2]], [[-5, -1
 
 /** What the number of a character stands for. */
 export function parts(number: number) {
-  const [piece, paint, eyes, nose, mouth, place] = FACE_PARTS.map((many, i) => Math.floor((number || 0) / FACE_PARTS.slice(0, i).reduce((a, b) => a * b, 1)) % many)
+  const [piece, paint, eyes, nose, mouth, place] = partsOf(number)
   const { shape, split, face: [x, y, size] } = art.pieces[piece], letter = PIECES[piece]
-  // How a piece stands also follows from its number: which way it faces, how far it leans and how wide it is.
-  const chance = (Math.imul(number + 1, 0x9e3779b1) >>> 0) / 2 ** 32, flip = chance < .5, tilt = (chance * 16 % 1 - .5) * 17, wide = .92 + (chance * 256 % 1) * .18
+  // How a piece stands also follows from its number: which way it faces, how far it leans and how wide it is. Another face does not change that.
+  const chance = (Math.imul(piece + paint * 6 + place * 72 + 1, 0x9e3779b1) >>> 0) / 2 ** 32, flip = chance < .5, tilt = (chance * 16 % 1 - .5) * 17, wide = .92 + (chance * 256 % 1) * .18
   // A horse is drawn from the side, so it has one eye, and its mouth is on its muzzle.
   return { letter, shape, split, paint: PAINTS[paint], eyes: EYES[eyes], nose: NOSES[nose], mouth: MOUTHS[mouth], place: PLACES[place], side: letter === 'N', flip, tilt, wide, drawn: { x, y, size }, /** The middle of the face as it is seen. */ at: { x: flip ? 45 - x : x, y, size } }
 }
@@ -52,7 +52,7 @@ export const LOOKS = {
 } satisfies Record<string, Look>
 
 function Features({ it, look, tone, plain }: { it: ReturnType<typeof parts>; look: Look; tone: string; plain?: boolean }) {
-  const [left, right] = look.eyes ?? it.eyes, mouth = look.mouth ?? it.mouth, { x, y, size } = it.drawn
+  const [left, right] = look.eyes ?? it.eyes, mouth = look.mouth ?? it.mouth, { x, y } = it.drawn, size = plain && !it.side ? plainSize(it) : it.drawn.size
   if (it.side) return <g transform={`translate(${x} ${y}) scale(${size})`}><Part name={`eye-${left}${tone}`} x={plain ? .6 : -.6} y={-2.6} size={plain ? 1.95 : 1.35} /><Part name={`mouth-${mouth}${tone}`} x={plain ? -9.4 : -10.4} y={10.4} size={plain ? 1.45 : .95} /></g>
   const [[lx, ly], [rx, ry]] = it.place
   return <g transform={`translate(${x} ${y}) scale(${size})`}>
@@ -61,11 +61,13 @@ function Features({ it, look, tone, plain }: { it: ReturnType<typeof parts>; loo
 }
 
 const MIRROR = 'translate(45 0) scale(-1 1)'
+/** In a small picture the face takes up more of the piece. A horse already has large features there. */
+const plainSize = ({ side, at: { size } }: ReturnType<typeof parts>) => (side ? size : size * 1.22)
 let clips = 0
 export interface Pose { face: number; look?: Look; /** One colour and a small nose, so that the expression can be read in a small picture. */ plain?: boolean; /** Drawn in the space of the face, whose middle is (0, 0) and which goes about nine units to each side. */ children?: ComponentChildren }
 /** A player's character: a chess piece as a child would draw it. The number says which, so that everyone sees the same one. */
 export function Critter({ face, look = {}, plain, children }: Pose) {
-  const it = parts(face), clip = `piece-${++clips}`, { x, y, size } = it.at, [one, two] = it.paint, strong = one === BLACK || one === WHITE ? two : one, only = strong === BLACK ? WHITE : strong, [left, right] = plain ? [only, only] : it.paint, dark = left === BLACK || right === BLACK
+  const it = parts(face), clip = `piece-${++clips}`, { x, y } = it.at, size = plain ? plainSize(it) : it.at.size, [one, two] = it.paint, strong = one === BLACK || one === WHITE ? two : one, only = strong === BLACK ? WHITE : strong, [left, right] = plain ? [only, only] : it.paint, dark = left === BLACK || right === BLACK
   return <><g transform={it.flip ? MIRROR : undefined}>
     <clipPath id={clip}><path d={it.shape} /></clipPath>
     {/* The colour is a little off the line, with paper under all of it. */}
@@ -86,18 +88,12 @@ const Half = ({ split, left, right, id, children }: { split: string; left: boole
 /** Tears that run down from the eyes, in the space of a face. */
 export const Tears = () => <g class="tears"><Part name="tear" x={-5.6} y={2.8} size={1} /><Part name="tear" x={5.8} y={3.2} size={1} /></g>
 
-/** The part of a piece around its face. */
-const closeUp = (number: number) => {
-  const { at: { x, y, size }, side, flip } = parts(number), across = (side ? 40 : 25) * size
-  return `${x - across / 2 - (side ? (flip ? -1 : 1) : 0)} ${y - across / 2 + (side ? 2 : .8)} ${across} ${across}`
-}
-
 /** A character on its own. `mood` is how it takes the result of a game. */
-export function Portrait({ face, look, mood, shadow, close }: { face: number; /** An expression instead of their own. */ look?: Look; /** Only the face, for a small place. */ close?: boolean; mood?: 'won' | 'lost'; /** Only its shape, for a player who is not here yet. */ shadow?: boolean }) {
+export function Portrait({ face, look, mood, shadow }: { face: number; /** An expression instead of their own. */ look?: Look; mood?: 'won' | 'lost'; /** Only its shape, for a player who is not here yet. */ shadow?: boolean }) {
   const { shape, letter, flip, tilt, wide } = parts(face), piece = shadow ? <g transform={flip ? MIRROR : undefined}><path d={shape} fill={INK} /><Part name={`${letter}-line`} /></g>
     : mood === 'lost' ? <Critter face={face} look={LOOKS.bawling}><Tears /></Critter> : <Critter face={face} look={look ?? (mood && LOOKS.laughing)} />
-  return <svg class="critter" data-mood={mood} data-shadow={shadow} data-close={close} viewBox={close ? closeUp(face) : '-1 -3 47 46'} aria-hidden="true">
-    <Move at={[22.5, FLOOR]} as="stand">{close ? piece : <g transform={`translate(22.5 ${FLOOR}) rotate(${tilt.toFixed(1)}) scale(${wide.toFixed(3)} ${(2 - wide).toFixed(3)}) translate(-22.5 ${-FLOOR})`}>{piece}</g>}</Move>
+  return <svg class="critter" data-mood={mood} data-shadow={shadow} viewBox="-1 -3 47 46" aria-hidden="true">
+    <Move at={[22.5, FLOOR]} as="stand"><g transform={`translate(22.5 ${FLOOR}) rotate(${tilt.toFixed(1)}) scale(${wide.toFixed(3)} ${(2 - wide).toFixed(3)}) translate(-22.5 ${-FLOOR})`}>{piece}</g></Move>
   </svg>
 }
 

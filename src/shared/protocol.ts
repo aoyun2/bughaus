@@ -23,6 +23,12 @@ export const FACE_PARTS = [6, 12, 14, 4, 8, 3] as const
 const FACES = FACE_PARTS.reduce((all, many) => all * many, 1)
 /** The number of the character with these parts, in the order of `FACE_PARTS`. Parts left out are the first of their kind. */
 export const faceOf = (...choices: number[]) => choices.reduceRight((number, choice, i) => number * FACE_PARTS[i] + choice, 0)
+/** The choices a number stands for, in the order of `FACE_PARTS`. */
+export const partsOf = (face: number) => FACE_PARTS.map((many, i) => Math.floor((face || 0) / FACE_PARTS.slice(0, i).reduce((a, b) => a * b, 1)) % many)
+const KINDS = ['Pawn', 'Rook', 'Bishop', 'Queen', 'King', 'Knight']
+const MOODS = ['Dizzy', 'Soggy', 'Sneaky', 'Grumpy', 'Sleepy', 'Wobbly', 'Nosy', 'Salty', 'Crusty', 'Jumpy', 'Greedy', 'Moody', 'Lost', 'Rusty', 'Spicy', 'Bossy', 'Clumsy', 'Hungry', 'Shifty', 'Tiny', 'Loud', 'Smelly', 'Fancy', 'Feral']
+/** What someone is called until they choose a name. It goes with their character. */
+export const nickname = (face: number) => `${MOODS[Math.floor(face / KINDS.length) % MOODS.length]} ${KINDS[face % KINDS.length]}`
 export const isFace = (face: unknown): face is number => Number.isInteger(face) && (face as number) >= 0 && (face as number) < FACES
 export const randomFace = (random: () => number = Math.random) => Math.floor(random() * FACES)
 
@@ -122,10 +128,13 @@ export type LobbyMessage =
 
 export type ErrorCode = 'full' | 'kicked' | 'missing' | 'slow-down'
 
-/** Sent by someone on the home page, so that the others can see them. */
-export interface Hello { t: 'me'; name: string; face: number }
+/** The home page sends this now and then, to show that it is still open. Cloudflare answers it without waking the lobby. */
+export const BEAT = '.', BEAT_EVERY = 20_000
 
-/** Someone as strangers see them. The name is empty until they have chosen one. */
+/** Sent by someone on the home page, so that the others can see them. */
+export interface Hello { t: 'me'; /** The same for every tab of a browser, so that a person counts once. Nobody else is told. */ key: string; name: string; face: number }
+
+/** Someone as strangers see them. */
 export interface Guest { name: string; face: number }
 
 /** One row of the public room list. */
