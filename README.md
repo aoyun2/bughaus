@@ -1,6 +1,6 @@
 # Bughaus
 
-Bughouse chess online, two against two. Pieces you capture go to your partner, who can drop them on their own board.
+Online bughouse: 2v2 chess where your partner plays the pieces you take.
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/aoyun2/bughaus)
 

@@ -52,20 +52,19 @@ export function arrange(scene: Scene, width: number, height: number, insets: Ins
 }
 
 /**
- * Both boards on one table, seen from a corner and large enough to run past the edges of the box. The pieces each player
- * holds are in a row on their own side of the board.
+ * One table seen from a corner. The front board fills most of the box, and the partner's stands farther back on the same
+ * table, partly past the edge. The pieces each player holds are in a row on their own side of the board.
  */
 function menu(width: number, height: number): Layout {
-  const between = .13, row = .16, apart = .035, tall = 1 + 2 * (row + apart), size = Math.min(width * .52, height * .72)
-  const eye = { x: width / 2, y: height / 2 }, camera = new Camera(), w = size * (2 + between), h = size * tall
+  const row = .15, apart = .035, size = Math.min(width * .7, height * .98), eye = { x: width / 2, y: height / 2 }, camera = new Camera(), h = size * (1 + 2 * (row + apart))
   camera.resize(width, height, eye)
-  const pose: Pose = { x: width * .01, y: height * -.02, z: 0, yaw: 0, pitch: .62, roll: -.3 }
-  const at = (x: number): Table => {
-    const line = { x, width: size, height: size * row }, board = { x, y: size * (row + apart), size }
-    return { board, top: { ...line, y: 0 }, bottom: { ...line, y: board.y + size * (1 + apart) }, text: size / 15, named: false }
+  const pose: Pose = { x: width * -.13, y: height * .15, z: 0, yaw: 0, pitch: .72, roll: -.42 }
+  const at = (x: number, y: number): Table => {
+    const line = { x, width: size, height: size * row }, board = { x, y: y + size * (row + apart), size }
+    return { board, top: { ...line, y }, bottom: { ...line, y: board.y + size * (1 + apart) }, text: size / 15, named: false }
   }
-  const own = at(0), partner = at(size * (1 + between)), on = ({ board }: Table) => camera.onPlane(pose, w, h, board)
-  return { eye, own, plane: { pose, width: w, height: h }, partner, joined: true, leans: true, talk: null, feed: null, bar: null, front: on(own), back: on(partner) }
+  const own = at(0, 0), partner = at(size * 1.12, size * -.2), on = ({ board }: Table) => camera.onPlane(pose, size, h, board)
+  return { eye, own, plane: { pose, width: size, height: h }, partner, joined: true, leans: true, talk: null, feed: null, bar: null, front: on(own), back: on(partner) }
 }
 
 /** Places a board of `size` px and its players. `share` is the upper player's part of the column. */

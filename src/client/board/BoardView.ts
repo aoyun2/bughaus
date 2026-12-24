@@ -15,7 +15,7 @@ export interface Marks {
   over: Square | null
   /** Pieces that may be chosen, as when promoting from the partner's board. */
   offered: Square[]
-  /** A highly rated move. A brilliant one's square turns green; `badge` is off while the badge is still being drawn by the effects. */
+  /** A highly rated move. A brilliant one's square turns yellow; `badge` is off while the badge is still being drawn by the effects. */
   grade: { square: Square; brilliant: boolean; badge: boolean } | null
 }
 export const NO_MARKS: Marks = { last: [], check: null, selected: null, dests: [], premove: [], over: null, offered: [], grade: null }
@@ -25,16 +25,16 @@ interface Fade { square: Square; piece: Piece; started: number }
 
 const LAND = 170, FADE = 160, STROKE = 300
 /** Time for the sweep to cross one square, and for each square to show its colours. */
-const SWEEP_STEP = 62, SWEEP_EACH = 460, SWEEP_COLORS = ['#ffd84d', '#ffa6c9', '#0b7a53']
+const SWEEP_STEP = 62, SWEEP_EACH = 460, SWEEP_COLORS = ['#ffcb2e', '#f0480f', '#fff3cf']
 
 /** Radius of a badge that stays on the board, in squares. */
 export const BADGE = .25
 
-/** The mark of a highly rated move: the logo's two marks on its green, or one green mark on white. */
+/** The mark of a highly rated move: the logo's two marks on its yellow, or one mark on white. */
 export function drawBadge(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, brilliant: boolean, drawn: readonly number[] = brilliant ? [1, 1] : [1]) {
-  ctx.fillStyle = brilliant ? '#0b7a53' : '#fff'
+  ctx.fillStyle = brilliant ? '#ffcb2e' : '#fff'
   ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill()
-  drawLogoMarks(ctx, x, y, r * 1.34, brilliant ? '#ffd84d' : '#0b7a53', drawn)
+  drawLogoMarks(ctx, x, y, r * 1.34, '#f0480f', drawn)
 }
 
 /**
@@ -246,7 +246,7 @@ export class BoardView {
   private drawMarks(cell: number) {
     const { ctx, marks } = this, { lastMove, dests } = settings.value
     if (lastMove) for (const square of new Set(marks.last)) this.fill(square, 'rgba(155,199,0,.41)', cell)
-    if (marks.grade?.brilliant) this.fill(marks.grade.square, '#0b7a53', cell)
+    if (marks.grade?.brilliant) this.fill(marks.grade.square, '#ffcb2e', cell)
     if (marks.selected !== null) this.fill(marks.selected, 'rgba(20,85,30,.5)', cell)
     for (const square of marks.premove) this.fill(square, 'rgba(20,30,85,.5)', cell)
     for (const square of marks.offered) this.fill(square, 'rgba(255,226,154,.62)', cell)
@@ -288,7 +288,7 @@ export class BoardView {
     })
   }
 
-  /** Squares turn yellow, pink and green in turn as the sweep passes, each colour growing over the last. */
+  /** Squares turn yellow, orange and cream in turn as the sweep passes, each colour growing over the last. */
   private drawSweeps(now: number, cell: number) {
     if (!this.sweeps.length) return
     const { ctx } = this
@@ -311,7 +311,7 @@ export class BoardView {
     for (const { from, to, started } of this.strokes) {
       const t = (now - started) / STROKE, head = easeOut(clamp(t)), tail = easeOut(clamp(t - 1)), [x, y] = this.place(to).map(v => v + .5)
       const at = (share: number): [number, number] => [mix(from.x, x, share) * cell, mix(from.y, y, share) * cell]
-      ctx.strokeStyle = '#ffd84d'; ctx.lineCap = 'round'; ctx.lineWidth = cell * .42 * (1 - tail)
+      ctx.strokeStyle = '#f0480f'; ctx.lineCap = 'round'; ctx.lineWidth = cell * .42 * (1 - tail)
       ctx.beginPath(); ctx.moveTo(...at(tail)); ctx.lineTo(...at(head)); ctx.stroke()
     }
   }

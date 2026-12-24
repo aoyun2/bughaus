@@ -93,9 +93,9 @@ export class Effects {
       ctx.save()
       ctx.translate(x, y)
       if (show) {
-        // A pink disc opens behind the badge and closes again before it leaves.
+        // A black disc opens behind the badge and closes again before it leaves.
         const behind = r * (1 + .3 * easeOut(clamp((since - 60) / 160)) * (1 - leave))
-        ctx.fillStyle = '#ffa6c9'; ctx.beginPath(); ctx.arc(0, 0, behind, 0, Math.PI * 2); ctx.fill()
+        ctx.fillStyle = '#16140f'; ctx.beginPath(); ctx.arc(0, 0, behind, 0, Math.PI * 2); ctx.fill()
         const shaking = clamp((since - 480) / 420)
         ctx.rotate(Math.sin(shaking * Math.PI * 5) * .3 * (1 - shaking))
       }

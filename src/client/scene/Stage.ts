@@ -120,7 +120,8 @@ export class Stage {
 
   /** Draws each board at the resolution it is shown at. */
   private sharpen() {
-    const ratio = Math.min(3, devicePixelRatio)
+    // On the home page the near side of a board is magnified well past its size at the middle.
+    const ratio = Math.min(3, devicePixelRatio) * (this.layout.joined ? 1.4 : 1)
     this.stations.forEach(({ view }, i) => { void view.resize(this.layout[i === this.front ? 'front' : 'back'].size * ratio) })
   }
 

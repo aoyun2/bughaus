@@ -90,7 +90,7 @@ export function Home() {
     <Header />
     {game && <button type="button" class="button return" onClick={() => go({ page: 'room', code: game })}>Back to your game</button>}
     <div class="home">
-      <section class="hero"><h1>Bughaus<Brilliant /></h1><p>Bughouse chess, two against two. The pieces you capture go to your partner.</p><div aria-hidden="true"><StageHost session={session} hand={null} scene="menu" quiet>{(stage, layout) => layout?.own && <Players session={session} stage={stage} layout={layout} />}</StageHost></div>
+      <section class="hero"><h1>Bughaus<Brilliant /></h1><p>2v2 chess. When you take a piece, your partner gets to play it.</p><div aria-hidden="true"><StageHost session={session} hand={null} scene="menu" quiet>{(stage, layout) => layout?.own && <Players session={session} stage={stage} layout={layout} />}</StageHost></div>
         {live && <button type="button" class="watch-live" aria-label="Watch this game" title="Watch this game" onClick={named(() => go({ page: 'room', code: live }))} />}
       </section>
       <section class="pairing">

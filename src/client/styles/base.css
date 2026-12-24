@@ -1,11 +1,12 @@
 /*
- * Bughaus: flat colour on a warm light field, and plenty of room. One colour, green, stands for Bughaus and for your team.
- * Pink is the other team. Yellow marks what matters now, and white is anything you read. Black is the main button.
+ * Bughaus: flat colour on a warm light field, and plenty of room. Yellow stands for Bughaus and for your team, and the
+ * other team is white. Black is for buttons and for the clock that is running. Orange is for the logo's marks and for
+ * small things that need attention.
  * Corners: 28px for cards, 16px for what sits on them, round for buttons.
  */
 :root{
   --field:#ece8dd;--card:#fff;--inset:#f3f1ea;--ink:#16140f;--dim:#676255;--line:#16140f17;
-  --us:#0b7a53;--deep-us:#075c3e;--them:#ffa6c9;--yellow:#ffd84d;--bad:#d3301b;
+  --us:#ffcb2e;--deep-us:#e9ae0c;--them:#fff;--accent:#f0480f;--bad:#d3301b;
   --shadow:0 1px 2px #3b331f1f,0 10px 22px -10px #3b331f4d;--deep:0 2px 4px #3b331f1f,0 30px 50px -20px #3b331f99;
   --sans:'Archivo Variable','Helvetica Neue',Arial,sans-serif;
   color:var(--ink);background:var(--field);color-scheme:light;font-family:var(--sans);font-synthesis:none;-webkit-text-size-adjust:100%;
@@ -21,8 +22,8 @@ h1,h2,h3,p,ul,ol{margin:0;padding:0}ul,ol{list-style:none}
 h2{font-size:24px;font-weight:900;letter-spacing:-.045em;line-height:1.15}
 h3{font-size:16px;font-weight:700}
 svg{display:block;flex:none}
-:focus{outline:none}:focus-visible{outline:3px solid var(--us);outline-offset:2px}
-::selection{background:var(--yellow);color:var(--ink)}
+:focus{outline:none}:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+::selection{background:var(--us);color:var(--ink)}
 [hidden]{display:none!important}
 *{scrollbar-width:none}*::-webkit-scrollbar{display:none}
 
