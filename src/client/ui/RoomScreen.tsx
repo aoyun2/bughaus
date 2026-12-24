@@ -122,8 +122,8 @@ function Play({ session, hand, stage, layout }: { session: Session; hand: Hand; 
   const leave = () => go({ page: 'home' }), person = typeof open === 'object' && open ? session.person(open.id) : undefined
   return <>
     <Players session={session} stage={stage} layout={layout} onPerson={lobby && host && !isPairing(room) ? setOpen : undefined} />
-    {layout.talk && <div class="docked box" {...place(layout.talk, layout.leans)}><Talk session={session} /></div>}
-    {layout.partner!.side && <div class="docked" {...place(layout.partner!.side, true)}><SideTalk session={session} onOpen={() => setOpen('talk')} /></div>}
+    {layout.talk && <div class="docked box" {...place(layout.talk, layout.leans)}><Talk session={session} onCrowd={() => setOpen('crowd')} /></div>}
+    {layout.partner!.side && <div class="docked" {...place(layout.partner!.side, true)}><SideTalk session={session} onOpen={() => setOpen('talk')} onCrowd={() => setOpen('crowd')} /></div>}
     {lobby && <Setup session={session} onRules={() => setOpen('rules')} />}
     <Countdown session={session} />
     <Waiting session={session} />
@@ -131,7 +131,7 @@ function Play({ session, hand, stage, layout }: { session: Session; hand: Hand; 
     {open === 'menu' && <div class="shade" data-solid onClick={close} />}
     <Bar session={session} at={place(layout.bar!, layout.leans)} upright={!layout.leans} talk={!layout.talk && !layout.partner!.side} onTalk={() => setOpen('talk')} onCrowd={() => setOpen('crowd')} onResult={over && dismissed ? () => dismiss(false) : null}
       menu={open === 'menu' ? <Menu session={session} onClose={close} onName={() => setOpen('name')} onLeave={leave} /> : null} onMenu={() => setOpen(open === 'menu' ? null : 'menu')} />
-    {open === 'talk' && !layout.talk && <Sheet title="Chat" kind="sheet-chat" onClose={close}><Talk session={session} onSent={close} /></Sheet>}
+    {open === 'talk' && !layout.talk && <Sheet title="Chat" kind="sheet-chat" onClose={close}><Talk session={session} onSent={close} onCrowd={() => setOpen('crowd')} /></Sheet>}
     {open === 'crowd' && <CrowdSheet session={session} onPick={setOpen} onClose={close} />}
     {open === 'rules' && <Rules room={room} host={host ? null : session.person(room.host)?.name ?? ''} onListed={listed => session.send({ t: 'listed', listed })} onChange={patch => session.send({ t: 'config', patch })} onClose={close} />}
     {open === 'name' && <NameSheet action="Save" onDone={next => { session.send({ t: 'name', name: next, face: face.value }); close() }} onClose={close} />}
@@ -169,7 +169,7 @@ function Bar({ session, at, upright, talk, menu, onTalk, onCrowd, onMenu, onResu
     {running && !away && <Sure label="Resign" confirm={settings.value.confirmResign} onDo={() => session.send({ t: 'resign' })}><Icon name="flag" /></Sure>}
     {seat === null && (ahead < 0 ? <button type="button" onClick={() => session.send({ t: 'line', join: true })}><Icon name="user" />Join queue</button> : <span>{ahead === 0 ? 'Next to play' : `Number ${ahead + 1} in the queue`}</span>)}
     {lobby && session.isHost.value && !isPairing(room) && <button type="button" onClick={() => session.send({ t: 'shuffle' })}><Icon name="shuffle" />Shuffle</button>}
-    {crowd > 0 && <button type="button" aria-label={`Spectators: ${crowd}`} onClick={onCrowd}><Icon name="eye" />{crowd}</button>}
+    {talk && crowd > 0 && <button type="button" aria-label={`Spectators: ${crowd}`} onClick={onCrowd}><Icon name="eye" />{crowd}</button>}
     {onResult && <button type="button" onClick={onResult}><Icon name="flag" />Result</button>}
     <button type="button" aria-expanded={menu !== null} onClick={onMenu}><Icon name="menu" />Menu</button>
   </div>

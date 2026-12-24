@@ -1,16 +1,17 @@
 import type { ComponentChildren } from 'preact'
-import { useEffect, useMemo, useState } from 'preact/hooks'
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { clockLabel, DEFAULT_CONFIG, speedName, type MatchConfig } from '../../shared/config'
 import { Match, type MatchState } from '../../shared/match'
-import { CODE_LENGTH, CODE_LETTERS, isCode, type ListedRoom, type RoomState } from '../../shared/protocol'
-import { boardOf, type Seat } from '../../shared/seats'
+import { CODE_LENGTH, CODE_LETTERS, isCode, type LobbyMessage, type ListedRoom, type RoomState } from '../../shared/protocol'
+import { boardOf, SEATS, type Seat } from '../../shared/seats'
 import type { Grade } from '../engine/grade'
-import { keptGame, name } from '../identity'
+import { face, keptGame, name } from '../identity'
 import { Refused, hostRoom, watchLobby, quickRoom, roomExists } from '../net/link'
 import { go } from '../route'
 import { Session } from '../session'
 import { tell } from './App'
 import recorded from './games.json'
+import { Part, Portrait } from './Critter'
 import { NameForm, NameSheet } from './Name'
 import { Brilliant, Icon, Sheet, Switch } from './parts'
 import { ClockPicker, Row, RuleList } from './Rules'
@@ -49,13 +50,16 @@ function playRecorded(session: Session) {
   return () => clearTimeout(timer)
 }
 
-/** The public rooms, and a session that follows the game being played in one of them, or a recorded one when there is none. */
+type Here = Extract<LobbyMessage, { t: 'here' }>
+
+/** The public rooms, who is on the site, and a session that follows the game being played in one of them, or a recorded one when there is none. */
 function useLobby() {
-  const session = useMemo(() => new Session(), []), [rooms, setRooms] = useState<ListedRoom[] | null>(null), [live, setLive] = useState<string | null>(null)
+  const session = useMemo(() => new Session(), []), [rooms, setRooms] = useState<ListedRoom[] | null>(null), [live, setLive] = useState<string | null>(null), [here, setHere] = useState<Here | null>(null), lobby = useRef<ReturnType<typeof watchLobby>>(null)
   useEffect(() => {
     let stopRecorded: (() => void) | null = playRecorded(session)
-    const stop = watchLobby(message => {
+    lobby.current = watchLobby(message => {
       if (message.t === 'rooms') return setRooms(message.rooms)
+      if (message.t === 'here') return setHere(message)
       const news = message.message
       if (!news) { setLive(null); stopRecorded ??= playRecorded(session); return }
       stopRecorded?.()
@@ -67,10 +71,11 @@ function useLobby() {
         if (news.room.match) news.room.match.config.grading = false
       }
       session.receive(news)
-    })
-    return () => { stop(); stopRecorded?.(); session.close() }
+    }, () => ({ name: name.value, face: face.value }))
+    return () => { lobby.current!.stop(); stopRecorded?.(); session.close() }
   }, [session])
-  return { session, rooms, live }
+  useEffect(() => lobby.current?.introduce(), [name.value, face.value])
+  return { session, rooms, live, here }
 }
 
 const PAIRINGS = [['Bullet', [60, 0], [60, 1], [120, 1]], ['Blitz', [180, 0], [180, 2], [300, 0]], ['Rapid', [600, 0], [600, 5], [900, 10]]] as const
@@ -93,7 +98,7 @@ export function Arrival({ onDone }: { onDone: () => void }) {
 interface Next { action: string; run: () => void }
 
 export function Home() {
-  const { session, rooms, live } = useLobby(), [busy, setBusy] = useState<string | null>(null), [creating, create] = useState(false), [next, setNext] = useState<Next | null>(null)
+  const { session, rooms, live, here } = useLobby(), [busy, setBusy] = useState<string | null>(null), [creating, create] = useState(false), [next, setNext] = useState<Next | null>(null)
   /** The first time, asks for a name on the way in. */
   const named = (action: string, run: () => void) => (name.value ? run() : setNext({ action, run }))
   const enter = async (key: string, find: () => Promise<string>) => {
@@ -109,7 +114,7 @@ export function Home() {
       {game && <button type="button" class="button main return" onClick={() => visit(game)}>Return to your game</button>}
       <h2>Quick pairing</h2>
       <div class="pairing">{PAIRINGS.map(([speed, ...clocks]) => <div key={speed} role="group" aria-label={speed}>
-        <h3>{speed}</h3>
+        <h3><svg viewBox="0 0 40 40" aria-hidden="true"><Part name={`mode-${speed.toLowerCase()}`} /></svg>{speed}</h3>
         {clocks.map(([time, increment]) => {
           const label = clockLabel({ time, increment, delay: 0 })
           return <button type="button" key={label} disabled={busy !== null} data-busy={busy === label} onClick={() => named('Play', () => void enter(label, () => quickRoom(time, increment)))}>{label}</button>
@@ -120,6 +125,7 @@ export function Home() {
         <CodeField onEnter={code => named('Join', () => visit(code))} />
       </div>
       {rooms && rooms.length > 0 && <OpenRooms rooms={rooms} onEnter={code => named('Join', () => visit(code))} />}
+      {here && <Online here={here} />}
     </section>
     {creating && <Create busy={busy !== null} onClose={() => create(false)} onCreate={options => { create(false); named('Create', () => void enter('create', () => hostRoom(options))) }} />}
     {next && <NameSheet action={next.action} onClose={() => setNext(null)} onDone={() => { setNext(null); next.run() }} />}
@@ -159,12 +165,22 @@ function CodeField({ onEnter }: { onEnter: (code: string) => void }) {
   </form>
 }
 
+/** The public rooms, each with its players and the seats that are free. */
 function OpenRooms({ rooms, onEnter }: { rooms: ListedRoom[]; onEnter: (code: string) => void }) {
   return <section class="lobby-list">
     <h2>Public rooms</h2>
     <ul>{rooms.map(room => <li key={room.code}><button type="button" onClick={() => onEnter(room.code)}>
-      <bdi>{room.host}</bdi><span>{clockLabel(room)} {room.custom ? 'Custom rules' : speedName(room)}</span>
-      <em>{room.open && room.seated < 4 ? `${room.seated} of 4` : 'Watch'}</em>
+      <span class="seats" aria-label={`${room.seated} of 4 players`}>{SEATS.map(i => <Portrait key={i} face={room.faces[i] ?? i} shadow={i >= room.faces.length} />)}</span>
+      <span class="about"><bdi>{room.host}</bdi><small>{clockLabel(room)} {room.custom ? 'Custom rules' : speedName(room)}</small></span>
+      {room.watching > 0 && <span class="watching" aria-label={`Spectators: ${room.watching}`}><Icon name="eye" />{room.watching}</span>}
+      <b>{room.open && room.seated < 4 ? 'Join' : 'Watch'}</b>
     </button></li>)}</ul>
   </section>
 }
+
+/** Everyone on the site: the people on this page with their characters, and how many are in rooms. */
+const Online = ({ here: { total, inRooms, people } }: { here: Here }) => <section class="online">
+  <h2>{total} online</h2>
+  <ul>{people.map((person, i) => <li key={i}><Portrait face={person.face} /><bdi>{person.name || 'Guest'}</bdi></li>)}</ul>
+  {inRooms > 0 && <p>{inRooms} in a room</p>}
+</section>

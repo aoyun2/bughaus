@@ -1,5 +1,5 @@
 import type { MatchConfig } from '../../shared/config'
-import type { ClientMessage, LobbyMessage, ServerMessage } from '../../shared/protocol'
+import type { ClientMessage, Guest, Hello, LobbyMessage, ServerMessage } from '../../shared/protocol'
 
 /** `replaced`: the same player has connected from another tab. */
 export type LinkStatus = 'connecting' | 'open' | 'lost' | 'replaced'
@@ -123,14 +123,16 @@ export const hostRoom = (options: { listed: boolean; config: Partial<MatchConfig
 /** Joins an open public room with this clock, or opens one. */
 export const quickRoom = (time: number, increment: number) => code(api('quick', { method: 'POST', body: JSON.stringify({ time, increment }) }))
 export const roomExists = async (id: string) => ((await (await api(`rooms/${id}`)).json()) as { exists: boolean }).exists
-/** Follows the public list and the game shown on the home page. Returns a function that stops. */
-export function watchLobby(onMessage: (message: LobbyMessage) => void): () => void {
+/** Follows the home page's server, and tells it who is here. */
+export function watchLobby(onMessage: (message: LobbyMessage) => void, me: () => Guest) {
   let socket: WebSocket | null = null, timer = 0, ended = false
+  const introduce = () => { if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ t: 'me', ...me() } satisfies Hello)) }
   const connect = () => {
     const url = new URL(`${import.meta.env.BASE_URL}api/lobby`, location.href)
     url.protocol = url.protocol.replace('http', 'ws')
     socket = new WebSocket(url)
     socket.onmessage = ({ data }) => onMessage(JSON.parse(data))
+    socket.onopen = introduce
     socket.onclose = () => { if (!ended) timer = window.setTimeout(connect, 3000 + Math.random() * 3000) }
   }
   // A page that was in the background may have missed changes or lost its connection, so it connects again.
@@ -141,5 +143,5 @@ export function watchLobby(onMessage: (message: LobbyMessage) => void): () => vo
   }
   document.addEventListener('visibilitychange', wake)
   connect()
-  return () => { ended = true; clearTimeout(timer); document.removeEventListener('visibilitychange', wake); socket?.close() }
+  return { introduce, stop() { ended = true; clearTimeout(timer); document.removeEventListener('visibilitychange', wake); socket?.close() } }
 }

@@ -151,6 +151,26 @@ def draw_parts():
     lines('marks', [['!', (3.2, 0), (1.7, 12.5)], [(1.1, 17.6), (1.2, 17.7)], ['!', (10.6, -.3), (8.6, 12.4)], [(8, 17.5), (8.1, 17.6)]], 3.3, (-2, -3, 14, 21), RED, 47, 14, .75, .8)
 
 
+def draw_modes():
+    """The icons of the speeds: a bullet, a bolt and a stopwatch, on squares of 40 units."""
+    box = (0, 0, 40, 40)
+    tip = curve([(23.4, 9.4), (29, 6.4), (36, 5), (34.6, 12), (31.2, 17.4)]) + [(23.4, 9.4)]
+    case = [(23, 9.8), (30.6, 17.2), (19, 29), (11.4, 21.4)]
+    trails = [[(9, 26.6), (3.4, 32.4)], [(12.6, 30), (6, 36.8)], [(16.2, 33.4), (12.2, 37.4)]]
+    bolt = [(23.6, 3), (8, 23), (18, 22.6), (14.6, 37.4), (32, 15.8), (21.6, 16.4), (23.6, 3)]
+    dial, center = loop(20, 23, 13.4, 13.2, -1.4, 6.35), (20, 23)
+    modes = {
+        'bullet': ([(tip, RED), (case, PAPER)], [tip, ['!', *case, case[0]], *trails]),
+        'blitz': ([(bolt, RED)], [['!', *bolt]]),
+        'rapid': ([(dial, PAPER), ([center, *curve([(20, 11.4), (28.6, 14.6), (31.6, 23)]), center], RED)], [dial, ['!', center, (20, 13.4)], [center, (25.6, 23.2)], [(16, 3.4), (24.2, 3.2)], [(20, 4), (20, 9)], [(31, 9.4), (33.8, 12)]]),
+    }
+    for i, (name, (fills, strokes)) in enumerate(modes.items()):
+        art = sheet((480, 480))
+        for area, color in fills: lay(art, color, fill([area], box, 12))
+        lay(art, BLACK, ink(brush(strokes, 2.1, box, 12, 80 + i, .85), 80 + i, .5))
+        add(f'mode-{name}', art, box)
+
+
 def pack(width=1600):
     """Puts the parts on one sheet, the tallest first."""
     for name, (art, box) in parts.items(): parts[name] = (cv2.resize(art, None, fx=.76, fy=.76, interpolation=cv2.INTER_AREA), box)
@@ -289,5 +309,5 @@ def draw_app_icon():
 
 
 if __name__ == '__main__':
-    steps = {'parts': lambda: (draw_parts(), pack()), 'blocks': draw_blocks, 'arrow': draw_arrow, 'icons': draw_icons, 'font': make_font, 'app': draw_app_icon}
+    steps = {'parts': lambda: (draw_parts(), draw_modes(), pack()), 'blocks': draw_blocks, 'arrow': draw_arrow, 'icons': draw_icons, 'font': make_font, 'app': draw_app_icon}
     for step in sys.argv[1:] or steps: steps[step]()

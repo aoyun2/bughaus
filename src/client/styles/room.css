@@ -74,6 +74,11 @@
 .talk input::placeholder{color:var(--dim);opacity:1}
 .talk form button{min-height:46px;padding:0 16px 0 10px;font-size:15px;font-weight:750}.talk form .pick{min-width:44px;padding:0 8px}
 .emote-grid{display:grid;flex:none;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;padding:8px 14px}
+/* The spectators, over the chat. */
+.watchers{flex:none;display:flex;align-items:center;gap:7px;width:100%;min-height:44px;padding:6px 18px 2px;font-size:14px;text-align:left}
+.watchers .icon{width:18px;height:18px}.watchers span{display:flex}.watchers .critter{width:32px;margin-right:-7px}.watchers b{margin-left:5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.side-talk .watchers{padding:4px 12px 0;gap:4px}.side-talk .watchers .critter{width:28px}
+:is(.talk,.feed) p.note{display:flex;align-items:center;gap:4px;white-space:nowrap;color:var(--dim)}.note .critter{flex:none;width:28px}.note b{color:var(--ink)}
 /* Beside the partner's board on a phone. */
 .side-talk{display:flex;flex-direction:column;height:100%}
 .feed{flex:1;min-height:0;display:flex;flex-direction:column;width:100%;padding:8px 12px 2px;overflow:hidden;text-align:left;font-size:14px}

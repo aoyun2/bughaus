@@ -34,7 +34,7 @@ def brush(lines, size, box, unit=UNIT, seed=1, taper=.55):
     canvas = np.zeros((round((y1 - y0) * unit * over), round((x1 - x0) * unit * over)), np.uint8)
     rng = np.random.default_rng(seed)
     for line in lines:
-        straight, points = (True, line[1:]) if line and line[0] == '!' else (False, line)
+        straight, points = (True, line[1:]) if isinstance(line[0], str) else (False, line)
         path = curve(points, straight) if len(points) > 1 else [np.array(points[0], float)]
         dense = []
         for a, b in zip(path, path[1:]):

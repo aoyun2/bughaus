@@ -29,3 +29,9 @@ it.each([
   expect(front.size / back.size).toBeGreaterThan(1.12)
   expect(back.size).toBeGreaterThan(140)
 })
+
+it.each([[390, 180], [360, 160], [820, 300], [860, 560], [1200, 800], [1600, 980]])('shows both boards whole on a %i by %i home page', (width, height) => {
+  const { eye, plane } = arrange('menu', width, height, none), camera = new Camera()
+  camera.resize(width, height, eye)
+  within(outline(camera, plane!.pose, plane!.width, plane!.height), width, height, 'boards')
+})

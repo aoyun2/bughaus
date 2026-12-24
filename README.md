@@ -32,7 +32,7 @@ Open http://localhost:5173. The game server runs on port 8787. `npm test` runs t
 
 Bughaus runs on Cloudflare Workers and fits in the free plan. In the Cloudflare dashboard, create a Worker from this repository. `wrangler.jsonc` has all the settings it needs. Change the addresses under `routes` to your own domain, or remove them. To deploy from a terminal, run `npx wrangler login` once and then `npm run deploy`.
 
-Rooms are spread over up to 20 Durable Objects, called halls. A hall keeps the clocks and connections of its rooms, saves running games every 15 seconds and loads them again after a restart. Another Durable Object, the lobby, serves the home page and sends each new room to the first hall with space. A hall opens no more rooms once it has 1,000 people. The letters of a room code add up to the number of its hall, so players connect to the hall directly.
+Rooms are spread over up to 20 Durable Objects, called halls. A hall keeps the clocks and connections of its rooms, saves running games every 15 seconds and loads them again after a restart. Another Durable Object, the lobby, serves the home page, shows who is online and sends each new room to the first hall with space. A hall opens no more rooms once it has 1,000 people. The letters of a room code add up to the number of its hall, so players connect to the hall directly.
 
 The halls are filled one at a time because Cloudflare bills an object for the time it is awake. The free plan allows 13,000 GB-s of Durable Object time and 100,000 requests a day, and one object that is awake all day uses about 10,800 GB-s. Loading the site does not count as a request. When a limit is reached, the game server stops until the next day and nothing is billed.
 

@@ -1,7 +1,7 @@
 /* The home page: the name over a live game, and everything to press on the table beside or below it. */
 .home{position:fixed;inset:0;overflow-y:auto;overscroll-behavior:contain;background:var(--table)}
 .home>.round{position:absolute;z-index:14;top:calc(env(safe-area-inset-top) + 14px);right:max(14px,env(safe-area-inset-right))}
-.splash{position:relative;height:clamp(262px,44svh,350px);padding:calc(env(safe-area-inset-top) + 16px) 18px 0;overflow:hidden}
+.splash{position:relative;height:clamp(262px,44svh,350px);padding:calc(env(safe-area-inset-top) + 16px) 18px 0}
 .splash h1{display:flex;font-size:43px;letter-spacing:-.035em;line-height:1.1}
 .splash h1 em{display:flex;font-style:normal;color:var(--red)}
 .brilliant{color:var(--red);width:.52em;height:.79em;margin:.04em 0 0 .08em;overflow:visible}
@@ -16,7 +16,7 @@
 /* One speed to a row, and a button for each clock. */
 .pairing{display:grid;gap:10px;margin-bottom:20px}
 .pairing>div{display:grid;grid-template-columns:minmax(62px,.75fr) repeat(3,minmax(0,1fr));align-items:center;gap:8px}
-.pairing h3{font-size:18px;font-weight:400;letter-spacing:-.02em}
+.pairing h3{display:grid;justify-items:center;font-family:var(--head);font-size:16px;font-weight:400;line-height:1;letter-spacing:-.02em}.pairing h3 svg{width:36px;margin-bottom:3px}
 .pairing button{height:62px;font-size:22px;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .pairing button:active:not(:disabled){transform:scale(.96) rotate(-.6deg)}
 .code{display:flex;min-width:0;border-radius:var(--r)}
@@ -24,14 +24,21 @@
 .code input::placeholder{text-transform:none;font-weight:600;color:var(--dim);opacity:1}.code input:focus-visible{outline:none}
 .code button{padding:0 14px;border-radius:var(--r);font-weight:750}.code button:disabled{opacity:.4}
 .code[data-wrong=true] input{color:var(--red)}
-.lobby-list{margin-top:26px}
+.lobby-list,.online{margin-top:26px}
 .lobby-list ul{padding:4px 5px}
 .lobby-list li+li{border-top:1px solid var(--line)}
-.lobby-list button{display:grid;grid-template-columns:minmax(0,1fr) auto 3.6em;align-items:center;gap:14px;width:100%;min-height:54px;padding:0 16px;text-align:left}
+.lobby-list button{display:flex;align-items:center;gap:12px;width:100%;min-height:62px;padding:6px 14px 6px 10px;text-align:left}
 .lobby-list button:active{background:var(--inset)}
 @media(hover:hover){.lobby-list button:hover{background:var(--inset)}}
-.lobby-list bdi{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lobby-list em{font-style:normal;font-weight:700;text-align:right}
+.seats{flex:none;display:flex}.seats .critter{width:34px;margin-right:-6px}
+.about{flex:1;min-width:0}.about bdi{display:block;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.about small{display:block;font-size:14px;color:var(--dim)}
+.watching{display:flex;align-items:center;gap:4px;font-weight:650}.watching .icon{width:18px;height:18px}
+.lobby-list b{font-weight:800}
+.online ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px 4px}
+.online li{display:grid;justify-items:center;min-width:0;animation:land .3s cubic-bezier(.6,0,1,.6)}
+.online .critter{width:52px}
+.online bdi{max-width:100%;font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.online p{margin-top:10px;font-weight:650}
 .panel{padding:20px 22px 24px}
 .reroll{position:relative;justify-self:center;width:104px}.reroll>span{display:block;animation:drop .22s cubic-bezier(.5,0,1,.6)}.reroll:active>span{transform:scale(1.06,.9)}
 .reroll i.icon{position:absolute;right:-36px;bottom:6px}
@@ -47,6 +54,6 @@
   .watch-live{right:auto;left:clamp(24px,4vw,64px);bottom:clamp(20px,4vh,40px)}
   .play{overflow-y:auto;display:flex;flex-direction:column;justify-content:safe center;padding:84px 40px 40px 8px}
   .play>*{width:100%;flex:none}
-  .pairing{gap:14px}.pairing button{height:clamp(62px,11vh,104px);font-size:clamp(22px,2vw,32px)}.pairing h3{font-size:clamp(18px,1.6vw,25px)}
+  .pairing{gap:14px}.pairing button{height:clamp(62px,11vh,104px);font-size:clamp(22px,2vw,32px)}.pairing h3{font-size:clamp(16px,1.35vw,21px)}.pairing h3 svg{width:clamp(36px,6vh,56px)}
 }
 @media(min-width:760px) and (max-height:520px){.splash .stage{inset:30% 0 0}.splash p{display:none}.play{justify-content:start;padding-top:20px;padding-right:100px}.pairing button{height:54px}}

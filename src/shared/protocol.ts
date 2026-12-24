@@ -21,6 +21,8 @@ export type Emote = (typeof EMOTES)[number]
  */
 export const FACE_PARTS = [6, 12, 14, 4, 8, 3] as const
 const FACES = FACE_PARTS.reduce((all, many) => all * many, 1)
+/** The number of the character with these parts, in the order of `FACE_PARTS`. Parts left out are the first of their kind. */
+export const faceOf = (...choices: number[]) => choices.reduceRight((number, choice, i) => number * FACE_PARTS[i] + choice, 0)
 export const isFace = (face: unknown): face is number => Number.isInteger(face) && (face as number) >= 0 && (face as number) < FACES
 export const randomFace = (random: () => number = Math.random) => Math.floor(random() * FACES)
 
@@ -42,7 +44,7 @@ export interface Person {
 export type Phase = 'lobby' | 'playing' | 'over'
 export type Scope = 'all' | 'team'
 
-export interface ChatLine { id: number; from: string; name: string; face: number; scope: Scope; team: Team | null; text?: string; emote?: Emote; at: number }
+export interface ChatLine { id: number; from: string; name: string; face: number; scope: Scope; team: Team | null; text?: string; emote?: Emote; at: number; /** Not said by this person but about them. The browser adds these lines itself. */ note?: 'joined' | 'left' }
 
 export interface RoomState {
   code: string
@@ -115,14 +117,25 @@ export type LobbyMessage =
   | { t: 'rooms'; rooms: ListedRoom[] }
   /** The public game shown on the home page, as it is played; null when there is none. */
   | { t: 'live'; message: WatchMessage | null }
+  /** Who is on the site: how many, how many of them are in rooms, and those on the home page. */
+  | { t: 'here'; total: number; inRooms: number; people: Guest[] }
 
 export type ErrorCode = 'full' | 'kicked' | 'missing' | 'slow-down'
+
+/** Sent by someone on the home page, so that the others can see them. */
+export interface Hello { t: 'me'; name: string; face: number }
+
+/** Someone as strangers see them. The name is empty until they have chosen one. */
+export interface Guest { name: string; face: number }
 
 /** One row of the public room list. */
 export interface ListedRoom {
   code: string
   host: string
+  /** The characters of the players. */
+  faces: number[]
   seated: number
+  watching: number
   /** False once its first game has started and it is not back in the lobby. */
   open: boolean
   time: number

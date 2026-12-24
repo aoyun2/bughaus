@@ -41,6 +41,8 @@ export class Session {
   readonly me = signal('')
   readonly status = signal<LinkStatus>('connecting')
   readonly chat = signal<ChatLine[]>([])
+  /** Lines the browser adds itself count down from zero, so that they never share a number with the server's. */
+  private notes = 0
   readonly unread = signal(0)
   /** Counts match changes; reading it subscribes to the reserves, turns and results in `match`. */
   readonly version = signal(0)
@@ -170,6 +172,7 @@ export class Session {
       this.room.value = room
       this.me.value = you
       if (chat) this.chat.value = chat
+      if (before && before.code === room.code) this.notice(before.people, room.people)
       if (started) {
         this.grades.value = noGrades()
       }
@@ -189,6 +192,13 @@ export class Session {
     }
     if (over) this.emit('over', undefined)
     if (chat) this.sendKept()
+  }
+
+  /** Puts it in the chat when someone comes or goes. */
+  private notice(before: Person[], after: Person[]) {
+    const line = (note: 'joined' | 'left') => ({ id, name, face }: Person): ChatLine => ({ id: --this.notes, from: id, name, face, scope: 'all', team: null, at: this.now(), note })
+    const lines = [...after.filter(p => !before.some(q => q.id === p.id)).map(line('joined')), ...before.filter(p => !after.some(q => q.id === p.id)).map(line('left'))]
+    if (lines.length) this.chat.value = [...this.chat.value, ...lines].slice(-80)
   }
 
   private arrive({ seat, ply, move, at, credit, clock }: Extract<ServerMessage, { t: 'move' }>) {

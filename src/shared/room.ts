@@ -448,7 +448,7 @@ export class Room {
     const seated = this.state.people.filter(p => p.seat !== null), { time, increment, delay } = this.state.config
     return {
       code: this.state.code, host: this.person(this.state.host)?.name ?? '', open: this.state.phase === 'lobby', time, increment, delay, custom: isCustom(this.state.config),
-      seated: seated.length,
+      seated: seated.length, faces: seated.map(p => p.face), watching: this.state.people.filter(p => p.seat === null && p.online).length,
     }
   }
 }

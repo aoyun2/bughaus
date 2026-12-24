@@ -62,14 +62,21 @@ export function arrange(scene: Scene, width: number, height: number, insets: Ins
 
 /**
  * Both boards on one table, seen from the corner where the front one's player sits, so that the captured pieces beside the
- * boards are in view. The partner's board stands farther back and goes past the edge.
+ * boards are in view. The partner's board stands farther back. Both are as large as they can be with nothing cut off.
  */
 function menu(width: number, height: number): Layout {
-  const flat = width > height * 1.5, size = flat ? Math.min(width * .56, height * 1.12) : Math.min(width * .5, height * .78), eye = { x: width / 2, y: height / 2 }, camera = new Camera(), h = size * (1 + 2 * ROW)
+  const flat = width > height * 1.5, eye = { x: width / 2, y: height / 2 }, camera = new Camera(), back = .2, gap = 1.1
   camera.resize(width, height, eye)
-  const pose: Pose = flat ? { x: width * -.2, y: height * .02, z: 0, yaw: 0, pitch: .86, roll: -.3 } : { x: width * -.19, y: height * .06, z: 0, yaw: 0, pitch: .74, roll: -.36 }
-  const own = table(0, 0, size, size, size * ROW, true), partner = table(size * 1.12, size * -.12, size, size, size * ROW, true), on = ({ board }: Table) => camera.onPlane(pose, size, h, board)
-  return { eye, own, plane: { pose, width: size, height: h }, partner, joined: true, leans: true, talk: null, bar: null, front: on(own), back: on(partner) }
+  const pose: Pose = { x: 0, y: 0, z: 0, yaw: 0, pitch: flat ? .8 : .7, roll: flat ? -.16 : -.24 }
+  let size = Math.min(width, height)
+  const plane = () => ({ width: size * (1 + gap), height: size * (1 + 2 * ROW + back) })
+  for (let i = 0; i < 12; i++) {
+    const { width: w, height: h } = plane(), box = outline(camera, pose, w, h)
+    size *= Math.min(width * .97 / box.width, height * .97 / box.height)
+    pose.x += width / 2 - box.x - box.width / 2; pose.y += height / 2 - box.y - box.height / 2
+  }
+  const { width: w, height: h } = plane(), own = table(0, size * back, size, size, size * ROW, true), partner = table(size * gap, 0, size, size, size * ROW, true), on = ({ board }: Table) => camera.onPlane(pose, w, h, board)
+  return { eye, own, plane: { pose, width: w, height: h }, partner, joined: true, leans: true, talk: null, bar: null, front: on(own), back: on(partner) }
 }
 
 /** Places a board of `size` px between two rows, `width` px long and `row` px high. */

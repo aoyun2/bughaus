@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers'
 import { Match } from '../shared/match'
-import { HALLS, hallOf, type LobbyMessage, type RoomState, type WatchMessage } from '../shared/protocol'
+import { cleanName, HALLS, hallOf, isFace, type Guest, type Hello, type LobbyMessage, type RoomState, type WatchMessage } from '../shared/protocol'
 import type { RoomOptions } from '../shared/room'
 import type { Env } from './env'
 import { clockKey, inOrder, type HallReport } from './hall'
@@ -8,7 +8,17 @@ import { clockKey, inOrder, type HallReport } from './hall'
 /** A finished game stays on the home page this long before the next one takes its place. */
 const SHOWN_AFTER = 6000
 
-const NOTHING: HallReport = { rows: [], waiting: [], game: null, full: false, empty: false }
+/** The home page hears who is here at most this often, and is shown this many of the people on it. */
+const HERE_AFTER = 1500, HERE_MAX = 24
+/** A name and a character take less than this many characters, and nobody changes theirs this often in one visit. */
+const HELLO_MAX = 300, HELLOS = 60
+
+const NOTHING: HallReport = { rows: [], waiting: [], game: null, online: 0, full: false, empty: false }
+
+/** What is kept with the connection of someone on the home page. */
+interface Visitor extends Guest { said: number }
+
+const parse = (text: string): Partial<Hello> | null => { try { return JSON.parse(text) as Partial<Hello> } catch { return null } }
 
 /**
  * The home page's server. It knows what every hall reports, sends people to a hall with space, and shows the public
@@ -20,6 +30,8 @@ export class Lobby extends DurableObject<Env> {
   private live: { feed: WebSocket; room: RoomState | null; match: Match | null } | null = null
   /** Whether a finished game is still being shown, or the next one is being connected. */
   private busy = false
+  private gathering = false
+  private lastHere = ''
   /** The hall that last opened a room for quick pairing, by clock. */
   private opened = new Map<string, number>()
   /** Quick pairing takes one person at a time for each clock, so that people who arrive together share a room. */
@@ -77,6 +89,7 @@ export class Lobby extends DurableObject<Env> {
     const before = this.rows()
     this.know(hall, report)
     if (before !== this.rows()) this.tell(this.rows())
+    this.hereSoon()
     void this.showNext()
   }
 
@@ -97,16 +110,25 @@ export class Lobby extends DurableObject<Env> {
     this.ctx.acceptWebSocket(server)
     server.send(this.rows())
     server.send(JSON.stringify(this.picture()))
+    server.send(this.here())
+    this.hereSoon()
     void this.showNext()
     return new Response(null, { status: 101, webSocket: client })
   }
 
-  webSocketMessage(socket: WebSocket) { socket.close(1008, 'refused') }
+  /** The only thing someone here may say is who they are. */
+  webSocketMessage(socket: WebSocket, data: string | ArrayBuffer) {
+    const { said = 0 } = (socket.deserializeAttachment() ?? {}) as Partial<Visitor>, hello = typeof data === 'string' && data.length < HELLO_MAX && said < HELLOS ? parse(data) : null
+    if (hello?.t !== 'me' || typeof hello.name !== 'string' || !isFace(hello.face)) return socket.close(1008, 'refused')
+    socket.serializeAttachment({ name: cleanName(hello.name), face: hello.face, said: said + 1 } satisfies Visitor)
+    this.hereSoon()
+  }
   webSocketClose(socket: WebSocket) { this.gone(socket) }
   webSocketError(socket: WebSocket) { this.gone(socket) }
 
   /** Nobody is left to watch, so the game's moves are no longer needed. */
   private gone(socket: WebSocket) {
+    this.hereSoon()
     if (this.ctx.getWebSockets().some(other => other !== socket && other.readyState === WebSocket.OPEN)) return
     this.live?.feed.close(1000)
     this.live = null
@@ -114,6 +136,25 @@ export class Lobby extends DurableObject<Env> {
 
   private tell(text: string) {
     for (const socket of this.ctx.getWebSockets()) try { socket.send(text) } catch { /* Closing. */ }
+  }
+
+  /** Who is on the site. The newest visitors come first. */
+  private here() {
+    const open = this.ctx.getWebSockets().filter(socket => socket.readyState === WebSocket.OPEN), inRooms = [...this.halls.values()].reduce((sum, { online }) => sum + online, 0)
+    const people = open.flatMap(socket => (socket.deserializeAttachment() as Visitor | null) ?? []).slice(-HERE_MAX).reverse().map(({ name, face }): Guest => ({ name, face }))
+    return JSON.stringify({ t: 'here', total: open.length + inRooms, inRooms, people } satisfies LobbyMessage)
+  }
+
+  private hereSoon() {
+    if (this.gathering) return
+    this.gathering = true
+    setTimeout(() => {
+      this.gathering = false
+      const now = this.here()
+      if (now === this.lastHere) return
+      this.lastHere = now
+      this.tell(now)
+    }, HERE_AFTER)
   }
 
   // The game on the home page

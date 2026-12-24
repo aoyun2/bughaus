@@ -41,6 +41,8 @@ export interface HallReport {
   waiting: string[]
   /** The public game with the most people in it. */
   game: { code: string; seated: number } | null
+  /** People in any room here, private ones included. */
+  online: number
   full: boolean
   empty: boolean
 }
@@ -57,6 +59,8 @@ class Table implements RoomHost {
   row: ListedRoom | null = null
   /** When each seat promised by quick pairing lapses. */
   promised: number[] = []
+  /** How many people the lobby knows of. */
+  private told = 0
   private timer: ReturnType<typeof setTimeout> | null = null
 
   constructor(readonly code: string, readonly saved: SavedRoom, private hall: Hall) { this.room = new Room(saved, this) }
@@ -65,8 +69,10 @@ class Table implements RoomHost {
   send(person: string, message: ServerMessage) { this.hall.deliver(this.code, person, message) }
   save() { this.hall.changed(this.code) }
   list(row: ListedRoom | null) {
-    if (JSON.stringify(row) === JSON.stringify(this.row)) return
+    const { online } = this
+    if (JSON.stringify(row) === JSON.stringify(this.row) && online === this.told) return
     this.row = row
+    this.told = online
     this.hall.reportSoon()
   }
   show(message: WatchMessage) { this.hall.show(this, message) }
@@ -75,6 +81,8 @@ class Table implements RoomHost {
     this.timer = at === null ? null : setTimeout(() => this.hall.tick(this.code), Math.max(0, at - Date.now()) + 5)
   }
   close() { this.wake(null) }
+
+  get online() { return this.room ? this.room.state.people.filter(p => p.online).length : 0 }
 
   /** People here, or a full table while they are expected. */
   get people() {
@@ -178,6 +186,7 @@ export class Hall extends DurableObject<Env> {
       rows: inOrder(tables.flatMap(({ row }) => row ?? [])),
       waiting: [...new Set(tables.filter(table => table.isWaiting).map(({ room: { state: { config } } }) => clockKey(config.time, config.increment)))],
       game: game ? { code: game.code, seated: game.row!.seated } : null,
+      online: tables.reduce((sum, table) => sum + table.online, 0),
       full: this.isFull,
       empty: !tables.length,
     }

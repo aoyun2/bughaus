@@ -100,7 +100,7 @@ export function Strip({ session, stage, seat, panel, table, leans, chatting, onP
   </div>
 }
 
-/** Behind a board, its rows and what is beside it, so that they are one object with one shadow. */
+/** Behind a board, its rows and what is beside it, so that they are one shape. */
 function Frame({ table, leans }: { table: Table; leans: boolean }) {
   const { x, y, width } = table.top
   return <div class="frame" {...place({ x, y, width, height: table.bottom.y + table.bottom.height - y }, leans)} />
