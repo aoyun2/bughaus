@@ -11,7 +11,7 @@ const At = ({ x, y = 46, size, children }: { x: number; y?: number; size: number
 
 /** A face that fills the picture. `as` is how it moves. `children` are drawn in the space of the face. */
 function Face({ of, look, as, y = 19, children }: { of: number; look: Look; as: string; y?: number; children?: ComponentChildren }) {
-  const { at, side } = parts(of), scale = (side ? 1.3 : 1.72) / at.size, x = side ? 29 : 25
+  const { at, side, flip } = parts(of), scale = (side ? 1.3 : 1.72) / at.size, x = side ? (flip ? 21 : 29) : 25
   return <Move at={[25, 25]} as={as}><g transform={`translate(${x - at.x * scale} ${y - at.y * scale}) scale(${scale})`}><Critter face={of} look={look}>{children}</Critter></g></Move>
 }
 

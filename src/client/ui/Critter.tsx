@@ -36,8 +36,10 @@ const PLACES: [left: Point, right: Point][] = [[[-5, -2.6], [4.9, -2]], [[-5, -1
 export function parts(number: number) {
   const [piece, paint, eyes, nose, mouth, place] = FACE_PARTS.map((many, i) => Math.floor((number || 0) / FACE_PARTS.slice(0, i).reduce((a, b) => a * b, 1)) % many)
   const { shape, split, face: [x, y, size] } = art.pieces[piece], letter = PIECES[piece]
+  // How a piece stands also follows from its number: which way it faces, how far it leans and how wide it is.
+  const chance = (Math.imul(number + 1, 0x9e3779b1) >>> 0) / 2 ** 32, flip = chance < .5, tilt = (chance * 16 % 1 - .5) * 17, wide = .92 + (chance * 256 % 1) * .18
   // A horse is drawn from the side, so it has one eye, and its mouth is on its muzzle.
-  return { letter, shape, split, paint: PAINTS[paint], eyes: EYES[eyes], nose: NOSES[nose], mouth: MOUTHS[mouth], place: PLACES[place], side: letter === 'N', at: { x, y, size } }
+  return { letter, shape, split, paint: PAINTS[paint], eyes: EYES[eyes], nose: NOSES[nose], mouth: MOUTHS[mouth], place: PLACES[place], side: letter === 'N', flip, tilt, wide, drawn: { x, y, size }, /** The middle of the face as it is seen. */ at: { x: flip ? 45 - x : x, y, size } }
 }
 
 /** An expression instead of a character's own. */
@@ -49,7 +51,7 @@ export const LOOKS = {
 } satisfies Record<string, Look>
 
 function Features({ it, look, tone }: { it: ReturnType<typeof parts>; look: Look; tone: string }) {
-  const [left, right] = look.eyes ?? it.eyes, mouth = look.mouth ?? it.mouth, { x, y, size } = it.at
+  const [left, right] = look.eyes ?? it.eyes, mouth = look.mouth ?? it.mouth, { x, y, size } = it.drawn
   if (it.side) return <g transform={`translate(${x} ${y}) scale(${size})`}><Part name={`eye-${left}${tone}`} x={-.6} y={-2.6} size={1.35} /><Part name={`mouth-${mouth}${tone}`} x={-10.4} y={10.4} size={.95} /></g>
   const [[lx, ly], [rx, ry]] = it.place
   return <g transform={`translate(${x} ${y}) scale(${size})`}>
@@ -57,12 +59,13 @@ function Features({ it, look, tone }: { it: ReturnType<typeof parts>; look: Look
   </g>
 }
 
+const MIRROR = 'translate(45 0) scale(-1 1)'
 let clips = 0
 export interface Pose { face: number; look?: Look; /** Drawn in the space of the face, whose middle is (0, 0) and which goes about nine units to each side. */ children?: ComponentChildren }
 /** A player's character: a chess piece as a child would draw it. The number says which, so that everyone sees the same one. */
 export function Critter({ face, look = {}, children }: Pose) {
   const it = parts(face), clip = `piece-${++clips}`, { x, y, size } = it.at, [left, right] = it.paint, dark = left === BLACK || right === BLACK
-  return <g>
+  return <><g transform={it.flip ? MIRROR : undefined}>
     <clipPath id={clip}><path d={it.shape} /></clipPath>
     {/* The colour is a little off the line, with paper under all of it. */}
     <path d={it.shape} fill={PAPER} />
@@ -72,8 +75,7 @@ export function Critter({ face, look = {}, children }: Pose) {
     {left !== BLACK || right !== BLACK ? <Features it={it} look={look} tone="" /> : null}
     {/* On black the face is white. */}
     {dark && <g clip-path={`url(#${clip})`}><Half split={it.split} right={right === BLACK} left={left === BLACK} id={`${clip}-half`}><Features it={it} look={look} tone="-w" /></Half></g>}
-    {children && <g transform={`translate(${x} ${y}) scale(${size})`}>{children}</g>}
-  </g>
+    </g>{children && <g transform={`translate(${x} ${y}) scale(${size})`}>{children}</g>}</>
 }
 
 /** Shows only what is on the black side of a piece. */
@@ -85,13 +87,15 @@ export const Tears = () => <g class="tears"><Part name="tear" x={-5.6} y={2.8} s
 
 /** The part of a piece around its face. */
 const closeUp = (number: number) => {
-  const { at: { x, y, size }, side } = parts(number), across = (side ? 40 : 25) * size
-  return `${x - across / 2 - (side ? 1 : 0)} ${y - across / 2 + (side ? 2 : .8)} ${across} ${across}`
+  const { at: { x, y, size }, side, flip } = parts(number), across = (side ? 40 : 25) * size
+  return `${x - across / 2 - (side ? (flip ? -1 : 1) : 0)} ${y - across / 2 + (side ? 2 : .8)} ${across} ${across}`
 }
 
 /** A character on its own. `mood` is how it takes the result of a game. */
-export const Portrait = ({ face, mood, shadow, close }: { face: number; /** Only the face, for a small place. */ close?: boolean; mood?: 'won' | 'lost'; /** Only its shape, for a player who is not here yet. */ shadow?: boolean }) =>
-  <svg class="critter" data-mood={mood} data-shadow={shadow} data-close={close} viewBox={close ? closeUp(face) : '1 -2 43 44'} aria-hidden="true">
-    <Move at={[22.5, FLOOR]} as="stand">{shadow ? <><path d={parts(face).shape} fill={INK} /><Part name={`${parts(face).letter}-line`} /></>
-      : mood === 'lost' ? <Critter face={face} look={LOOKS.bawling}><Tears /></Critter> : <Critter face={face} look={mood && LOOKS.laughing} />}</Move>
+export function Portrait({ face, mood, shadow, close }: { face: number; /** Only the face, for a small place. */ close?: boolean; mood?: 'won' | 'lost'; /** Only its shape, for a player who is not here yet. */ shadow?: boolean }) {
+  const { shape, letter, flip, tilt, wide } = parts(face), piece = shadow ? <g transform={flip ? MIRROR : undefined}><path d={shape} fill={INK} /><Part name={`${letter}-line`} /></g>
+    : mood === 'lost' ? <Critter face={face} look={LOOKS.bawling}><Tears /></Critter> : <Critter face={face} look={mood && LOOKS.laughing} />
+  return <svg class="critter" data-mood={mood} data-shadow={shadow} data-close={close} viewBox={close ? closeUp(face) : '-1 -3 47 46'} aria-hidden="true">
+    <Move at={[22.5, FLOOR]} as="stand">{close ? piece : <g transform={`translate(22.5 ${FLOOR}) rotate(${tilt.toFixed(1)}) scale(${wide.toFixed(3)} ${(2 - wide).toFixed(3)}) translate(-22.5 ${-FLOOR})`}>{piece}</g>}</Move>
   </svg>
+}
