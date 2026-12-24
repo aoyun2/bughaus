@@ -184,3 +184,4 @@ input[type=range]:disabled{opacity:.7;cursor:default}
 @keyframes emote-bob{to{transform:translateY(-4%) rotate(2deg)}}@keyframes emote-shake{from{transform:rotate(-3deg)}to{transform:rotate(3deg) translateY(-2%)}}@keyframes emote-hop{to{transform:translateY(-13%)}}
 @keyframes emote-fall{0%{transform:translateY(-10%);opacity:1}100%{transform:translateY(70%);opacity:0}}@keyframes emote-rise{0%{transform:translateY(15%);opacity:0}30%{opacity:1}100%{transform:translateY(-35%);opacity:0}}
 
+@media(max-width:380px){.hero p{font-size:15px;padding-bottom:22px}}
