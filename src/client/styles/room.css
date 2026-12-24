@@ -4,7 +4,7 @@
 /* Before a game: the code, the rules and the button that starts it, on the empty board. */
 .setup{position:absolute;z-index:12;left:calc(var(--front-x) - var(--front)/2);top:calc(var(--front-y) - var(--front)/2);width:var(--front);height:var(--front);display:grid;place-items:center;container-type:size}
 .setup>div{width:min(94cqw,440px);height:min(94cqh,300px);display:flex;flex-direction:column;justify-content:space-between;padding:min(24px,6cqw);border-radius:var(--r);background:var(--ink);color:#fff;box-shadow:var(--lift)}
-.setup .button{min-height:min(54px,17cqh);padding:0 16px;font-size:16px}
+.setup .button{min-height:max(44px,min(54px,17cqh));padding:0 16px;font-size:16px}
 .setup-head{text-align:center}.setup-head h1{color:var(--table);font-size:min(32px,9cqw);font-weight:850;letter-spacing:-.035em;word-spacing:.08em;line-height:1.15}.setup-head p{font-weight:550}
 /* A pawn lands on a place for every player who has come. */
 .found{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
@@ -69,7 +69,7 @@
 .talk input{flex:1;min-width:0;height:46px;padding:0 0 0 16px;font-size:16px}
 .talk input:focus-visible{outline:none}.talk form:focus-within{outline:3px solid var(--ink)}
 .talk input::placeholder{color:var(--dim);opacity:1}
-.talk form button{min-height:46px;padding:0 16px 0 10px;font-size:15px;font-weight:750}.talk form .pick{padding:0 8px;color:var(--red)}
+.talk form button{min-height:46px;padding:0 16px 0 10px;font-size:15px;font-weight:750}.talk form .pick{min-width:44px;padding:0 8px;color:var(--red)}
 .emote-grid{display:grid;flex:none;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;padding:8px 14px}
 /* Beside the partner's board on a phone. */
 .side-talk{display:flex;flex-direction:column;height:100%}
