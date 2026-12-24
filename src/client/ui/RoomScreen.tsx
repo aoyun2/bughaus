@@ -35,12 +35,12 @@ function NameGate({ code, onDone }: { code: string; onDone: () => void }) {
 }
 
 function Room({ code }: { code: string }) {
-  const session = useMemo(() => new Session(), []), hand = useMemo(() => new Hand(session), [session])
+  const [visit, again] = useState(0), session = useMemo(() => new Session(), [visit]), hand = useMemo(() => new Hand(session), [session])
   useEffect(() => {
     const events = { message: (message: Parameters<Session['receive']>[0]) => session.receive(message), status: (status: Session['status']['value']) => { session.status.value = status } }
     session.connect(new Link(code, () => ({ t: 'hello', key: tabKey(), name: name.value }), events))
     const off = session.on('error', error => {
-      tell(ERRORS[error])
+      tell(error === 'missing' && session.room.value ? 'That room has closed' : ERRORS[error])
       if (error !== 'slow-down') go({ page: 'home' }, true)
     })
     if (import.meta.env.DEV) Object.assign(window, { session })
@@ -48,6 +48,7 @@ function Room({ code }: { code: string }) {
   }, [session])
   useSessionSounds(session)
   useWakeLock(session)
+  const lost = useLost(session)
 
   const room = session.room.value, phase = room?.phase ?? 'lobby', playing = phase === 'playing' && session.seat.value !== null
   useEffect(() => { if (room) keepGame(playing ? code : null) }, [room === null, playing])
@@ -57,10 +58,31 @@ function Room({ code }: { code: string }) {
     </StageHost>
     {phase === 'lobby' && <div class="page">
       <Header room onRename={next => session.send({ t: 'name', name: next })} />
-      {room ? <Lobby session={session} /> : <p class="waiting">Joining the room</p>}
+      {room ? <Lobby session={session} /> : <p class="waiting">{lost ? 'Can’t reach the server. Trying again.' : 'Joining the room'}</p>}
     </div>}
-    {session.status.value === 'lost' && room && <div class="lost" role="status">Connection lost. Reconnecting</div>}
+    {lost && room && <div class="lost" role="status">Connection lost. Reconnecting</div>}
+    {session.status.value === 'replaced' && <Elsewhere onHere={() => again(visit + 1)} />}
   </main>
+}
+
+/** True once the connection has been gone long enough to be worth mentioning. */
+function useLost(session: Session) {
+  const down = session.status.value === 'lost', [shown, show] = useState(false)
+  useEffect(() => {
+    if (!down) return show(false)
+    const timer = setTimeout(() => show(true), 800)
+    return () => clearTimeout(timer)
+  }, [down])
+  return shown
+}
+
+/** The same player opened the room in another tab, which has taken over. */
+function Elsewhere({ onHere }: { onHere: () => void }) {
+  return <div class="sheet-backdrop"><section class="sheet elsewhere" role="dialog" aria-label="Open in another tab">
+    <h2>Open in another tab</h2><p>You’re playing in this room from another tab.</p>
+    <button type="button" class="button" onClick={onHere}>Play here</button>
+    <button type="button" class="button second" onClick={() => go({ page: 'home' })}>Home page</button>
+  </section></div>
 }
 
 function useSessionSounds(session: Session) {

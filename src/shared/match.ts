@@ -3,7 +3,7 @@ import { startingClock, type MatchConfig } from './config'
 import { boardOf, colorOf, otherBoard, partnerOf, seatAt, teamOf, type BoardIndex, type Seat, type Team } from './seats'
 import { startFen } from './start'
 
-export type EndReason = 'mate' | 'time' | 'resign' | 'draw' | 'repetition' | 'stalemate'
+export type EndReason = 'mate' | 'time' | 'resign' | 'draw' | 'repetition' | 'stalemate' | 'left'
 
 /** How one board or the whole match ended. A null winner is a draw. */
 export interface Outcome { winner: Team | null; reason: EndReason; board: BoardIndex | null }
@@ -207,9 +207,10 @@ export class Match {
     else if (!rules.supplied && !board.inCheck && !board.hasLegalMove(rules)) this.finishBoard(at, { winner: null, reason: 'stalemate', board: at }, now)
   }
 
-  resign(seat: Seat, now: number) {
+  /** Gives up a board, by choice or by leaving. */
+  resign(seat: Seat, now: number, reason: 'resign' | 'left' = 'resign') {
     if (!this.isRunning(boardOf(seat))) return false
-    this.finishBoard(boardOf(seat), { winner: (1 - teamOf(seat)) as Team, reason: 'resign', board: boardOf(seat) }, now)
+    this.finishBoard(boardOf(seat), { winner: (1 - teamOf(seat)) as Team, reason, board: boardOf(seat) }, now)
     return true
   }
 

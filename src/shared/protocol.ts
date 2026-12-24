@@ -9,6 +9,8 @@ export const CODE_LENGTH = 4
 /** Consonants without look-alikes, so codes are easy to read out and do not spell words. */
 export const CODE_LETTERS = 'BCDFGHJKLMNPQRSTVWXZ'
 export const MAX_PEOPLE = 24
+/** A player who loses their connection in a game has this long to come back before it counts as leaving. */
+export const RETURN_TIME = 60_000
 
 export const EMOTES = ['grin', 'laugh', 'love', 'cool', 'wow', 'think', 'nervous', 'cry', 'angry', 'sleep', 'gg', 'party'] as const
 export type Emote = (typeof EMOTES)[number]
@@ -24,6 +26,8 @@ export interface Person {
   name: string
   seat: Seat | null
   online: boolean
+  /** When they lost their connection, or null while they are here. */
+  away: number | null
   bot: BotLevel | null
 }
 
@@ -84,6 +88,7 @@ export type ClientMessage =
   /** Leaves for good, rather than by losing the connection. */
   | { t: 'leave' }
   | { t: 'ping'; at: number }
+  | { t: 'here' }
 
 export type ServerMessage =
   /** `refused` names the seat whose move was not accepted. */
@@ -92,6 +97,8 @@ export type ServerMessage =
   | { t: 'chat'; line: ChatLine }
   | { t: 'call'; from: Seat; call: Call }
   | { t: 'pong'; at: number; now: number }
+  /** Asks for any answer, to find connections that died without closing. */
+  | { t: 'hey' }
   | { t: 'error'; code: ErrorCode }
 
 /** What it takes to follow a game without being in the room. */

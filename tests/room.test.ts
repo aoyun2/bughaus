@@ -239,3 +239,48 @@ describe('more than four people', () => {
     expect(room.state.host).toBe(ids[4])
   })
 })
+
+describe('lost connections', () => {
+  it('gives a player who dropped a minute to come back, then counts it as leaving', () => {
+    const { room, ids } = started()
+    room.leave(ids[2]); now += 59_000; room.tick()
+    expect(room.state.phase).toBe('playing')
+    expect(wake).toBe(now + 1000)
+    now += 1000; room.tick()
+    expect(room.state.match!.outcome).toMatchObject({ winner: 0, reason: 'left', board: 1 })
+  })
+  it('starts the minute again after a return', () => {
+    const { room, ids } = started()
+    room.leave(ids[2]); now += 50_000; room.join(key(2), 'P2'); now += 5_000; room.leave(ids[2]); now += 50_000; room.tick()
+    expect(room.state.phase).toBe('playing')
+  })
+  it('ends the game at once for someone who chooses to leave', () => {
+    const { room, ids } = started()
+    room.leave(ids[1], true)
+    expect(room.state.match!.outcome).toMatchObject({ winner: 0, reason: 'left' })
+  })
+  it('decides nothing while everyone is gone, as when the server restarts', () => {
+    const { room, ids } = started()
+    ids.forEach(id => room.leave(id)); now += 70_000; room.tick()
+    expect(room.state.phase).toBe('playing')
+  })
+  it('keeps a place in line through a short drop', () => {
+    const { room } = full(), id = room.join(key(7), 'Eve')!
+    room.leave(id); now += 5000
+    expect(room.join(key(7), 'Eve')).toBe(id)
+    expect(room.state.line).toEqual([id])
+  })
+  it('passes the host on after a short wait between games, but not during one', () => {
+    const { room, ids, say } = started()
+    room.leave(ids[0]); now += 25_000; room.tick()
+    expect(room.state.host).toBe(ids[0])
+    say(1, { t: 'resign' })
+    expect(room.state.host).toBe(ids[1])
+  })
+  it('keeps out someone the host removed', () => {
+    const { room, ids, say } = full()
+    say(0, { t: 'kick', id: ids[3] })
+    expect(room.join(key(3), 'P3')).toBeNull()
+    expect(room.hasRemoved(key(3))).toBe(true)
+  })
+})

@@ -19,6 +19,8 @@
 .stage[data-swapping] .strip{opacity:0}
 .who{flex:none;padding:0 .1em;font-weight:750;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .who bdi{display:block;overflow:hidden;text-overflow:ellipsis}.who bdi[data-offline=true]{opacity:.65}
+.who .away{opacity:1!important;color:var(--accent);white-space:nowrap}
+.strip[data-side=us] .away{color:var(--ink)}
 .who small{display:block;font-size:.8em;font-weight:600;line-height:1.2;opacity:.85}
 .clock{flex:none;display:grid;place-items:center;font-size:1.6em;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.035em;line-height:1;padding:.24em 0;border-radius:.4em;background:#16140f14}
 /* On the partner's side the pieces matter more than the clock. */

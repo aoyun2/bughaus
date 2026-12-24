@@ -17,7 +17,7 @@ export function Result({ session, onLeave, onClose }: { session: Session; onLeav
   const host = session.isHost.value, coming = swaps(room), everyone = SEATS.every(s => session.at(s)?.online || coming.some(c => c.seat === s)), grades = session.grades.value
   // On a single board the player it happened to is named.
   const loser = outcome.winner === null || outcome.board === null ? undefined : seatsOf((1 - outcome.winner) as Team).find(s => boardOf(s) === outcome.board)
-  const ending = loser === undefined ? END_NAMES[outcome.reason] : `${session.at(loser)?.name} ${{ time: 'ran out of time', resign: 'resigned', mate: 'was checkmated' }[outcome.reason as 'mate']}`
+  const ending = loser === undefined ? END_NAMES[outcome.reason] : `${session.at(loser)?.name ?? 'A player'} ${{ time: 'ran out of time', resign: 'resigned', left: 'left', mate: 'was checkmated' }[outcome.reason as 'mate']}`
   const leaving = coming.flatMap(c => c.out?.name ?? [])
   const boards = session.match!.config.ends === 'both' ? `, ${order.map(team => points(session.match!.score()[team])).join('–')} on boards` : ''
   return <section class="result" data-solid aria-label="Result" data-won={outcome.winner !== null && outcome.winner === mine}>
@@ -31,7 +31,7 @@ export function Result({ session, onLeave, onClose }: { session: Session; onLeav
     </li>)}</ul>
     {coming.length > 0 && <p class="coming"><b>Next game:</b> {listed(coming.map(c => c.in.name))} in{leaving.length > 0 && `, ${listed(leaving)} out`}</p>}
     <div class="result-actions">
-      {host ? <button type="button" class="button" disabled={!everyone} onClick={() => session.send({ t: 'start' })}>{everyone ? 'Play again' : 'Waiting for players'}</button>
+      {host ? <button type="button" class="button" onClick={() => session.send({ t: everyone ? 'start' : 'lobby' })}>{everyone ? 'Play again' : 'Fill the empty seat'}</button>
         : <p class="waiting">Waiting for {session.person(room.host)?.name ?? 'the host'} to start the next game</p>}
       <div class="pair">
         <button type="button" class="button second" onClick={onClose}>View boards</button>

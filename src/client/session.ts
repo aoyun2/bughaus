@@ -28,6 +28,9 @@ const GRADE_NODES = 40_000
 /** Ratings are dropped rather than shown late when this many are waiting. */
 const GRADE_QUEUE = 3
 
+/** What is still worth sending after a lost connection returns. */
+const KEPT: ClientMessage['t'][] = ['chat', 'emote', 'resign', 'name', 'seat', 'line', 'config', 'listed']
+
 type Handler<K extends keyof SessionEvents> = (detail: SessionEvents[K]) => void
 
 /**
@@ -62,6 +65,7 @@ export class Session {
   private thinking = new Set<Seat>()
   /** The last bot move sent for each seat, so a move on its way is not sent twice. */
   private botSent = new Map<Seat, string>()
+  private outbox: { message: ClientMessage; game: number | undefined }[] = []
   private closed = false
 
   connect(link: Link) {
@@ -90,7 +94,16 @@ export class Session {
     for (const handler of this.handlers.get(type) ?? []) (handler as Handler<K>)(detail)
   }
 
-  send(message: ClientMessage) { this.link?.send(message) }
+  /** Sends a message, or keeps it for when the connection is back if it would still make sense then. */
+  send(message: ClientMessage) {
+    if (this.link?.send(message) || !KEPT.includes(message.t) || this.outbox.length >= 20) return
+    this.outbox.push({ message, game: this.match?.state.startsAt })
+  }
+
+  private sendKept() {
+    // Giving up belongs to the game it was meant for.
+    for (const { message, game } of this.outbox.splice(0)) if (message.t !== 'resign' || game === this.match?.state.startsAt) this.send(message)
+  }
 
   /** The server's clock, as closely as the pings can tell. */
   now() { return Date.now() + this.offset }
@@ -184,6 +197,7 @@ export class Session {
       }, Math.max(0, game - this.now()) + 5)
     }
     if (over) this.emit('over', undefined)
+    if (chat) this.sendKept()
     this.runBots()
   }
 

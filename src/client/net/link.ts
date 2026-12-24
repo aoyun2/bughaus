@@ -1,13 +1,16 @@
 import type { MatchConfig } from '../../shared/config'
 import type { ClientMessage, LobbyMessage, ServerMessage } from '../../shared/protocol'
 
-export type LinkStatus = 'connecting' | 'open' | 'lost'
+/** `replaced`: the same player has connected from another tab. */
+export type LinkStatus = 'connecting' | 'open' | 'lost' | 'replaced'
 
 interface Events { message(message: ServerMessage): void; status(status: LinkStatus): void }
 
 const RETRY = [300, 800, 1500, 3000, 5000]
 /** Close codes after which reconnecting would only fail again. */
-const FINAL = [4001, 4002, 4003, 4004]
+const REPLACED = 4001, FINAL = [REPLACED, 4002, 4003, 4004]
+/** A connection may take this long to open, stay silent this long, or this long when it is asked to prove it still works. */
+const OPENING = 8000, SILENCE = 20_000, PROOF = 2500
 
 /** A WebSocket that reconnects by itself and says hello again each time. */
 export class Link {
@@ -16,67 +19,90 @@ export class Link {
   private timer = 0
   private closed = false
   private watchdog = 0
+  private status: LinkStatus | null = null
 
   constructor(private code: string, private hello: () => ClientMessage, private events: Events) {
     this.connect()
-    addEventListener('online', this.retryNow)
-    document.addEventListener('visibilitychange', this.retryNow)
+    addEventListener('online', this.check)
+    addEventListener('pageshow', this.check)
+    addEventListener('offline', this.offline)
+    document.addEventListener('visibilitychange', this.check)
   }
 
-  send(message: ClientMessage) {
-    if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(message))
+  /** Returns whether there was a connection to send on. */
+  send(message: ClientMessage): boolean {
+    if (this.socket?.readyState !== WebSocket.OPEN) return false
+    this.socket.send(JSON.stringify(message))
+    return true
   }
 
   close() {
     this.closed = true
     clearTimeout(this.timer); clearTimeout(this.watchdog)
-    removeEventListener('online', this.retryNow)
-    document.removeEventListener('visibilitychange', this.retryNow)
+    removeEventListener('online', this.check)
+    removeEventListener('pageshow', this.check)
+    removeEventListener('offline', this.offline)
+    document.removeEventListener('visibilitychange', this.check)
     this.socket?.close(1000)
   }
 
   private connect() {
-    this.events.status(this.attempts ? 'lost' : 'connecting')
+    this.show(this.attempts || this.status ? 'lost' : 'connecting')
+    this.expect(OPENING)
     const url = new URL(`${import.meta.env.BASE_URL}api/rooms/${this.code}`, location.href)
     url.protocol = url.protocol.replace('http', 'ws')
     const socket = this.socket = new WebSocket(url)
     socket.onopen = () => {
-      this.attempts = 0
       socket.send(JSON.stringify(this.hello()))
-      this.events.status('open')
-      this.heard()
+      this.expect(OPENING)
     }
     socket.onmessage = ({ data }) => {
-      this.heard()
-      this.events.message(JSON.parse(data))
+      const message = JSON.parse(data) as ServerMessage
+      this.attempts = 0
+      this.expect(SILENCE)
+      this.show('open')
+      if (message.t === 'hey') this.send({ t: 'here' })
+      else this.events.message(message)
     }
     socket.onclose = ({ code }) => {
       if (this.socket !== socket || this.closed) return
       clearTimeout(this.watchdog)
-      if (FINAL.includes(code)) { this.closed = true; return }
-      this.events.status('lost')
+      if (FINAL.includes(code)) { this.close(); if (code === REPLACED) this.show('replaced'); return }
+      this.show('lost')
       this.timer = window.setTimeout(() => this.connect(), RETRY[Math.min(this.attempts++, RETRY.length - 1)])
     }
   }
 
-  /** The session pings every few seconds, so a longer silence means the connection has died without closing. */
-  private heard() {
-    clearTimeout(this.watchdog)
-    this.watchdog = window.setTimeout(() => { this.socket?.close(); this.drop() }, 20_000)
+  private show(status: LinkStatus) {
+    if (status === this.status) return
+    this.status = status
+    this.events.status(status)
   }
 
-  private drop() {
+  /** Starts over unless something arrives in time. The session pings every few seconds, so silence means the connection has died. */
+  private expect(within: number) {
+    clearTimeout(this.watchdog)
+    this.watchdog = window.setTimeout(() => this.restart(), within)
+  }
+
+  private restart() {
     const socket = this.socket
     this.socket = null
-    if (socket) { socket.onclose = null; socket.onmessage = null }
+    clearTimeout(this.timer)
+    if (socket) { socket.onopen = socket.onmessage = socket.onclose = null; socket.close() }
     if (!this.closed) this.connect()
   }
 
-  private retryNow = () => {
-    if (document.hidden || this.closed || !this.socket || this.socket.readyState <= WebSocket.OPEN) return
-    clearTimeout(this.timer)
-    this.connect()
+  /** The device may have slept or changed networks, which can leave a connection that looks open and is not. */
+  private check = () => {
+    if (document.hidden || this.closed) return
+    if (this.socket?.readyState === WebSocket.OPEN) {
+      this.send({ t: 'ping', at: performance.now() })
+      this.expect(PROOF)
+    } else if (this.socket?.readyState !== WebSocket.CONNECTING) this.restart()
   }
+
+  private offline = () => { if (!this.closed) this.show('lost') }
 }
 
 const api = (path: string, init?: RequestInit) => fetch(`${import.meta.env.BASE_URL}api/${path}`, { ...init, signal: AbortSignal.timeout(8000) })
@@ -101,6 +127,13 @@ export function watchLobby(onMessage: (message: LobbyMessage) => void): () => vo
     socket.onmessage = ({ data }) => onMessage(JSON.parse(data))
     socket.onclose = () => { if (!ended) timer = window.setTimeout(connect, 3000 + Math.random() * 3000) }
   }
+  // A page that slept may have missed changes, or its connection may have died, so it starts again.
+  let hidden = 0
+  const wake = () => {
+    if (document.hidden) hidden = Date.now()
+    else if (Date.now() - hidden > 15_000) { clearTimeout(timer); if (socket) { socket.onclose = null; socket.close() } connect() }
+  }
+  document.addEventListener('visibilitychange', wake)
   connect()
-  return () => { ended = true; clearTimeout(timer); socket?.close() }
+  return () => { ended = true; clearTimeout(timer); document.removeEventListener('visibilitychange', wake); socket?.close() }
 }

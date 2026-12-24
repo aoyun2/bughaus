@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { POCKET_ROLES, type PocketRole } from '../../shared/board'
-import type { Call, ChatLine } from '../../shared/protocol'
+import { RETURN_TIME, type Call, type ChatLine } from '../../shared/protocol'
 import { boardOf, colorOf, opponentOf, otherBoard, partnerOf, teamOf, type Seat } from '../../shared/seats'
 import type { Layout, Table } from '../scene/layout'
 import type { Stage } from '../scene/Stage'
@@ -75,12 +75,19 @@ function Slot({ seat, role, count, own }: { seat: Seat; role: PocketRole; count:
   </span>
 }
 
+/** A player without a connection, and the seconds they have left to return. */
+function Away({ session, since }: { session: Session; since: number }) {
+  const left = () => Math.max(0, Math.ceil((since + RETURN_TIME - session.now()) / 1000)), [seconds, set] = useState(left)
+  useEffect(() => { const timer = setInterval(() => set(left()), 500); return () => clearInterval(timer) }, [since])
+  return <small class="away">{session.room.value?.phase === 'playing' ? `Offline ${seconds}s` : 'Offline'}</small>
+}
+
 /** One player: a block in their team's colour with their name, clock and the pieces they hold. */
 export function Strip({ session, stage, seat, panel, table, leans }: { session: Session; stage: Stage | null; seat: Seat; panel: Panel; table: Table; leans: boolean }) {
   void session.version.value
   const person = session.at(seat), said = useSaid(session, seat), mine = session.seat.value, me = mine === seat, box = panel.endsWith('top') ? table.top : table.bottom, partner = mine !== null && seat === partnerOf(mine), at = place(box, leans || panel.startsWith('back'))
   return <div class="strip" {...at} style={{ ...at.style, fontSize: `${table.text}px` }} data-panel={panel} data-solid data-mine={me} data-side={teamOf(seat) === (mine === null ? 0 : teamOf(mine)) ? 'us' : 'them'}>
-    <div class="who"><bdi data-offline={person ? !person.online : undefined}>{person?.online === false ? `${person.name} left` : person?.name}</bdi>{partner && <small>Partner</small>}</div>
+    <div class="who"><bdi data-offline={person ? !person.online : undefined}>{person?.name}</bdi>{person?.away ? <Away session={session} since={person.away} /> : partner && <small>Partner</small>}</div>
     <Clock session={session} seat={seat} />
     <Reserve session={session} stage={stage} seat={seat} own={me} columns={columnsFor(box.width - table.text * 1.2, box.height - table.text * (table.named ? (panel.startsWith('back') ? 4 : 4.8) : .6))} />
     {said && !me && <Bubble said={said} seat={seat} />}

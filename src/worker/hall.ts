@@ -15,6 +15,9 @@ const RESERVED = 10_000
 /** A finished game stays on the home page this long before the next one takes its place. */
 const SHOWN_AFTER = 6000
 
+/** A socket that has been silent this long is asked for an answer, and after twice as long it counts as dead. */
+const SILENT = 13_000
+
 /** What a socket belongs to: a person in a room, or nobody yet. The front page's sockets have no room. */
 interface Ticket { room: string | null; person: string | null }
 
@@ -67,6 +70,9 @@ export class Hall extends DurableObject<Env> {
   private live: Table | null = null
   /** Whether a finished game is still being shown. */
   private resting = false
+  /** When each socket in a room last sent something. */
+  private heard = new Map<WebSocket, number>()
+  private listening = 0
   private rate = new WeakMap<WebSocket, { count: number; from: number }>()
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -127,11 +133,13 @@ export class Hall extends DurableObject<Env> {
   }
 
   webSocketMessage(socket: WebSocket, data: string | ArrayBuffer) {
+    if (this.heard.has(socket)) this.heard.set(socket, Date.now())
     const ticket = this.ticket(socket), table = ticket?.room ? this.tables.get(ticket.room) : undefined
     if (!ticket || !table || typeof data !== 'string' || data.length > MESSAGE_MAX || !this.underRate(socket)) return socket.close(1008, 'refused')
     let message: ClientMessage
     try { message = JSON.parse(data) } catch { return socket.close(1007, 'refused') }
     if (typeof message !== 'object' || message === null) return
+    if (message.t === 'here') return
     if (message.t === 'hello') { if (!ticket.person) this.hello(socket, table, message) }
     else if (ticket.person) table.room.receive(ticket.person, message)
   }
@@ -148,7 +156,11 @@ export class Hall extends DurableObject<Env> {
       for (const other of [...this.sockets.get(`${code}/${person}`) ?? []]) { this.detach(other); other.close(4001, 'replaced') }
       this.attach(socket, { room: code, person })
     })
-    if (!id) { socket.send(JSON.stringify({ t: 'error', code: 'full' } satisfies ServerMessage)); socket.close(4003, 'full') }
+    if (!id) {
+      const removed = room.hasRemoved(message.key)
+      socket.send(JSON.stringify({ t: 'error', code: removed ? 'kicked' : 'full' } satisfies ServerMessage))
+      socket.close(removed ? 4002 : 4003)
+    }
   }
 
   private gone(socket: WebSocket) {
@@ -171,9 +183,23 @@ export class Hall extends DurableObject<Env> {
     const set = this.sockets.get(key) ?? new Set()
     this.sockets.set(key, set)
     set.add(socket)
+    if (key === 'lobby') return
+    this.heard.set(socket, Date.now())
+    this.listening ||= setInterval(() => this.listen(), SILENT / 2) as unknown as number
+  }
+
+  /** Finds connections that died without closing, as when a phone loses its signal, so that others are told. */
+  private listen() {
+    const now = Date.now()
+    for (const [socket, at] of this.heard) {
+      if (now - at >= SILENT * 2) { this.gone(socket); socket.close(4005, 'silent') }
+      else if (now - at >= SILENT) try { socket.send('{"t":"hey"}') } catch { this.gone(socket) }
+    }
+    if (!this.heard.size) { clearInterval(this.listening); this.listening = 0 }
   }
 
   private detach(socket: WebSocket) {
+    this.heard.delete(socket)
     const ticket = this.ticket(socket), key = ticket && this.keyOf(ticket), set = key ? this.sockets.get(key) : undefined
     if (key && set?.delete(socket) && !set.size) this.sockets.delete(key)
     socket.serializeAttachment(null)
