@@ -12,7 +12,7 @@ export const MAX_PEOPLE = 24
 /** A player who loses their connection in a game has this long to come back before it counts as leaving. */
 export const RETURN_TIME = 60_000
 
-export const EMOTES = ['son', 'who', 'sixseven', 'sideeye', 'deceive', 'haw', 'holding', 'happy', 'cooked', 'skill', 'ez', 'gg'] as const
+export const EMOTES = ['son', 'who', 'sixseven', 'sideeye', 'haw', 'holding', 'happy', 'cooked', 'ez', 'gg'] as const
 export type Emote = (typeof EMOTES)[number]
 
 /**

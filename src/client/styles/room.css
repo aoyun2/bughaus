@@ -6,10 +6,19 @@
 .setup>div{width:min(94cqw,440px);height:min(97cqh,350px);display:flex;flex-direction:column;justify-content:space-between;padding:min(24px,6cqw)}
 .setup .button{min-height:max(44px,min(54px,17cqh));padding:0 16px;font-size:16px}
 .setup-head{text-align:center}.setup-head h1{font-size:min(32px,9cqw);letter-spacing:-.025em;word-spacing:.06em;line-height:1.15}.setup-head p{font-weight:550}
-/* In quick pairing there is nothing to press on the boards, so the card is in the middle of the screen. */
-.setup[data-central=true]{z-index:23;inset:0;width:auto;height:auto}
-.setup[data-central=true]>div{width:min(440px,100cqw - 32px);height:min(336px,100cqh - 32px);padding:26px 22px 22px}
-.setup[data-central=true] .critter{width:min(100%,104px)}
+/* Quick pairing, before the game: a page of its own. */
+.pairing-page{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:safe center;gap:clamp(14px,3.4vh,34px);padding:calc(env(safe-area-inset-top) + 18px) 18px calc(env(safe-area-inset-bottom) + 18px);overflow-y:auto;background:var(--table)}
+.pairing-page>*{flex:none;width:100%;max-width:640px;margin-inline:auto}
+.pairing-page header{text-align:center}.pairing-page h1{font-size:clamp(33px,8.4vw,58px);letter-spacing:-.035em;line-height:1.05}
+.pairing-page header p{display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:6px;font-size:18px;font-weight:700}.pairing-page header svg{width:34px}
+.pairing-page ul{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 12px}
+.pairing-page li{position:relative;display:grid;justify-items:center;align-content:end;min-width:0}
+.pairing-page li[data-here=true]{animation:land .3s cubic-bezier(.6,0,1,.6)}
+.pairing-page bdi{max-width:100%;min-height:1.4em;font-size:17px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pairing-page li .bubble{right:auto;left:50%;bottom:calc(100% - 22px);width:clamp(76px,22vw,112px);animation:sticker .22s cubic-bezier(.6,0,1,.7),boil .3s step-end infinite,away .3s 2.6s ease-in forwards}
+.pairing-page .emote-grid{padding:0;gap:8px}.pairing-page .emote{background:var(--card)}
+@keyframes away{to{transform:scale(0)}}
+@media(max-width:560px) and (min-height:600px){.pairing-page ul{grid-template-columns:repeat(2,minmax(0,1fr));justify-items:center}.pairing-page li{width:clamp(96px,19vh,150px)}}
 /* The players, side by side. A new one drops in. */
 .cast{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
 .cast li{display:grid;justify-items:center;min-width:0;text-align:center}
@@ -45,7 +54,7 @@
 .bar[data-upright=true]>:is([data-asked=true],[data-strong=true],.home-board){margin:4px}
 .bar[data-upright=true] .menu{left:auto;right:calc(100% + 8px);bottom:4px;width:216px}
 .shade{position:absolute;inset:0;z-index:21}
-.menu{position:absolute;left:0;right:0;bottom:calc(100% + 8px);padding:10px;animation:sheet .14s ease-out}
+.menu{position:absolute;left:0;right:0;bottom:calc(100% + 8px);padding:10px;animation:sheet .14s ease-out,boil .24s step-end 2}
 .bar .menu button{display:flex;flex-direction:row;justify-content:flex-start;gap:12px;width:100%;font-size:16px;min-height:50px;padding:0 16px;border-radius:var(--r);text-align:left}
 .menu button:active{background:var(--inset)}
 @media(hover:hover){.menu button:hover:not([data-asked=true]){background:var(--inset)}}
@@ -67,13 +76,12 @@
 .quick{display:flex;flex:none;gap:7px;overflow-x:auto;overscroll-behavior:contain;padding:4px 30px 6px 14px;-webkit-mask:linear-gradient(90deg,#000 calc(100% - 44px),#0000);mask:linear-gradient(90deg,#000 calc(100% - 44px),#0000);touch-action:pan-x}
 .quick button{flex:none;height:46px;padding:0 15px;font-size:15px;font-weight:700;white-space:nowrap}
 .quick .ask{width:44px;padding:5px}
-.quick button:active,.asks button:active,.emote-grid button:active{transform:translateY(3px)}
 .talk form{display:flex;flex:none;align-items:center;margin:6px 12px 12px}
 .talk input{flex:1;min-width:0;height:46px;padding:0 0 0 16px;font-size:16px}
 .talk input:focus-visible{outline:none}
 .talk input::placeholder{color:var(--dim);opacity:1}
 .talk form button{min-height:46px;padding:0 16px 0 10px;font-size:15px;font-weight:750}.talk form .pick{min-width:44px;padding:0 8px}
-.emote-grid{display:grid;flex:none;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;padding:8px 14px}
+.emote-grid{display:grid;flex:none;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;padding:8px 14px}
 /* The spectators, over the chat. */
 .watchers{flex:none;display:flex;align-items:center;gap:7px;width:100%;min-height:44px;padding:6px 18px 2px;font-size:14px;text-align:left}
 .watchers .icon{width:18px;height:18px}.watchers span{display:flex}.watchers .critter{width:32px;margin-right:-7px}.watchers b{margin-left:5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -93,7 +101,7 @@
 .say .pick{flex:none;display:grid;place-items:center;width:46px}
 
 /* The result. */
-.result{position:absolute;z-index:26;left:clamp(12px,var(--front-x) - min(180px,50cqw - 12px),100cqw - min(360px,100cqw - 24px) - 12px);width:min(360px,100cqw - 24px);top:min(var(--front-y),100cqh - 256px);transform:translateY(-50%);max-height:calc(100cqh - 24px);overflow-y:auto;padding:26px 22px 24px;animation:slam .24s .7s cubic-bezier(.6,0,1,.6) backwards}
+.result{position:absolute;z-index:26;left:clamp(12px,var(--front-x) - min(180px,50cqw - 12px),100cqw - min(360px,100cqw - 24px) - 12px);width:min(360px,100cqw - 24px);top:min(var(--front-y),100cqh - 256px);transform:translateY(-50%);max-height:calc(100cqh - 24px);overflow-y:auto;padding:26px 22px 24px;animation:slam .24s .7s cubic-bezier(.6,0,1,.6) backwards,boil .24s step-end 5}
 @keyframes slam{from{transform:translateY(-50%) scale(1.5);opacity:0}}
 /* After a checkmate, the board first shows how it works. */
 .result[data-mate=true]{animation-delay:2.1s}

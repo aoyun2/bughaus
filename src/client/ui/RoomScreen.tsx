@@ -18,7 +18,7 @@ import { Arrival } from './Home'
 import { NameSheet } from './Name'
 import { Icon, PieceIcon, place, Sheet } from './parts'
 import { Rules } from './Rules'
-import { CrowdSheet, isPairing, PersonSheet, Setup } from './Table'
+import { CrowdSheet, isPairing, Pairing, PersonSheet, Setup } from './Table'
 import { Result } from './Result'
 import { settingsOpen } from './Settings'
 import { StageHost } from './StageHost'
@@ -51,9 +51,9 @@ function Room({ code }: { code: string }) {
   const room = session.room.value, phase = room?.phase ?? 'lobby', playing = phase === 'playing' && session.seat.value !== null
   useEffect(() => { if (room) keepGame(playing ? code : null) }, [room === null, playing])
   return <main class="room" data-phase={phase}>
-    <StageHost session={session} hand={hand} scene="play">
+    {room && isPairing(room) ? <Pairing session={session} /> : <StageHost session={session} hand={hand} scene="play">
       {(stage, layout) => room && layout?.partner && layout.own && <Play session={session} hand={hand} stage={stage} layout={layout} />}
-    </StageHost>
+    </StageHost>}
     {!room && <p class="joining" role="status">{lost ? 'Can’t reach the server. Trying again.' : 'Joining the room'}</p>}
     {lost && room && <div class="lost" role="status">Connection lost. Reconnecting</div>}
     {session.status.value === 'replaced' && <Elsewhere onHere={() => again(visit + 1)} />}
@@ -121,7 +121,7 @@ function Play({ session, hand, stage, layout }: { session: Session; hand: Hand; 
   useEffect(() => { if (stage) stage.onRefuse = tell }, [stage])
   const leave = () => go({ page: 'home' }), person = typeof open === 'object' && open ? session.person(open.id) : undefined
   return <>
-    <Players session={session} stage={stage} layout={layout} onPerson={lobby && host && !isPairing(room) ? setOpen : undefined} />
+    <Players session={session} stage={stage} layout={layout} onPerson={lobby && host ? setOpen : undefined} />
     {layout.talk && <div class="docked box" {...place(layout.talk, layout.leans)}><Talk session={session} onCrowd={() => setOpen('crowd')} /></div>}
     {layout.partner!.side && <div class="docked" {...place(layout.partner!.side, true)}><SideTalk session={session} onOpen={() => setOpen('talk')} onCrowd={() => setOpen('crowd')} /></div>}
     {lobby && <Setup session={session} onRules={() => setOpen('rules')} />}
@@ -168,7 +168,7 @@ function Bar({ session, at, upright, talk, menu, onTalk, onCrowd, onMenu, onResu
     {running && !away && <Sure label={offered ? 'Offered' : theirs ? 'Accept draw' : 'Draw'} confirm={!theirs} strong={theirs && !offered} disabled={offered} onDo={() => session.send({ t: 'draw' })}><b class="half">½</b></Sure>}
     {running && !away && <Sure label="Resign" confirm={settings.value.confirmResign} onDo={() => session.send({ t: 'resign' })}><Icon name="flag" /></Sure>}
     {seat === null && (ahead < 0 ? <button type="button" onClick={() => session.send({ t: 'line', join: true })}><Icon name="user" />Join queue</button> : <span>{ahead === 0 ? 'Next to play' : `Number ${ahead + 1} in the queue`}</span>)}
-    {lobby && session.isHost.value && !isPairing(room) && <button type="button" onClick={() => session.send({ t: 'shuffle' })}><Icon name="shuffle" />Shuffle</button>}
+    {lobby && session.isHost.value && <button type="button" onClick={() => session.send({ t: 'shuffle' })}><Icon name="shuffle" />Shuffle</button>}
     {talk && crowd > 0 && <button type="button" aria-label={`Spectators: ${crowd}`} onClick={onCrowd}><Icon name="eye" />{crowd}</button>}
     {onResult && <button type="button" onClick={onResult}><Icon name="flag" />Result</button>}
     <button type="button" aria-expanded={menu !== null} onClick={onMenu}><Icon name="menu" />Menu</button>

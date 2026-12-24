@@ -43,8 +43,8 @@ function Moves({ session }: { session: Session }) {
 }
 
 /** The emotes, acted by the player's own character. Each goes out as it is pressed. */
-function EmotePicker({ session, scope, onSent }: { session: Session; scope: Scope; onSent: () => void }) {
-  return <div class="emote-grid" role="group" aria-label="Emotes">{EMOTES.map(emote => <button type="button" key={emote} aria-label={emoteLabel(emote)} title={emoteLabel(emote)} onClick={() => { session.send({ t: 'emote', scope, emote }); onSent() }}><EmoteIcon emote={emote} face={face.value} other={rival(session, session.me.value)} /></button>)}</div>
+export function EmotePicker({ session, scope, onSent }: { session: Session; scope: Scope; onSent?: () => void }) {
+  return <div class="emote-grid" role="group" aria-label="Emotes">{EMOTES.map(emote => <button type="button" key={emote} aria-label={emoteLabel(emote)} title={emoteLabel(emote)} onClick={() => { session.send({ t: 'emote', scope, emote }); onSent?.() }}><EmoteIcon emote={emote} face={face.value} other={rival(session, session.me.value)} /></button>)}</div>
 }
 
 /** Everything said at a table: the moves, the chat, ready-made messages to a partner, emotes, and a line to type. */

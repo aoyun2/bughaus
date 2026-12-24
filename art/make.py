@@ -141,13 +141,29 @@ def draw_parts():
     pot = [curve([(-15.6, 3), (-15.4, 9), (-12.5, 16), (-7.5, 18.6), (7.5, 18.6), (12.5, 16), (15.4, 9), (15.6, 3)]), curve([(-18.6, .4), (-18.8, 3.2), (0, 3.9), (18.8, 3.2), (18.6, .4), (0, -.3), (-18.6, .4)])]
     art = blot('pot', pot, (-21, -3, 21, 21), '#1f1c17', 39)
     lay(art, '#7b7872', ink(brush([[(-12, 6.2), (-11.4, 10.5), (-9.5, 14)], [(-17, 1.7), (-6, 1.9)]], 1.1, (-21, -3, 21, 21), 12, 41, .3), 40))
-    # A red wall with a window in it, for whoever looks in.
+    # A brick house with a window, for whoever looks out.
     room, box = [(0, 0), (50, 0), (50, 50), (0, 50)], (0, 0, 50, 50)
-    frame = [(8.6, 7), (42, 6.2), (41.4, 41.8), (9.2, 42.4)]
-    wall = fill([room], box, 11) * (1 - fill([frame], box, 11)) * crayon((550, 550), 48)
-    art = lay(sheet(wall.shape), RED, wall)
-    lay(art, BLACK, ink(brush([['!', *frame, frame[0]], ['!', (25.4, 6.6), (25.2, 13.6)], ['!', (8.8, 14), (41.8, 13.4)], ['!', (5, 43.6), (45.4, 43)]], 1.7, box, 11, 49), 49))
+    frame = [(10.6, 13), (39.6, 12.4), (39, 39), (11, 39.4)]
+    bricks = [[(0, y), (50, y + .3)] for y in (6.5, 13, 19.5, 26, 32.5, 39, 45.5)] + [[(x + 5 * (row % 2), 6.5 * row), (x + 5 * (row % 2), 6.5 * row + 6.5)] for row in range(8) for x in range(-2, 52, 10)]
+    outside = 1 - fill([frame], box, 11)
+    art = lay(sheet(outside.shape), RED, fill([room], box, 11) * outside)
+    lay(art, '#b8261a', ink(brush(bricks, .8, box, 11, 48, .9), 48, .4) * outside * .8)
+    lay(art, BLACK, ink(brush([['!', *frame, frame[0]], ['!', (7.6, 40.6), (42.6, 40.2)]], 1.8, box, 11, 49), 49))
     add('window', art, box)
+    def solid(name, fills, strokes, size, box, seed):
+        art = sheet((round((box[3] - box[1]) * 12), round((box[2] - box[0]) * 12)))
+        for area, color in fills: lay(art, color, fill([area], box, 12))
+        add(name, lay(art, BLACK, ink(brush([[tuple(p) if not isinstance(p, str) else p for p in s] for s in strokes], size, box, 12, seed, .85), seed, .5)), box)
+    palm = curve([(-9, -4.6), (-6.4, -5.4), (-3.4, -1), (2.6, -.8), (5, -5.4), (7.8, -5), (7.6, .6), (3.6, 4.6), (-3, 4.8), (-7.6, 1.4), (-9, -4.6)])
+    solid('palm', [(palm, PAPER)], [palm, [(-7.4, -1.8), (-5, .6)], [(-1.6, 4.8), (-1.8, 9)], [(3, 4.8), (3.4, 9)]], 1.5, (-11, -8, 10, 10), 50)
+    crown = [(-8, 1), (-9.4, -8), (-4, -4), (0, -11), (4.4, -4), (9.6, -8.4), (8, .6)]
+    solid('crown', [(crown + [crown[0]], '#ffcb2e')], [['!', *crown, crown[0]], [(-7.6, -1.6), (7.8, -2)]], 1.6, (-12, -14, 12, 4), 51)
+    mouth = [(-6.6, -3.4), (6.8, -3.8), *curve([(6.8, -3.8), (5.6, 2.8), (.2, 6.4), (-5.2, 3), (-6.6, -3.4)])]
+    solid('laugh', [(mouth, BLACK), (loop(.2, 3.6, 3.4, 2.1), RED), ([(-5.6, -3), (5.8, -3.3), (5.2, -1.2), (-5, -1)], PAPER)], [mouth], 1.2, (-9, -6, 9, 9), 52)
+    cry = loop(0, 0, 4.6, 4.5, -1.2, 6.4)
+    solid('cry', [(cry, '#ffcb2e'), ([(-3.4, -.4), (-1.2, -.4), (-1.3, 4.6), (-3.2, 3.8)], PAPER), ([(1.2, -.4), (3.4, -.4), (3.2, 3.8), (1.3, 4.6)], PAPER)], [cry, [(-3.3, -1), (-2.2, -.3), (-1, -1)], [(1, -1), (2.2, -.3), (3.3, -1)], loop(0, 2, 1, 1.2)], .9, (-6, -6, 6, 6), 53)
+    solid('headphones', [(loop(-12.4, 1.4, 2.8, 4.6), RED), (loop(12.6, 1, 2.8, 4.6), RED)], [[(-12.6, -3), (-9.6, -10), (0, -13.4), (9.6, -10.4), (12.8, -3.4)], loop(-12.4, 1.4, 2.8, 4.6), loop(12.6, 1, 2.8, 4.6)], 1.7, (-17, -16, 17, 8), 54)
+    lines('puffy', [[(-3.4, 2.6), (-.6, 4), (3, 2.8)], [(-2.6, 4.6), (0, 5.6), (2.6, 4.6)]], 1.1, (-5, 0, 5, 8), RED, 55)
     lines('marks', [['!', (3.2, 0), (1.7, 12.5)], [(1.1, 17.6), (1.2, 17.7)], ['!', (10.6, -.3), (8.6, 12.4)], [(8, 17.5), (8.1, 17.6)]], 3.3, (-2, -3, 14, 21), RED, 47, 14, .75, .8)
 
 
@@ -197,16 +213,19 @@ def pack(width=1600):
 # Buttons, cards and icons
 
 def draw_blocks():
-    """What is behind buttons, cards and fields: a flat colour with one ink line around it."""
-    size, scale = 96, 3
-    n, edge = size * scale, 4.5 * scale
-    def box(style, x): return raster(f'<svg xmlns="http://www.w3.org/2000/svg" width="{n}" height="{n}"><rect x="{x}" y="{x}" width="{n - 2 * x}" height="{n - 2 * x}" rx="{13 * scale}" {style}/></svg>')
-    line = ink(box(f'fill="none" stroke="#000" stroke-width="{2.3 * scale}"', edge), 52, .7)
-    for name, color in (('paper', PAPER), ('yellow', '#ffcb2e'), ('red', RED), ('black', '#25211b')):
-        art = sheet((n, n))
-        lay(art, color, box('', edge + .6 * scale))
-        lay(art, BLACK, line)
-        picture(art).save(ART / f'block-{name}.webp', quality=90, method=6)
+    """What is behind buttons, cards and fields: a flat colour with one ink line around it. Each is drawn three times, so that it can move."""
+    n, near, far, turn = 288, 13, 275, 40
+    for take in range(3):
+        jitter = np.random.default_rng(60 + take)
+        def at(x, y): dx, dy = jitter.uniform(-2.6, 2.6, 2); return f'{x + dx:.1f} {y + dy:.1f}'
+        d = (f'M{at(near + turn, near)}L{at(144, near)}L{at(far - turn, near)}Q{at(far, near)} {at(far, near + turn)}L{at(far, 144)}L{at(far, far - turn)}'
+             f'Q{at(far, far)} {at(far - turn, far)}L{at(144, far)}L{at(near + turn, far)}Q{at(near, far)} {at(near, far - turn)}L{at(near, 144)}L{at(near, near + turn)}Q{at(near, near)}')
+        d += ' ' + d[1:d.index('L')] + 'z'
+        def draw(style): return raster(f'<svg xmlns="http://www.w3.org/2000/svg" width="{n}" height="{n}"><path d="{d}" stroke-linejoin="round" {style}/></svg>')
+        inside, line = draw(''), ink(draw('fill="none" stroke="#000" stroke-width="6.9"'), 52 + take, .9)
+        for name, color in (('paper', PAPER), ('yellow', '#ffcb2e'), ('red', RED), ('black', '#25211b')):
+            art = lay(lay(sheet((n, n)), color, inside), BLACK, line)
+            picture(art).save(ART / f'{name}-{take + 1}.webp', quality=88, method=6)
 
 
 def draw_arrow():

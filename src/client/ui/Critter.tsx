@@ -1,4 +1,5 @@
 import type { ComponentChildren } from 'preact'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import { FACE_PARTS } from '../../shared/protocol'
 import art from '../art/parts.json'
 import sheetUrl from '../art/parts.webp'
@@ -47,24 +48,24 @@ export interface Look { eyes?: [left: Eye, right: Eye]; mouth?: Mouth }
 export const LOOKS = {
   bawling: { eyes: ['sad_left', 'sad_right'], mouth: 'frown' }, laughing: { eyes: ['happy', 'happy'], mouth: 'open' }, kind: { eyes: ['happy', 'happy'], mouth: 'smile' }, out: { eyes: ['cross', 'cross'], mouth: 'long' },
   hurt: { eyes: ['wet_left', 'wet_right'], mouth: 'frown' }, blank: { eyes: ['spot', 'spot'], mouth: 'long' }, amazed: { eyes: ['wide', 'wide'], mouth: 'small' }, smug: { eyes: ['lid', 'lid'], mouth: 'wince' }, calm: { eyes: ['shut', 'shut'], mouth: 'wince' }, scared: { eyes: ['wide', 'wide'], mouth: 'zigzag' },
-  judging: { eyes: ['side', 'side'], mouth: 'long' }, lying: { eyes: ['side', 'side'], mouth: 'wince' }, haw: { eyes: ['happy', 'happy'], mouth: 'haw' }, holding: { eyes: ['squeeze_left', 'squeeze_right'], mouth: 'purse' }, fine: { eyes: ['wide', 'wide'], mouth: 'grin' },
+  judging: { eyes: ['side', 'side'], mouth: 'long' }, haw: { eyes: ['happy', 'happy'], mouth: 'haw' }, holding: { eyes: ['squeeze_left', 'squeeze_right'], mouth: 'purse' }, fine: { eyes: ['wide', 'wide'], mouth: 'grin' },
 } satisfies Record<string, Look>
 
-function Features({ it, look, tone }: { it: ReturnType<typeof parts>; look: Look; tone: string }) {
+function Features({ it, look, tone, plain }: { it: ReturnType<typeof parts>; look: Look; tone: string; plain?: boolean }) {
   const [left, right] = look.eyes ?? it.eyes, mouth = look.mouth ?? it.mouth, { x, y, size } = it.drawn
-  if (it.side) return <g transform={`translate(${x} ${y}) scale(${size})`}><Part name={`eye-${left}${tone}`} x={-.6} y={-2.6} size={1.35} /><Part name={`mouth-${mouth}${tone}`} x={-10.4} y={10.4} size={.95} /></g>
+  if (it.side) return <g transform={`translate(${x} ${y}) scale(${size})`}><Part name={`eye-${left}${tone}`} x={plain ? .6 : -.6} y={-2.6} size={plain ? 1.95 : 1.35} /><Part name={`mouth-${mouth}${tone}`} x={plain ? -9.4 : -10.4} y={10.4} size={plain ? 1.45 : .95} /></g>
   const [[lx, ly], [rx, ry]] = it.place
   return <g transform={`translate(${x} ${y}) scale(${size})`}>
-    <Part name={`nose-${it.nose}${tone}`} x={.2} y={.6} /><Part name={`eye-${left}${tone}`} x={lx} y={ly} size={1.02} /><Part name={`eye-${right}${tone}`} x={rx} y={ry} size={.94} /><Part name={`mouth-${mouth}${tone}`} x={.5} y={7.4} size={.95} />
+    <Part name={`nose-${plain ? 'hook' : it.nose}${tone}`} x={.2} y={.6} /><Part name={`eye-${left}${tone}`} x={lx} y={ly} size={1.02} /><Part name={`eye-${right}${tone}`} x={rx} y={ry} size={.94} /><Part name={`mouth-${mouth}${tone}`} x={.5} y={7.4} size={.95} />
   </g>
 }
 
 const MIRROR = 'translate(45 0) scale(-1 1)'
 let clips = 0
-export interface Pose { face: number; look?: Look; /** Drawn in the space of the face, whose middle is (0, 0) and which goes about nine units to each side. */ children?: ComponentChildren }
+export interface Pose { face: number; look?: Look; /** One colour and a small nose, so that the expression can be read in a small picture. */ plain?: boolean; /** Drawn in the space of the face, whose middle is (0, 0) and which goes about nine units to each side. */ children?: ComponentChildren }
 /** A player's character: a chess piece as a child would draw it. The number says which, so that everyone sees the same one. */
-export function Critter({ face, look = {}, children }: Pose) {
-  const it = parts(face), clip = `piece-${++clips}`, { x, y, size } = it.at, [left, right] = it.paint, dark = left === BLACK || right === BLACK
+export function Critter({ face, look = {}, plain, children }: Pose) {
+  const it = parts(face), clip = `piece-${++clips}`, { x, y, size } = it.at, [one, two] = it.paint, strong = one === BLACK || one === WHITE ? two : one, only = strong === BLACK ? WHITE : strong, [left, right] = plain ? [only, only] : it.paint, dark = left === BLACK || right === BLACK
   return <><g transform={it.flip ? MIRROR : undefined}>
     <clipPath id={clip}><path d={it.shape} /></clipPath>
     {/* The colour is a little off the line, with paper under all of it. */}
@@ -72,9 +73,9 @@ export function Critter({ face, look = {}, children }: Pose) {
     <g transform="translate(.7 .5)"><path d={it.shape} fill={left} />{left !== right && <g clip-path={`url(#${clip})`}><path d={it.split} fill={right} /></g>}</g>
     <Part name={`${it.letter}-wax`} />
     <Part name={`${it.letter}-line`} />
-    {left !== BLACK || right !== BLACK ? <Features it={it} look={look} tone="" /> : null}
+    {left !== BLACK || right !== BLACK ? <Features it={it} look={look} tone="" plain={plain} /> : null}
     {/* On black the face is white. */}
-    {dark && <g clip-path={`url(#${clip})`}><Half split={it.split} right={right === BLACK} left={left === BLACK} id={`${clip}-half`}><Features it={it} look={look} tone="-w" /></Half></g>}
+    {dark && <g clip-path={`url(#${clip})`}><Half split={it.split} right={right === BLACK} left={left === BLACK} id={`${clip}-half`}><Features it={it} look={look} tone="-w" plain={plain} /></Half></g>}
     </g>{children && <g transform={`translate(${x} ${y}) scale(${size})`}>{children}</g>}</>
 }
 
@@ -92,10 +93,27 @@ const closeUp = (number: number) => {
 }
 
 /** A character on its own. `mood` is how it takes the result of a game. */
-export function Portrait({ face, mood, shadow, close }: { face: number; /** Only the face, for a small place. */ close?: boolean; mood?: 'won' | 'lost'; /** Only its shape, for a player who is not here yet. */ shadow?: boolean }) {
+export function Portrait({ face, look, mood, shadow, close }: { face: number; /** An expression instead of their own. */ look?: Look; /** Only the face, for a small place. */ close?: boolean; mood?: 'won' | 'lost'; /** Only its shape, for a player who is not here yet. */ shadow?: boolean }) {
   const { shape, letter, flip, tilt, wide } = parts(face), piece = shadow ? <g transform={flip ? MIRROR : undefined}><path d={shape} fill={INK} /><Part name={`${letter}-line`} /></g>
-    : mood === 'lost' ? <Critter face={face} look={LOOKS.bawling}><Tears /></Critter> : <Critter face={face} look={mood && LOOKS.laughing} />
+    : mood === 'lost' ? <Critter face={face} look={LOOKS.bawling}><Tears /></Critter> : <Critter face={face} look={look ?? (mood && LOOKS.laughing)} />
   return <svg class="critter" data-mood={mood} data-shadow={shadow} data-close={close} viewBox={close ? closeUp(face) : '-1 -3 47 46'} aria-hidden="true">
     <Move at={[22.5, FLOOR]} as="stand">{close ? piece : <g transform={`translate(22.5 ${FLOOR}) rotate(${tilt.toFixed(1)}) scale(${wide.toFixed(3)} ${(2 - wide).toFixed(3)}) translate(-22.5 ${-FLOOR})`}>{piece}</g>}</Move>
   </svg>
+}
+
+const POKED: Look[] = [LOOKS.amazed, LOOKS.haw, LOOKS.judging, LOOKS.fine, LOOKS.holding, LOOKS.scared, LOOKS.smug]
+/** A character that jumps and pulls a face when it is touched. */
+export function Poke({ face, name }: { face: number; name: string }) {
+  const [look, pull] = useState<Look>(), button = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!look) return
+    const timer = setTimeout(() => pull(undefined), 1100)
+    return () => clearTimeout(timer)
+  }, [look])
+  const touch = () => {
+    pull(POKED[Math.floor(Math.random() * POKED.length)])
+    const side = Math.random() < .5 ? -1 : 1
+    button.current!.animate([{ transform: 'scale(1.18,.72)' }, { transform: `translateY(-26%) scale(.9,1.14) rotate(${side * 11}deg)`, offset: .34, easing: 'ease-in' }, { transform: 'scale(1.16,.8)', offset: .68 }, { transform: 'scale(.96,1.05)', offset: .84 }, { transform: 'none' }], { duration: 520, easing: 'ease-out' })
+  }
+  return <button type="button" class="poke" ref={button} aria-label={name} onPointerDown={touch}><Portrait face={face} look={look} /></button>
 }

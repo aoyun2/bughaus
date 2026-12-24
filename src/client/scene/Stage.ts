@@ -193,6 +193,7 @@ export class Stage {
       let pose: Pose
       if (flat && joined && plane) {
         this.lean(plane)
+        this.stand(plane)
         pose = this.pose(this.camera.onPlane(plane.pose, plane.width, plane.height, (isFront ? own! : partner!).board))
       } else if (flat && !isFront && plane && partner) {
         // Everything on the plane moves as one piece. Under text that is being read, only a little.
@@ -220,6 +221,15 @@ export class Stage {
     for (const element of this.host.querySelectorAll<HTMLElement>('[data-lean]')) {
       const [x, y] = element.dataset.lean!.split(',').map(Number)
       element.style.transform = cssMatrix(this.camera.project(pose, width, height, { x, y }))
+    }
+  }
+
+  /** Stands each character upright at its place on the plane, in the size things have there. `data-stand` holds the place and its width. */
+  private stand({ pose, width, height }: NonNullable<Layout['plane']>) {
+    const plane = this.camera.project(pose, width, height)
+    for (const element of this.host.querySelectorAll<HTMLElement>('[data-stand]')) {
+      const [x, y, wide] = element.dataset.stand!.split(',').map(Number), at = toScreen(plane, { x, y }), from = toScreen(plane, { x: x - wide / 2, y }), to = toScreen(plane, { x: x + wide / 2, y })
+      element.style.transform = `translate(${at.x}px,${at.y}px) scale(${Math.hypot(to.x - from.x, to.y - from.y) / 100})`
     }
   }
 

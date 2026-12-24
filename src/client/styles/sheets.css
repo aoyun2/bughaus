@@ -1,7 +1,7 @@
 /* Panels over the page, with settings and rules.  */
 .sheet-backdrop{position:fixed;inset:0;z-index:40;display:grid;grid-template-columns:minmax(0,1fr);place-items:end center;padding:0 8px calc(env(safe-area-inset-bottom) + 8px);background:#ffcb2ed9;animation:fade .12s}
 @keyframes fade{from{opacity:0}}
-.sheet{display:flex;flex-direction:column;width:min(460px,100%);max-height:calc(100dvh - 48px);padding:4px;overflow:hidden;animation:sheet .16s cubic-bezier(.3,0,.2,1)}
+.sheet{display:flex;flex-direction:column;width:min(460px,100%);max-height:calc(100dvh - 48px);padding:4px;overflow:hidden;animation:sheet .16s cubic-bezier(.3,0,.2,1),boil .24s step-end 3}
 .sheet:focus-visible{outline:none}
 @keyframes sheet{from{transform:translateY(40px);opacity:0}}
 @media(min-width:640px){.sheet-backdrop{place-items:center;padding:12px}}

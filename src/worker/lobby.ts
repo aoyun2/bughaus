@@ -8,8 +8,10 @@ import { clockKey, inOrder, type HallReport } from './hall'
 /** A finished game stays on the home page this long before the next one takes its place. */
 const SHOWN_AFTER = 6000
 
-/** The home page hears who is here at most this often, and is shown this many of the people on it. */
-const HERE_AFTER = 1500, HERE_MAX = 24
+/** The home page gets news at most this often, plus this long for each person on it, in ms. */
+const NEWS_AFTER = 1200, NEWS_EACH = 4
+/** How many of the people on the home page are shown. */
+const HERE_MAX = 24
 /** A name and a character take less than this many characters, and nobody changes theirs this often in one visit. */
 const HELLO_MAX = 300, HELLOS = 60
 
@@ -31,7 +33,7 @@ export class Lobby extends DurableObject<Env> {
   /** Whether a finished game is still being shown, or the next one is being connected. */
   private busy = false
   private gathering = false
-  private lastHere = ''
+  private told = { rows: '', here: '' }
   /** The hall that last opened a room for quick pairing, by clock. */
   private opened = new Map<string, number>()
   /** Quick pairing takes one person at a time for each clock, so that people who arrive together share a room. */
@@ -86,10 +88,8 @@ export class Lobby extends DurableObject<Env> {
   // What halls report
 
   hear(hall: number, report: HallReport) {
-    const before = this.rows()
     this.know(hall, report)
-    if (before !== this.rows()) this.tell(this.rows())
-    this.hereSoon()
+    this.newsSoon()
     void this.showNext()
   }
 
@@ -111,7 +111,7 @@ export class Lobby extends DurableObject<Env> {
     server.send(this.rows())
     server.send(JSON.stringify(this.picture()))
     server.send(this.here())
-    this.hereSoon()
+    this.newsSoon()
     void this.showNext()
     return new Response(null, { status: 101, webSocket: client })
   }
@@ -121,14 +121,14 @@ export class Lobby extends DurableObject<Env> {
     const { said = 0 } = (socket.deserializeAttachment() ?? {}) as Partial<Visitor>, hello = typeof data === 'string' && data.length < HELLO_MAX && said < HELLOS ? parse(data) : null
     if (hello?.t !== 'me' || typeof hello.name !== 'string' || !isFace(hello.face)) return socket.close(1008, 'refused')
     socket.serializeAttachment({ name: cleanName(hello.name), face: hello.face, said: said + 1 } satisfies Visitor)
-    this.hereSoon()
+    this.newsSoon()
   }
   webSocketClose(socket: WebSocket) { this.gone(socket) }
   webSocketError(socket: WebSocket) { this.gone(socket) }
 
   /** Nobody is left to watch, so the game's moves are no longer needed. */
   private gone(socket: WebSocket) {
-    this.hereSoon()
+    this.newsSoon()
     if (this.ctx.getWebSockets().some(other => other !== socket && other.readyState === WebSocket.OPEN)) return
     this.live?.feed.close(1000)
     this.live = null
@@ -145,16 +145,19 @@ export class Lobby extends DurableObject<Env> {
     return JSON.stringify({ t: 'here', total: open.length + inRooms, inRooms, people } satisfies LobbyMessage)
   }
 
-  private hereSoon() {
+  /** Sends the list and who is here, if they changed. What changes in the meantime goes out together, and the more people there are, the longer that takes. */
+  private newsSoon() {
     if (this.gathering) return
     this.gathering = true
     setTimeout(() => {
       this.gathering = false
-      const now = this.here()
-      if (now === this.lastHere) return
-      this.lastHere = now
-      this.tell(now)
-    }, HERE_AFTER)
+      for (const news of ['rows', 'here'] as const) {
+        const now = this[news]()
+        if (now === this.told[news]) continue
+        this.told[news] = now
+        this.tell(now)
+      }
+    }, Math.max(NEWS_AFTER, this.ctx.getWebSockets().length * NEWS_EACH))
   }
 
   // The game on the home page

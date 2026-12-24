@@ -62,7 +62,7 @@ export function arrange(scene: Scene, width: number, height: number, insets: Ins
 
 /**
  * Both boards on one table, seen from the corner where the front one's player sits, so that the captured pieces beside the
- * boards are in view. The partner's board stands farther back. Both are as large as they can be with nothing cut off.
+ * boards are in view. The partner's board stands farther back. Both are as large as they can be in view as a whole.
  */
 function menu(width: number, height: number): Layout {
   const flat = width > height * 1.5, eye = { x: width / 2, y: height / 2 }, camera = new Camera(), back = .2, gap = 1.1
@@ -72,8 +72,9 @@ function menu(width: number, height: number): Layout {
   const plane = () => ({ width: size * (1 + gap), height: size * (1 + 2 * ROW + back) })
   for (let i = 0; i < 12; i++) {
     const { width: w, height: h } = plane(), box = outline(camera, pose, w, h)
-    size *= Math.min(width * .97 / box.width, height * .97 / box.height)
-    pose.x += width / 2 - box.x - box.width / 2; pose.y += height / 2 - box.y - box.height / 2
+    size *= Math.min(width * .94 / box.width, height * .84 / box.height)
+    // There is room above and below for the characters, who stand at the ends of the boards.
+    pose.x += width / 2 - box.x - box.width / 2; pose.y += height * .54 - box.y - box.height / 2
   }
   const { width: w, height: h } = plane(), own = table(0, size * back, size, size, size * ROW, true), partner = table(size * gap, 0, size, size, size * ROW, true), on = ({ board }: Table) => camera.onPlane(pose, w, h, board)
   return { eye, own, plane: { pose, width: w, height: h }, partner, joined: true, leans: true, talk: null, bar: null, front: on(own), back: on(partner) }

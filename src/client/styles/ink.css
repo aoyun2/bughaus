@@ -1,0 +1,28 @@
+/*
+ * Whatever is pressed or read is a flat colour with an ink line around it. Every line was drawn three times. Neighbours show different
+ * drawings, and something that is touched goes through all three, as in animation drawn by hand.
+ */
+:root{--paper-1:url(../art/paper-1.webp);--paper-2:url(../art/paper-2.webp);--paper-3:url(../art/paper-3.webp);--yellow-1:url(../art/yellow-1.webp);--yellow-2:url(../art/yellow-2.webp);--yellow-3:url(../art/yellow-3.webp);--red-1:url(../art/red-1.webp);--red-2:url(../art/red-2.webp);--red-3:url(../art/red-3.webp);--black-1:url(../art/black-1.webp);--black-2:url(../art/black-2.webp);--black-3:url(../art/black-3.webp);}
+:where(.button,.round,.setup>div,.result,.sheet,.menu,.panel,.over-board>p,.promotion,.bubble,.docked.box,.bar:not([data-upright=true]),.lobby-list ul,.rules-page main,
+  .code,.text,.talk form,.say,.setup-rules,.choices,.presets button,.pairing button,.score li,.quick button,.notice span,.lost,
+  :is(.samples,.tabs) button:is([aria-checked=true],[aria-selected=true]),.bar button[data-asked=true]),:where(.asks)::before{
+  --a:var(--paper-1);--b:var(--paper-2);--c:var(--paper-3);--fill:var(--card);--line:var(--a);border:0 solid;border-image:var(--line) 45 fill/15px;
+  /* The same colour again, because browsers can leave a hairline where the pieces of a stretched picture meet. */
+  background:linear-gradient(var(--fill) 0 0) center/calc(100% - 18px) calc(100% - 18px) no-repeat}
+:is(button,li,.button,.docked,.bar,form):nth-child(3n+2){--line:var(--b)}:is(button,li,.button,.docked,.bar,form):nth-child(3n){--line:var(--c)}
+:is(.choices,.samples,.presets,.tabs) button:is([aria-checked=true],[aria-pressed=true],[aria-selected=true]),.notice span,.lost{--a:var(--black-1);--b:var(--black-2);--c:var(--black-3);--fill:#25211b;color:var(--table)}
+.button.second,.score [data-side=us],.quick button,.asks::before,.bar>:is([data-strong=true],.home-board){--a:var(--yellow-1);--b:var(--yellow-2);--c:var(--yellow-3);--fill:var(--table)}
+.button.main,.bar button[data-asked=true],.pairing button[data-busy=true]{--a:var(--red-1);--b:var(--red-2);--c:var(--red-3);--fill:var(--red);color:#fff}
+
+/* The line moves while something is touched, while it arrives, and all the time on the main button of a page. */
+@keyframes boil{0%{--line:var(--a)}33.3%{--line:var(--b)}66.6%{--line:var(--c)}}
+:is(button,a.button,.code,.text,.talk form):is(:active,:focus-visible,:focus-within,[data-busy=true]){animation:boil .3s step-end infinite}
+.button.main:not(:disabled){animation:boil .84s step-end infinite}
+@media(hover:hover){
+  :is(button,a.button):hover:not(:disabled){animation:boil .3s step-end infinite}
+  .pairing button:hover:not(:disabled,[data-busy=true]){--a:var(--yellow-1);--b:var(--yellow-2);--c:var(--yellow-3);--fill:var(--table)}
+}
+/* Buttons give under a finger. ui/press.ts lets them spring back. */
+:is(button,a.button):not(.feed,.poke,.sit){transition:transform .06s ease-out}
+:is(button,a.button):not(.feed,.poke,.sit):active:not(:disabled){transform:scale(.93,.88) rotate(var(--lean,0deg))}
+@media(prefers-reduced-motion:reduce){:is(button,a.button,.code,.text,.talk form){animation:none!important}}

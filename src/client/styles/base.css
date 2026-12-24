@@ -18,9 +18,10 @@
 html,body,#root{height:100%;overflow:hidden;overscroll-behavior:none}
 body{margin:0;font-size:16px;line-height:1.35;background:var(--table);-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
 button,input{font:inherit;color:inherit;border-radius:0;margin:0}
-button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulation}
+:where(button){cursor:pointer;border:0;background:none;padding:0;touch-action:manipulation}
 button:disabled{cursor:default}
-input{-webkit-user-select:text;user-select:text;border:0;background:none}
+input{-webkit-user-select:text;user-select:text}
+:where(input){border:0;background:none}
 h1,h2,h3,p,ul,ol{margin:0;padding:0}ul,ol{list-style:none}
 h1,h2,.button,.clock,.pairing,.setup-code strong,.score strong{font-family:var(--head);font-weight:400}
 h2{font-size:25px;letter-spacing:-.025em;word-spacing:.06em;line-height:1.15}
@@ -32,23 +33,11 @@ svg{display:block;flex:none}
 *{scrollbar-width:none}*::-webkit-scrollbar{display:none}
 
 .icon{display:block;flex:none;width:24px;height:24px;background:currentColor;--icons:url(../art/icons.webp) calc(var(--x)*100%/7) calc(var(--y)*50%)/800% 300%;-webkit-mask:var(--icons);mask:var(--icons)}
-/*
- * Whatever is pressed or read is a flat colour with an ink line around it. The middle of each picture is stretched, and its edges are not. The gradient is the
- * same colour again, because browsers can leave a hairline where the pieces of a stretched picture meet. */
-.button,.round,.setup>div,.result,.sheet,.menu,.panel,.over-board>p,.promotion,.bubble,.docked.box,.bar:not([data-upright=true]),.lobby-list ul,.rules-page main,
-.code,.text,.talk form,.say,.setup-rules,.choices,.presets button,.pairing button,.score li,.quick button,.asks::before,.notice span,.lost{border:0 solid;border-image:url(../art/block-paper.webp) 45 fill/15px;--fill:var(--card);background:linear-gradient(var(--fill) 0 0) center/calc(100% - 18px) calc(100% - 18px) no-repeat}
-:is(.choices,.samples,.presets,.tabs) button:is([aria-checked=true],[aria-pressed=true],[aria-selected=true]),.notice span,.lost{border:0 solid;border-image:url(../art/block-black.webp) 45 fill/15px;--fill:#25211b;background:linear-gradient(var(--fill) 0 0) center/calc(100% - 18px) calc(100% - 18px) no-repeat;color:var(--table)}
-.button.second,.score li,.quick button,.asks::before,.bar>:is([data-strong=true],.home-board){border:0 solid;border-image:url(../art/block-yellow.webp) 45 fill/15px;--fill:var(--table);background:linear-gradient(var(--fill) 0 0) center/calc(100% - 18px) calc(100% - 18px) no-repeat}
-.bar button[data-asked=true]{border:0 solid;border-image:url(../art/block-red.webp) 45 fill/15px;--fill:var(--red);background:linear-gradient(var(--fill) 0 0) center/calc(100% - 18px) calc(100% - 18px) no-repeat}
-.score [data-side=them]{border-image-source:url(../art/block-paper.webp);--fill:var(--card)}
-.pairing button[data-busy=true]{border-image-source:url(../art/block-red.webp);--fill:var(--red);color:#fff}
-@media(hover:hover){.pairing button:hover:not(:disabled,[data-busy=true]){border-image-source:url(../art/block-yellow.webp);--fill:var(--table)}}
 .text:focus-visible{outline:none}
 .piece-icon{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;-webkit-user-drag:none}
 .button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;padding:0 24px;font-size:18px;letter-spacing:-.01em;white-space:nowrap}
-.button.main{border-image-source:url(../art/block-red.webp);--fill:var(--red);color:#fff}
+.button.main{color:#fff}
 .button.danger{color:var(--red)}
-.button:active:not(:disabled),.round:active{transform:scale(.96) rotate(-.6deg)}
 .button:disabled{filter:grayscale(1);opacity:.42}
 .icon-button{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:var(--r);color:var(--dim)}
 .round{color:var(--ink)}

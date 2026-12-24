@@ -19,14 +19,14 @@
 .tears{animation:tears .5s steps(3) infinite}
 @keyframes tears{from{transform:translateY(-1px)}to{transform:translateY(4px)}}
 
-.emote text{fill:#fff;stroke:var(--ink);stroke-linejoin:round;paint-order:stroke;font:800 1px 'TikTok Sans',Archivo,sans-serif;text-anchor:middle;letter-spacing:-.02em}
+.emote text{fill:#fff;stroke:var(--ink);stroke-linejoin:round;paint-order:stroke;font:600 1px 'TikTok Sans',Archivo,sans-serif;text-anchor:middle;letter-spacing:-.02em}
 /* The view closes in a step at a time and stays. */
 .emote .closer{animation:closer 3s steps(1) infinite}
 @keyframes closer{0%{transform:none}25%{transform:scale(1.1)}45%{transform:scale(1.22)}}
 .emote-who .closer{animation-name:window}
-@keyframes window{0%{transform:none}35%{transform:scale(1.45)}65%{transform:scale(2.3)}}
-.emote-son .tears{animation:drip 1.1s steps(7) infinite}
-@keyframes drip{from{transform:translateY(-1px);opacity:1}80%{opacity:1}to{transform:translateY(9px);opacity:0}}
+@keyframes window{0%{transform:none}35%{transform:scale(1.5)}65%{transform:scale(2.4)}}
+.emote-son .crying{animation:crying .3s steps(2,jump-none) infinite alternate}
+@keyframes crying{from{transform:translateY(-.7px)}to{transform:translateY(.7px)}}
 .emote-sixseven .rock{animation:rock .34s steps(3,jump-none) infinite alternate}
 .emote-sixseven .six{animation:weigh .34s steps(3,jump-none) infinite alternate}.emote-sixseven .seven{animation:weigh .34s steps(3,jump-none) infinite alternate-reverse}
 @keyframes rock{from{transform:rotate(-5deg)}to{transform:rotate(5deg)}}
@@ -34,8 +34,6 @@
 /* It turns to look, and turns back. */
 .emote-sideeye .turn{animation:turn 2.6s steps(1) infinite}
 @keyframes turn{0%{transform:translateX(5px)}14%{transform:none}86%{transform:translateX(3px)}}
-.emote-deceive .nod{animation:nod 1.8s steps(1) infinite}
-@keyframes nod{0%{transform:none}30%{transform:rotate(-3deg)}42%{transform:rotate(3deg)}54%{transform:none}}
 .emote-haw .rear{animation:rear .9s infinite}
 @keyframes rear{0%,18%,36%{transform:none}9%,27%,45%{transform:translateY(-3px) rotate(-4deg)}62%,84%{transform:translateY(-5px) rotate(-11deg) scale(1.07)}100%{transform:none}}
 .emote-holding .shake{animation:shake .12s steps(2,jump-none) infinite alternate}

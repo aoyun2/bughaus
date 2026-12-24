@@ -2,16 +2,18 @@ import type { ComponentChildren } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { clockLabel, DEFAULT_CONFIG, speedName, type MatchConfig } from '../../shared/config'
 import { Match, type MatchState } from '../../shared/match'
-import { CODE_LENGTH, CODE_LETTERS, isCode, type LobbyMessage, type ListedRoom, type RoomState } from '../../shared/protocol'
-import { boardOf, SEATS, type Seat } from '../../shared/seats'
+import { CODE_LENGTH, CODE_LETTERS, isCode, randomFace, type Emote, type LobbyMessage, type ListedRoom, type RoomState } from '../../shared/protocol'
+import { boardOf, opponentOf, otherBoard, SEATS, type Seat } from '../../shared/seats'
 import type { Grade } from '../engine/grade'
 import { face, keptGame, name } from '../identity'
 import { Refused, hostRoom, watchLobby, quickRoom, roomExists } from '../net/link'
 import { go } from '../route'
+import type { Layout, Rect } from '../scene/layout'
 import { Session } from '../session'
 import { tell } from './App'
 import recorded from './games.json'
-import { Part, Portrait } from './Critter'
+import { LOOKS, Part, Poke, Portrait, type Look } from './Critter'
+import { EmoteIcon } from './Emote'
 import { NameForm, NameSheet } from './Name'
 import { Brilliant, Icon, Sheet, Switch } from './parts'
 import { ClockPicker, Row, RuleList } from './Rules'
@@ -80,11 +82,52 @@ function useLobby() {
 
 const PAIRINGS = [['Bullet', [60, 0], [60, 1], [120, 1]], ['Blitz', [180, 0], [180, 2], [300, 0]], ['Rapid', [600, 0], [600, 5], [900, 10]]] as const
 
+/** Letters that hop when the pointer passes over them. */
+const Letters = ({ of }: { of: string }) => <>{[...of].map((letter, i) => <span key={i} class="letter" aria-hidden="true" onPointerEnter={event => event.currentTarget.animate([{ transform: 'scale(1.12,.82)' }, { transform: `translateY(-16%) rotate(${i % 2 ? 7 : -7}deg)`, offset: .4 }, { transform: 'scale(1.1,.88)', offset: .75 }, { transform: 'none' }], { duration: 420, easing: 'ease-out' })}>{letter}</span>)}</>
+
+/** How long a character keeps a face, and an emote stays, in ms. */
+const FACE_FOR = 1500
+type Acting = { look: Look; mood?: 'won'; emote?: Emote; key: number }
+
+/** The players of the game on the home page. They stand at their ends of the boards and react to what is taken. */
+function Seated({ session, layout }: { session: Session; layout: Layout }) {
+  const strangers = useMemo(() => SEATS.map(() => randomFace()), []), [acting, act] = useState<Partial<Record<Seat, Acting>>>({})
+  useEffect(() => {
+    let key = 0
+    const timers = new Set<number>()
+    const show = (seat: Seat, look: Look, more: Partial<Acting> = {}) => {
+      const mine = ++key
+      act(now => ({ ...now, [seat]: { look, key: mine, ...more } }))
+      const timer = window.setTimeout(() => { timers.delete(timer); act(now => (now[seat]?.key === mine ? { ...now, [seat]: undefined } : now)) }, FACE_FOR)
+      timers.add(timer)
+    }
+    const stop = session.on('move', ({ event: { seat, captured, to } }) => {
+      if (!captured) return
+      const great = captured.role === 'queen' || captured.role === 'rook'
+      show(seat, LOOKS.smug, { mood: 'won', emote: great ? BOASTS[Math.floor(Math.random() * BOASTS.length)] : undefined })
+      show(opponentOf(seat), great ? LOOKS.hurt : LOOKS.scared)
+      if (to) show(to.seat, LOOKS.fine)
+    })
+    return () => { stop(); for (const timer of timers) clearTimeout(timer) }
+  }, [session])
+  void session.version.value
+  const front = session.focus.value, bottom = session.bottomSeat(front), rear = session.bottomSeat(otherBoard(front)), column = layout.own!.board.size / 8
+  const places: [Seat, Rect, number][] = [[opponentOf(bottom), layout.own!.top, .9], [bottom, layout.own!.bottom, 1.25], [opponentOf(rear), layout.partner!.top, .9], [rear, layout.partner!.bottom, 1.25]]
+  return <>{places.map(([seat, row, down]) => {
+    const now = acting[seat], face = session.at(seat)?.face ?? strangers[seat]
+    return <div key={seat} class="seated" data-stand={`${row.x + column * 6.55},${row.y + row.height * down},${column * 2.3}`}><div>
+      <Portrait face={face} look={now?.look} mood={now?.mood} />
+      {now?.emote && <span class="bubble bubble-emote" key={now.key}><EmoteIcon emote={now.emote} face={face} /></span>}
+    </div></div>
+  })}</>
+}
+const BOASTS: Emote[] = ['haw', 'ez', 'sixseven']
+
 /** The name of the site over a game on both boards. */
 const Splash = ({ session, children }: { session: Session; children?: ComponentChildren }) => <section class="splash">
-  <h1 aria-label="Bughaus">Bug<em>haus<Brilliant /></em></h1>
+  <h1 aria-label="Bughaus"><Letters of="Bug" /><em><Letters of="haus" /><Brilliant /></em></h1>
   <p>Bughouse chess for two teams of two. Pieces you capture go to your partner. <a href="/rules">Rules</a></p>
-  <StageHost session={session} hand={null} scene="menu" quiet>{(stage, layout) => layout?.own && <Players session={session} stage={stage} layout={layout} />}</StageHost>
+  <StageHost session={session} hand={null} scene="menu" quiet>{(stage, layout) => layout?.own && <><Players session={session} stage={stage} layout={layout} /><Seated session={session} layout={layout} /></>}</StageHost>
   {children}
 </section>
 
@@ -181,6 +224,6 @@ function OpenRooms({ rooms, onEnter }: { rooms: ListedRoom[]; onEnter: (code: st
 /** Everyone on the site: the people on this page with their characters, and how many are in rooms. */
 const Online = ({ here: { total, inRooms, people } }: { here: Here }) => <section class="online">
   <h2>{total} online</h2>
-  <ul>{people.map((person, i) => <li key={i}><Portrait face={person.face} /><bdi>{person.name || 'Guest'}</bdi></li>)}</ul>
+  <ul>{people.map((person, i) => <li key={i}><Poke face={person.face} name={person.name || 'Guest'} /><bdi>{person.name || 'Guest'}</bdi></li>)}</ul>
   {inRooms > 0 && <p>{inRooms} in a room</p>}
 </section>

@@ -18,7 +18,6 @@
 .pairing>div{display:grid;grid-template-columns:minmax(62px,.75fr) repeat(3,minmax(0,1fr));align-items:center;gap:8px}
 .pairing h3{display:grid;justify-items:center;font-family:var(--head);font-size:16px;font-weight:400;line-height:1;letter-spacing:-.02em}.pairing h3 svg{width:36px;margin-bottom:3px}
 .pairing button{height:62px;font-size:22px;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.pairing button:active:not(:disabled){transform:scale(.96) rotate(-.6deg)}
 .code{display:flex;min-width:0;border-radius:var(--r)}
 .code input{flex:1;min-width:0;padding:0 0 0 14px;font-size:17px;font-weight:750;text-transform:uppercase}
 .code input::placeholder{text-transform:none;font-weight:600;color:var(--dim);opacity:1}.code input:focus-visible{outline:none}
@@ -57,3 +56,11 @@
   .pairing{gap:14px}.pairing button{height:clamp(62px,11vh,104px);font-size:clamp(22px,2vw,32px)}.pairing h3{font-size:clamp(16px,1.35vw,21px)}.pairing h3 svg{width:clamp(36px,6vh,56px)}
 }
 @media(min-width:760px) and (max-height:520px){.splash .stage{inset:30% 0 0}.splash p{display:none}.play{justify-content:start;padding-top:20px;padding-right:100px}.pairing button{height:54px}}
+
+/* The players at the ends of the boards. The scene puts each one's feet in its place, on a scale where it is 100px wide. */
+.seated{position:absolute;left:0;top:0;width:0;height:0;z-index:5;transform-origin:0 0}
+.seated>div{position:absolute;left:-50px;bottom:-4px;width:100px}
+.seated .bubble{left:50%;bottom:104%;width:88px}
+.letter{display:inline-block}
+.poke{display:block;width:100%;transform-origin:50% 100%;touch-action:manipulation}
+.online .poke{width:56px}

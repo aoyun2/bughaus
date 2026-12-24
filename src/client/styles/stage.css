@@ -55,9 +55,10 @@
 [data-scene=menu] .strip :is(.plate,.slot b){display:none}
 
 /* What a player says is shown over their board, clear of the buttons and chat beside it. */
-.bubble{position:absolute;z-index:6;right:calc(var(--beside) + 6px);bottom:calc(100% + 6px);width:max-content;max-width:min(240px,56cqw);max-height:3.6em;padding:8px 14px;color:var(--ink);font-size:15px;line-height:1.25;font-weight:600;overflow-wrap:anywhere;pointer-events:none;transform-origin:100% 100%;overflow:hidden;animation:pop .2s cubic-bezier(.3,1.5,.5,1)}
+.bubble{position:absolute;z-index:6;right:calc(var(--beside) + 6px);bottom:calc(100% + 6px);width:max-content;max-width:min(240px,56cqw);max-height:3.6em;padding:8px 14px;color:var(--ink);font-size:15px;line-height:1.25;font-weight:600;overflow-wrap:anywhere;pointer-events:none;transform-origin:100% 100%;overflow:hidden;animation:pop .2s cubic-bezier(.3,1.5,.5,1),boil .3s step-end infinite}
 .strip[data-panel$=top] .bubble{bottom:auto;top:calc(100% + 6px);transform-origin:100% 0}
-.bubble.bubble-emote{max-height:none;max-width:none;padding:5px;overflow:visible;width:clamp(92px,calc(var(--front)*.28),132px);animation:sticker .22s cubic-bezier(.6,0,1,.7)}
+/* An emote goes over the face of whoever sent it, which is in the sixth column. */
+.bubble.bubble-emote{right:auto;left:calc(var(--column)*5.45);translate:-50% 0;transform-origin:50% 100%;max-height:none;max-width:none;padding:5px;overflow:visible;width:clamp(92px,calc(var(--front)*.28),132px);animation:sticker .22s cubic-bezier(.6,0,1,.7),boil .3s step-end infinite}
 @keyframes sticker{from{transform:scale(2.4) rotate(14deg)}}
 .bubble.bubble-call{display:flex;align-items:center;gap:4px}
 .bubble-call .piece-icon{width:30px;height:30px;margin:-4px 0}

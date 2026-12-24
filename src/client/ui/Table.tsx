@@ -1,15 +1,17 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import { clockLabel, ODDS_STEPS, speedName, startingClock, type MatchConfig } from '../../shared/config'
-import { randomFace, type Person, type RoomState } from '../../shared/protocol'
+import { randomFace, type Emote, type Person, type RoomState } from '../../shared/protocol'
 import { SEATS, type Seat } from '../../shared/seats'
 import { go, roomLink } from '../route'
 import type { Session } from '../session'
 import { tell } from './App'
 import { clockText } from './Clock'
-import { Portrait } from './Critter'
+import { Part, Poke, Portrait } from './Critter'
+import { EmoteIcon } from './Emote'
 import { Choices, Icon, Sheet } from './parts'
 import { Row, ruleSummary } from './Rules'
+import { EmotePicker } from './Talk'
 
 async function copyLink(code: string) {
   try { await navigator.clipboard.writeText(roomLink(code)); tell('Link copied') } catch { tell(roomLink(code)) }
@@ -19,7 +21,7 @@ async function shareLink(code: string) {
   try { await navigator.share({ title: 'Bughaus', url: roomLink(code) }) } catch (error) { if ((error as Error).name !== 'AbortError') void copyLink(code) }
 }
 
-const Invite = ({ code }: { code: string }) => <button type="button" class="button second" onClick={() => ('share' in navigator && matchMedia('(pointer:coarse)').matches ? shareLink(code) : copyLink(code))}><Icon name="copy" />Invite</button>
+const Invite = ({ code, main }: { code: string; main?: boolean }) => <button type="button" class={`button ${main ? 'main' : 'second'}`} onClick={() => ('share' in navigator && matchMedia('(pointer:coarse)').matches ? shareLink(code) : copyLink(code))}><Icon name="copy" />Invite</button>
 
 /** A room made by quick pairing, before its first game. Nobody there is in charge yet. */
 export const isPairing = ({ auto, games, phase }: RoomState) => auto && !games && phase === 'lobby'
@@ -37,16 +39,27 @@ function Cast({ session }: { session: Session }) {
   </li>)}</ul>
 }
 
+/** While quick pairing looks for four people. The game then starts by itself, so all there is to do is to pull faces and send emotes. */
+export function Pairing({ session }: { session: Session }) {
+  const { config, code } = session.room.value!, people = SEATS.map(seat => session.at(seat)), here = people.filter(p => p?.online).length, speed = speedName(config).toLowerCase()
+  const [said, say] = useState<Record<string, { emote: Emote; key: number }>>({})
+  useEffect(() => session.on('chat', line => { if (line.emote) say(now => ({ ...now, [line.from]: { emote: line.emote!, key: line.id } })) }), [session])
+  return <section class="pairing-page" aria-label={`Waiting for players, ${here} of 4`}>
+    <header><p>{speed !== 'classical' && <svg viewBox="0 0 40 40" aria-hidden="true"><Part name={`mode-${speed}`} /></svg>}{clockLabel(config)} {speedName(config)}</p><h1>Waiting for players</h1></header>
+    <ul>{people.map((person, seat) => <li key={person?.id ?? `free${seat}`} data-here={Boolean(person)}>
+      {person ? <Poke face={person.face} name={person.name} /> : <Portrait face={seat} shadow />}
+      <bdi>{person?.name ?? ''}</bdi>
+      {person && said[person.id] && <span class="bubble bubble-emote" key={said[person.id].key}><EmoteIcon emote={said[person.id].emote} face={person.face} /></span>}
+    </li>)}</ul>
+    <EmotePicker session={session} scope="all" />
+    <div class="pair"><Invite code={code} main /><button type="button" class="button" onClick={() => go({ page: 'home' })}>Cancel</button></div>
+  </section>
+}
+
 /** What stands on the empty board before a game: the room's code, its rules, and the button that starts it. */
 export function Setup({ session, onRules }: { session: Session; onRules: () => void }) {
   const room = session.room.value!, { config, code } = room, host = session.isHost.value, ready = SEATS.filter(s => session.at(s)?.online).length, missing = 4 - ready
-  const card = (children: ComponentChildren, central = false) => <section class="setup" data-central={central} data-solid aria-label="Room"><div>{children}</div></section>
-  // In quick pairing the game starts by itself, so there is nothing to set.
-  if (isPairing(room)) return card(<>
-    <div class="setup-head"><h1>Finding players</h1><p>{clockLabel(config)} {speedName(config)}</p></div>
-    <Cast session={session} />
-    <div class="pair"><Invite code={code} /><button type="button" class="button second" onClick={() => go({ page: 'home' })}>Cancel</button></div>
-  </>, true)
+  const card = (children: ComponentChildren) => <section class="setup" data-solid aria-label="Room"><div>{children}</div></section>
   return card(<>
     <div class="setup-code"><div><small>Room code</small><strong aria-label={`Room code ${[...code].join(' ')}`}>{code}</strong></div><Invite code={code} /></div>
     <button type="button" class="setup-rules" onClick={onRules}><b>{clockLabel(config)}</b><small>{ruleSummary(config)}</small><em>{host ? 'Edit' : 'View'}</em></button>
