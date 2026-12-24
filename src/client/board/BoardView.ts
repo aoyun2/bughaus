@@ -15,8 +15,7 @@ export interface Marks {
   over: Square | null
   /** Pieces that may be chosen, as when promoting from the partner's board. */
   offered: Square[]
-  /** A move the engine rated highly. */
-  /** A highly rated move. A brilliant one's square turns blue; `badge` is off while the badge is still being drawn by the effects. */
+  /** A highly rated move. A brilliant one's square turns green; `badge` is off while the badge is still being drawn by the effects. */
   grade: { square: Square; brilliant: boolean; badge: boolean } | null
 }
 export const NO_MARKS: Marks = { last: [], check: null, selected: null, dests: [], premove: [], over: null, offered: [], grade: null }
@@ -24,12 +23,14 @@ export const NO_MARKS: Marks = { last: [], check: null, selected: null, dests: [
 interface Motion { square: Square; piece: Piece; fromX: number; fromY: number; started: number; duration: number; drop: boolean }
 interface Fade { square: Square; piece: Piece; started: number }
 
-const LAND = 170, FADE = 160, RIPPLE = 1100
+const LAND = 170, FADE = 160, STROKE = 300
+/** Time for the sweep to cross one square, and for each square to show its colours. */
+const SWEEP_STEP = 62, SWEEP_EACH = 460, SWEEP_COLORS = ['#ffd84d', '#ffa6c9', '#0b7a53']
 
 /** Radius of a badge that stays on the board, in squares. */
 export const BADGE = .25
 
-/** The mark of a highly rated move: the logo's two marks on its blue, or one blue mark on white. */
+/** The mark of a highly rated move: the logo's two marks on its green, or one green mark on white. */
 export function drawBadge(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, brilliant: boolean, drawn: readonly number[] = brilliant ? [1, 1] : [1]) {
   ctx.fillStyle = brilliant ? '#0b7a53' : '#fff'
   ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill()
@@ -51,7 +52,8 @@ export class BoardView {
   private fades: Fade[] = []
   private lands = new Map<Square, number>()
   private hidden: Square | null = null
-  private ripples: { square: Square; started: number }[] = []
+  private sweeps: { square: Square; started: number }[] = []
+  private strokes: { from: { x: number; y: number }; to: Square; started: number }[] = []
   private sprites: Sprites = new Map()
   private pixels = 0
   private look = ''
@@ -133,9 +135,16 @@ export class BoardView {
     this.redraw()
   }
 
-  /** Light spreads over the squares from one of them. */
-  ripple(square: Square) {
-    this.ripples.push({ square, started: performance.now() })
+  /** Traces a move before its piece lands. A dropped piece comes from its owner's side of the board. */
+  trace(from: Square | null, to: Square, color: Color) {
+    const [x, y] = this.place(from ?? to), side = color === this.orientation ? 1 : -1
+    this.strokes.push({ from: { x: x + .5, y: from === null ? y + .5 + side * 2.2 : y + .5 }, to, started: performance.now() })
+    this.redraw()
+  }
+
+  /** Colour sweeps out over the squares from one of them, under the pieces, and each piece jumps as it passes. */
+  sweep(square: Square) {
+    this.sweeps.push({ square, started: performance.now() })
     this.redraw()
   }
 
@@ -159,7 +168,7 @@ export class BoardView {
 
   private frame = (now: number) => {
     if (!this.pixels) return false
-    const moving = this.motions.length > 0 || this.fades.length > 0 || this.lands.size > 0 || this.ripples.length > 0
+    const moving = this.motions.length > 0 || this.fades.length > 0 || this.lands.size > 0 || this.sweeps.length > 0 || this.strokes.length > 0
     if (!moving && !this.dirty) return false
     this.dirty = false
     this.draw(now)
@@ -170,7 +179,8 @@ export class BoardView {
     const { ctx, pixels } = this, cell = pixels / 8
     ctx.drawImage(this.base, 0, 0)
     this.drawMarks(cell)
-    this.drawRipples(now, cell)
+    this.drawSweeps(now, cell)
+    this.drawStrokes(now, cell)
 
     const moving = new Set(this.motions.map(m => m.square))
     for (const [square, piece] of this.pieces) {
@@ -184,7 +194,9 @@ export class BoardView {
         scale = 1 + .09 * (1 - easeOut(t)) - .05 * Math.sin(Math.PI * t)
         if (t >= 1) this.lands.delete(square)
       }
-      this.stamp(piece.color, piece.role, x, y, scale)
+      let hop = 0
+      for (const { t, distance } of this.sweeps.length ? this.swept(square, now) : []) if (distance) hop += Math.sin(Math.PI * clamp(t / .7)) * Math.max(.35, 1 - distance / 9)
+      this.stamp(piece.color, piece.role, x, y - hop * .2, scale + hop * .14)
     }
     for (const fade of this.fades) {
       const t = clamp((now - fade.started) / FADE), [x, y] = this.place(fade.square)
@@ -267,17 +279,41 @@ export class BoardView {
     if (marks.over !== null) this.fill(marks.over, 'rgba(20,85,30,.38)', cell)
   }
 
-  private drawRipples(now: number, cell: number) {
-    for (const { square, started } of this.ripples) {
-      const t = clamp((now - started) / RIPPLE), [cx, cy] = this.place(square), front = t * 11
-      for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
-        const behind = front - Math.hypot(x - cx, y - cy)
-        if (behind < 0 || behind > 3) continue
-        this.ctx.fillStyle = `rgba(255,244,205,${(.7 * (1 - behind / 3) * (1 - t)).toFixed(3)})`
-        this.ctx.fillRect(x * cell, y * cell, cell, cell)
-      }
+  /** How far through the sweep a square is: 0 before colour reaches it, 1 once it has passed. */
+  private swept(square: Square, now: number) {
+    const [x, y] = this.place(square)
+    return this.sweeps.map(({ square: from, started }) => {
+      const [cx, cy] = this.place(from), distance = Math.hypot(x - cx, y - cy)
+      return { distance, t: clamp((now - started - distance * SWEEP_STEP) / SWEEP_EACH) }
+    })
+  }
+
+  /** Squares turn yellow, pink and green in turn as the sweep passes, each colour growing over the last. */
+  private drawSweeps(now: number, cell: number) {
+    if (!this.sweeps.length) return
+    const { ctx } = this
+    for (let square = 0; square < 64; square++) for (const { t, distance } of this.swept(square, now)) {
+      if (t <= 0 || t >= 1 || !distance) continue
+      const [x, y] = this.place(square)
+      SWEEP_COLORS.forEach((color, i) => {
+        const size = cell * easeOut(clamp((t - i * .2) / .2)) * (i === 2 ? 1 - easeOut(clamp((t - .68) / .32)) : t > .68 ? 0 : 1)
+        ctx.fillStyle = color
+        if (size > 0) ctx.fillRect((x + .5) * cell - size / 2, (y + .5) * cell - size / 2, size, size)
+      })
     }
-    this.ripples = this.ripples.filter(r => now - r.started < RIPPLE)
+    this.sweeps = this.sweeps.filter(({ started }) => now - started < SWEEP_EACH + SWEEP_STEP * 10)
+  }
+
+  /** A brush stroke along the move, drawn from its start and then drawn in at its end. */
+  private drawStrokes(now: number, cell: number) {
+    const { ctx } = this
+    this.strokes = this.strokes.filter(({ started }) => now - started < STROKE * 2)
+    for (const { from, to, started } of this.strokes) {
+      const t = (now - started) / STROKE, head = easeOut(clamp(t)), tail = easeOut(clamp(t - 1)), [x, y] = this.place(to).map(v => v + .5)
+      const at = (share: number): [number, number] => [mix(from.x, x, share) * cell, mix(from.y, y, share) * cell]
+      ctx.strokeStyle = '#ffd84d'; ctx.lineCap = 'round'; ctx.lineWidth = cell * .42 * (1 - tail)
+      ctx.beginPath(); ctx.moveTo(...at(tail)); ctx.lineTo(...at(head)); ctx.stroke()
+    }
   }
 
   private drawBase(image: HTMLImageElement | null) {

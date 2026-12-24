@@ -14,7 +14,7 @@
 
 /* A player: a block of their team's colour, sized from the text size the layout gives. The lower one is the mirror image. */
 .strip{position:absolute;z-index:3;display:flex;flex-direction:column;align-items:stretch;gap:.5em;padding:.7em .6em;border-radius:min(16px,.9em);background:var(--us);color:#fff;box-shadow:var(--shadow);transition:opacity .15s}
-.strip[data-side=them]{background:var(--card);color:var(--ink)}
+.strip[data-side=them]{background:var(--them);color:var(--ink)}
 .strip[data-panel$=bottom]{flex-direction:column-reverse}
 .stage[data-swapping] .strip{opacity:0}
 .who{flex:none;padding:0 .1em;font-weight:750;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -24,7 +24,7 @@
 /* On the partner's side the pieces matter more than the clock. */
 .strip[data-panel^=back] .clock{font-size:1.15em;padding:.2em 0}
 .strip[data-panel^=back]{gap:.35em;padding:.55em}
-[data-side=them] .clock{background:var(--inset);color:var(--ink)}
+[data-side=them] .clock{background:#ffffff80;color:var(--ink)}
 .clock[data-running]{background:var(--yellow)!important;color:var(--ink)}
 .clock[data-low][data-running]{background:var(--bad)!important;color:#fff;animation:low 1s ease-in-out infinite}
 @keyframes low{50%{transform:scale(1.06)}}

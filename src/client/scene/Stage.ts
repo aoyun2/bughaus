@@ -333,12 +333,13 @@ export class Stage {
       this.graded[board] = { square, brilliant, badge }
       this.updateMarks()
     }
+    if (brilliant && settings.value.effects === 'full') this.stations[board].view.trace('from' in event.move ? event.move.from : null, square, piece.color)
     this.effects.grade(quad, corner, brilliant, pieceUrl(settings.value.pieces, piece.color, role), () => {
       mark(false)
       if (settings.value.effects !== 'full') return
       this.knock(board, square, brilliant ? 2.6 : 1)
       if (!brilliant) return
-      this.stations[board].view.ripple(square)
+      this.stations[board].view.sweep(square)
       if (event.seat === this.session.seat.value) buzz([24, 30, 40])
     }, () => mark(true))
     if (!this.quiet) play(brilliant ? 'brilliant' : 'great', { level: settings.value.effects === 'full' ? level : level * .5, pan: this.pan(quad) })

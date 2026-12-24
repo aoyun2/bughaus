@@ -1,11 +1,11 @@
 /*
  * Bughaus: flat colour on a warm light field, and plenty of room. One colour, green, stands for Bughaus and for your team.
- * Opponents are white. Yellow marks what matters now. Black is the main button.
+ * Pink is the other team. Yellow marks what matters now, and white is anything you read. Black is the main button.
  * Corners: 28px for cards, 16px for what sits on them, round for buttons.
  */
 :root{
   --field:#ece8dd;--card:#fff;--inset:#f3f1ea;--ink:#16140f;--dim:#676255;--line:#16140f17;
-  --us:#0b7a53;--deep-us:#075c3e;--yellow:#ffd84d;--bad:#d3301b;
+  --us:#0b7a53;--deep-us:#075c3e;--them:#ffa6c9;--yellow:#ffd84d;--bad:#d3301b;
   --shadow:0 1px 2px #3b331f1f,0 10px 22px -10px #3b331f4d;--deep:0 2px 4px #3b331f1f,0 30px 50px -20px #3b331f99;
   --sans:'Archivo Variable','Helvetica Neue',Arial,sans-serif;
   color:var(--ink);background:var(--field);color-scheme:light;font-family:var(--sans);font-synthesis:none;-webkit-text-size-adjust:100%;

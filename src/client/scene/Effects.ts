@@ -64,22 +64,21 @@ export class Effects {
   }
 
   /**
-   * Marks a highly rated move in the logo's own terms. A brilliant one lifts the piece and slams it down, which sends one
-   * ring out from the square. Then a round badge opens at the corner of the square, the
-   * exclamation marks are drawn on it, and it shrinks to `corner`, where the board keeps it. `slam` runs at the impact
+   * Marks a highly rated move in the logo's own terms. A brilliant one lifts the piece and slams it down, and the
+   * board answers under the pieces. Then a round badge opens at the corner of the square, the exclamation marks are drawn
+   * on it, it shakes once, and it shrinks to `corner`, where the board keeps it. `slam` runs at the impact
    * and `done` when the board should take over the badge.
    */
   grade(quad: Quad, corner: Point, brilliant: boolean, piece: string, slam: () => void, done: () => void) {
     const { effects } = settings.value
     if (effects === 'off') return done()
-    const at = centre(quad), size = across(quad), sprite = new Image(), show = effects === 'full' && brilliant, hit = show ? 300 : 60, length = hit + (brilliant ? 1300 : 900)
+    const at = centre(quad), size = across(quad), sprite = new Image(), show = effects === 'full' && brilliant, hit = show ? 300 : 60, length = hit + (brilliant ? 1500 : 900)
     sprite.src = piece
-    const out = { x: Math.sign(corner.x - at.x), y: Math.sign(corner.y - at.y) }, large = size * (brilliant ? .62 : .42)
+    const out = { x: Math.sign(corner.x - at.x), y: Math.sign(corner.y - at.y) }, large = size * (brilliant ? .74 : .42)
     let struck = false
     this.act(length, t => {
       const ms = t * length, since = ms - hit, { ctx } = this
       if (since >= 0 && !struck) { struck = true; slam() }
-      if (show && since >= 0) this.wave(at, size, clamp(since / 420))
       if (show && since < 160) {
         const lift = since < 0 ? 1 + .8 * easeOut(clamp(ms / 180)) * (1 - clamp((ms - 200) / 100) ** 3) : 1 + .12 * Math.exp(-since / 50) * Math.cos(since / 30)
         const s = size * lift, up = (lift - 1) * size * .45
@@ -90,14 +89,19 @@ export class Effects {
       }
       if (since < 0) return
       const leave = easeInOut(clamp((ms - (length - 260)) / 260)), open = clamp(since / 170), r = mix(large * (easeOut(open) + Math.sin(open * Math.PI) * .16), size * BADGE, leave)
-      const x = clamp(corner.x + out.x * size * .4 * (1 - leave), r, this.width - r), y = clamp(corner.y + out.y * size * .4 * (1 - leave), r, this.height - r)
-      drawBadge(ctx, x, y, r, brilliant, brilliant ? [clamp((since - 110) / 240), clamp((since - 230) / 240)] : [clamp((since - 90) / 240)])
+      const x = clamp(corner.x + out.x * size * .46 * (1 - leave), r, this.width - r), y = clamp(corner.y + out.y * size * .46 * (1 - leave), r, this.height - r)
+      ctx.save()
+      ctx.translate(x, y)
+      if (show) {
+        // A pink disc opens behind the badge and closes again before it leaves.
+        const behind = r * (1 + .3 * easeOut(clamp((since - 60) / 160)) * (1 - leave))
+        ctx.fillStyle = '#ffa6c9'; ctx.beginPath(); ctx.arc(0, 0, behind, 0, Math.PI * 2); ctx.fill()
+        const shaking = clamp((since - 480) / 420)
+        ctx.rotate(Math.sin(shaking * Math.PI * 5) * .3 * (1 - shaking))
+      }
+      drawBadge(ctx, 0, 0, r, brilliant, brilliant ? [clamp((since - 110) / 240), clamp((since - 230) / 240)] : [clamp((since - 90) / 240)])
+      ctx.restore()
     }, done)
-  }
-
-  /** A ring in the logo's yellow that thins out as it leaves a square. */
-  private wave(at: Point, size: number, t: number) {
-    if (t < 1) this.ring(at.x, at.y, size * mix(.55, 1.9, easeOut(t)), '#ffd84d', size * .13 * (1 - t))
   }
 
   /** The king's square breaks out in a shock when it is mated. */

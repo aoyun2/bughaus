@@ -5,10 +5,10 @@ export type Projection = readonly [number, number, number, number, number, numbe
 export interface Point { x: number; y: number }
 
 /** Where a board rests: its centre and width on screen in px, and how it is turned, in radians. */
-export interface Slot { x: number; y: number; size: number; yaw: number; pitch: number }
+export interface Slot { x: number; y: number; size: number; yaw: number; pitch: number; /** A turn within the panel's own surface. */ roll?: number }
 
 /** The same place in the scene, in px at depth 0. */
-export interface Pose { x: number; y: number; z: number; yaw: number; pitch: number }
+export interface Pose { x: number; y: number; z: number; yaw: number; pitch: number; roll?: number }
 
 /** Wide enough for a tilted board's far edge to look farther away. */
 const FOV = 44 * Math.PI / 180
@@ -33,14 +33,14 @@ export class Camera {
   onPlane(pose: Pose, width: number, height: number, square: { x: number; y: number; size: number }): Slot {
     const { right, down } = axes(pose), [x, y, z] = along(pose, right, square.x + square.size / 2 - width / 2, down, square.y + square.size / 2 - height / 2)
     const scale = this.distance / (this.distance - z)
-    return { x: this.centre.x + x * scale, y: this.centre.y + y * scale, size: square.size * scale, yaw: pose.yaw, pitch: pose.pitch }
+    return { x: this.centre.x + x * scale, y: this.centre.y + y * scale, size: square.size * scale, yaw: pose.yaw, pitch: pose.pitch, roll: pose.roll }
   }
 
   /** The scene position at which a panel `width` px wide appears as `slot` describes. */
   pose(slot: Slot, width: number): Pose {
     const depth = this.distance * width / slot.size
     const scale = depth / this.distance
-    return { x: (slot.x - this.centre.x) * scale, y: (slot.y - this.centre.y) * scale, z: this.distance - depth, yaw: slot.yaw, pitch: slot.pitch }
+    return { x: (slot.x - this.centre.x) * scale, y: (slot.y - this.centre.y) * scale, z: this.distance - depth, yaw: slot.yaw, pitch: slot.pitch, roll: slot.roll }
   }
 
   /** Projection of a `width` by `height` px panel centred on `pose`. `origin` moves the panel within its own plane. */
@@ -68,9 +68,10 @@ export class Camera {
 }
 
 /** A pose's directions across its face. */
-function axes({ yaw, pitch }: Pose) {
+function axes({ yaw, pitch, roll = 0 }: Pose) {
   const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch)
-  return { right: [cy, 0, -sy], down: [sy * sp, cp, cy * sp] }
+  const right = [cy, 0, -sy], down = [sy * sp, cp, cy * sp], c = Math.cos(roll), s = Math.sin(roll)
+  return { right: right.map((v, i) => v * c + down[i] * s), down: down.map((v, i) => v * c - right[i] * s) }
 }
 
 const along = ({ x, y, z }: Pose, a: number[], m: number, b: number[], n: number) => [x, y, z].map((v, i) => v + a[i] * m + b[i] * n)
@@ -93,5 +94,5 @@ export function toPanel([a, b, c, d, e, f, g, h, i]: Projection, { x, y }: Point
 
 /** Between two places as they appear on screen, so a board in motion grows and shrinks evenly. */
 export const mixSlot = (a: Slot, b: Slot, t: number): Slot => ({
-  x: mix(a.x, b.x, t), y: mix(a.y, b.y, t), size: mix(a.size, b.size, t), yaw: mix(a.yaw, b.yaw, t), pitch: mix(a.pitch, b.pitch, t),
+  x: mix(a.x, b.x, t), y: mix(a.y, b.y, t), size: mix(a.size, b.size, t), yaw: mix(a.yaw, b.yaw, t), pitch: mix(a.pitch, b.pitch, t), roll: mix(a.roll ?? 0, b.roll ?? 0, t),
 })
