@@ -106,7 +106,7 @@ export class Effects {
       const seen = middle.x > size * .3 && middle.x < this.width - size * .3 && middle.y > size * .5 && middle.y < this.height - size * .5
       return { x, y, room: seen ? near : -1 }
     })
-    const corner = corners.find(({ room }) => room > .5) ?? corners.reduce((a, b) => (b.room > a.room ? b : a))
+    const corner = corners.find(({ room }) => room > .8) ?? corners.reduce((a, b) => (b.room > a.room ? b : a))
     this.act(length, t => {
       const age = t * length, { ctx } = this
       ctx.save()
