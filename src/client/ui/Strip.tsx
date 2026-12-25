@@ -127,11 +127,14 @@ export function Strip({ session, stage, seat, panel, table, leans, chatting }: {
   <div class="strip" {...at} style={{ ...at.style, '--high': `${table.top.height}px`, '--column': column, '--beside': `${table.column ? 0 : table.side?.width ?? 0}px` }} data-panel={panel} data-column={table.column} data-stack={Boolean(table.column) || (panel.startsWith('front') && table.top.height >= 46 && table.top.width - table.board.size * 5 / 8 < 262)} data-color={colorOf(seat)} data-solid data-mine={me} data-side={teamOf(seat) === (mine === null ? 0 : teamOf(mine)) ? 'us' : 'them'}>
     {!hand && held}
     {(person || !room || seated) && <div class="plate">
-      <div class="card">{[false, true].map(bar => <div key={bar} class={bar ? 'face time-bar' : 'face'} aria-hidden={bar}>
-        <div class="who">{person?.away ? <Away session={session} since={person.away} left={person.left === true} /> : <Name>{person?.name}</Name>}</div>
-        {room?.config.variant === 'checks' && session.match && <span class="checks" role={bar ? undefined : 'img'} aria-label={bar ? undefined : `Checks given: ${given}`}>{[1, 2, 3].map(n => <i key={n} data-on={given >= n} />)}</span>}
-        <Clock session={session} seat={seat} bar={bar} />
-      </div>)}</div>
+      <div class="card">
+        <i class="time-bar" />
+        <div class="face">
+          <div class="who">{person?.away ? <Away session={session} since={person.away} left={person.left === true} /> : <Name>{person?.name}</Name>}</div>
+          {room?.config.variant === 'checks' && session.match && <span class="checks" role="img" aria-label={`Checks given: ${given}`}>{[1, 2, 3].map(n => <i key={n} data-on={given >= n} />)}</span>}
+          <Clock session={session} seat={seat} />
+        </div>
+      </div>
       {/* At the far end from the pieces they hold, so that it is not taken for one of them. */}
       {person && seated && <span class="tile"><Mate session={session} seat={seat} /><Portrait face={person.face} look={look} mood={winner === null ? undefined : winner === teamOf(seat) ? 'won' : 'lost'} />{emote && <Bubble session={session} said={said!} seat={seat} />}</span>}
     </div>}

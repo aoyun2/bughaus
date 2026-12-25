@@ -18,22 +18,26 @@
 .strip:has(.bubble){z-index:23}
 .stage[data-swapping] :is(.strip,.frame,.docked:has(.side-talk),.bar[data-upright=true]){opacity:0}
 /* A player's nameplate, the same on every board: their name, their time and their character on an outlined plate. The time they have left is a bar behind the text, white or black
-   like their pieces, which gets shorter from the left. Text on the bar is a second copy that is cut together with it. The time is faint while it does not run. The character is
+   like their pieces, which gets shorter from the left. What the time leaves behind is a duller shade. The time is faint while it does not run. The character is
    half as tall again as the plate, so its head is well above the outline. */
 .plate{--tall:clamp(26px,var(--high)*.74,46px);--tile:min(var(--high)*1.08,var(--tall)*1.8);position:relative;flex:1;min-width:0;max-width:330px;margin-left:auto;display:flex;align-items:flex-end;padding:0 4px 3px 0}
-.card{position:relative;flex:1;min-width:0;height:var(--tall);border:0 solid;border-image:var(--yellow-1) 45 fill/calc(var(--tall)*.44);background:linear-gradient(var(--table) 0 0) center/calc(100% - max(14px,var(--tall)*.36)) calc(100% - max(14px,var(--tall)*.36)) no-repeat}
+.card{position:relative;flex:1;min-width:0;height:var(--tall)}
+.card::before{content:'';position:absolute;inset:0;filter:brightness(.8)}.strip[data-color=black] .card{color:#fff}.strip[data-color=black] .card::before{filter:brightness(.36)}
+.card::before,.time-bar{border:0 solid;border-image:var(--paper-1) 45 fill/calc(var(--tall)*.44);background:linear-gradient(var(--card) 0 0) center/calc(100% - max(14px,var(--tall)*.36)) calc(100% - max(14px,var(--tall)*.36)) no-repeat}
+.strip[data-color=black] .time-bar{border-image-source:var(--black-1);background-image:linear-gradient(#25211b 0 0)}
 .tile{position:absolute;z-index:2;right:7px;bottom:1px;width:var(--tile);height:var(--tile);display:grid;align-items:end;pointer-events:none}
 .tile .critter{height:100%}
-.face{display:flex;align-items:center;gap:5px;height:100%;padding:0 calc(var(--tile) + 6px) 0 clamp(8px,var(--tall)*.3,12px)}
-.time-bar{position:absolute;inset:0;border:0 solid;border-image:var(--paper-1) 45 fill/calc(var(--tall)*.44);background:linear-gradient(var(--card) 0 0) center/calc(100% - max(14px,var(--tall)*.36)) calc(100% - max(14px,var(--tall)*.36)) no-repeat;clip-path:inset(0 0 0 calc(100%*var(--gone,0)))}
-.strip[data-color=black] .time-bar{border-image-source:var(--black-1);background-image:linear-gradient(#25211b 0 0);color:#fff}
-.card:not([data-running]) .time{opacity:.45}.card[data-low] .time-bar .time{color:var(--red);opacity:1}.card[data-low][data-running] .time{animation:low 1s ease-in-out infinite}@keyframes low{50%{transform:scale(1.1)}}
+.face{position:relative;display:flex;align-items:center;gap:5px;height:100%;padding:0 calc(var(--tile) + 6px) 0 clamp(8px,var(--tall)*.3,12px)}
+.card{--at:calc((100% - var(--tile)*.7)*var(--gone,0))}
+/* Its end is as rough as a drawn line. */
+.time-bar{position:absolute;inset:0;clip-path:polygon(100% 0,100% 100%,calc(var(--at) - 4.2px) 100%,calc(var(--at) - 3.0px) 94.8%,calc(var(--at) - 4.7px) 93.5%,calc(var(--at) - 4.3px) 89.4%,calc(var(--at) - 4.0px) 85.3%,calc(var(--at) - 2.1px) 80.2%,calc(var(--at) - 0.7px) 76.4%,calc(var(--at) - 1.4px) 74%,calc(var(--at) - 3.6px) 70.6%,calc(var(--at) - 2.6px) 65.3%,calc(var(--at) - 3.3px) 61.5%,calc(var(--at) - 4.0px) 57.7%,calc(var(--at) - 5.8px) 53.7%,calc(var(--at) - 6.0px) 48.7%,calc(var(--at) - 5.2px) 45.3%,calc(var(--at) - 3.4px) 42.4%,calc(var(--at) - 1.1px) 37.5%,calc(var(--at) - 1.4px) 35%,calc(var(--at) - 3.4px) 32.1%,calc(var(--at) - 1.3px) 27.4%,calc(var(--at) - 2.5px) 22%,calc(var(--at) - 1.5px) 18.1%,calc(var(--at) - 2.7px) 15.7%,calc(var(--at) - 2.7px) 10.7%,calc(var(--at) - 3.1px) 7.7%,calc(var(--at) - 2.9px) 5%,calc(var(--at) - 3.2px) 0%)}
+.card:not([data-running]) .time{opacity:.55}.card[data-low] .time{opacity:1}.strip[data-color=white] .card[data-low] .time{color:var(--red)}.card[data-low][data-running] .time{animation:low 1s ease-in-out infinite}@keyframes low{50%{transform:scale(1.1)}}
 .who{flex:1;min-width:0;display:flex;font-size:clamp(11.5px,var(--tall)*.4,17px);font-weight:700;font-stretch:78%;line-height:1.15;white-space:nowrap}
 .who .fits{flex:1}
 .time{flex:none;font-size:clamp(15px,var(--tall)*.56,26px);font-family:var(--head);font-variant-numeric:tabular-nums;letter-spacing:-.03em;line-height:1}
 /* With little width the name is over the time. */
 .strip[data-stack=true] .plate{--tall:clamp(46px,var(--high)*.84,62px);--tile:calc(var(--tall)*1.23);padding:0 3px 2px}
-.strip[data-stack=true] .face{display:grid;grid-template:calc(var(--tall)*.37) calc(var(--tall)*.38)/minmax(0,1fr);align-content:start;align-items:center;justify-items:start;gap:0;padding:calc(var(--tall)*.1) calc(var(--tile) - 4px) 0 calc(var(--tall)*.33)}
+.strip[data-stack=true] .face{display:grid;grid-template:calc(var(--tall)*.37) calc(var(--tall)*.36)/minmax(0,1fr);align-content:start;align-items:center;justify-items:start;gap:0;padding:calc(var(--tall)*.1) calc(var(--tile) - 4px) 0 calc(var(--tall)*.33)}
 .strip[data-stack=true] .who{width:100%;font-size:calc(var(--tall)*.285)}.strip[data-stack=true] .time{font-size:calc(var(--tall)*.35)}.strip[data-stack=true] .tile{right:5px;bottom:4px}
 .strip[data-stack=true] .checks{position:absolute;right:calc(var(--tile) - 6px);bottom:8px;flex-direction:row}
 /* In a column the character stands beside them, or on the plate where that is too narrow. */
@@ -108,8 +112,7 @@
 @media(max-width:350px){.strip[data-column=narrow] .time{font-size:17px}.strip[data-column=narrow] .who{font-size:11.5px}}
 /* A phone has no bar: the whole plate is white or black, like their pieces. */
 @media(max-width:760px),(max-height:520px){
-  .time-bar{display:none}.card{border-image-source:var(--paper-1);background-image:linear-gradient(var(--card) 0 0)}
-  [data-color=black] .card{border-image-source:var(--black-1);background-image:linear-gradient(#25211b 0 0);color:#fff}
+  .time-bar{display:none}.card.card::before{filter:none}.strip[data-color=black] .card::before{border-image-source:var(--black-1);background-image:linear-gradient(#25211b 0 0)}
   .card[data-low] .time{color:var(--red);opacity:1}
   /* An emote stands in for the character there, so that it covers no buttons and no board. */
   .tile:has(.bubble-emote)>.critter{opacity:0}
