@@ -452,6 +452,7 @@ export class Stage {
         marks.premove = this.hand.queuedSquares()
         if (this.drag?.dragging) marks.over = this.squareUnder(this.drag.at, marks.dests)
       } else if (this.hand?.choice.value) marks.offered = this.hand.choice.value.options.flatMap(o => (o.donor === null ? [] : [o.donor]))
+      this.stations[board].view.setHill(match?.config.variant === 'hill' && match.state.startsAt <= this.session.now() + 20)
       this.stations[board].view.setMarks(marks)
     }
   }

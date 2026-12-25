@@ -1,3 +1,4 @@
+import { canGrade } from '../shared/config'
 import { batch, computed, signal } from '@preact/signals'
 import type { PocketRole } from '../shared/board'
 import { boardOf, colorOf, seatOf, teamOf, type BoardCount, type BoardIndex, type Seat } from '../shared/seats'
@@ -243,9 +244,9 @@ export class Session {
 
   private async rate(event: MoveEvent) {
     const match = this.match
-    if (!match || !settings.value.grades || !match.config.grading || this.judge.busy >= GRADE_QUEUE || document.hidden) return
+    if (!match || !settings.value.grades || !match.config.grading || !canGrade(match.config.variant) || this.judge.busy >= GRADE_QUEUE || document.hidden) return
     const previous = match.state.boards[event.board].moves.at(-2)
-    const lines = await this.judge.search({ fen: event.fenBefore, chess960: match.config.start === 'chess960', nodes: GRADE_NODES, lines: 2, fresh: true })
+    const lines = await this.judge.search({ fen: event.fenBefore, chess960: ['chess960', 'double960'].includes(match.config.variant), nodes: GRADE_NODES, lines: 2, fresh: true })
     if (this.closed || this.match?.state.startsAt !== match.state.startsAt) return
     const grade = gradeMove(event, lines, previous ? landing(previous.uci) : null)
     if (!grade) return

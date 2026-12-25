@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
+import type { ComponentChildren } from 'preact'
 import { POCKET_ROLES, type PocketRole } from '../../shared/board'
 import { RETURN_TIME, type Call, type ChatLine, type Person } from '../../shared/protocol'
 import { boardOf, boardsFor, colorOf, opponentOf, sharerOf, teamOf, type Seat } from '../../shared/seats'
@@ -38,11 +39,22 @@ function useSaid(session: Session, seat: Seat): Said | null {
 
 function Bubble({ session, said, seat }: { session: Session; said: Said; seat: Seat }) {
   const { line, call } = said
-  if (line?.emote) return <span class="bubble bubble-emote" key={said.key}><EmoteIcon emote={line.emote} face={line.face} other={session.at(opponentOf(seat))?.face} /></span>
+  if (line?.emote) return <Shown key={said.key}><EmoteIcon emote={line.emote} face={line.face} other={session.at(opponentOf(seat))?.face} /></Shown>
   if (line) return <span class="bubble" key={said.key}>{line.text}</span>
   // A piece call shows the piece as it would arrive: in the caller's colour.
   if (call && call in PIECE_NAMES) return <span class="bubble bubble-call" key={said.key}><PieceIcon color={colorOf(seat)} role={call as PocketRole} />?</span>
   return call ? <span class="bubble bubble-call" key={said.key}>{CALL_NAMES[call as keyof typeof CALL_NAMES]}</span> : null
+}
+
+/** An emote over its sender's character, as large as it can be there without leaving the screen. */
+function Shown({ children }: { children: ComponentChildren }) {
+  const element = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const node = element.current!, tile = node.parentElement!, { left, right, top, width } = tile.getBoundingClientRect(), scale = width / tile.offsetWidth
+    node.style.setProperty('--most', `${Math.floor((width + 2 * Math.min(left, innerWidth - right)) / scale) + 4}px`)
+    node.toggleAttribute('data-over', top < node.offsetHeight * scale * .9)
+  }, [])
+  return <span class="bubble bubble-emote" ref={element}>{children}</span>
 }
 
 /** The five pieces a player can hold, in the board's first five columns. Each has its own place, and is faint while there are none. */
@@ -119,6 +131,7 @@ export function Strip({ session, stage, seat, panel, table, leans, chatting, onP
           <div class="who"><bdi data-offline={person ? !person.online : undefined}>{person?.name}</bdi>
             {room?.phase === 'lobby' && person?.id === room.host && <Icon name="crown" />}
             {person?.away ? <Away session={session} since={person.away} /> : partner && <small>Partner</small>}</div>
+          {room?.config.variant === 'checks' && session.match && <span class="checks" role={over ? undefined : 'img'} aria-label={over ? undefined : `Checks given: ${session.match.state.boards[boardOf(seat)].checks[colorOf(seat) === 'white' ? 0 : 1]}`}>{[1, 2, 3].map(n => <i key={n} data-on={session.match!.state.boards[boardOf(seat)].checks[colorOf(seat) === 'white' ? 0 : 1] >= n} />)}</span>}
           {!options && <Clock session={session} seat={seat} over={over} />}
         </div>)}</div>
         {options ? <button type="button" class="options" aria-label={`Options for ${person!.name}`} onClick={() => onPerson!(person!)}><Icon name="more" /></button> : null}
@@ -142,6 +155,6 @@ export function Players({ session, stage, layout, onPerson }: { session: Session
   const strips = tables.flatMap(([place, bottom, table]): [Panel, Seat, Table][] => [[`${place}-top`, opponentOf(bottom), table], [`${place}-bottom`, bottom, table]])
   return <>
     {tables.map(([place, seat, table]) => <Frame key={boardOf(seat)} table={table} panel={place} leans={layout.joined || place === 'back'} />)}
-    {strips.map(([panel, seat, table]) => <Strip key={`${panel}${seat}`} session={session} stage={stage} seat={seat} panel={panel} table={table} leans={layout.joined} chatting={Boolean(layout.talk ?? layout.side)} onPerson={onPerson} />)}
+    {strips.map(([panel, seat, table]) => <Strip key={`${panel}${seat}`} session={session} stage={stage} seat={seat} panel={panel} table={table} leans={layout.joined} chatting={Boolean(layout.talk)} onPerson={onPerson} />)}
   </>
 }

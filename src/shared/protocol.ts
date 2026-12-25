@@ -1,4 +1,4 @@
-import type { MatchConfig } from './config'
+import type { MatchConfig, Variant } from './config'
 import type { MatchState, MoveRequest, Outcome } from './match'
 import type { PocketRole } from './board'
 import type { BoardCount, Seat, Team } from './seats'
@@ -90,6 +90,8 @@ export type ClientMessage =
   /** Joins the end of the line for a seat, or leaves it. */
   | { t: 'line'; join: boolean }
   | { t: 'shuffle' }
+  /** Has two people change places. */
+  | { t: 'trade'; a: string; b: string }
   /** Makes someone else the host. */
   | { t: 'host'; id: string }
   | { t: 'kick'; id: string }
@@ -158,6 +160,7 @@ export interface ListedRoom {
   time: number
   increment: number
   delay: number
+  variant: Variant
   /** Some rule other than the clock was changed. */
   custom: boolean
 }

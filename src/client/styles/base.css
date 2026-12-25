@@ -10,6 +10,8 @@
   --table:#ffcb2e;--ink:#17140f;--red:#e23b2a;--card:#fffdf6;--inset:#efeeeb;--dim:#595650;--line:#16140f1a;
   --us:#fcbf1a;--them:#fffdf6;
   --r:14px;
+  /* The corners of the boards. */
+  --corner:5px;
   --head:'Bughaus Ink','Archivo Variable','Helvetica Neue',Arial,sans-serif;
   --sans:'Archivo Variable','Helvetica Neue',Arial,sans-serif;
   color:var(--ink);background:var(--table);color-scheme:light;font-family:var(--sans);font-synthesis:none;-webkit-text-size-adjust:100%;

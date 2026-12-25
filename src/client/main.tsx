@@ -13,9 +13,11 @@ import { installSound } from './audio/sound'
 import { route } from './route'
 import { App } from './ui/App'
 import { installPresses } from './ui/press'
+import { trackVisibleHeight } from './visible'
 
 installSound()
 installPresses()
+trackVisibleHeight()
 const start = () => render(<App />, document.getElementById('root')!), art = fetchArt()
 // The document already has the home page's title in it, which stays until the rest can join it. A room connects in the meantime.
 if (route.value.page === 'home') void art.then(start)

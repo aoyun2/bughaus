@@ -162,14 +162,16 @@ function tall(width: number, height: number, insets: Insets, boards: BoardCount)
   const top = insets.top + edge, room = height - Math.max(insets.bottom, edge) - top, size = Math.floor(Math.min(width - edge * 2 - rail, (room - gap) * .58 / (1 + 2 * ROW)))
   // A phone with height to spare gets higher rows, which are easier to pick a piece from.
   const row = Math.min(56, Math.max(size * ROW, 40, (room - size * 1.95) / 5)), across = size + rail, x = (width - across) / 2
-  const most = boards === 2 ? (across - 126) * (1 + 2 * ROW) + 10 : (across - 10) / 2 + Math.max(LEAST, (across - 10) / 2 * ROW) * 2 + 150, high = Math.min(room - gap - size - row * 2, most), spare = room - gap - size - row * 2 - high
+  // What the chat gets beside the partner's board.
+  const beside = Math.min(146, Math.max(126, across * .385))
+  const most = boards === 2 ? (across - beside) * (1 + 2 * ROW) + 10 : (across - 10) / 2 + Math.max(LEAST, (across - 10) / 2 * ROW) * 2 + 150, high = Math.min(room - gap - size - row * 2, most), spare = room - gap - size - row * 2 - high
   const own = table(x, top + spare * .7 + high + gap, size, across, row, row >= 50 || row >= 33 && across - size * 5 / 8 - row < 165)
   return build(width, height, own, { x, y: top + spare * .3, width: across, height: high }, { yaw: 0, pitch: -TILT }, (w, h) => {
     if (boards === 3) {
       const [others, high] = pair(w, h, 10), left = h - high - 10, roomy = left >= ASKS
       return { others: roomy ? others : pair(w, h, 10, (h - high) / 2)[0], side: roomy ? { x: 0, y: high + 10, width: w, height: left } : null, talk: null, bar: null }
     }
-    const size = Math.min(w - 126, h - 56, h / (1 + 2 * ROW)), row = Math.min(44, (h - size) / 2)
+    const size = Math.min(w - beside, h - 56, h / (1 + 2 * ROW)), row = Math.min(44, (h - size) / 2)
     const partner = table(0, (h - size) / 2 - row, size, w, row, false)
     return { others: [partner], side: partner.side, talk: null, bar: null }
   }, own.side!)
@@ -179,10 +181,10 @@ function tall(width: number, height: number, insets: Insets, boards: BoardCount)
 function wide(width: number, height: number, insets: Insets, boards: BoardCount): Layout {
   const compact = height < 560, edge = compact ? 10 : 30, gap = compact ? 10 : 18
   const left = insets.left + edge, right = width - insets.right - edge, y = insets.top + edge, room = height - insets.bottom - edge - y
-  const barHeight = compact ? 46 : 54, talk = compact ? 0 : 216 + gap, between = compact ? 18 : 40
+  const barHeight = compact ? 46 : 54, talk = compact ? 0 : Math.max(216, Math.min(400, room * .39)) + gap, between = compact ? 18 : 40
   // The right side is as wide as the partner's board can be.
   const partner = fit(Infinity, room - barHeight - gap - talk)[0]
-  const side = boards === 2 ? Math.max(compact ? 226 : 272, Math.min(480, (right - left) * .36, partner))
+  const side = boards === 2 ? Math.max(compact ? 226 : 272, Math.min(480, (right - left) * .36, Math.max(partner, 390)))
     : Math.min(partner * 2 + gap, Math.max((right - left) * .45, right - left - between - fit(Infinity, room)[0]))
   const [size, row] = fit(right - left - side - between, room), across = size + between + side
   const x = Math.max(left, (width + insets.left - insets.right - across) / 2), own = table(x, y + (room - size) / 2 - row, size, size, row, true)

@@ -79,15 +79,16 @@
 .talk{display:flex;flex-direction:column;flex:1;height:100%;min-height:0}
 .moves{display:flex;flex:none;align-items:center;gap:12px;height:46px;padding:0 18px 0 34px;overflow-x:auto;overscroll-behavior:contain;touch-action:pan-x;-webkit-mask:linear-gradient(90deg,#0000 6px,#000 34px);mask:linear-gradient(90deg,#0000 6px,#000 34px);white-space:nowrap}
 .moves li{display:flex;gap:6px;font-weight:600;opacity:.75}.moves li:last-child{font-weight:750;opacity:1}.moves i{font-style:normal;font-weight:450}
-.chat-lines{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 18px 6px;display:flex;flex-direction:column;gap:4px;touch-action:pan-y;-webkit-user-select:text;user-select:text}
-.chat-lines::before,.feed::before{content:'';margin-top:auto}
-:is(.talk,.feed) p{line-height:1.4;overflow-wrap:anywhere}
+.chat-lines{font-size:17px;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 18px 6px;display:flex;flex-direction:column;gap:4px;touch-action:pan-y;-webkit-user-select:text;user-select:text}
+.chat-lines::before{content:'';margin-top:auto}
+:is(.talk,.feed) p{flex:none;line-height:1.35;overflow-wrap:anywhere}
 :is(.talk,.feed) p b{margin-right:6px;font-weight:750}
 :is(.talk,.feed) p small{margin-right:6px;opacity:.75}
 :is(.talk,.feed) p .emote{display:inline-block;width:44px;vertical-align:middle}
-.quick{display:flex;flex:none;gap:7px;overflow-x:auto;overscroll-behavior:contain;padding:4px 30px 6px 14px;-webkit-mask:linear-gradient(90deg,#000 calc(100% - 44px),#0000);mask:linear-gradient(90deg,#000 calc(100% - 44px),#0000);touch-action:pan-x}
-.quick button{flex:none;height:46px;padding:0 15px;font-size:15px;font-weight:700;white-space:nowrap}
-.quick .ask{width:44px;padding:5px}
+.quick{display:flex;flex:none;flex-wrap:wrap;gap:5px;padding:4px 12px 6px}
+.quick button{flex:1 0 auto;height:44px;padding:0 7px;font-size:14px;font-weight:700;white-space:nowrap}
+.quick button:not(.ask){max-width:140px}
+.quick .ask{flex:0 1 44px;min-width:40px;padding:5px}
 .talk form{display:flex;flex:none;align-items:center;margin:6px 12px 12px}
 .talk input{flex:1;min-width:0;height:46px;padding:0 0 0 16px;font-size:16px}
 .talk input:focus-visible{outline:none}
@@ -104,10 +105,10 @@
 :is(.talk,.feed) p.note{display:flex;align-items:center;gap:4px;white-space:nowrap;min-width:0;color:var(--dim)}.note .critter{flex:none;width:28px}.note b{min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
 /* Beside the partner's board on a phone. */
 .side-talk{display:flex;flex-direction:column;height:100%}
-.feed{flex:1;min-height:0;display:flex;flex-direction:column;width:100%;padding:8px 12px 2px;overflow:hidden;text-align:left;font-size:14px}
-.feed p>small{display:none}
+.feed{flex:1;min-height:0;display:flex;flex-direction:column;width:100%;justify-content:flex-end;gap:3px;padding:8px 12px 4px;overflow:hidden;text-align:left;font-size:15px;-webkit-mask:linear-gradient(#0000,#000 16px);mask:linear-gradient(#0000,#000 16px)}
+.feed p>small,.feed .note .critter{display:none}
 .asks{position:relative;flex:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:0 10px;padding:0 4px}
-.asks::before{content:'';position:absolute;inset:auto 0 3px;height:42px}.asks h3{grid-column:1/-1;display:flex;align-items:flex-end;justify-content:space-between;gap:4px;padding:6px 0 0;font-size:13px;font-weight:650}.asks h3 span{min-width:0;padding-bottom:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.asks h3 .critter{flex:none;width:46px;margin-bottom:-3px}
+.asks::before{content:'';position:absolute;inset:auto 0 3px;height:42px}.asks h3{grid-column:1/-1;padding:2px 0 3px;font-size:14px;font-weight:650}
 .asks button{position:relative;height:44px;padding:0 1px}
 /* The emotes need more room than there is here, so they open out over the partner's board. */
 .docked:has(.side-talk>.emote-grid){overflow:visible;z-index:5}.side-talk:has(>.emote-grid)>.say{margin-top:auto}
@@ -141,7 +142,7 @@
 .score{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:18px 0}
 .score li{position:relative;padding:14px 16px}
 /* Each player's piece is next to their name. */
-.member{display:flex;align-items:center;gap:8px;min-width:0;font-weight:650;line-height:1.2}.member .critter{flex:none;width:40px;margin-left:-4px}.member bdi{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.member{display:flex;align-items:center;gap:8px;min-width:0;font-weight:650;line-height:1.2}.member .critter{flex:none;width:40px;margin-left:-4px}.member strong{margin:0 0 0 auto!important;position:static!important;font-size:22px!important}.member bdi{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .score strong{display:block;margin-bottom:6px;font-size:38px;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}
 .score em{font-style:normal;font-weight:900;margin-left:5px;white-space:nowrap;color:var(--red)}
 /* Who takes whose seat. The one walks off, and the other drops in. */

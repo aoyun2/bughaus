@@ -11,7 +11,9 @@
 - The first person in a room is its host. The host sets the rules, starts the games, and can make someone else the host.
 - When a room has more people than seats, the others wait in line. The host decides whether players take turns or the winners stay.
 
-The host can change the time control, the starting position, how drops and promotions work, whether a drop may give check or checkmate, how the match is scored, and who may chat.
+Teams change after every game, unless the host turns that off. Before a game the host can have two players trade places.
+
+The host can choose a variant (Fischer random, Double random, No castling, King of the Hill or Three-check). They can also change the time control, how drops and promotions work, whether a drop may give check or checkmate, how the match is scored, and who may chat.
 
 On a phone, your board is at the bottom and your partner's is above it.
 

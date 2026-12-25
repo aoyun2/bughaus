@@ -72,7 +72,8 @@ describe('play', () => {
     expect(room.state.people).toHaveLength(4)
   })
   it('keeps the score with the players when colours rotate', () => {
-    const { room, ids, say } = started()
+    const { room, ids, say } = full()
+    say(0, { t: 'config', patch: { mix: false } }); say(0, { t: 'start' }); now = room.state.match!.startsAt
     say(1, { t: 'resign' })
     expect(room.state.series).toEqual([1, 0])
     say(0, { t: 'start' })
@@ -92,6 +93,53 @@ describe('play', () => {
     const again = new Room(saved!, host)
     again.receive(saved!.keys[key(1)], { t: 'move', seat: 1, ply: 1, lag: 0, move: { uci: 'e7e5' } })
     expect(again.state.match!.boards[0].moves).toHaveLength(2)
+  })
+})
+
+describe('teams', () => {
+  const pairs = (room: Room) => { const at = (seat: number) => room.state.people.find(p => p.seat === seat)!.name; return [[at(0), at(3)].sort().join('+'), [at(1), at(2)].sort().join('+')].sort().join(' ') }
+  it('makes new teams after every game, and in time every team there is', () => {
+    const { room, ids, say } = started(), seen = new Set([pairs(room)]), colours = new Set<number>()
+    for (let n = 0; n < 40; n++) {
+      const before = pairs(room), seat = room.state.people[0].seat!
+      room.receive(ids[n % 4], { t: 'resign' }); say(0, { t: 'start' }); now = room.state.match!.startsAt
+      expect(pairs(room)).not.toBe(before)
+      expect(room.state.people.map(p => p.seat).sort()).toEqual([0, 1, 2, 3])
+      seen.add(pairs(room)); colours.add(Math.abs(seat - room.state.people[0].seat!) % 2)
+    }
+    expect(seen.size).toBe(3)
+    expect(room.state.series).toEqual([0, 0])
+    expect(Object.values(room.state.wins).reduce((a, b) => a + b, 0)).toBe(80)
+  })
+  it('keeps teams through a series, and while winners stay', () => {
+    for (const patch of [{ firstTo: 3 }, { turns: 'winners' as const }, { mix: false }]) {
+      const { room, say } = full(), before = pairs(room)
+      say(0, { t: 'config', patch }); say(0, { t: 'start' }); now = room.state.match!.startsAt
+      say(1, { t: 'resign' }); say(0, { t: 'start' })
+      expect(pairs(room)).toBe(before)
+    }
+  })
+  it('lets the host have two people trade places, before a game only', () => {
+    const { room, ids, say } = full(), fifth = room.join(key(4), 'P4', 0)!
+    say(1, { t: 'trade', a: ids[0], b: ids[1] })
+    expect(room.state.people[0].seat).toBe(0)
+    say(0, { t: 'trade', a: ids[0], b: ids[1] })
+    expect(room.state.people.map(p => p.seat)).toEqual([1, 0, 2, 3, null])
+    say(0, { t: 'trade', a: fifth, b: ids[2] })
+    expect(room.state.people.map(p => p.seat)).toEqual([1, 0, null, 3, 2])
+    expect(room.state.line).toEqual([ids[2]])
+    say(0, { t: 'start' }); say(0, { t: 'trade', a: ids[0], b: ids[1] })
+    expect(room.state.people[0].seat).toBe(1)
+  })
+  it('opens a room from an older version, with its teams and its shuffled pieces', () => {
+    const { room } = started(), old = structuredClone(saved!) as any
+    delete old.state.config.variant; delete old.state.config.mix; old.state.config.start = 'chess960'
+    old.state.match.config = { ...old.state.config }; delete old.state.match.opening; old.state.match.start = 100
+    for (const board of old.state.match.boards) delete board.checks
+    const { config, match } = new Room(old, host).state
+    expect(config).toMatchObject({ variant: 'chess960', mix: false })
+    expect(match).toMatchObject({ opening: { white: 100, black: 100, castling: true }, boards: [{ checks: [0, 0] }, { checks: [0, 0] }] })
+    expect(room.state.phase).toBe('playing')
   })
 })
 
@@ -142,6 +190,7 @@ describe('teams of three', () => {
   })
   it('keeps teams together and gives everyone a turn in the middle', () => {
     const { room, say } = six(), team = () => room.state.people.map(p => p.seat! ), middle = new Set<number>()
+    say(0, { t: 'config', patch: { mix: false } })
     for (let game = 0; game < 3; game++) {
       say(0, { t: 'start' }); now = room.state.match!.startsAt
       const seats = team(), side = (n: number) => (Math.floor(seats[n] / 2) + seats[n]) % 2
@@ -204,7 +253,7 @@ describe('more than four people', () => {
   const crowd = (size: number, turns: 'even' | 'winners' | 'off' = 'even') => {
     const { room, ids, say } = full()
     for (let n = 4; n < size; n++) ids.push(room.join(key(n), `P${n}`, 0)!)
-    say(0, { t: 'config', patch: { turns, rotate: false } })
+    say(0, { t: 'config', patch: { turns, rotate: false, mix: false } })
     const seated = () => [0, 1, 2, 3].map(seat => room.state.people.find(p => p.seat === seat)?.name)
     /** Plays a game that the holder of `loser` resigns. */
     const game = (loser: number) => {

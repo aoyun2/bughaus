@@ -8,7 +8,7 @@ import { startFen } from '../shared/start'
 
 /** One board's moves as they are written down. Pieces to drop come from the other board, so the reserve is filled as needed. */
 export function sanMoves(match: MatchState, board: BoardIndex): string[] {
-  const pos = parseFen(startFen(match.start)).chain(setup => Crazyhouse.fromSetup(setup)).unwrap(), { moves, outcome, given } = match.boards[board]
+  const pos = parseFen(startFen(match.opening)).chain(setup => Crazyhouse.fromSetup(setup)).unwrap(), { moves, outcome, given } = match.boards[board]
   return moves.map(({ uci, donor }, i) => {
     for (const { square, ply } of given) if (ply === i) pos.board.take(square)
     const move = parseUci(uci)!

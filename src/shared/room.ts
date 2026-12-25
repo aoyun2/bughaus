@@ -1,11 +1,11 @@
 import { POCKET_ROLES } from './board'
-import { DEFAULT_CONFIG, isCustom, patchConfig, type MatchConfig } from './config'
-import { Match, MAX_LAG_CREDIT } from './match'
+import { DEFAULT_CONFIG, isCustom, mixes, patchConfig, upgradeConfig, type MatchConfig } from './config'
+import { Match, MAX_LAG_CREDIT, type MatchState } from './match'
 import {
   CALLS, cleanName, cleanText, EMOTES, MAX_PEOPLE, RETURN_TIME,
   type ChatLine, type ClientMessage, type ListedRoom, type Person, type RoomState, type ServerMessage, type WatchMessage, isFace, randomFace } from './protocol'
 import { swaps } from './line'
-import { boardOf, opponentOf, seatOf, seatsFor, seatsOf, sharerOf, teamOf, type BoardIndex, type Seat } from './seats'
+import { boardOf, colorOf, opponentOf, seatOf, seatsFor, seatsOf, sharerOf, teamOf, type BoardIndex, type Seat, type Team } from './seats'
 
 /** What a room needs from whatever runs it: a Durable Object on the server, or a test. */
 export interface RoomHost {
@@ -48,6 +48,22 @@ const HOST_HOLD = 20_000
 /** Talk allowance per person: a burst, then one line per interval. */
 const TALK_BURST = 6, TALK_INTERVAL = 1200
 
+/** Every order of a few things. */
+function permutations<T>(all: T[]): T[][] {
+  return all.length < 2 ? [all] : all.flatMap((first, i) => permutations(all.filter((_, k) => k !== i)).map(rest => [first, ...rest]))
+}
+/** Names a way to divide people into two teams, whichever team is called the first. */
+const split = (teams: Team[]) => teams.map(team => Number(team === teams[0])).join('')
+
+/** A match that was saved by an older version. */
+function upgradeMatch(saved: MatchState & { start?: number }): MatchState {
+  const { start, ...match } = saved
+  return {
+    ...match, config: upgradeConfig(match.config), opening: match.opening ?? { white: start ?? 518, black: start ?? 518, castling: true },
+    boards: match.boards.map(board => ({ ...board, checks: board.checks ?? [0, 0] })),
+  }
+}
+
 /**
  * A room: who is here, where they sit, the settings and the current match. It trusts nothing in a message except
  * its sender, which the host has identified.
@@ -58,8 +74,8 @@ export class Room {
 
   constructor(private saved: SavedRoom, private host: RoomHost) {
     // A room saved by an older version has fewer settings.
-    saved.state.config = { ...DEFAULT_CONFIG, ...saved.state.config }
-    if (saved.state.match) saved.state.match.config = { ...DEFAULT_CONFIG, ...saved.state.match.config }
+    saved.state.config = upgradeConfig(saved.state.config)
+    if (saved.state.match) saved.state.match = upgradeMatch(saved.state.match)
     this.match = saved.state.match ? new Match(saved.state.match) : null
   }
 
@@ -132,10 +148,10 @@ export class Room {
       if (late.length) { this.settle(); this.publish() }
       for (const p of away) if (p.seat !== null && now - p.away! >= RETURN_TIME && !this.isEmpty && this.match?.resign(p.seat, now, 'left')) { this.afterChange(); break }
     } else {
-      const late = away.filter(p => now - p.away! >= HOLD), host = this.state.host
+      const late = away.filter(p => now - p.away! >= HOLD), { host, line } = this.state
       late.forEach(p => this.remove(p.id))
       this.settle()
-      if (late.length || host !== this.state.host) this.publish()
+      if (late.length || host !== this.state.host || line.length !== this.state.line.length) this.publish()
     }
     this.schedule()
   }
@@ -170,6 +186,7 @@ export class Room {
         if (lead && next?.online) { this.state.host = next.id; this.publish() }
         return
       }
+      case 'trade': if (lead && this.state.phase === 'lobby') this.trade(message.a, message.b); return
       case 'shuffle': if (lead && idle) this.shuffle(); return
       case 'kick': if (lead && message.id !== id && (idle || this.person(message.id)?.seat === null)) this.kick(message.id); return
       case 'start': if (lead && idle) this.start(); return
@@ -244,7 +261,7 @@ export class Room {
     const { boards } = this.state.config
     this.state.config = patchConfig(this.state.config, patch)
     // The result on the screen still belongs to the boards that were played.
-    if (this.state.phase !== 'lobby') this.state.config.boards = boards
+    if (this.state.phase !== 'lobby') this.state.config = patchConfig(this.state.config, { boards })
     const standing = this.state.people.filter(p => p.seat !== null && !this.isSeat(p.seat))
     for (const p of standing) p.seat = null
     this.state.line.unshift(...standing.map(p => p.id))
@@ -266,6 +283,19 @@ export class Room {
     const seats = [...this.seats].sort(() => Math.random() - .5)
     seated.forEach((p, i) => { p.seat = seats[i] })
     this.resetSeries()
+    this.publish()
+  }
+
+  /** Has two people change places. One of them can be without a seat. */
+  private trade(a: string, b: string) {
+    const one = this.person(a), other = this.person(b)
+    if (!one || !other || one === other || (one.seat === null && other.seat === null)) return
+    ;[one.seat, other.seat] = [other.seat, one.seat]
+    this.state.line = this.state.line.filter(id => id !== a && id !== b)
+    // Whoever gave up a seat is first in line for the next one.
+    for (const p of [one, other]) if (p.seat === null) this.state.line.unshift(p.id)
+    this.resetSeries()
+    this.settle()
     this.publish()
   }
 
@@ -326,7 +356,8 @@ export class Room {
       if (this.seats.some(seat => !this.at(seat)?.online && !coming.some(change => change.seat === seat))) return
       if (this.state.champion !== null) this.resetSeries()
       this.takeTurns()
-      if (this.state.config.rotate) this.rotate()
+      if (mixes(this.state.config)) this.mix()
+      else if (this.state.config.rotate) this.rotate()
       this.settle()
     } else if (this.seats.some(seat => !this.at(seat)?.online)) return
     this.match = Match.create(this.state.config, this.host.now() + COUNTDOWN)
@@ -340,6 +371,17 @@ export class Room {
     const { boards } = this.state.config
     for (const p of this.state.people) if (p.seat !== null) p.seat = boards === 2 ? opponentOf(p.seat) : seatOf(teamOf(opponentOf(p.seat)), (boardOf(p.seat) + 1) % boards as BoardIndex)
     this.state.series.reverse()
+  }
+
+  /** Puts new teams together, never the ones that have just played. As many people as possible get the other colour, and with three boards another board. */
+  private mix() {
+    const seated = this.seats.map(seat => this.at(seat)!), before = seated.map(p => p.seat!), old = split(before.map(teamOf))
+    const orders = permutations(this.seats).filter(seats => split(seats.map(teamOf)) !== old), one = orders[Math.floor(Math.random() * orders.length)], teams = split(one.map(teamOf))
+    const moved = (seats: Seat[]) => seats.reduce((sum: number, seat, i) => sum + (this.state.config.rotate && colorOf(seat) !== colorOf(before[i]) ? 2 : 0) + (boardOf(seat) !== boardOf(before[i]) ? 1 : 0), 0)
+    const same = orders.filter(seats => split(seats.map(teamOf)) === teams), most = Math.max(...same.map(moved)), best = same.filter(seats => moved(seats) === most)
+    const next = best[Math.floor(Math.random() * best.length)]
+    seated.forEach((p, i) => { p.seat = next[i] })
+    this.resetSeries()
   }
 
   private toLobby() {
@@ -470,9 +512,9 @@ export class Room {
 
   private row(): ListedRoom | null {
     if (!this.state.listed || this.isEmpty) return null
-    const seated = this.state.people.filter(p => p.seat !== null), { time, increment, delay, boards } = this.state.config
+    const seated = this.state.people.filter(p => p.seat !== null), { time, increment, delay, boards, variant } = this.state.config
     return {
-      code: this.state.code, host: this.person(this.state.host)?.name ?? '', open: this.state.phase === 'lobby', boards, time, increment, delay, custom: isCustom(this.state.config),
+      code: this.state.code, host: this.person(this.state.host)?.name ?? '', open: this.state.phase === 'lobby', boards, time, increment, delay, variant, custom: isCustom(this.state.config),
       seated: seated.length, faces: seated.map(p => p.face), watching: this.state.people.filter(p => p.seat === null && p.online).length,
     }
   }

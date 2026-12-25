@@ -71,7 +71,8 @@ async function check(page, label) {
 }
 /** `TEAMS=3` checks games on three boards. */
 const three = process.env.TEAMS === '3'
-const only = process.env.SIZE?.split(',')
+const only = process.env.SIZE ? process.env.SIZE.split(',') : null
+if (only?.some(size => !SIZES.some(s => s[0] === size))) throw new Error(`Unknown size in ${only}`)
 await Promise.all([0, 1].map(async lane => {
   for (const [size, width, height, touch] of SIZES.filter(s => !only || only.includes(s[0])).filter((_, i) => i % 2 === lane)) {
     const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: touch, isMobile: touch })
@@ -79,7 +80,7 @@ await Promise.all([0, 1].map(async lane => {
     page.on('pageerror', e => { total++; console.log(`${size}: script error: ${e.message}`) })
     const look = async (name, wait = 300) => { await page.waitForTimeout(wait); await check(page, `${size}-${name}`) }
     const close = async () => { await button('Close').click(); await page.waitForTimeout(80) }
-    const tabs = async screen => { for (const tab of ['Pieces', 'Winning', 'Game', 'Room']) { await page.getByRole('tab', { name: tab }).click(); await look(`${screen}-${tab.toLowerCase()}`, 150) } }
+    const tabs = async screen => { for (const tab of ['Variant', 'Pieces', 'Winning', 'Room']) { await page.getByRole('tab', { name: tab }).click(); await look(`${screen}-${tab.toLowerCase()}`, 150) } }
     await page.goto(base); await look('home', 1300)
     if (await button('Public rooms', false).count()) { await button('Public rooms', false).click(); await look('public'); await close() }
     await button('Settings').click(); await look('settings')

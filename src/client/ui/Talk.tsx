@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { PocketRole } from '../../shared/board'
 import { CALLS, CHAT_MAX, EMOTES, type ChatLine, type Scope } from '../../shared/protocol'
-import { colorOf, opponentOf, suppliersOf } from '../../shared/seats'
+import { colorOf, opponentOf } from '../../shared/seats'
 import { sanMoves } from '../san'
 import { face } from '../identity'
 import type { Session } from '../session'
@@ -63,7 +63,7 @@ export function Talk({ session, focus, onSent, onCrowd }: { session: Session; fo
   return <div class="talk" data-solid>
     <Crowd session={session} onCrowd={onCrowd} />
     <Moves session={session} />
-    <div class="chat-lines" ref={list} role="log" aria-label="Chat">{lines.map(line => <Line key={line.id} session={session} line={line} />)}</div>
+    <div class="chat-lines" ref={list} role="log" aria-label="Chat">{lines.filter(line => !line.note || session.room.value?.phase !== 'playing').map(line => <Line key={line.id} session={session} line={line} />)}</div>
     {calling && !picking && <div class="quick" role="group" aria-label="Tell your partner">
       {(Object.keys(PIECE_NAMES) as PocketRole[]).map(role => <button type="button" key={role} class="ask" aria-label={`Ask for a ${PIECE_NAMES[role]}`} onClick={() => { session.send({ t: 'call', call: role }); onSent?.() }}><PieceIcon color={colorOf(seat)} role={role} /></button>)}
       {CALLS.map(call => <button type="button" key={call} onClick={() => { session.send({ t: 'call', call }); onSent?.() }}>{CALL_NAMES[call]}</button>)}
@@ -83,9 +83,9 @@ export function SideTalk({ session, onOpen, onCrowd }: { session: Session; onOpe
   const { silent, table } = useScope(session), [picking, pick] = useState(false), seat = session.seat.value, calling = seat !== null && session.room.value?.phase === 'playing' && !silent
   return <div class="side-talk" data-solid>
     {!picking && <Crowd session={session} onCrowd={onCrowd} />}
-    {picking ? <EmotePicker session={session} scope={table} onSent={() => pick(false)} /> : <button type="button" class="feed" aria-label="Open chat" onClick={onOpen}>{session.chat.value.slice(-5).map(line => <Line key={line.id} session={session} line={line} />)}</button>}
+    {picking ? <EmotePicker session={session} scope={table} onSent={() => pick(false)} /> : <button type="button" class="feed" aria-label="Open chat" onClick={onOpen}>{session.chat.value.filter(line => !line.note || session.room.value?.phase !== 'playing').slice(-6).map(line => <Line key={line.id} session={session} line={line} />)}</button>}
     {calling && !picking && <div class="asks" role="group" aria-label="Tell your partner">
-      <h3><span>Ask for</span>{suppliersOf(seat, session.boards).map(s => <Portrait key={s} face={session.at(s)?.face ?? 0} />)}</h3>
+      <h3>Ask for</h3>
       {(Object.keys(PIECE_NAMES) as PocketRole[]).map(role => <button type="button" key={role} aria-label={`Ask for a ${PIECE_NAMES[role]}`} onClick={() => session.send({ t: 'call', call: role })}><PieceIcon color={colorOf(seat)} role={role} /></button>)}
     </div>}
     <div class="say"><button type="button" aria-label="Chat" onClick={onOpen}>Chat</button>

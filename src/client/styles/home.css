@@ -1,7 +1,7 @@
 /* The home page: the name over a live game, and everything to press on the table beside or below it. */
-.home{--crowd:clamp(52px,11.5dvh,124px);position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden;background:var(--table)}
+.home{--crowd:clamp(52px,11.5dvh,124px);position:fixed;inset:0;height:min(100dvh,var(--visible,100dvh));display:flex;flex-direction:column;overflow:hidden;background:var(--table)}
 /* It all fits on the screen. The boards have what the rest leaves over, and everyone who is here looks up over the bottom edge. */
-.fans{position:absolute;z-index:3;inset:auto 0 0;height:calc(var(--crowd) + env(safe-area-inset-bottom))}.fans canvas{display:block;width:100%;height:100%}
+.fans{position:absolute;z-index:3;inset:auto 0 0;height:calc(var(--crowd) + env(safe-area-inset-bottom))}.fans canvas{position:absolute;bottom:0;left:0;width:100%}
 .fans .bubble{right:auto;bottom:auto;translate:-50% -108%;transform-origin:50% 100%;padding:6px 12px;font-size:14px;white-space:nowrap}
 .now{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}.now b{font-weight:800}.now p{font-size:15px;font-weight:550}
 .now button{min-height:44px;font-size:15px;font-weight:700;text-decoration:underline;text-underline-offset:3px}.now button b{display:inline-block;min-width:1.6em;margin-left:3px;padding:1px 6px;border-radius:8px;background:var(--ink);color:var(--table);text-align:center}
@@ -39,6 +39,9 @@
 .watching{display:flex;align-items:center;gap:4px;font-weight:650}.watching .icon{width:18px;height:18px}
 .lobby-list b{font-weight:800}
 @keyframes drop{from{transform:translateY(-34px) rotate(-9deg)}}
+/* The crowd is behind the space at the bottom, and can be tapped through it. */
+.play{pointer-events:none}.play>*{pointer-events:auto}
+@media(max-height:510px) and (orientation:portrait){.splash .stage{visibility:hidden}}
 @media(max-height:610px) and (orientation:portrait){.splash p{display:none}.splash .stage{inset:calc(env(safe-area-inset-top) + 66px) 0 0}.corner{top:calc(env(safe-area-inset-top) + 8px)}}
 @media(min-width:760px) and (orientation:landscape),(orientation:landscape) and (max-height:520px){
   .home{display:grid;grid-template-columns:minmax(0,1fr) minmax(min(390px,46%),37%)}
@@ -64,7 +67,7 @@
 /* The players at the ends of the boards. The scene puts each one's feet in its place, on a scale where it is 100px wide. */
 .seated{position:absolute;left:0;top:0;width:0;height:0;z-index:5;transform-origin:0 0}
 .seated>div{position:absolute;left:-50px;bottom:-4px;width:100px}
-.seated .bubble{left:50%;bottom:104%;width:88px}
+.seated .bubble{left:50%;translate:-50%;bottom:104%;width:88px}
 .letter{display:inline-block}
 .poke{display:block;width:100%;transform-origin:50% 100%;touch-action:manipulation}
 

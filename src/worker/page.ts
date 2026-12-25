@@ -1,11 +1,11 @@
-import { clockLabel, type MatchConfig } from '../shared/config'
+import { clockLabel, VARIANT_NAMES, type MatchConfig, type Variant } from '../shared/config'
 
 /** What someone sees of a room in a chat where its link was posted. */
-export interface RoomCard { host: string; clock: Pick<MatchConfig, 'time' | 'increment' | 'delay'> }
+export interface RoomCard { host: string; boards: MatchConfig['boards']; variant: Variant; clock: Pick<MatchConfig, 'time' | 'increment' | 'delay'> }
 
 /** The page at the address of a room, with a title and a description of that room. Search engines are asked to leave it out. */
 export function roomPage(page: Response, card: RoomCard | null, url: URL): Response {
-  const title = card ? `Join ${card.host}'s bughouse game` : 'Join a bughouse game', about = `${card ? `${clockLabel(card.clock)} on Bughaus. ` : ''}Two teams of two play on two boards. Open the link to pick a seat.`
+  const title = card ? `Join ${card.host}'s bughouse game` : 'Join a bughouse game', about = `${card ? `The game is ${card.boards === 3 ? '3v3' : '2v2'}${card.variant === 'standard' ? '' : ` ${VARIANT_NAMES[card.variant]}`} with a ${clockLabel(card.clock)} clock. ` : ''}In bughouse chess, the pieces you capture go to your partner.`
   const set = (content: string) => ({ element: (element: Element) => { element.setAttribute('content', content) } })
   const changed = new HTMLRewriter()
     .on('title', { element: element => { element.setInnerContent(title) } })

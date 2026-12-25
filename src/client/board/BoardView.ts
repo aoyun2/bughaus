@@ -1,4 +1,5 @@
 import type { Color, Piece, Role, Square } from '../../shared/board'
+import { HILL } from '../../shared/match'
 import type { Ray, Reason } from '../../shared/reason'
 import { settings } from '../settings'
 import { animate, clamp, easeOut, mix } from '../scene/ticker'
@@ -134,6 +135,9 @@ export class BoardView {
     this.redraw()
   }
 
+  /** Shows the four middle squares, for games that a king can win there. */
+  setHill(shown: boolean) { if (this.hill === shown) return; this.hill = shown; this.redraw() }
+  private hill = false
   setMarks(marks: Marks) { this.marks = marks; this.redraw() }
 
   /** Hides a piece while it is being dragged. */
@@ -394,6 +398,10 @@ export class BoardView {
 
   private drawMarks(cell: number) {
     const { ctx, marks } = this, { lastMove, dests, board } = settings.value, colors = markColors(board)
+    if (this.hill) {
+      for (const square of HILL) this.fill(square, 'rgba(226,59,42,.3)', cell)
+      ctx.strokeStyle = '#e23b2a'; ctx.lineWidth = cell * .07; ctx.strokeRect(cell * 3, cell * 3, cell * 2, cell * 2)
+    }
     if (lastMove) for (const square of new Set(marks.last)) this.fill(square, colors.last, cell)
     if (marks.gold !== null) this.fill(marks.gold, colors.gold, cell)
     if (marks.selected !== null) this.fill(marks.selected, colors.selected, cell)

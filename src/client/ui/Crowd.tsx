@@ -9,8 +9,8 @@ import { paint } from './Critter'
 const LARGE = 104, SMALL = 20
 /** How far apart they stand, side by side and one behind the other, as shares of their width. */
 const ACROSS = .7, DEEP = .32
-/** How much of those in front is below the edge of the screen. */
-const SUNK = .3
+/** The room above them for those who hop or drop in, as a share of their width. */
+const ABOVE = 1.2
 /** How long a hop takes and how long a name is shown, in ms. */
 const HOP = 460, NAMED = 1800
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
@@ -20,8 +20,8 @@ interface Rows { size: number; columns: number; apart: number; height: number; /
 
 /** The largest characters with which this many people fit at the bottom of the screen. Past the smallest, only some of them are shown. */
 function arrange(count: number, width: number, height: number): Rows {
-  for (let size = Math.min(LARGE, height * 1.1); ; size--) {
-    const columns = Math.max(2, Math.floor((width - size * .6) / (size * ACROSS)) + 1), rows = 1 + Math.floor((height + SUNK * size - size * 1.02) / (size * DEEP))
+  for (let size = Math.min(LARGE, height * .96); ; size--) {
+    const columns = Math.max(2, Math.floor((width - size * .6) / (size * ACROSS)) + 1), rows = 1 + Math.max(0, Math.floor((height - size * 1.02) / (size * DEEP)))
     // Every other row has one fewer, so that each looks out between two in front.
     const room = rows * columns - Math.floor(rows / 2)
     // A few people spread out a little, and more of them close up.
@@ -34,7 +34,7 @@ function placeOf(i: number, { size, columns, apart, height }: Rows, width: numbe
   const two = Math.max(1, columns * 2 - 1), pair = Math.floor(i / two), rest = i % two, odd = rest >= columns, row = pair * 2 + Number(odd)
   // Nobody stands quite in line.
   const stray = ((Math.imul(i + 1, 0x9e3779b1) >>> 0) / 2 ** 32 - .5) * size * .16
-  return { x: (width - apart * (columns - 1)) / 2 + (odd ? rest - columns + .5 : rest) * apart + stray, y: height + size * SUNK - row * size * DEEP + stray * .5 }
+  return { x: (width - apart * (columns - 1)) / 2 + (odd ? rest - columns + .5 : rest) * apart + stray, y: height - row * size * DEEP - Math.abs(stray) * .5 }
 }
 
 /** Keeps everyone who is still here in their place, and puts newcomers in the places of those who have gone. */
@@ -47,7 +47,7 @@ function settle(before: Fan[], now: Guest[], more: number[], at: number): Fan[] 
   return [...filled.filter(fan => fan !== null), ...fresh]
 }
 
-/** Everyone on the home page, looking up over the bottom edge of the screen, however many they are. It is a single canvas, on which each character is drawn once and then copied. */
+/** Everyone on the home page, standing along the bottom edge of the screen, however many they are. It is a single canvas, on which each character is drawn once and then copied. */
 export function Crowd({ people, more }: { people: Guest[]; more: string }) {
   const canvas = useRef<HTMLCanvasElement>(null), fans = useRef<Fan[]>([]), movers = useRef(new Set<number>()), drawn = useRef({ cell: 0, sprites: new Map<number, HTMLCanvasElement>() }), hop = useRef<(i: number) => void>(() => {}), [{ width, high }, resize] = useState({ width: 0, high: 0 }), [named, call] = useState<{ x: number; y: number; name: string } | null>(null)
   useEffect(() => {
@@ -59,12 +59,12 @@ export function Crowd({ people, more }: { people: Guest[]; more: string }) {
 
   useEffect(() => {
     if (!width) return
-    const node = canvas.current!, ctx = node.getContext('2d')!, ratio = Math.min(3, devicePixelRatio), { size, height } = rows, cell = Math.ceil(size * ratio)
+    const node = canvas.current!, ctx = node.getContext('2d')!, ratio = Math.min(3, devicePixelRatio), { size, height } = rows, above = size * ABOVE, cell = Math.ceil(size * ratio)
     if (drawn.current.cell !== cell) drawn.current = { cell, sprites: new Map() }
     const { sprites } = drawn.current, all = fans.current = settle(fans.current, people, unpackFaces(more), performance.now()).slice(0, rows.room), places = all.map((_, i) => placeOf(i, rows, width))
     let sheet: HTMLImageElement | null = null, ended = false
-    node.width = width * ratio; node.height = height * ratio
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
+    node.width = width * ratio; node.height = (height + above) * ratio
+    ctx.setTransform(ratio, 0, 0, ratio, 0, above * ratio)
     const sprite = (face: number) => {
       let made = sprites.get(face)
       if (!made) {
@@ -77,7 +77,7 @@ export function Crowd({ people, more }: { people: Guest[]; more: string }) {
       return made
     }
     /** Draws everyone who stands in a part of the picture, from back to front. */
-    const show = (now: number, left = 0, top = 0, right = width, bottom = height) => {
+    const show = (now: number, left = 0, top = -above, right = width, bottom = height) => {
       ctx.save(); ctx.beginPath(); ctx.rect(left, top, right - left, bottom - top); ctx.clip(); ctx.clearRect(left, top, right - left, bottom - top)
       for (let i = all.length - 1; i >= 0; i--) {
         const { x, y } = places[i], fan = all[i], t = calm.matches ? 1 : (now - fan.since) / HOP
@@ -109,7 +109,7 @@ export function Crowd({ people, more }: { people: Guest[]; more: string }) {
   useEffect(() => { if (!named) return; const timer = setTimeout(() => call(null), NAMED); return () => clearTimeout(timer) }, [named])
   /** The character in front at a point hops and says its name. */
   const touch = (event: PointerEvent) => {
-    const box = canvas.current!.getBoundingClientRect(), x = event.clientX - box.x, y = event.clientY - box.y
+    const box = canvas.current!.getBoundingClientRect(), x = event.clientX - box.x, y = event.clientY - box.bottom + rows.height
     const i = fans.current.findIndex((_, i) => { const at = placeOf(i, rows, width); return Math.abs(at.x - x) < rows.size * .34 && y < at.y && y > at.y - rows.size }), fan = fans.current[i]
     if (!fan) return
     hop.current(i)
@@ -117,7 +117,7 @@ export function Crowd({ people, more }: { people: Guest[]; more: string }) {
     call(fan.name ? { name: fan.name, x: Math.min(width - 64, Math.max(64, at.x)), y: at.y - rows.size * .98 } : null)
   }
   return <div class="fans">
-    <canvas ref={canvas} role="img" aria-label={people.slice(0, 20).map(p => p.name).join(', ')} onPointerDown={touch} />
+    <canvas ref={canvas} style={{ height: `${rows.height + rows.size * ABOVE}px` }} role="img" aria-label={people.slice(0, 20).map(p => p.name).join(', ')} onPointerDown={touch} />
     {named && <span class="bubble" key={`${named.name}${named.x}`} style={{ left: `${named.x}px`, top: `${named.y}px` }}>{named.name}</span>}
   </div>
 }

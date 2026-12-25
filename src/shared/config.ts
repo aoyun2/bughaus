@@ -1,5 +1,19 @@
 import type { BoardCount, Seat } from './seats'
 
+/**
+ * What makes a game different from the usual one: the back rank shuffled for both sides alike (`chess960`) or for each on its own
+ * (`double960`), no castling, winning with the king on one of the four middle squares (`hill`), or winning with three checks.
+ */
+export const VARIANTS = ['standard', 'chess960', 'double960', 'nocastle', 'hill', 'checks'] as const
+export type Variant = (typeof VARIANTS)[number]
+export const VARIANT_NAMES: Record<Variant, string> = {
+  standard: 'Standard', chess960: 'Fischer random', double960: 'Double random', nocastle: 'No castling', hill: 'King of the Hill', checks: 'Three-check',
+}
+/** The checks that win a game of three-check. */
+export const CHECKS_TO_WIN = 3
+/** The engine that rates moves does not know the other ways to win. */
+export const canGrade = (variant: Variant) => variant !== 'hill' && variant !== 'checks'
+
 /** Everything the host chooses for a room. Personal display settings live in the client. */
 export interface MatchConfig {
   /** Two boards for two teams of two, or three boards for two teams of three. */
@@ -12,8 +26,7 @@ export interface MatchConfig {
   delay: number
   /** Share of the starting time each seat receives, for handicaps. */
   odds: number[]
-  /** `chess960` shuffles the back rank, the same on every board. */
-  start: 'standard' | 'chess960'
+  variant: Variant
   /** `first`: one finished board ends the match. `both`: every board is played out and scored. */
   ends: 'first' | 'both'
   /** `wait`: a check that a dropped piece could block is not mate. `now`: mate is judged on the reserve in hand. */
@@ -35,15 +48,27 @@ export interface MatchConfig {
   firstTo: number
   /** Swap colours between games. */
   rotate: boolean
+  /** Put new teams together between games. See `mixes`. */
+  mix: boolean
   /** How people in line get to play: `even` gives everyone the same number of games, `winners` replaces the losing pair. */
   turns: 'even' | 'winners' | 'off'
 }
 
 export const DEFAULT_CONFIG: MatchConfig = {
   boards: 2, time: 180, increment: 0, delay: 0, odds: [1, 1, 1, 1, 1, 1],
-  start: 'standard', ends: 'first', mate: 'wait', promotion: 'free',
+  variant: 'standard', ends: 'first', mate: 'wait', promotion: 'free',
   demote: true, dropCheck: true, dropMate: true, pawnRank: 7, repetition: true,
-  talk: 'all', grading: true, firstTo: 0, rotate: true, turns: 'even',
+  talk: 'all', grading: true, firstTo: 0, rotate: true, mix: true, turns: 'even',
+}
+
+/** Whether teams change between games. A series is played by the same two teams, and winners who stay on stay together. */
+export const mixes = ({ mix, firstTo, turns }: Pick<MatchConfig, 'mix' | 'firstTo' | 'turns'>) => mix && firstTo === 0 && turns !== 'winners'
+
+/** Settings from a room that was saved by an older version. */
+export function upgradeConfig(saved: Partial<MatchConfig> & { start?: unknown }): MatchConfig {
+  const { start, ...rest } = saved
+  // Rooms from before teams could change keep theirs.
+  return { ...DEFAULT_CONFIG, mix: false, ...(start === 'chess960' ? { variant: 'chess960' } : {}), ...rest }
 }
 
 /** Lichess's names, from the time a side needs for 40 moves. */
@@ -68,9 +93,9 @@ const CHECKS: { [K in keyof MatchConfig]: Check } = {
   boards: oneOf(2, 3),
   time: integer(15, 3600), increment: integer(0, 30), delay: integer(0, 30),
   odds: value => Array.isArray(value) && value.length === 6 && value.every(v => ODDS_STEPS.includes(v)),
-  start: oneOf('standard', 'chess960'), ends: oneOf('first', 'both'), mate: oneOf('wait', 'now'), promotion: oneOf('free', 'partner'),
+  variant: oneOf(...VARIANTS), ends: oneOf('first', 'both'), mate: oneOf('wait', 'now'), promotion: oneOf('free', 'partner'),
   demote: flag, dropCheck: flag, dropMate: flag, pawnRank: oneOf(4, 5, 6, 7), repetition: flag,
-  talk: oneOf('all', 'team', 'off'), grading: flag, firstTo: integer(0, 10), rotate: flag, turns: oneOf('even', 'winners', 'off'),
+  talk: oneOf('all', 'team', 'off'), grading: flag, firstTo: integer(0, 10), rotate: flag, mix: flag, turns: oneOf('even', 'winners', 'off'),
 }
 
 /** Applies the valid entries of an untrusted patch and ignores the rest. */

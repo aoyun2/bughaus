@@ -175,7 +175,7 @@ export class Hall extends DurableObject<Env> {
   /** What the link to a room shows where it is posted. */
   card(code: string): RoomCard | null {
     const state = this.tables.get(code)?.room.state, host = state?.people.find(person => person.id === state.host)
-    return state && host ? { host: host.name, clock: { time: state.config.time, increment: state.config.increment, delay: state.config.delay } } : null
+    return state && host ? { host: host.name, boards: state.config.boards, variant: state.config.variant, clock: { time: state.config.time, increment: state.config.increment, delay: state.config.delay } } : null
   }
 
   /** Keeps a seat in the fullest waiting room with this clock and number of boards, or returns null when there is none. */

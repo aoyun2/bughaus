@@ -1,9 +1,9 @@
 import { BughouseBoard, isDrop, opposite, parseSquare, type BoardRules, type Color, type Move, type Played, type PocketRole } from './board'
-import { startingClock, type MatchConfig } from './config'
+import { CHECKS_TO_WIN, startingClock, type MatchConfig } from './config'
 import { boardOf, boardsFor, colorOf, nextTo, seatAt, sharedWith, teamOf, type BoardCount, type BoardIndex, type Seat, type Team } from './seats'
-import { startFen } from './start'
+import { openingFor, startFen, type Opening } from './start'
 
-export type EndReason = 'mate' | 'time' | 'resign' | 'draw' | 'repetition' | 'stalemate' | 'length' | 'left'
+export type EndReason = 'mate' | 'hill' | 'checks' | 'time' | 'resign' | 'draw' | 'repetition' | 'stalemate' | 'length' | 'left'
 
 /** How one board or the whole match ended. A null winner is a draw. */
 export interface Outcome { winner: Team | null; reason: EndReason; board: BoardIndex | null }
@@ -27,13 +27,14 @@ export interface BoardState {
   seen: Record<string, number>
   /** Pieces given to a partner's pawn: the square, and how many moves this board had seen. */
   given: { square: number; ply: number }[]
+  /** Checks given by white and by black. */
+  checks: [number, number]
   outcome: Outcome | null
 }
 
 export interface MatchState {
   config: MatchConfig
-  /** Position 0-959. */
-  start: number
+  opening: Opening
   startsAt: number
   boards: BoardState[]
   /** Seats that have offered a draw and not moved since. */
@@ -53,6 +54,9 @@ export interface MoveEvent extends Played {
   to: { seats: Seat[]; role: PocketRole } | null
   donated: { board: BoardIndex; square: number; role: PocketRole } | null
 }
+
+/** The squares d4, e4, d5 and e5. */
+export const HILL = [27, 28, 35, 36]
 
 const COLORS = ['white', 'black'] as const
 const index = (color: Color) => (color === 'white' ? 0 : 1)
@@ -81,15 +85,15 @@ export class Match {
   }
 
   static create(config: MatchConfig, startsAt: number, random: () => number = Math.random): Match {
-    const start = config.start === 'chess960' ? Math.floor(random() * 960) : 518
+    const opening = openingFor(config.variant, random)
     const board = (index: BoardIndex): BoardState => {
-      const parsed = BughouseBoard.fromFen(startFen(start))
+      const parsed = BughouseBoard.fromFen(startFen(opening))
       return {
-        fen: parsed.fen, since: startsAt, moves: [], seen: { [parsed.key]: 1 }, given: [], outcome: null,
+        fen: parsed.fen, since: startsAt, moves: [], seen: { [parsed.key]: 1 }, given: [], checks: [0, 0], outcome: null,
         clocks: [startingClock(config, seatAt(index, 'white')), startingClock(config, seatAt(index, 'black'))],
       }
     }
-    return new Match({ config, start, startsAt, boards: boardsFor(config.boards).map(board), draws: [], outcome: null })
+    return new Match({ config, opening, startsAt, boards: boardsFor(config.boards).map(board), draws: [], outcome: null })
   }
 
   get outcome() { return this.state.outcome }
@@ -200,10 +204,13 @@ export class Match {
     state.fen = board.fen
     state.moves.push({ uci: request.uci, donor: parsed.donor === null ? undefined : request.donor, clock: state.clocks[mover] })
     state.seen[board.key] = (state.seen[board.key] ?? 0) + 1
+    if (played.check) state.checks[mover]++
     // Moving takes back an offer of one's own and turns down the other team's.
     this.state.draws = this.state.draws.filter(s => s !== seat && teamOf(s) === teamOf(seat))
 
-    if (this.config.repetition && state.seen[board.key] >= 3 && !board.isMate(this.rules(at))) this.finishBoard(at, { winner: null, reason: 'repetition', board: at }, now)
+    const won = this.config.variant === 'hill' && played.piece.role === 'king' && HILL.includes(board.kingOf(color)!) ? 'hill' : this.config.variant === 'checks' && state.checks[mover] >= CHECKS_TO_WIN ? 'checks' : null
+    if (won) this.finishBoard(at, { winner: teamOf(seat), reason: won, board: at }, now)
+    else if (this.config.repetition && state.seen[board.key] >= 3 && !board.isMate(this.rules(at))) this.finishBoard(at, { winner: null, reason: 'repetition', board: at }, now)
     else this.settle(at, now)
     if (state.moves.length >= MOVES_MAX && this.isRunning(at)) this.finishBoard(at, { winner: null, reason: 'length', board: at }, now)
     // Losing a piece to a partner's promotion, or from the hand, can leave another board mated.

@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { clockLabel, DEFAULT_CONFIG, speedName, type MatchConfig } from '../../shared/config'
+import { clockLabel, DEFAULT_CONFIG, speedName, VARIANT_NAMES, type MatchConfig } from '../../shared/config'
 import { Match, type MatchState } from '../../shared/match'
 import { CODE_LENGTH, CODE_LETTERS, isCode, randomFace, type Emote, type LobbyMessage, type Guest, type ListedRoom, type RoomState } from '../../shared/protocol'
 import { boardOf, opponentOf, seatsFor, type BoardCount, type Seat } from '../../shared/seats'
@@ -204,7 +204,7 @@ function OpenRooms({ rooms, onEnter, onClose }: { rooms: ListedRoom[]; onEnter: 
   return <Sheet title="Public rooms" onClose={onClose}><div class="sheet-body lobby-list">
     <ul>{rooms.map(room => <li key={room.code}><button type="button" onClick={() => onEnter(room.code)}>
       <span class="seats" data-many={room.boards * 2} aria-label={`${room.seated} of ${room.boards * 2} players`}>{seatsFor(room.boards).map(i => <Portrait key={i} face={room.faces[i] ?? i} shadow={i >= room.faces.length} />)}</span>
-      <span class="about"><bdi>{room.host}</bdi><small>{room.boards === 3 && '3v3, '}{clockLabel(room)} {room.custom ? 'Custom rules' : speedName(room)}</small></span>
+      <span class="about"><bdi>{room.host}</bdi><small>{room.boards === 3 && '3v3, '}{clockLabel(room)} {room.variant !== 'standard' ? VARIANT_NAMES[room.variant] : room.custom ? 'Custom rules' : speedName(room)}</small></span>
       {room.watching > 0 && <span class="watching" aria-label={`Spectators: ${room.watching}`}><Icon name="eye" />{room.watching}</span>}
       <b>{room.open && room.seated < room.boards * 2 ? 'Join' : 'Watch'}</b>
     </button></li>)}</ul>

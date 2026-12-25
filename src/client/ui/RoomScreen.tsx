@@ -6,7 +6,7 @@ import { makeSquare } from '../../shared/board'
 import { ready } from '../art/ready'
 import { play, playEmote } from '../audio/sound'
 import { Hand } from '../hand'
-import { beInRoom, face, keepGame, playerKey, shownName } from '../identity'
+import { arrive, beInRoom, face, keepGame, playerKey, shownName, isNewcomer } from '../identity'
 import { Link } from '../net/link'
 import { go } from '../route'
 import type { Layout } from '../scene/layout'
@@ -27,7 +27,14 @@ import { SideTalk, Talk } from './Talk'
 
 const ERRORS: Record<ErrorCode, string> = { full: 'That room is full', kicked: 'The host removed you', missing: 'No room has that code', 'slow-down': 'Wait a moment before sending more' }
 
+/** Someone who opens a link to a room makes their piece first, the first time. Closing the sheet joins with the one they were given. */
 export function RoomScreen({ code }: { code: string }) {
+  const [isNew, setNew] = useState(isNewcomer)
+  if (!isNew) return <Room code={code} />
+  return <main class="room"><PlayerSheet action="Join" onClose={() => { arrive(); setNew(false) }} /></main>
+}
+
+function Room({ code }: { code: string }) {
   const [visit, again] = useState(0), session = useMemo(() => new Session(), [visit]), hand = useMemo(() => new Hand(session), [session])
   useEffect(() => {
     const events = { message: (message: Parameters<Session['receive']>[0]) => session.receive(message), status: (status: Session['status']['value']) => { session.status.value = status } }
@@ -41,6 +48,7 @@ export function RoomScreen({ code }: { code: string }) {
   }, [session])
   useEffect(beInRoom, [])
   useSessionSounds(session)
+  usePartnerNotice(session)
   useWakeLock(session)
   const lost = useLost(session)
 
@@ -92,6 +100,18 @@ function useSessionSounds(session: Session) {
       session.on('begin', () => play('start')),
     ]
     return () => { for (const stop of off) stop() }
+  }, [session])
+}
+
+/** Says who the player is with when their team has changed. */
+function usePartnerNotice(session: Session) {
+  useEffect(() => {
+    let before: string | null = null
+    return session.on('start', () => {
+      const seat = session.seat.value, mates = seat === null ? [] : teammatesOf(seat, session.boards).flatMap(s => session.at(s) ?? []), now = mates.map(p => p.id).sort().join()
+      if (before !== null && now && now !== before) tell(`You’re with ${mates.map(p => p.name).join(' and ')}`)
+      before = now
+    })
   }, [session])
 }
 

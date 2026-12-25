@@ -1,5 +1,5 @@
 {
-  "name": "Bughaus", "short_name": "Bughaus", "description": "Online bughouse: 2v2 chess where your partner plays the pieces you take.",
+  "name": "Bughaus", "short_name": "Bughaus", "description": "Play bughouse chess 2v2 or 3v3, with friends or with whoever is online. Your partner gets the pieces you capture and can place them on their own board.",
   "start_url": "/", "display": "standalone", "background_color": "#ffcb2e", "theme_color": "#ffcb2e",
   "icons": [
     { "src": "/icon-180.png", "sizes": "180x180", "type": "image/png" },

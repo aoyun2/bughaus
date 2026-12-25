@@ -178,11 +178,40 @@ def draw_modes():
         'blitz': ([(bolt, RED)], [['!', *bolt]]),
         'rapid': ([(dial, PAPER), ([center, *curve([(20, 11.4), (28.6, 14.6), (31.6, 23)]), center], RED)], [dial, ['!', center, (20, 13.4)], [center, (25.6, 23.2)], [(16, 3.4), (24.2, 3.2)], [(20, 4), (20, 9)], [(31, 9.4), (33.8, 12)]]),
     }
-    for i, (name, (fills, strokes)) in enumerate(modes.items()):
-        art = sheet((480, 480))
-        for area, color in fills: lay(art, color, fill([area], box, 12))
-        lay(art, BLACK, ink(brush(strokes, 2.1, box, 12, 80 + i, .85), 80 + i, .5))
-        add(f'mode-{name}', art, box)
+    for i, (name, (fills, strokes)) in enumerate(modes.items()): draw_icon(f'mode-{name}', fills, strokes, box, 80 + i)
+
+
+def draw_icon(name, fills, strokes, box, seed, red=()):
+    """One small icon. `red` are strokes in red, on top of the black ones."""
+    art = sheet((480, 480))
+    for area, color in fills: lay(art, color, fill([area], box, 12))
+    lay(art, BLACK, ink(brush(strokes, 2.1, box, 12, seed, .85), seed, .5))
+    if red: lay(art, RED, ink(brush(red, 3.4, box, 12, seed + 1, .85), seed + 1, .5))
+    add(name, art, box)
+
+
+def draw_variants():
+    """The icons of the variants, on squares of 40 units."""
+    box = (0, 0, 40, 40)
+    head = loop(20, 12, 7, 6.8, -1.6, 6.35)
+    body = [(16.4, 18), *curve([(16.4, 18), (14.6, 26), (9, 34.6)]), (31.4, 34.2), *curve([(31.4, 34.2), (25.6, 26), (23.8, 17.8)])]
+    die = lambda x, y, r, tilt: [(x + r * math.cos(tilt + math.pi * (.25 + k / 2)) * 1.41, y + r * math.sin(tilt + math.pi * (.25 + k / 2)) * 1.41) for k in (0, 1, 2, 3, 0)]
+    pips = lambda x, y, r, tilt, spots: [loop(x + (a * math.cos(tilt) - b * math.sin(tilt)) * r, y + (a * math.sin(tilt) + b * math.cos(tilt)) * r, r * .17) for a, b in spots]
+    five, two = [(-.5, -.5), (.5, -.5), (0, 0), (-.5, .5), (.5, .5)], [(-.42, -.42), (.42, .42)]
+    one, white, other = die(20, 20.4, 13, .14), die(14.4, 25, 9.4, -.2), die(27, 13.4, 8.6, .32)
+    rook = [(8.6, 6), (13.6, 5.4), (14, 9.4), (17.6, 9.2), (17.8, 5.2), (22.6, 5.2), (22.8, 9.2), (26.6, 9.2), (26.8, 5.4), (31.6, 5.8), (30.4, 14.6), (27, 16.4), (28.2, 29), (32.6, 34.8), (7.8, 35), (12.2, 29.2), (13.2, 16.6), (9.8, 14.6), (8.6, 6)]
+    hill = [(2.4, 34.8), *curve([(2.4, 34.8), (9.4, 31), (14.4, 22.6), (20, 19.4), (25.8, 22.8), (30.8, 31), (37.8, 34.6)])]
+    flag = [(20.2, 4), *curve([(20.2, 4), (25, 6), (32.4, 5.2)]), (29.4, 9), (32, 13.2), *curve([(32, 13.2), (25.4, 13.6), (20.4, 12)]), (20.2, 4)]
+    plus = lambda x, y: [[(x - 4.6, y + .3), (x + 4.8, y - .3)], [(x - .2, y - 4.8), (x + .3, y + 4.7)]]
+    icons = {
+        'standard': ([(body, PAPER), (head, PAPER)], [['!', *body, body[0]], head], []),
+        'chess960': ([(one, PAPER)] + [(p, RED) for p in pips(20, 20.4, 13, .14, five)], [['!', *one]], []),
+        'double960': ([(other, RED), (white, PAPER)] + [(p, PAPER) for p in pips(27, 13.4, 8.6, .32, two)] + [(p, RED) for p in pips(14.4, 25, 9.4, -.2, two)], [['!', *other], ['!', *white]], []),
+        'nocastle': ([(rook, PAPER)], [['!', *rook]], [[(7, 8), (33.4, 33)], [(33, 7.4), (6.8, 33.4)]]),
+        'hill': ([(hill + [(2.4, 34.8)], PAPER), (flag, RED)], [hill, [(2, 35), (38, 34.8)], [(20, 19.6), (20.2, 3.6)], flag], []),
+        'checks': ([], [], plus(11, 11.4) + plus(28.6, 13.6) + plus(18.8, 29)),
+    }
+    for i, (name, (fills, strokes, red)) in enumerate(icons.items()): draw_icon(f'variant-{name}', fills, strokes, box, 120 + i * 2, red)
 
 
 def pack(width=1600):
@@ -362,5 +391,5 @@ def draw_app_icon():
 
 
 if __name__ == '__main__':
-    steps = {'parts': lambda: (draw_parts(), draw_modes(), pack()), 'blocks': draw_blocks, 'arrows': draw_arrows, 'threes': draw_threes, 'icons': draw_icons, 'font': make_font, 'app': draw_app_icon}
+    steps = {'parts': lambda: (draw_parts(), draw_modes(), draw_variants(), pack()), 'blocks': draw_blocks, 'arrows': draw_arrows, 'threes': draw_threes, 'icons': draw_icons, 'font': make_font, 'app': draw_app_icon}
     for step in sys.argv[1:] or steps: steps[step]()

@@ -12,7 +12,7 @@ const HORSE = 5
 const REACTIONS: Act[][] = [['land', 'flatten'], ['twirl', 'wobble'], ['peer', 'hop'], ['sneeze', 'wobble'], ['chomp', 'hop']]
 
 /** Where a player puts together their character and chooses their name. It opens at any time, and nothing waits for it. */
-export function PlayerSheet({ onDone, onClose }: { onDone?: () => void; onClose: () => void }) {
+export function PlayerSheet({ action = 'Save', onDone, onClose }: { /** What the button says. */ action?: string; onDone?: () => void; onClose: () => void }) {
   const [draft, setDraft] = useState(face.value), [part, setPart] = useState(0), [text, setText] = useState(name.value), chosen = partsOf(draft), now = useRef<HTMLSpanElement>(null)
   const put = (next: number, ...acts: Act[]) => { if (next === draft) return; setDraft(next); act(now.current!, ...acts) }
   const save = (event: Event) => {
@@ -37,7 +37,7 @@ export function PlayerSheet({ onDone, onClose }: { onDone?: () => void; onClose:
         const option = faceOf(...chosen.map((own, k) => (k === at ? i : own)))
         return <button key={i} type="button" role="radio" aria-checked={chosen[at] === i} aria-label={`${PARTS[at][0]} ${i + 1}`} onClick={() => put(option, ...REACTIONS[at])}><Feature part={at} choice={i} face={draft} lit={chosen[at] === i} /></button>
       })}</div>
-      <button type="submit" class="button main">Save</button>
+      <button type="submit" class="button main">{action}</button>
     </form>
   </Sheet>
 }

@@ -12,7 +12,7 @@
 .sheet>footer{flex:none;padding:12px 22px 20px;border-top:1px solid var(--line)}.sheet>footer .button,.sheet-body>.button{width:100%}
 .sheet-body>.button{margin-top:8px}
 .sheet-settings .sheet{max-height:calc(100dvh - 16px)}.sheet-settings .sheet-body{height:min(498px,100dvh - 146px);padding-block:4px 10px}.sheet-settings .tabs{grid-template-columns:repeat(4,auto)}.sheet-settings .rule{min-height:54px;padding:5px 0}
-.sheet-chat .talk{height:auto}.sheet-chat .chat-lines{min-height:56px;max-height:34dvh}
+.sheet-chat .talk{height:auto}.sheet-chat .chat-lines{height:44dvh;min-height:56px;flex:0 1 auto}
 .elsewhere{display:grid;gap:10px;padding:24px 22px 22px}.elsewhere p{margin-bottom:10px}
 
 .rules h3,.sheet-body>h3{padding:22px 0 2px;font-size:19px;font-weight:850;letter-spacing:-.025em}
@@ -44,6 +44,10 @@ input[type=range]:disabled{opacity:.7;cursor:default}
 .tabs{flex:none;display:grid;grid-template-columns:repeat(3,auto);gap:4px;padding:0 14px 10px}
 .tabs button{min-height:44px;border-radius:var(--r);font-weight:650}
 .preview{width:min(100%,330px);display:grid;grid-template-columns:repeat(6,1fr);margin:8px auto 4px;border-radius:var(--r);overflow:hidden}.preview img{display:block;width:100%;aspect-ratio:1}
+.variants{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:6px 0 2px}
+.variants button{display:flex;align-items:center;gap:8px;min-width:0;min-height:52px;padding:4px 8px;font-size:clamp(13.5px,3.8vw,15.5px);font-weight:700;line-height:1.1;text-align:left}.variants button:disabled{opacity:1}.variants svg{flex:none;width:36px;height:36px}
+.about-variant{min-height:2.7em;padding:4px 2px;font-size:14.5px;line-height:1.35}
+.trades{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 14px}.trades button{display:grid;justify-items:center;min-width:0;padding:6px 4px;font-size:13.5px;font-weight:650}.trades .critter{width:52px}.trades bdi{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .samples{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;padding:10px 0 6px}.samples.wide{grid-template-columns:repeat(3,minmax(0,1fr))}
 .samples button{min-width:0;padding:5px 5px 7px;border-radius:var(--r);font-size:clamp(12.5px,3.6vw,14px);font-weight:600;color:var(--dim)}
 .samples i{display:flex;align-items:center;justify-content:center;aspect-ratio:1.5;margin-bottom:5px;border-radius:calc(var(--r) - 5px)}.samples i img{width:50%}.samples.wide i{aspect-ratio:2}.samples.wide i img{width:auto;height:100%;max-width:50%}
@@ -54,7 +58,7 @@ input[type=range]:disabled{opacity:.7;cursor:default}
 .sheet-rules .sheet{max-height:calc(100dvh - 16px)}.sheet-rules .tabs{grid-template-columns:repeat(5,auto);gap:2px}.sheet-rules .tabs button{padding:0 4px;font-size:clamp(13.5px,3.9vw,16px)}
 .sheet-rules .sheet-body{height:410px;padding-block:4px 10px}.sheet-rules .rule{min-height:54px;padding:6px 0}.sheet-rules .hint{padding:0 22px 8px}
 @media(max-height:640px){.sheet-settings .sheet-body{height:calc(100dvh - 134px)}.sheet-settings .rule{min-height:46px;padding:0;gap:0 10px}.sheet-settings .rule small{display:none}.preview{width:min(100%,216px);margin:4px auto 0}.samples{gap:4px;padding:6px 0 2px}.samples i{height:30px;aspect-ratio:auto}.samples.wide i{aspect-ratio:auto}.credits a{padding:8px}}
-@media(max-height:640px){.sheet-rules .sheet-body{height:calc(100dvh - 206px)}.sheet-rules .rule small{display:none}.sheet-rules .rule{min-height:48px;padding:3px 0}.sheet-rules .sheet>header,.sheet-rules .sheet>footer{padding-block:4px}.sheet-rules .clock-picker .presets{padding:4px 0}}
+@media(max-height:640px){.sheet-rules .sheet-body{height:calc(100dvh - 206px)}.sheet-rules .rule small{display:none}.sheet-rules .rule{min-height:48px;padding:3px 0}.sheet-rules .sheet>header,.sheet-rules .sheet>footer{padding-block:4px}.sheet-rules .clock-picker .presets{padding:4px 0}.variants{gap:5px;padding:2px 0 0}.variants button{min-height:46px;padding:2px 6px}.variants svg{width:30px;height:30px}.about-variant{font-size:13.5px;padding:3px 2px}}
 
 /* The player's character and name. */
 .player{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;container-type:inline-size}
@@ -72,8 +76,11 @@ input[type=range]:disabled{opacity:.7;cursor:default}
   :is(.sheet-rules,.sheet-settings) .sheet{position:relative;width:min(800px,100%);max-height:calc(100dvh - 8px)}
   :is(.sheet-rules,.sheet-settings) .sheet>header{padding-block:2px}:is(.sheet-rules,.sheet-settings) .tabs{position:absolute;top:8px;left:190px;right:58px;padding:0}
   :is(.sheet-rules,.sheet-settings) .sheet-body{columns:2;column-gap:30px;column-fill:auto;height:calc(100dvh - 72px)}.sheet-rules .sheet:has(footer) .sheet-body{height:calc(100dvh - 146px)}.sheet-rules .sheet>footer{padding-block:6px}
-  :is(.sheet-rules,.sheet-settings) :is(.rule,.slider,.presets,.samples,.preview,.credits){break-inside:avoid}:is(.sheet-rules,.sheet-settings) .rule+.rule{border:0}.sheet-rules .clock-picker{display:contents}
+  :is(.sheet-rules,.sheet-settings) :is(.rule,.slider,.presets,.variants,.about-variant,.samples,.preview,.credits){break-inside:avoid}:is(.sheet-rules,.sheet-settings) .rule+.rule{border:0}.sheet-rules .clock-picker{display:contents}
   .sheet-rules .sheet-body{padding-block:0 4px}.sheet-rules .slider{padding-top:0}.sheet-rules .clock-picker .presets{padding:0}.sheet-rules .choices button{padding:0 9px}.sheet-rules .rule>div:first-child{min-width:8em}
   .sheet-player .sheet{width:min(740px,100%)}.player{grid-template:44px minmax(0,1fr)/300px minmax(0,1fr);gap:10px 24px;container-type:normal;padding-top:4px}
   .player-top{grid-area:1/1/3/2;align-self:start;grid-template-columns:110px minmax(0,1fr)}.player .tabs{grid-area:1/2}.player .looks{grid-area:2/2/4/3;grid-template-columns:repeat(6,minmax(0,1fr));min-height:178px}.player>.button{grid-area:3/1;margin:0}
 }
+@media(max-height:640px){.sheet-person .trades{grid-template-columns:repeat(auto-fit,minmax(48px,1fr));gap:5px;margin-bottom:10px}.sheet-person .trades button{padding:4px 5px 6px;font-size:12px;line-height:1.2}.sheet-person .trades .critter{width:38px}.sheet-person .stack{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sheet-person .stack .button{padding:0 6px;font-size:15px}.sheet-person .rule{padding-top:0}}
+@media(max-height:520px) and (orientation:landscape){.sheet-person .sheet{width:min(640px,100%)}}
+@media(max-width:350px){.sheet .choices button{padding:0 9px}}

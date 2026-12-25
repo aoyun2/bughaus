@@ -2,7 +2,7 @@
   "name": "bughaus",
   "private": true,
   "version": "1.0.0",
-  "description": "Online bughouse chess for four players",
+  "description": "Online bughouse chess, 2v2 and 3v3",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/aoyun2/bughaus.git"

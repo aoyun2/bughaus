@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BughouseBoard, parseSquare, type BoardRules } from '../src/shared/board'
-import { DEFAULT_CONFIG, patchConfig, type MatchConfig } from '../src/shared/config'
+import { DEFAULT_CONFIG, patchConfig, VARIANTS, type MatchConfig } from '../src/shared/config'
 import { Match, MOVES_MAX } from '../src/shared/match'
 import { nextTo, seatsOf, sharerOf, suppliersOf, teammatesOf, teamOf, type Seat } from '../src/shared/seats'
 import { backRank, startFen } from '../src/shared/start'
@@ -92,7 +92,7 @@ describe('starting positions', () => {
       expect(rank.indexOf('R') < rank.indexOf('K') && rank.indexOf('K') < rank.lastIndexOf('R')).toBe(true)
       expect((rank.indexOf('B') + rank.lastIndexOf('B')) % 2).toBe(1)
     }
-    for (let i = 0; i < 960; i += 37) expect(BughouseBoard.fromFen(startFen(i)).dests(sq('e2')).length).toBe(2)
+    for (let i = 0; i < 960; i += 37) expect(BughouseBoard.fromFen(startFen({ white: i, black: (i * 7) % 960, castling: true })).dests(sq('e2')).length).toBe(2)
   })
 })
 
@@ -139,6 +139,38 @@ describe('reserves', () => {
     expect(board.drops('rook', rules({ dropCheck: false }))).not.toContain(sq('e8'))
     expect(board.drops('rook', rules({ dropMate: false, mate: 'now' }))).not.toContain(sq('e8'))
     expect(board.drops('rook', rules({ dropMate: false, mate: 'wait' }))).toContain(sq('e8'))
+  })
+})
+
+describe('variants', () => {
+  it('starts every variant from a position that can be played', () => {
+    for (const variant of VARIANTS) for (let n = 0; n < 30; n++) {
+      const m = match({ variant }), [ours, theirs] = [m.state.boards[0].fen.split('/')[7].split('[')[0], m.state.boards[0].fen.split('/')[0].toUpperCase()]
+      expect(m.state.boards[1].fen).toBe(m.state.boards[0].fen)
+      if (variant !== 'double960') expect(ours).toBe(theirs)
+      if (variant !== 'chess960' && variant !== 'double960') expect(ours).toBe('RNBQKBNR')
+      line(m, 0, 'e2e4 e7e5')
+    }
+  })
+  it('has no castling when that was chosen', () => {
+    const moves = 'e2e4 e7e5 g1f3 g8f6 f1e2 f8e7'
+    const usual = match(), without = match({ variant: 'nocastle' })
+    line(usual, 0, moves); line(without, 0, moves)
+    expect(usual.boards[0].dests(sq('e1'))).toContain(sq('g1'))
+    expect(without.boards[0].dests(sq('e1'))).toEqual([sq('f1')])
+  })
+  it('is won by a king in the middle, only in that variant', () => {
+    const fen = '4k3/8/8/8/8/3K4/8/8[] w - - 0 1', hill = withFen(fen, { variant: 'hill' }), usual = withFen(fen)
+    line(hill, 0, 'd3e4'); line(usual, 0, 'd3e4')
+    expect(hill.outcome).toEqual({ winner: 0, reason: 'hill', board: 0 })
+    expect(usual.outcome).toBeNull()
+  })
+  it('is won by the third check, counted for each player', () => {
+    const m = withFen('4k3/8/8/8/8/8/8/R3K3[] w - - 0 1', { variant: 'checks', repetition: false })
+    line(m, 0, 'a1a8 e8e7 a8a7 e7e6')
+    expect(m.state.boards[0].checks).toEqual([2, 0]); expect(m.outcome).toBeNull()
+    line(m, 0, 'a7a6', T0 + 10_000)
+    expect(m.outcome).toEqual({ winner: 0, reason: 'checks', board: 0 })
   })
 })
 

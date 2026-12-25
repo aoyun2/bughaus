@@ -75,14 +75,17 @@ export function Setup({ session, onRules, onThrees }: { session: Session; onRule
 /** What the host can do with another player. */
 export function PersonSheet({ session, person, onClose }: { session: Session; person: Person; onClose: () => void }) {
   const { config, host } = session.room.value!, { seat } = person, act = (run: () => void) => () => { run(); onClose() }
+  const others = session.room.value!.phase !== 'lobby' ? [] : session.room.value!.people.filter(p => p.id !== person.id && p.online && (p.seat !== null || (seat !== null && session.room.value!.line.includes(p.id)))).sort((a, b) => (a.seat ?? 9) - (b.seat ?? 9)).slice(0, 6)
   const setOdds = (at: Seat, value: number) => session.send({ t: 'config', patch: { odds: config.odds.map((odds, i) => (i === at ? value : odds)) } })
-  return <Sheet title={person.name} onClose={onClose}>
+  return <Sheet title={person.name} kind="sheet-person" onClose={onClose}>
     <div class="sheet-body">
       {seat !== null && <Row name="Starting time"><Choices label="Starting time" value={config.odds[seat]} onChange={value => setOdds(seat, value)}
         options={ODDS_STEPS.map(value => ({ value, label: clockText(startingClock({ ...config, odds: Array(6).fill(value) }, seat)).replace(/\.0$/, '') }))} /></Row>}
+      {others.length > 0 && <div class="trade"><h3>Trade places with</h3>
+        <div class="trades">{others.map(other => <button type="button" key={other.id} onClick={act(() => session.send({ t: 'trade', a: person.id, b: other.id }))}><Portrait face={other.face} /><bdi>{other.name}</bdi></button>)}</div></div>}
       {person.id !== host && <div class="stack">
         {person.online && <button type="button" class="button" onClick={act(() => session.send({ t: 'host', id: person.id }))}><Icon name="crown" />Make host</button>}
-        <button type="button" class="button danger" onClick={act(() => session.send({ t: 'kick', id: person.id }))}><Icon name="close" />Remove from room</button>
+        <button type="button" class="button danger" onClick={act(() => session.send({ t: 'kick', id: person.id }))}><Icon name="close" />Remove</button>
       </div>}
     </div>
   </Sheet>
