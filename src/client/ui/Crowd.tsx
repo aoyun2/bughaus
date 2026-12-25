@@ -16,7 +16,7 @@ const HOP = 460, NAMED = 1800
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
 interface Fan { face: number; name?: string; /** When it last jumped, and whether it is dropping in. */ since: number; fresh: boolean }
-interface Rows { size: number; /** How many fit side by side over the whole width. */ across: number; columns: number; apart: number; height: number; /** How many there is room for. */ room: number }
+interface Rows { size: number; columns: number; apart: number; height: number; /** How many there is room for. */ room: number }
 
 /** The largest characters with which this many people fit at the bottom of the screen. Past the smallest, only some of them are shown. */
 function arrange(count: number, width: number, height: number): Rows {
@@ -25,23 +25,23 @@ function arrange(count: number, width: number, height: number): Rows {
     // Every other row has one fewer, so that each looks out between two in front.
     const room = rows * columns - Math.floor(rows / 2)
     // A few people spread out a little, and more of them close up.
-    if (count <= room || size <= SMALL) return { size, across: columns, columns: Math.min(columns, count), apart: size * (count < columns ? Math.min(1.15, (width - size) / Math.max(1, count - 1) / size) : ACROSS), height, room }
+    if (count <= room || size <= SMALL) return { size, columns: Math.min(columns, count), apart: size * (count < columns ? Math.min(1.15, (width - size) / Math.max(1, count - 1) / size) : ACROSS), height, room }
   }
 }
 
-/** The places along the edge in the order they are taken: first the corners, and then always the one farthest from everyone. Nobody moves when another person comes. */
-function scatter(places: number): number[] {
-  const taken = [0], room = (place: number) => Math.min(...taken.map(other => Math.abs(other - place)))
-  while (taken.length < places) taken.push(Array.from({ length: places }, (_, i) => i).reduce((best, place) => (room(place) > room(best) ? place : best)))
-  return taken
+/** Where people stand when they fit in one row: the first below the number of people online, the next ones to the right of them, and the rest to the left. Null when they do not fit. */
+function queue(count: number, size: number, width: number, start: number): number[] | null {
+  const step = size * .9, edge = size * .55, first = Math.max(edge, Math.min(width - edge, start + size * .5))
+  const right = Math.floor((width - edge - first) / step) + 1, left = Math.floor((first - edge) / step)
+  return count > right + left ? null : Array.from({ length: count }, (_, i) => first + step * (i < right ? i : right - 1 - i))
 }
 
 /** Where the character with this number stands. The first stand in front. */
-function placeOf(i: number, { size, across, columns, apart, height }: Rows, width: number, spots: number[] | null) {
+function placeOf(i: number, { size, columns, apart, height }: Rows, width: number, spots: number[] | null) {
   const two = Math.max(1, columns * 2 - 1), pair = Math.floor(i / two), rest = i % two, odd = rest >= columns, row = pair * 2 + Number(odd)
   // Nobody stands quite in line.
   const stray = ((Math.imul(i + 1, 0x9e3779b1) >>> 0) / 2 ** 32 - .5) * size * .16
-  if (spots) return { x: size * .55 + spots[i] * (width - size * 1.1) / Math.max(1, across - 1) + stray * .6, y: height - Math.abs(stray) * .5 }
+  if (spots) return { x: spots[i] + stray * .4, y: height - Math.abs(stray) * .5 }
   return { x: (width - apart * (columns - 1)) / 2 + (odd ? rest - columns + .5 : rest) * apart + stray, y: height - row * size * DEEP - Math.abs(stray) * .5 }
 }
 
@@ -57,13 +57,13 @@ function settle(before: Fan[], now: Guest[], more: number[], at: number): Fan[] 
 
 /** Everyone on the home page, standing along the bottom edge of the screen, however many they are. It is a single canvas, on which each character is drawn once and then copied. */
 export function Crowd({ people, more }: { people: Guest[]; more: string }) {
-  const canvas = useRef<HTMLCanvasElement>(null), fans = useRef<Fan[]>([]), movers = useRef(new Set<number>()), drawn = useRef({ cell: 0, sprites: new Map<number, HTMLCanvasElement>() }), hop = useRef<(i: number) => void>(() => {}), [{ width, high }, resize] = useState({ width: 0, high: 0 }), [named, call] = useState<{ x: number; y: number; name: string } | null>(null)
+  const canvas = useRef<HTMLCanvasElement>(null), fans = useRef<Fan[]>([]), movers = useRef(new Set<number>()), drawn = useRef({ cell: 0, sprites: new Map<number, HTMLCanvasElement>() }), hop = useRef<(i: number) => void>(() => {}), [{ width, high, start }, resize] = useState({ width: 0, high: 0, start: 0 }), [named, call] = useState<{ x: number; y: number; name: string } | null>(null)
   useEffect(() => {
-    const node = canvas.current!.parentElement!, watch = new ResizeObserver(() => resize({ width: node.clientWidth, high: node.clientHeight }))
+    const node = canvas.current!.parentElement!, watch = new ResizeObserver(() => resize({ width: node.clientWidth, high: node.clientHeight, start: document.querySelector('.now')?.getBoundingClientRect().left ?? 0 }))
     watch.observe(node)
     return () => watch.disconnect()
   }, [])
-  const count = people.length + Math.floor(more.length / 3), rows = arrange(count, width || 360, high || 80), spots = count <= rows.across ? scatter(rows.across) : null
+  const count = people.length + Math.floor(more.length / 3), rows = arrange(count, width || 360, high || 80), spots = queue(count, rows.size, width || 360, start)
 
   useEffect(() => {
     if (!width) return
@@ -112,7 +112,7 @@ export function Crowd({ people, more }: { people: Guest[]; more: string }) {
     // Now and then somebody hops.
     const fidget = setInterval(() => { if (all.length && !document.hidden && !calm.matches) hop.current(Math.floor(Math.random() * all.length)) }, 700)
     return () => { ended = true; clearInterval(fidget) }
-  }, [people, more, width, high])
+  }, [people, more, width, high, start])
 
   useEffect(() => { if (!named) return; const timer = setTimeout(() => call(null), NAMED); return () => clearTimeout(timer) }, [named])
   /** The character in front at a point hops and says its name. */

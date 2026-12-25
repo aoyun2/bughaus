@@ -44,16 +44,19 @@
 @media(max-height:510px) and (orientation:portrait){.splash .stage{visibility:hidden}}
 @media(max-height:610px) and (orientation:portrait){.splash p{display:none}.splash .stage{inset:calc(env(safe-area-inset-top) + 66px) 0 0}.corner{top:calc(env(safe-area-inset-top) + 8px)}}
 @media(min-width:760px) and (orientation:landscape),(orientation:landscape) and (max-height:520px){
-  .home{display:grid;grid-template-columns:minmax(0,1fr) minmax(min(390px,46%),37%)}
+  .home{display:grid;grid-template-columns:minmax(0,1.42fr) minmax(400px,1fr)}
   .corner{top:24px;right:40px}
   .splash{height:calc(100% - var(--crowd));padding:clamp(20px,5vh,56px) clamp(24px,4vw,64px) 0}
   .splash h1{font-size:clamp(44px,8.6vw,min(136px,19vh));line-height:.95}
   .splash p{margin-top:clamp(10px,2vh,20px);font-size:clamp(15px,1.35vw,19px);max-width:27em}
   .splash .stage{inset:26% 0 0}
   .watch-live{right:auto;left:clamp(24px,4vw,64px);bottom:clamp(20px,4vh,40px)}
-  .play{display:flex;flex-direction:column;justify-content:center;padding:84px 40px calc(var(--crowd) + 10px) 8px}
+  .play{display:flex;flex-direction:column;justify-content:center;padding:84px clamp(40px,4.4vw,90px) calc(var(--crowd) + 10px) clamp(8px,2vw,40px)}
   .play>*{width:100%;flex:none}
-  .pairing{gap:clamp(6px,1.5vh,14px)}.pairing button{height:clamp(44px,10vh,104px);font-size:clamp(20px,2vw,32px)}.pairing h3{font-size:clamp(15px,1.35vw,21px)}.pairing h3 svg{width:clamp(28px,6vh,56px)}
+  /* The number of people stands on the crowd, and the rest is in the middle of what is left. */
+  .now p,.now button{font-size:clamp(15px,1.3vw,21px)}.code input,.code button{font-size:clamp(17px,1.4vw,23px)}.quick-head h2{font-size:clamp(24px,2.1vw,38px)}.play .button,.code{height:clamp(48px,6.6vh,72px);font-size:clamp(17px,1.4vw,23px)}
+  .play::before{content:'';margin-top:auto}.play>.now{margin-top:auto}
+  .pairing{gap:clamp(6px,1.5vh,14px)}.pairing button{height:clamp(44px,11.6vh,136px);font-size:clamp(20px,2vw,36px)}.pairing h3{font-size:clamp(15px,1.35vw,21px)}.pairing h3 svg{width:clamp(28px,6vh,56px)}
 }
 /* A sideways phone. */
 @media(max-height:520px) and (orientation:landscape){
