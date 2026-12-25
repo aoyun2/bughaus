@@ -124,11 +124,11 @@ export function Strip({ session, stage, seat, panel, table, leans, chatting }: {
   const given = session.match?.state.boards[boardOf(seat)].checks[colorOf(seat) === 'white' ? 0 : 1] ?? 0, emote = Boolean(said?.line?.emote && person && seated)
   return <>
   {hand && <div class="strip hand" {...place(hand, on)} style={{ ...place(hand, on).style, '--high': `${hand.height}px`, '--column': column }} data-panel={panel} data-solid data-mine={me}>{held}</div>}
-  <div class="strip" {...at} style={{ ...at.style, '--high': `${table.top.height}px`, '--column': column, '--beside': `${table.column ? 0 : table.side?.width ?? 0}px` }} data-panel={panel} data-column={table.column} data-stack={Boolean(table.column) || (panel.startsWith('front') && table.top.height >= 46 && table.top.width - table.board.size * 5 / 8 < 200)} data-color={colorOf(seat)} data-solid data-mine={me} data-side={teamOf(seat) === (mine === null ? 0 : teamOf(mine)) ? 'us' : 'them'}>
+  <div class="strip" {...at} style={{ ...at.style, '--high': `${table.top.height}px`, '--column': column, '--beside': `${table.column ? 0 : table.side?.width ?? 0}px` }} data-panel={panel} data-column={table.column} data-stack={Boolean(table.column) || (panel.startsWith('front') && table.top.height >= 46 && table.top.width - table.board.size * 5 / 8 < 262)} data-color={colorOf(seat)} data-solid data-mine={me} data-side={teamOf(seat) === (mine === null ? 0 : teamOf(mine)) ? 'us' : 'them'}>
     {!hand && held}
     {(person || !room || seated) && <div class="plate">
       <div class="card">{[false, true].map(bar => <div key={bar} class={bar ? 'face time-bar' : 'face'} aria-hidden={bar}>
-        <div class="who">{person?.away ? <Away session={session} since={person.away} left={person.left === true} /> : <Name>{person?.name}</Name>}</div>
+        {!bar && <div class="who">{person?.away ? <Away session={session} since={person.away} left={person.left === true} /> : <Name>{person?.name}</Name>}</div>}
         {room?.config.variant === 'checks' && session.match && <span class="checks" role={bar ? undefined : 'img'} aria-label={bar ? undefined : `Checks given: ${given}`}>{[1, 2, 3].map(n => <i key={n} data-on={given >= n} />)}</span>}
         <Clock session={session} seat={seat} bar={bar} />
       </div>)}</div>

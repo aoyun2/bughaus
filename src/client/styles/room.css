@@ -29,7 +29,7 @@ button.colour{min-height:32px;padding:0 11px 0 5px;font-weight:750;position:rela
 .teams .poke,.watchers-row .poke{touch-action:none}
 :is(.team,.watchers-row):has([data-moving]){position:relative;z-index:5}[data-moving]{z-index:6}[data-moving]>:not(.poke,.stand){visibility:hidden}
 .team li[data-here]:not([data-moved]){animation:land .3s cubic-bezier(.6,0,1,.6)}
-.team .poke,.free .critter{width:clamp(44px,calc((22dvh - 20px)/var(--rows)),min(84px,16.5vw))}.lobby{--rows:2}.lobby[data-boards="3"]{--rows:2.9}.lobby[data-boards="3"] .colour{min-height:24px}.lobby[data-boards="3"] .lobby-main>.table-talk{min-height:88px}.lobby[data-boards="3"] button.colour{min-height:28px}.poke[data-away=true]{opacity:.45}
+.team .poke,.free .critter{width:var(--piece)}.teams{--piece:clamp(44px,calc((22dvh - 20px)/var(--rows)),min(84px,16.5vw))}.lobby{--rows:2}.lobby[data-boards="3"]{--rows:2.9}.lobby[data-boards="3"] .colour{min-height:24px}.lobby[data-boards="3"] .lobby-main>.table-talk{min-height:88px}.lobby[data-boards="3"] button.colour{min-height:28px}.poke[data-away=true]{opacity:.45}
 .team .name,.free b{display:flex;align-items:center;gap:4px;max-width:100%;font-size:15px;font-weight:750;line-height:1.2}
 .name>span{min-width:0}.team .name{font-stretch:84%}.icon-check{color:var(--red)}.team .name .icon{flex:none;width:16px;height:16px}
 .free{border-radius:var(--r);text-align:inherit}.free:not(:disabled) b{text-decoration:underline;text-underline-offset:3px}.free:disabled b{color:var(--dim)}
@@ -59,14 +59,14 @@ button.colour{min-height:32px;padding:0 11px 0 5px;font-weight:750;position:rela
 .lobby>.docked{position:relative;height:0;min-height:100%}
 /* On a phone the names need the width, so the shuffle button goes up to the others. */
 @media(max-width:560px) and (orientation:portrait){.lobby-main{position:relative}.versus .round{position:absolute;top:0;right:52px}.teams{gap:6px}.team li,.free{gap:4px}}
-@media(max-width:350px){.teams{gap:3px}.versus{font-size:16px}.team,.versus+.team{padding-inline:4px}.team .poke,.free .critter{width:44px}.colour{gap:1px;font-size:11.5px}.colour .piece-icon{width:18px;height:18px}button.colour{padding:0 8px 0 4px}}
+@media(max-width:350px){.teams{gap:3px}.versus{font-size:16px}.team,.versus+.team{padding-inline:4px}.teams{--piece:44px}.colour{gap:1px;font-size:11.5px}.colour .piece-icon{width:18px;height:18px}button.colour{padding:0 8px 0 4px}}
 @keyframes land{from{transform:translateY(-38%) scale(1.1,.94)}}
-@media(min-width:1000px) and (min-height:560px){.lobby:has(>.docked){grid-template-columns:minmax(0,720px) minmax(0,400px)}.lobby:has(>.docked) :is(.team .poke,.free .critter){width:clamp(60px,calc(30dvh/var(--rows)),140px)}.lobby:has(>.docked) .team{padding:16px}.lobby:has(>.docked) :is(.team li,.free){gap:14px}.lobby:has(>.docked) :is(.name,.free b){font-size:18px}.lobby:has(>.docked) .colour{font-size:15px}}
+@media(min-width:1000px) and (min-height:560px){.lobby:has(>.docked){grid-template-columns:minmax(0,720px) minmax(0,400px)}.lobby:has(>.docked) .teams{--piece:clamp(60px,calc(30dvh/var(--rows)),140px)}.lobby:has(>.docked) .team{padding:16px}.lobby:has(>.docked) :is(.team li,.free){gap:14px}.lobby:has(>.docked) :is(.name,.free b){font-size:18px}.lobby:has(>.docked) .colour{font-size:15px}}
 @media(max-height:600px) and (orientation:portrait){.lobby{padding-block:8px 13px}.watchers-row ul:not(:empty){height:36px}.watchers-row li{flex-basis:40px}.watchers-row .poke{width:40px}.watchers-row>div{height:22px}.lobby-main{gap:6px}.lobby-main>.table-talk{min-height:90px}.lobby-main>.button,.lobby .button.main,.lobby .waiting{min-height:46px}}
 @media(max-height:520px) and (orientation:landscape){
   .lobby{padding-block:8px;grid-template-columns:minmax(0,900px)}.lobby-main{display:grid;grid-template:repeat(4,auto) minmax(0,1fr)/minmax(0,1.35fr) minmax(0,1fr);gap:8px 22px}
   .lobby header{grid-column:2}.lobby header strong,.lobby h1{font-size:28px}.lobby header .button{min-height:44px;height:44px}
-  .teams{grid-column:1;grid-row:1/4;align-self:start}.team .poke,.free .critter{width:max(44px,calc((41dvh - 14px)/var(--rows)*.86))}
+  .teams{grid-column:1;grid-row:1/4;align-self:start}.teams{--piece:max(44px,calc((41dvh - 14px)/var(--rows)*.86))}
   .lobby-main>.table-talk{grid-column:1;grid-row:4/6;min-height:0;max-height:none}.lobby .watchers-row{align-self:end}.teams .team{padding-block:7px}
   .lobby nav,.lobby .watchers-row,.lobby .setup-rules,.lobby .how,.lobby-main>.button,.lobby .waiting{grid-column:2}.lobby .how{margin:-8px 0}.lobby-main>.button,.lobby .button.main,.lobby .waiting{min-height:44px;height:44px}
 }
@@ -146,7 +146,7 @@ button.colour{min-height:32px;padding:0 11px 0 5px;font-weight:750;position:rela
 .feed{flex:1;min-height:0;display:flex;flex-flow:column-reverse wrap;align-content:flex-start;column-gap:24px;width:100%;padding:4px 6px;overflow:hidden;text-align:left;font-size:14.5px}.feed p{width:100%;padding-top:4px}
 .feed p>small,.feed .note .critter{display:none}.feed p.note{display:block}
 /* A name and its emote stay on one line, so that a long name is not cut off at the top. */
-.feed p b{display:inline-block;max-width:100%}.feed p:has(>.emote){display:flex;flex-wrap:wrap;align-items:center}.feed p .emote{flex:none}
+.feed p b{display:inline-block;max-width:100%}.feed p:has(>.emote){display:flex;flex-wrap:wrap;align-items:center}.feed p .emote{flex:none;width:36px}
 .asks{position:relative;flex:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:0;padding:0 4px}
 .talk .asks::before{content:'';position:absolute}.side-talk>:is(.asks,.say){border-top:1.5px solid var(--line)}
 .asks button{position:relative;height:44px;padding:0 1px}
@@ -207,8 +207,20 @@ button.colour{min-height:32px;padding:0 11px 0 5px;font-weight:750;position:rela
 .free{min-height:44px}
 @media(max-width:350px){.member{gap:3px}.member .critter{width:26px}.score li{padding-inline:8px 12px}.member strong{font-size:17px!important}}
 /* Red is the player's own team, here and in the names on the nameplates. */
-.score [data-side=us] :is(em,.icon){color:#fff}
+
 @media(max-height:680px) and (orientation:portrait){.lobby[data-boards="3"] .lobby-main{gap:7px}.lobby[data-boards="3"] .team ul{gap:1px}.lobby[data-boards="3"] .team{padding-block:7px}}
 @media(max-height:600px) and (orientation:portrait){.lobby[data-boards="3"] .lobby-main{gap:5px}.lobby[data-boards="3"] .lobby-main>.table-talk{min-height:64px}.lobby[data-boards="3"] .team{padding-block:4px}}
 /* The button that closes the emotes keeps its size, however low the card is. */
 .side-talk .emote-grid+.say{height:44px}
+/* The player's own team has its names on red, here as on the nameplates. The characters stay on white, since some of them are red. */
+:is(.team[data-own=true],.score [data-side=us]){position:relative;isolation:isolate}
+:is(.team[data-own=true],.score [data-side=us])::before{content:'';position:absolute;z-index:-1;inset:0;border:0 solid;border-image:var(--red-1) 45 fill/15px;background:linear-gradient(var(--red) 0 0) center/calc(100% - 18px) calc(100% - 18px) no-repeat;clip-path:polygon(calc(var(--cut) + 5px) 0,100% 0,100% 100%,calc(var(--cut) - 5px) 100%)}
+.versus+.team[data-own=true]::before{clip-path:polygon(0 0,calc(100% - var(--cut) - 5px) 0,calc(100% - var(--cut) + 5px) 100%,0 100%)}
+.team[data-own=true] :is(.name,.icon-check,span.colour,.free b),.score [data-side=us] :is(.member,strong,em,.icon){color:#fff}
+.teams{--cut:calc(var(--piece) + 11px)}.score{--cut:50px}
+@media(min-width:1000px) and (min-height:560px){.lobby:has(>.docked) .teams{--cut:calc(var(--piece) + 25px)}}
+@container (max-height:480px){.score{--cut:44px}}@container (max-height:700px) and (min-height:481px){.score{--cut:52px}}
+@media(max-width:350px){.teams{--cut:calc(var(--piece) + 6px)}.score{--cut:34px}}
+/* Names keep clear of the slanted edge. */
+.team li:not([data-moving]) .about{padding-left:8px}.versus+.team li .about{padding:0 8px 0 0}.score .member .critter{margin-right:8px}
+@media(max-width:350px){.team li:not([data-moving]) .about{padding-left:4px}.versus+.team li:not([data-moving]) .about{padding-right:4px}.score .member .critter{margin-right:5px}}

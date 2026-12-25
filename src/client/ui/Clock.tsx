@@ -37,7 +37,7 @@ export function Clock({ session, seat, bar }: { session: Session; seat: Seat; ba
       if (text !== shown) node.textContent = shown = text
       if (bar) {
         const share = Math.round(Math.min(1, left / startingClock(config)) * 1000) / 10
-        if (share !== cut) node.closest<HTMLElement>('.time-bar')!.style.clipPath = `inset(0 0 0 ${100 - (cut = share)}% round var(--round))`
+        if (share !== cut) node.closest<HTMLElement>('.time-bar')!.style.setProperty('--gone', String(1 - (cut = share) / 100))
         return
       }
       const card = node.closest('.card')!, running = match !== null && now >= match.state.startsAt && match.isRunning(board) && match.boards[board].turn === colorOf(seat), low = left < WARN

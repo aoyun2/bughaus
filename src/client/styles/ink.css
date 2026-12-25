@@ -12,7 +12,7 @@
 :is(button,li,.button,.docked,.bar,form):nth-child(3n+2){--line:var(--b)}:is(button,li,.button,.docked,.bar,form):nth-child(3n){--line:var(--c)}
 :is(.choices,.presets) button:is([aria-checked=true],[aria-pressed=true]),.notice span,.lost{--a:var(--black-1);--b:var(--black-2);--c:var(--black-3);--boil:boil-black;--fill:#25211b;color:var(--table)}
 .button.second,.variants button[aria-checked=true],.bar>[data-strong=true]{--a:var(--yellow-1);--b:var(--yellow-2);--c:var(--yellow-3);--boil:boil-yellow;--fill:var(--table)}
-.button.main,.bar button[data-asked=true],.bar>.home-board,.score [data-side=us],.pairing button[data-busy=true]{--a:var(--red-1);--b:var(--red-2);--c:var(--red-3);--boil:boil-red;--fill:var(--red);color:#fff}
+.button.main,.bar button[data-asked=true],.bar>.home-board,.pairing button[data-busy=true]{--a:var(--red-1);--b:var(--red-2);--c:var(--red-3);--boil:boil-red;--fill:var(--red);color:#fff}
 
 /* The line of something that can be pressed moves while the pointer is on it, and at no other time. Only a running clock does it by itself. */
 /* Each colour has frames of its own. With one set for all of them, browsers keep the old colour for a moment when a choice is selected. */

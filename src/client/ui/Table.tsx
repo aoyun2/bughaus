@@ -68,7 +68,7 @@ const Colour = ({ seat }: { seat: Seat }) => <><PieceIcon color={colorOf(seat)} 
 /** One team, a row for each player. Those who play each other are in the same row, on either side of the page. */
 function Team({ session, team, said, moves: { moving, stop, move }, onPerson, onSelf }: { session: Session; team: TeamNumber; said: Record<string, Saying | undefined>; moves: Moves; /** Opens what the host can do with a player. */ onPerson?: (person: Person) => void; onSelf: () => void }) {
   const room = session.room.value!, me = session.me.value, seat = session.seat.value, own = seat !== null && teamOf(seat) === team, seats = seatsOf(team, room.config.boards), self = session.person(me), chosen = moving ? session.person(moving) : undefined
-  return <section class="team" aria-label={seat === null ? `Team ${team + 1}` : own ? 'Your team' : 'Other team'}>
+  return <section class="team" data-own={own} aria-label={seat === null ? `Team ${team + 1}` : own ? 'Your team' : 'Other team'}>
     <ul>{seats.map((at, i) => {
       const person = session.at(at), here = chosen && person !== chosen ? move(chosen, at) : undefined
       if (!person) {
