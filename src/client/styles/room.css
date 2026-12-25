@@ -57,10 +57,10 @@
   .lobby-main>.table-talk{grid-column:1;grid-row:4/6;min-height:0;max-height:none}.lobby .watchers-row{align-self:end}.team{padding:10px 8px 6px}
   .lobby nav,.lobby .watchers-row,.lobby .setup-rules,.lobby .how,.lobby-main>.button,.lobby .waiting{grid-column:2}.lobby .how{margin:-8px 0}.lobby-main>.button,.lobby .button.main,.lobby .waiting{min-height:44px;height:44px}
 }
-.setup-rules{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;min-height:52px;padding:4px 16px;text-align:left}
-.setup-rules b{font-size:22px;font-weight:850;letter-spacing:-.04em}
-.setup-rules small{font-size:14.5px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.setup-rules em{text-decoration:underline;text-underline-offset:3px;font-style:normal;font-weight:750}
+.setup-rules{display:flex;align-items:center;gap:6px 16px;min-height:54px;padding:5px 16px 5px 12px;text-align:left}
+.setup-rules span{flex:none;display:flex;align-items:center;gap:5px;white-space:nowrap}.setup-rules svg{width:30px;height:30px}.setup-rules b{font-size:17px;font-weight:800;letter-spacing:-.025em}
+.setup-rules small{flex:1;min-width:0;font-size:13.5px;line-height:1.2;color:var(--dim);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.setup-rules em{margin-left:auto;text-decoration:underline;text-underline-offset:3px;font-style:normal;font-weight:750}
 /* Where pieces go with teams of three. */
 .threes{display:grid;gap:clamp(8px,2dvh,22px);margin:0;padding:0;list-style:none}.threes img{display:block;width:auto;max-width:100%;height:auto;max-height:17dvh;margin:auto}.threes p{margin-top:5px;font-size:15px;font-weight:600;line-height:1.3}
 @media(max-height:600px){.threes img{max-height:13dvh}.threes p{font-size:14px;margin-top:2px}}@media(max-height:520px) and (orientation:landscape){.sheet:has(.threes){width:min(720px,100%)}.threes{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}.threes img{max-height:none}}
@@ -82,7 +82,7 @@
 .bar button[data-unread=true]::before{content:'';width:9px;height:9px;border-radius:50%;background:var(--red)}
 @media(hover:hover){.bar button:hover:not(:disabled,[data-asked=true],[data-strong=true],.home-board){color:var(--red)}}
 /* Beside the player's own board on a phone. */
-.bar[data-upright=true]{flex-direction:column;padding:4px 0;background:var(--card)}
+.bar[data-upright=true]{flex-direction:column;padding:4px 0}
 .bar[data-upright=true]>:is(button,span){flex:1 1 0;min-height:44px;flex-direction:column;gap:5px;font-size:12.5px;line-height:1.15;white-space:normal;text-align:center}
 @media(max-width:350px){.bar[data-upright=true]>:is(button,span){font-size:11.5px;letter-spacing:-.01em}}
 .bar[data-upright=true]:has(>:nth-child(6))>button{min-height:0;gap:1px}
@@ -91,7 +91,7 @@
 /* A sideways phone has no room for icons as well as words. */
 
 /* Chat. */
-.docked{position:absolute;z-index:4;overflow:hidden}.docked:not(.box){background:var(--card);box-shadow:inset 2px 0 var(--line)}
+.docked{position:absolute;z-index:4;overflow:hidden}
 .docked:has(.side-talk){z-index:2;container-type:size}
 .talk{display:flex;flex-direction:column;flex:1;height:100%;min-height:0}
 .moves{display:flex;flex:none;align-items:center;gap:12px;height:46px;padding:0 18px 0 34px;overflow-x:auto;overscroll-behavior:contain;touch-action:pan-x;-webkit-mask:linear-gradient(90deg,#0000 6px,#000 34px);mask:linear-gradient(90deg,#0000 6px,#000 34px);white-space:nowrap}
@@ -129,7 +129,7 @@
 .asks button{position:relative;height:44px;padding:0 1px}
 /* The emotes need the whole panel, so they take the place of the partner's board too for as long as they are open. */
 @container (max-aspect-ratio:2/1){
-  .side-talk:has(>.emote-grid){position:relative;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr) auto;align-items:center;margin-left:calc(-2px - var(--over,0px));background:var(--card)}
+  .side-talk:has(>.emote-grid){position:relative;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr) auto;align-items:center;margin:-4px 0 0 calc(-4px - var(--over,0px));height:calc(100% + 8px);background:var(--table)}
   .side-talk>.emote-grid{height:100%;grid-template-rows:repeat(2,minmax(0,1fr));gap:8px;padding:12px 0 12px 12px}.side-talk>.emote-grid button{justify-self:center;height:100%;max-width:100%;aspect-ratio:1}
   .side-talk>.emote-grid+.say{margin:0 8px 0 4px}.side-talk>.emote-grid+.say>:not(.pick){display:none}
 }
@@ -151,7 +151,7 @@
   .side-talk>.emote-grid{grid-area:1/1/2/-1;grid-template:none/repeat(10,minmax(0,1fr));gap:4px;padding:4px 6px 0;overflow:hidden}
 }
 @container (min-aspect-ratio:2/1) and (min-height:128px){.side-talk>.emote-grid{grid-template:repeat(2,minmax(0,1fr))/repeat(5,minmax(0,1fr))}.side-talk>.emote-grid button{justify-self:center;height:100%;aspect-ratio:1}}
-@container (min-aspect-ratio:2/1) and (max-height:92px){.side-talk>.feed{display:none}.side-talk>.emote-grid{grid-area:2/1/3/-1;z-index:1;margin-right:56px;align-content:center;background:var(--card)}}
+@container (min-aspect-ratio:2/1) and (max-height:92px){.side-talk>.feed{display:none}.side-talk>.emote-grid{grid-area:2/1/3/-1;z-index:1;margin-right:56px;align-content:center;background:var(--table)}}
 
 /* The result. */
 .result{position:absolute;z-index:26;left:clamp(12px,var(--front-x) - min(180px,50cqw - 12px),100cqw - min(360px,100cqw - 24px) - 12px);width:min(360px,100cqw - 24px);top:12px;bottom:12px;height:fit-content;max-height:calc(100cqh - 24px);margin-block:auto;overflow-y:auto;padding:26px 22px 24px;animation:slam .24s .7s cubic-bezier(.6,0,1,.6) backwards,boil .24s step-end 5}

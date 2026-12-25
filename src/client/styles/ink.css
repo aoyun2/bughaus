@@ -11,7 +11,7 @@
   background:linear-gradient(var(--fill) 0 0) center/calc(100% - 18px) calc(100% - 18px) no-repeat}
 :is(button,li,.button,.docked,.bar,form):nth-child(3n+2){--line:var(--b)}:is(button,li,.button,.docked,.bar,form):nth-child(3n){--line:var(--c)}
 :is(.choices,.presets) button:is([aria-checked=true],[aria-pressed=true]),.notice span,.lost{--a:var(--black-1);--b:var(--black-2);--c:var(--black-3);--fill:#25211b;color:var(--table)}
-.button.second,.score [data-side=us],.quick button,.variants button[aria-checked=true],.asks::before,.bar>:is([data-strong=true],.home-board){--a:var(--yellow-1);--b:var(--yellow-2);--c:var(--yellow-3);--fill:var(--table)}
+.button.second,.score [data-side=us],.quick button,.variants button[aria-checked=true],.bar>:is([data-strong=true],.home-board){--a:var(--yellow-1);--b:var(--yellow-2);--c:var(--yellow-3);--fill:var(--table)}
 .button.main,.bar button[data-asked=true],.pairing button[data-busy=true]{--a:var(--red-1);--b:var(--red-2);--c:var(--red-3);--fill:var(--red);color:#fff}
 
 /* The line moves while something is touched, while it arrives, and all the time on the main button of a page. */
@@ -34,3 +34,4 @@
 
 /* On the yellow of the page these are white, since yellow on yellow disappears. In a sheet they are yellow. */
 .lobby :is(header,.player)>.button.second,.play .player>.button.second{--a:var(--paper-1);--b:var(--paper-2);--c:var(--paper-3);--fill:var(--card)}
+.side-talk .emote{background:var(--card)}

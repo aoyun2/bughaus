@@ -1,6 +1,6 @@
 import { Fragment, type RefObject } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
-import { clockLabel, ODDS_STEPS, speedName, startingClock } from '../../shared/config'
+import { clockLabel, ODDS_STEPS, speedName, startingClock, VARIANT_NAMES } from '../../shared/config'
 import type { ChatLine, Person, RoomState } from '../../shared/protocol'
 import { seatsFor, seatsOf, teamOf, type Seat, type Team as TeamNumber } from '../../shared/seats'
 import { go, roomLink, way } from '../route'
@@ -123,7 +123,10 @@ export function Lobby({ session, side, onRules, onThrees, onPerson, onSelf, onCr
         {team > 0 && <div class="versus"><span aria-hidden="true">vs</span>{host && !pairing && <button type="button" class="icon-button round" aria-label="Shuffle teams" title="Shuffle teams" onClick={() => session.send({ t: 'shuffle' })}><Icon name="shuffle" /></button>}</div>}
         <Team session={session} team={team} said={said} onPerson={onPerson} onSelf={onSelf} /></Fragment>)}</div>
       {!side && <div class="box table-talk"><Talk session={session} onCrowd={onCrowd} /></div>}
-      {!pairing && <button type="button" class="setup-rules" onClick={onRules}><b>{clockLabel(config)}</b><small>{ruleSummary(config)}</small><em>{host ? 'Edit' : 'View'}</em></button>}
+      {!pairing && <button type="button" class="setup-rules" onClick={onRules}>
+        <span>{speed !== 'classical' && <svg viewBox="0 0 40 40" aria-hidden="true"><Part name={`mode-${speed}`} /></svg>}<b>{clockLabel(config)}</b></span>
+        <span><svg viewBox="0 0 40 40" aria-hidden="true"><Part name={`variant-${config.variant}`} /></svg><b>{VARIANT_NAMES[config.variant]}</b></span>
+        {ruleSummary(config) && <small>{ruleSummary(config)}</small>}<em>{host ? 'Edit' : 'View'}</em></button>}
       {pairing && config.boards === 3 && <button type="button" class="how" onClick={onThrees}>How 3v3 works</button>}
       {pairing ? null : !host ? <p class="waiting">{missing ? `Waiting for ${more}` : `${session.person(room.host)?.name ?? 'The host'} starts the game`}</p>
         : !missing ? <button type="button" class="button main" onClick={() => session.send({ t: 'start' })}>Start game</button>

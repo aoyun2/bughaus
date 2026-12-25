@@ -3,7 +3,8 @@ import type { BoardTheme, PieceSet } from '../settings'
 
 /** The site's own board, then Lichess' boards. Textures carry their own squares. */
 export const BOARD_COLORS: Record<BoardTheme, { light: string; dark: string; image?: string }> = {
-  yellow: { light: '#fffdf6', dark: '#fcbf1a' },
+  /** The dark squares are deeper than the table, so that the edge of the board is clear on all sides. */
+  yellow: { light: '#fffdf6', dark: '#f9b30f' },
   brown: { light: '#f0d9b5', dark: '#b58863' },
   blue: { light: '#dee3e6', dark: '#8ca2ad' },
   green: { light: '#ffffdd', dark: '#86a666' },

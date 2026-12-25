@@ -142,7 +142,7 @@ export function Strip({ session, stage, seat, panel, table, plate, leans, chatti
 /** Behind a board, its rows and what is beside it, so that they are one shape. */
 function Frame({ table, leans, panel }: { table: Table; leans: boolean; panel: 'front' | 'back' }) {
   const { x, y, width } = table.top
-  return <div class="frame" data-panel={panel} {...place({ x, y, width, height: table.bottom.y + table.bottom.height - y }, leans)} style={{ ...place({ x, y, width, height: table.bottom.y + table.bottom.height - y }, leans).style, '--row': `${table.top.height - 1}px` }} />
+  return <div class="frame" data-panel={panel} {...place({ x, y, width, height: table.bottom.y + table.bottom.height - y }, leans)} />
 }
 
 /** Every player, each at their own edge of their board. */

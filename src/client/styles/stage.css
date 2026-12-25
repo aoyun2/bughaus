@@ -7,13 +7,14 @@
 .station,[data-lean]{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
 .station{width:var(--front);height:var(--front);}
 .station:not([data-front]){cursor:pointer}
-.board-canvas{display:block;width:100%;height:100%;pointer-events:none}
+.board-canvas{display:block;border-radius:var(--corner);width:100%;height:100%;pointer-events:none}
 .effects-canvas{position:absolute;inset:0;width:100%;height:100%;z-index:20;pointer-events:none}
 .drag-piece{position:absolute;left:0;top:0;z-index:30;pointer-events:none;will-change:transform;filter:drop-shadow(0 9px 6px #0006);-webkit-user-drag:none}
 
-.frame{position:absolute;z-index:0;/* It has no colour behind the rows, where it would show around their edges. */border-radius:var(--corner);background:linear-gradient(var(--card) 0 0) 0 50%/100% calc(100% - 2*var(--row)) no-repeat;transition:opacity .15s}
+/* A board lies straight on the table, and so do the players and the buttons around it. A panel in the colour of either kind of square would make the edge of the board look ragged. */
+.frame{position:absolute;z-index:0;border-radius:var(--corner);background:var(--table);transition:opacity .15s}
 /* A player: a row that continues the board's grid. Pieces have five of the eight columns. */
-.strip{position:absolute;z-index:3;display:flex;background:var(--card);color:var(--ink);transition:opacity .15s}
+.strip{position:absolute;z-index:3;display:flex;color:var(--ink);transition:opacity .15s}
 .strip[data-panel$=top],.strip[data-panel$=top] .plate{border-top-right-radius:var(--corner)}.strip[data-panel$=top]{border-top-left-radius:var(--corner)}
 .strip[data-panel$=bottom],.strip[data-panel$=bottom] .plate{border-bottom-right-radius:var(--corner)}.strip[data-panel$=bottom]{border-bottom-left-radius:var(--corner)}
 .strip:has(.bubble){z-index:23}
@@ -22,7 +23,6 @@
    runs, and the black shrinks as the time does. The character stands in front of the plate and is half as tall again, so its head is well above the outline. Nothing else comes near the outline. */
 .plate{--tall:min(var(--high)*.68,46px,var(--plate)*.21);--tile:min(var(--high) - 2px,var(--tall)*1.5);flex:0 1 var(--plate);min-width:calc(var(--plate)*.7);margin-left:auto;display:flex;align-items:flex-end;padding:0 4px 3px 0}
 .card{--a:var(--paper-1);--b:var(--paper-2);--line:var(--a);position:relative;flex:1;min-width:0;height:var(--tall);border:0 solid;border-image:var(--line) 45 fill/11px;background:linear-gradient(var(--card) 0 0) center/calc(100% - 14px) calc(100% - 14px) no-repeat}
-.strip[data-side=us] .card{--a:var(--yellow-1);--b:var(--yellow-2);background-image:linear-gradient(var(--table) 0 0)}
 .card[data-running]{animation:tick 1s step-end infinite}@keyframes tick{50%{--line:var(--b)}}
 .tile{position:absolute;z-index:2;right:7px;bottom:1px;width:var(--tile);height:var(--tile);display:grid;align-items:end;pointer-events:none}
 .tile .critter{height:100%}
@@ -49,7 +49,7 @@
 [data-scene=play] .strip[data-panel^=back] .slot[data-count="0"]{width:0}[data-scene=play] .strip[data-panel^=back] .slot[data-count="0"] .piece-icon{opacity:0}
 /* A teammate who plays from the same hand is about to drop it. */
 .slot[data-reached=true] .piece-icon{opacity:.3}
-.slot b{position:absolute;right:3%;bottom:4%;font:400 calc(var(--column)*.54)/.75 var(--head);color:var(--ink);-webkit-text-stroke:.3em var(--card);paint-order:stroke fill}
+.slot b{position:absolute;right:3%;bottom:4%;font:400 calc(var(--column)*.54)/.75 var(--head);color:var(--ink);-webkit-text-stroke:.3em var(--table);paint-order:stroke fill}
 .slot:has(b) .piece-icon{translate:-9% 0}
 .strip[data-mine=true][data-panel^=front] .slot:not([data-count="0"]){cursor:grab;touch-action:none}
 .stage[data-dragging=pawn] [data-mine=true] [data-reserve$=pawn],.stage[data-dragging=knight] [data-mine=true] [data-reserve$=knight],.stage[data-dragging=bishop] [data-mine=true] [data-reserve$=bishop],.stage[data-dragging=rook] [data-mine=true] [data-reserve$=rook],.stage[data-dragging=queen] [data-mine=true] [data-reserve$=queen]{opacity:.35}

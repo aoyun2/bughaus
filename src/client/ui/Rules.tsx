@@ -27,18 +27,17 @@ export function ClockPicker({ clock, disabled, onChange }: { clock: Pick<MatchCo
   </div>
 }
 
-/** The rules that differ from the usual ones, in a few words. */
+/** The rules that differ from the usual ones, besides the variant, in a few words. */
 export function ruleSummary(config: MatchConfig): string {
   const usual = DEFAULT_CONFIG, all = config.boards === 2 ? 'Both boards' : 'All boards'
   const rules = [
-    config.variant !== 'standard' && VARIANT_NAMES[config.variant],
     config.dropCheck ? !config.dropMate && 'No drop checkmate' : 'No drop check', config.ends === 'both' && `${all} scored`,
     config.pawnRank !== usual.pawnRank && `Pawn drops up to rank ${config.pawnRank}`, config.mate !== usual.mate && 'Immediate checkmate',
     config.promotion !== usual.promotion && 'Promote to a partner’s piece', config.demote !== usual.demote && 'Promoted pieces stay promoted',
     !config.repetition && 'No repetition draws', config.delay > 0 && `${config.delay} sec delay`,
     config.talk === 'team' && 'Team chat only', config.talk === 'off' && 'No chat', config.firstTo > 0 && `First to ${config.firstTo}`, config.turns === 'winners' && 'Winners stay', !config.mix && !config.firstTo && config.turns !== 'winners' && 'Same teams each game', config.odds.some(share => share !== 1) && 'Time odds',
   ].filter(rule => rule !== false)
-  return rules.map((rule, i) => (i && !Object.values(VARIANT_NAMES).includes(rule) ? rule[0].toLowerCase() + rule.slice(1) : rule)).join(', ')
+  return rules.map((rule, i) => (i ? rule[0].toLowerCase() + rule.slice(1) : rule)).join(', ')
 }
 
 type Change = (patch: Partial<MatchConfig>) => void
