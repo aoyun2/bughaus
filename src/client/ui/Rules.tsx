@@ -54,7 +54,7 @@ const PICTURES = [
   ['The outer players share that hand. When one of them drops a piece, it’s gone for the other.', 'An outer player drops the bishop on their board, and it leaves the other outer player’s hand.'],
 ] as const
 /** Where pieces go with teams of three, in pictures. */
-export const Threes = () => <ol class="threes">{PICTURES.map(([text, alt], i) => <li key={text}><img src={`${import.meta.env.BASE_URL}three-${i + 1}.webp`} alt={alt} width={1184} height={476} /><p>{text}</p></li>)}</ol>
+export const Threes = () => <ol class="threes">{PICTURES.map(([text, alt], i) => <li key={text}><img src={`${import.meta.env.BASE_URL}team-${i + 1}.webp`} alt={alt} width={1248} height={532} /><p>{text}</p></li>)}</ol>
 export const ThreesSheet = ({ onClose }: { onClose: () => void }) => <Sheet title="How 3v3 works" onClose={onClose}><div class="sheet-body"><Threes /></div></Sheet>
 
 const ABOUT: Record<Variant, string> = {

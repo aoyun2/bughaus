@@ -29,38 +29,39 @@
     <main>
       <h1>How to play bughouse chess</h1>
       <p>Bughouse is chess for two teams, played on several boards at once. Usually a team is two people and there are two boards. When you capture a piece, your partner gets it and can place it on their board.</p>
-      <ol class="steps">
-        <li><svg viewBox="0 0 100 131" role="img" aria-label="Your board. Your rook takes a black knight."><rect width="100" height="100" fill="#fffdf6"/><path fill="#fcbf1a" d="M25 0h25v25h-25zM75 0h25v25h-25zM0 25h25v25h-25zM50 25h25v25h-25zM25 50h25v25h-25zM75 50h25v25h-25zM0 75h25v25h-25zM50 75h25v25h-25zM0 103h100v28H0z"/><image href="/piece/cburnett/bK.svg" x="75" y="0" width="25" height="25"/><image href="/piece/cburnett/bP.svg" x="50" y="25" width="25" height="25"/><image href="/piece/cburnett/bP.svg" x="0" y="0" width="25" height="25"/><image href="/piece/cburnett/bN.svg" x="25" y="25" width="25" height="25"/><image href="/piece/cburnett/wR.svg" x="25" y="75" width="25" height="25"/><image href="/piece/cburnett/wP.svg" x="50" y="75" width="25" height="25"/><image href="/piece/cburnett/wK.svg" x="75" y="75" width="25" height="25"/><image href="/rules-take.webp" width="100" height="131"/></svg><p>You take a knight.</p></li>
-        <li><svg viewBox="0 0 100 131" role="img" aria-label="Your partner&#39;s board. The knight arrives in the row below the board."><rect width="100" height="100" fill="#fffdf6"/><path fill="#fcbf1a" d="M25 0h25v25h-25zM75 0h25v25h-25zM0 25h25v25h-25zM50 25h25v25h-25zM25 50h25v25h-25zM75 50h25v25h-25zM0 75h25v25h-25zM50 75h25v25h-25zM0 103h100v28H0z"/><image href="/piece/cburnett/wK.svg" x="25" y="0" width="25" height="25"/><image href="/piece/cburnett/wP.svg" x="0" y="25" width="25" height="25"/><image href="/piece/cburnett/wP.svg" x="50" y="0" width="25" height="25"/><image href="/piece/cburnett/bP.svg" x="25" y="75" width="25" height="25"/><image href="/piece/cburnett/bP.svg" x="0" y="75" width="25" height="25"/><image href="/piece/cburnett/bK.svg" x="75" y="75" width="25" height="25"/><image href="/piece/cburnett/bN.svg" x="0" y="104.5" width="25" height="25"/><image href="/rules-give.webp" width="100" height="131"/></svg><p>Your partner gets it.</p></li>
-        <li><svg viewBox="0 0 100 131" role="img" aria-label="Your partner puts the knight on an empty square, where it gives check."><rect width="100" height="100" fill="#fffdf6"/><path fill="#fcbf1a" d="M25 0h25v25h-25zM75 0h25v25h-25zM0 25h25v25h-25zM50 25h25v25h-25zM25 50h25v25h-25zM75 50h25v25h-25zM0 75h25v25h-25zM50 75h25v25h-25zM0 103h100v28H0z"/><image href="/piece/cburnett/wK.svg" x="25" y="0" width="25" height="25"/><image href="/piece/cburnett/wP.svg" x="0" y="25" width="25" height="25"/><image href="/piece/cburnett/wP.svg" x="50" y="0" width="25" height="25"/><image href="/piece/cburnett/bP.svg" x="25" y="75" width="25" height="25"/><image href="/piece/cburnett/bP.svg" x="0" y="75" width="25" height="25"/><image href="/piece/cburnett/bK.svg" x="75" y="75" width="25" height="25"/><image href="/piece/cburnett/bN.svg" x="0" y="104.5" width="25" height="25"/><image href="/rules-drop.webp" width="100" height="131"/></svg><p>They drop it on an empty square.</p></li>
+      <p>These are the usual rules, which quick pairing always uses. In a room the host can change many of them, and <a href="#settings">the list of settings</a> has every choice. The lobby shows what is different in your room.</p>
+      <ol class="pairs">
+        <li><img src="/pair-1.webp" width="832" height="532" alt="Your board and your partner's. Your rook takes a black knight, which goes to the row below your partner's board." /><p>You take a knight, and your partner gets it.</p></li>
+        <li><img src="/pair-2.webp" width="832" height="532" alt="Your partner puts the knight on an empty square, where it gives check." /><p>On their turn, they drop it on an empty square.</p></li>
       </ol>
       <h2>Your team</h2>
       <p>You play one opponent on your board, and your partner plays the other opponent on theirs. You and your partner play opposite colours. You can see your partner's board next to yours during the whole game. Both boards run at the same time, each with its own clocks.</p>
       <h2>Dropping pieces</h2>
       <p>The pieces your partner captures appear in the row by your name. On your turn, you can move as usual or drag one of those pieces onto an empty square. You can also tap the piece and then the square. This is called a drop, and it takes your whole turn.</p>
       <ul>
-        <li>A drop may give check or checkmate.</li>
-        <li>A pawn cannot be dropped on the first or last rank.</li>
+        <li>A drop may give check or checkmate. Some people play without drop checkmate, and a host can turn it off.</li>
+        <li>A pawn can't be dropped on the first or last rank.</li>
         <li>A pawn that was promoted turns back into a pawn when it is captured.</li>
       </ul>
       <h2>Winning</h2>
-      <p>The game ends for everyone as soon as one board is decided. Your team wins if any opponent is checkmated, runs out of time or resigns.</p>
+      <p>The game ends for everyone as soon as one board is decided. Your team wins if any opponent is checkmated, runs out of time or resigns. A stalemate on one board, or the same position there three times, makes the whole game a draw.</p>
       <p>If you are in check and the only way out is to block with a piece you do not have, it is not checkmate yet. You can wait for your partner to capture one, but your clock keeps running.</p>
       <h2 id="3v3">Teams of three</h2>
       <p>With three on a team there are three boards side by side. Your team's colours alternate, so if the middle player has black, both outer players have white. Pieces always go to the boards next to yours.</p>
       <ol class="threes">
-        <li><img src="/three-1.webp" width="1184" height="476" alt="Two outer boards. On each, a white rook takes a black piece, which goes to the hand of the player in the middle." /><p>What you take on an outer board goes to your middle player.</p></li>
-        <li><img src="/three-2.webp" width="1184" height="476" alt="On the middle board, a black queen takes a white bishop, which appears in the hands of both outer players." /><p>What the middle player takes goes to both outer players.</p></li>
-        <li><img src="/three-3.webp" width="1184" height="476" alt="An outer player drops the bishop on their board, and it leaves the other outer player's hand." /><p>The outer players share that hand. When one of them drops a piece, it's gone for the other.</p></li>
+        <li><img src="/team-1.webp" width="1248" height="532" alt="Two outer boards. On each, a white rook takes a black piece, which goes to the hand of the player in the middle." /><p>What you take on an outer board goes to your middle player.</p></li>
+        <li><img src="/team-2.webp" width="1248" height="532" alt="On the middle board, a black queen takes a white bishop, which appears in the hands of both outer players." /><p>What the middle player takes goes to both outer players.</p></li>
+        <li><img src="/team-3.webp" width="1248" height="532" alt="An outer player drops the bishop on their board, and it leaves the other outer player's hand." /><p>The outer players share that hand. When one of them drops a piece, it's gone for the other.</p></li>
       </ol>
       <ul>
         <li>If both outer players go for the same piece, whoever drops it first gets it. The other still has their turn.</li>
         <li>A piece in your hand fades while the teammate you share with is holding it.</li>
         <li>One board decides the game, as with two boards.</li>
+        <li>Pawns always promote to any piece.</li>
         <li>If you keep the same teams, everyone moves one board along after each game, so you all get to play in the middle.</li>
       </ul>
       <h2 id="variants">Variants</h2>
-      <p>Quick pairing uses the usual rules. The host of a room can choose one of these instead. Drops work the same in all of them.</p>
+      <p>The host of a room can choose one of these. Drops work the same in all of them.</p>
       <ul>
         <li><b>Fischer random</b>, also called Chess960: the pieces on the back rank start in a random order, the same for both sides and on every board.</li>
         <li><b>Double random</b>: each side gets a random order of its own.</li>
@@ -71,11 +72,42 @@
       <h2 id="teams">Changing teams</h2>
       <p>After each game the players are put into new teams, so you don't keep the partner you started with. The host can turn this off to keep the same teams, and can have any two players trade places before a game. Teams always stay the same during a series and when the room is set so that winners stay.</p>
       <h2>When a player leaves</h2>
-      <p>If a player leaves or loses their connection during a game, someone who is watching can take over their seat, with the same clock and pieces. If nobody does, their team loses.</p>
+      <p>If a player leaves or loses their connection during a game, someone who is watching can take over their seat, with the same clock and pieces. A player who lost their connection has a minute to come back, as long as their clock doesn't run out. If nobody plays on, their team loses.</p>
       <h2>Talking to your partner</h2>
       <p>Tap a piece next to the chat to ask your partner for it. You can also send messages and emotes to your partner or to everyone.</p>
-      <h2>Changing the rules</h2>
-      <p>Quick pairing always uses the rules above. If you create a room, you choose its rules. You can turn off drops that give check or checkmate, set how far up the board pawns can be dropped, make players promote to a piece from their partner's board, or play both boards to the end.</p>
+      <h2 id="settings">Room settings</h2>
+      <p>If you create a room, you are its host. Tap Edit in the lobby to change these. The usual choice is in bold. You can also choose one of the <a href="#variants">variants</a>.</p>
+      <table>
+        <caption>Pieces</caption>
+        <tr><th scope="row">Drop checkmate</th><td><b>On.</b> Off: a dropped piece can still give check, but not checkmate.</td></tr>
+        <tr><th scope="row">Drop check</th><td><b>On.</b> Off: a dropped piece can't give check or checkmate.</td></tr>
+        <tr><th scope="row">Highest pawn drop</th><td><b>Rank 7</b>, 6, 5 or 4, counted from your side of the board.</td></tr>
+        <tr><th scope="row">Pawns promote to</th><td><b>Any piece</b>, or a piece taken from your partner's board. Only in 2v2.</td></tr>
+        <tr><th scope="row">Promoted pieces revert</th><td><b>On.</b> Off: a promoted piece stays what it is when it is captured.</td></tr>
+      </table>
+      <table>
+        <caption>Winning</caption>
+        <tr><th scope="row">Match result</th><td><b>First board</b> decides the game, or all boards are played to the end and each is worth a point.</td></tr>
+        <tr><th scope="row">Checkmate</th><td><b>Wait for pieces</b>, or immediate: it is checkmate unless you already hold a piece that can block.</td></tr>
+        <tr><th scope="row">Draw by repetition</th><td><b>On</b> or off.</td></tr>
+        <tr><th scope="row">Series</th><td><b>No limit</b>, or the first team to win 2 to 10 games.</td></tr>
+      </table>
+      <table>
+        <caption>Clock</caption>
+        <tr><th scope="row">Minutes per side</th><td>30 seconds to 30 minutes.</td></tr>
+        <tr><th scope="row">Increment per move</th><td>Seconds you gain after each move.</td></tr>
+        <tr><th scope="row">Clock delay</th><td><b>None</b>, or seconds before your clock starts on each move.</td></tr>
+        <tr><th scope="row">Starting time</th><td><b>The same for everyone</b>, or less for a player the host taps in the lobby.</td></tr>
+      </table>
+      <table>
+        <caption>Room</caption>
+        <tr><th scope="row">Teams</th><td><b>2v2</b> or 3v3.</td></tr>
+        <tr><th scope="row">New teams each game</th><td><b>On</b> or off.</td></tr>
+        <tr><th scope="row">Swap colours each game</th><td><b>On</b> or off.</td></tr>
+        <tr><th scope="row">Extra players</th><td><b>Take turns</b>, the winners stay and the losers go to the back, or extra players only watch.</td></tr>
+        <tr><th scope="row">Chat during play</th><td><b>All</b>, only your team, or off.</td></tr>
+        <tr><th scope="row">Public</th><td><b>Off.</b> On: anyone can join from the home page.</td></tr>
+      </table>
       <a class="button main" href="/">Play bughouse</a>
     </main>
   </body>
