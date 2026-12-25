@@ -6,7 +6,7 @@ import { makeSquare } from '../../shared/board'
 import { ready } from '../art/ready'
 import { play, playEmote } from '../audio/sound'
 import { Hand } from '../hand'
-import { beInRoom, face, keepGame, name, playerKey } from '../identity'
+import { beInRoom, face, keepGame, name, playerKey, testing } from '../identity'
 import { Link } from '../net/link'
 import { go } from '../route'
 import type { Layout } from '../scene/layout'
@@ -47,6 +47,13 @@ function Room({ code }: { code: string }) {
     return () => { off(); session.close() }
   }, [session])
   useEffect(beInRoom, [])
+  useEffect(() => {
+    const many = testing
+    if (many === undefined) return
+    let leave = () => {}, gone = false
+    void import('../testers').then(({ bringTesters }) => { if (!gone) leave = bringTesters(session, code, many) })
+    return () => { gone = true; leave() }
+  }, [session])
   useSessionSounds(session)
   usePartnerNotice(session)
   useWakeLock(session)

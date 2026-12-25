@@ -1,7 +1,7 @@
 import { Fragment, type RefObject } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { clockLabel, ODDS_STEPS, speedName, startingClock, VARIANT_NAMES } from '../../shared/config'
-import type { ChatLine, Person, RoomState } from '../../shared/protocol'
+import { randomFace, type ChatLine, type Person, type RoomState } from '../../shared/protocol'
 import { seatsFor, seatsOf, teamOf, type Seat, type Team as TeamNumber } from '../../shared/seats'
 import { go, roomLink, way } from '../route'
 import type { Session } from '../session'
@@ -24,7 +24,7 @@ async function shareLink(code: string) {
 
 export const Invite = ({ code, main }: { code: string; main?: boolean }) => <button type="button" class={`button ${main ? 'main' : 'second'}`} onClick={() => ('share' in navigator && matchMedia('(pointer:coarse)').matches ? shareLink(code) : copyLink(code))}><Icon name="copy" />Invite</button>
 
-/** A room made by quick pairing, before its first game. Nobody there is in charge yet, and the game starts by itself. */
+/** A room made by quick join, before its first game. Nobody there is in charge yet, and the game starts by itself. */
 const isPairing = ({ auto, games }: RoomState) => auto && !games
 
 type Saying = { line: ChatLine; at: number }
@@ -47,13 +47,25 @@ function useSaying(session: Session) {
 /** What someone just said, over their head. */
 const Said = ({ line, at, face }: Saying & { face: number }) => line.emote ? <span class="bubble bubble-emote" key={at}><EmoteIcon emote={line.emote} face={face} /></span> : <span class="bubble" key={at}>{line.text}</span>
 
+/** A free place: the outlines of random pieces take turns there until somebody comes. */
+function Someone() {
+  const [face, next] = useState(randomFace)
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    // Each place changes at its own pace, so that they never do it together.
+    const timer = setInterval(() => { if (!document.hidden) next(randomFace()) }, 420 + Math.random() * 160)
+    return () => clearInterval(timer)
+  }, [])
+  return <Portrait face={face} shadow />
+}
+
 /** One team: everyone on it stands side by side, and the places that are left can be taken. */
 function Team({ session, team, said, onPerson, onSelf }: { session: Session; team: TeamNumber; said: Record<string, Saying | undefined>; /** Opens what the host can do with a player. */ onPerson?: (person: Person) => void; onSelf: () => void }) {
   const room = session.room.value!, me = session.me.value, seat = session.seat.value, own = seat !== null && teamOf(seat) === team, seats = seatsOf(team, room.config.boards)
   return <section class="team" aria-label={seat === null ? `Team ${team + 1}` : own ? 'Your team' : 'Other team'}>
     <ul>{seats.map(at => {
       const person = session.at(at)
-      if (!person) return <li key={`free${at}`}><button type="button" class="free" aria-label={own ? 'Free place on your team' : 'Join this team'} disabled={own} onClick={() => session.send({ t: 'seat', seat: at })}><Portrait face={at * 7 + 1} shadow />{!own && <b>Join</b>}</button></li>
+      if (!person) return <li key={`free${at}`}><button type="button" class="free" aria-label={own ? 'Free place on your team' : 'Join this team'} disabled={own} onClick={() => session.send({ t: 'seat', seat: at })}><Someone />{!own && <b>Join</b>}</button></li>
       const now = said[person.id], self = person.id === me, open = self ? onSelf : onPerson && (() => onPerson(person))
       return <li key={person.id} data-here data-person={person.id} data-spot={at}>
         <Poke face={person.face} name={self ? 'Change your piece' : open ? `Options for ${person.name}` : person.name} onOpen={open} away={!person.online} />
@@ -132,7 +144,7 @@ export function Lobby({ session, side, onRules, onThrees, onPerson, onSelf, onCr
         : !missing ? <button type="button" class="button main" onClick={() => session.send({ t: 'start' })}>Start game</button>
         // The room goes on the public list, where anyone online can join it.
         : listed ? <button type="button" class="button looking" onClick={() => session.send({ t: 'listed', listed: false })}>Finding {more}<em>Stop</em></button>
-        : <button type="button" class="button main" onClick={() => session.send({ t: 'listed', listed: true })}>Find {more}</button>}
+        : <button type="button" class="button main" onClick={() => session.send({ t: 'listed', listed: true })}>Let anyone join</button>}
       {!pairing && <Watchers session={session} said={said} onPerson={onPerson} />}
     </div>
     {side && <div class="docked box"><Talk session={session} onCrowd={onCrowd} /></div>}

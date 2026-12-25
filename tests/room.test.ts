@@ -163,7 +163,7 @@ describe('talk', () => {
   })
 })
 
-it('starts a quick pairing by itself once four people are seated', () => {
+it('starts a quick join by itself once four people are seated', () => {
   const host = { now: () => 1000, send() {}, save() {}, wake() {} }
   const room = new Room(Room.blank('BCDF', 1000, { listed: true, auto: true, config: { time: 60, increment: 1 } }), host)
   for (let i = 0; i < 3; i++) room.join(`quick-key-number-${i}`, `P${i}`, 0)

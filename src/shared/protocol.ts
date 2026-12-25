@@ -60,12 +60,12 @@ export interface Person {
 export type Phase = 'lobby' | 'playing' | 'over'
 export type Scope = 'all' | 'team'
 
-export interface ChatLine { id: number; from: string; name: string; face: number; scope: Scope; team: Team | null; text?: string; emote?: Emote; at: number; /** Not said by this person but about them. The browser adds these lines itself. */ note?: 'joined' | 'left' }
+export interface ChatLine { id: number; from: string; name: string; face: number; scope: Scope; team: Team | null; text?: string; emote?: Emote; at: number; /** Not said by this person but about them. The browser adds these lines itself. */ note?: string }
 
 export interface RoomState {
   code: string
   listed: boolean
-  /** The first game starts by itself once every seat is taken, as in quick pairing. */
+  /** The first game starts by itself once every seat is taken, as in quick join. */
   auto: boolean
   phase: Phase
   /** Person who can change settings and start. */

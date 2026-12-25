@@ -7,6 +7,7 @@ It needs numpy, scipy, opencv, pillow, cairosvg and fonttools.
 """
 import io
 import json
+import re
 import math
 import pathlib
 import sys
@@ -157,7 +158,7 @@ def draw_parts():
     palm = curve([(-9, -4.6), (-6.4, -5.4), (-3.4, -1), (2.6, -.8), (5, -5.4), (7.8, -5), (7.6, .6), (3.6, 4.6), (-3, 4.8), (-7.6, 1.4), (-9, -4.6)])
     solid('palm', [(palm, PAPER)], [palm, [(-7.4, -1.8), (-5, .6)]], 1.5, (-11, -8, 10, 10), 50)
     crown = [(-8, 1), (-9.4, -8), (-4, -4), (0, -11), (4.4, -4), (9.6, -8.4), (8, .6)]
-    solid('crown', [(crown + [crown[0]], '#ffcb2e')], [['!', *crown, crown[0]], [(-7.6, -1.6), (7.8, -2)]], 1.6, (-12, -14, 12, 4), 51)
+    solid('crown', [(crown + [crown[0]], '#f5a50c')], [['!', *crown, crown[0]], [(-7.6, -1.6), (7.8, -2)]], 1.6, (-12, -14, 12, 4), 51)
     mouth = [(-6.6, -3.4), (6.8, -3.8), *curve([(6.8, -3.8), (5.6, 2.8), (.2, 6.4), (-5.2, 3), (-6.6, -3.4)])]
     solid('laugh', [(mouth, BLACK), (loop(.2, 3.6, 3.4, 2.1), RED), ([(-5.6, -3), (5.8, -3.3), (5.2, -1.2), (-5, -1)], PAPER)], [mouth], 1.2, (-9, -6, 9, 9), 52)
     solid('headphones', [(loop(-12.4, 1.4, 2.8, 4.6), RED), (loop(12.6, 1, 2.8, 4.6), RED)], [[(-12.6, -3), (-9.6, -10), (0, -13.4), (9.6, -10.4), (12.8, -3.4)], loop(-12.4, 1.4, 2.8, 4.6), loop(12.6, 1, 2.8, 4.6)], 1.7, (-17, -16, 17, 8), 54)
@@ -289,7 +290,7 @@ def draw_lessons():
         width, height = side * boards + gap * (boards - 1), side + apart + hand
         box = (-pad, -pad, width + pad, height + pad)
         table = f'<rect x="{-pad}" y="{-pad}" width="{width + 2 * pad}" height="{height + 2 * pad}" rx="5" fill="#ffcb2e"/>'
-        squares = ''.join(f'<rect x="{x}" width="{side}" height="{side}" fill="#fffdf6"/>' + ''.join(f'<rect x="{x + f * cell}" y="{r * cell}" width="{cell}" height="{cell}" fill="#f9b30f"/>' for f in range(4) for r in range(4) if (f + r) % 2) for x in left[:boards])
+        squares = ''.join(f'<rect x="{x}" width="{side}" height="{side}" fill="#fffdf6"/>' + ''.join(f'<rect x="{x + f * cell}" y="{r * cell}" width="{cell}" height="{cell}" fill="#f5a50c"/>' for f in range(4) for r in range(4) if (f + r) % 2) for x in left[:boards])
         svg = f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{(width + 2 * pad) * scale}" height="{(height + 2 * pad) * scale}" viewBox="{-pad} {-pad} {width + 2 * pad} {height + 2 * pad}">{table}{squares}{pieces}</svg>'
         base = np.asarray(Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode()))).convert('RGBA'), np.float32) / 255
         drawn = ink(brush(strokes, 3, box, scale, 91 + n, .8), 91 + n, .5)
@@ -365,6 +366,24 @@ def make_font():
     print('font', (ART / 'ink.woff2').stat().st_size // 1024, 'KB')
 
 
+def draw_marks():
+    """The outlines of the two exclamation marks in the logo, in ink like the letters. They are paths, because the effects draw the same marks stroke by stroke."""
+    source = (ROOT / 'src/client/logo.ts').read_text()
+    at = lambda key: re.search(rf"{key}: (\[.*?\](?=[,}} ]+(?:dots|ink|\}})))", source).group(1)
+    bars, dots = json.loads(at('bars').replace("'", '"')), json.loads(at('dots'))
+    weight, radius = (float(re.search(rf'{key}: ([\d.]+)', source).group(1)) for key in ('weight', 'dot'))
+    pad, scale = 12, 2.4
+    def trace(shape, seed):
+        solid = ink(raster(f'<svg xmlns="http://www.w3.org/2000/svg" width="{round((62 + 2 * pad) * scale)}" height="{round((94 + 2 * pad) * scale)}" viewBox="{-pad} {-pad} {62 + 2 * pad} {94 + 2 * pad}">{shape}</svg>'), seed, 1.1)
+        solid = cv2.resize(solid, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
+        found, _ = cv2.findContours((solid > .5).astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+        contour = cv2.approxPolyDP(max(found, key=cv2.contourArea), 1.4, True)[:, 0, :] / 3 / scale - pad
+        return 'M' + 'L'.join(f'{x:.1f} {y:.1f}' for x, y in contour) + 'Z'
+    drawn = [trace(f'<path d="{bar}" fill="none" stroke="#000" stroke-width="{weight}" stroke-linecap="round"/>', 301 + i) for i, bar in enumerate(bars)], [trace(f'<circle cx="{x}" cy="{y}" r="{radius}"/>', 311 + i) for i, (x, y) in enumerate(dots)]
+    text = source[:source.index('/** The same shapes')] if '/** The same shapes' in source else source.rstrip() + '\n\n'
+    (ROOT / 'src/client/logo.ts').write_text(text + "/** The same shapes as they are drawn with the pen. art/make.py makes these. */\nexport const INKED = " + '{ ' + ', '.join(f'{key}: [' + ', '.join(f"'{path}'" for path in paths) + ']' for key, paths in zip(('bars', 'dots'), drawn)) + ' }\n')
+
+
 def draw_app_icon():
     """The knight, red and white, on a yellow tile."""
     piece = PIECES['N']
@@ -387,5 +406,5 @@ def draw_app_icon():
 
 
 if __name__ == '__main__':
-    steps = {'parts': lambda: (draw_parts(), draw_modes(), draw_variants(), pack()), 'blocks': draw_blocks, 'lessons': draw_lessons, 'icons': draw_icons, 'font': make_font, 'app': draw_app_icon}
+    steps = {'parts': lambda: (draw_parts(), draw_modes(), draw_variants(), pack()), 'blocks': draw_blocks, 'lessons': draw_lessons, 'icons': draw_icons, 'marks': draw_marks, 'font': make_font, 'app': draw_app_icon}
     for step in sys.argv[1:] or steps: steps[step]()

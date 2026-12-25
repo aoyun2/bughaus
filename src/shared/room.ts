@@ -343,7 +343,7 @@ export class Room {
 
   // Match
 
-  /** Quick pairing: the people who fill a new room start their first game without a host having to. */
+  /** Quick join: the people who fill a new room start their first game without a host having to. */
   private startWhenFull() {
     const ready = this.state.auto && this.state.phase === 'lobby' && !this.state.games && this.seats.every(seat => this.at(seat)?.online)
     if (ready) this.start()

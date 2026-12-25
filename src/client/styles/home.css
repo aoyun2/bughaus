@@ -20,12 +20,13 @@
 .play>*{max-width:560px;margin-inline:auto}
 .play h2{margin-bottom:12px}
 .quick-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.quick-head h2{margin:0;font-size:min(1.5rem,6.4vw);white-space:nowrap}.quick-head .choices button{min-width:64px}
+.friends{font-size:min(1.5rem,6.4vw);margin-top:clamp(12px,2.4dvh,26px)}@media(max-height:610px){.friends{display:none}}
 .return{width:100%;margin-bottom:12px}
 /* One speed to a row, and a button for each clock. */
 .pairing{display:grid;gap:clamp(6px,1.2dvh,10px);margin-bottom:clamp(10px,2dvh,20px)}
 .pairing>div{display:grid;grid-template-columns:minmax(62px,.75fr) repeat(3,minmax(0,1fr));align-items:center;gap:8px}
 .pairing h3{display:grid;justify-items:center;font-family:var(--head);font-size:16px;font-weight:400;line-height:1;letter-spacing:-.02em}.pairing h3 svg{width:36px;margin-bottom:3px}
-.pairing button{height:clamp(44px,8.2dvh,66px);font-size:clamp(17px,5.2vw,22px);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.pairing button{height:clamp(44px,7.2dvh,66px);font-size:clamp(17px,5.2vw,22px);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .code{display:flex;min-width:0;border-radius:var(--r)}
 .code input{flex:1;min-width:0;padding:0 6px;font-size:clamp(17px,4.6vw,20px);font-weight:800;letter-spacing:.16em;text-indent:.16em;text-align:center;text-transform:uppercase}
 .code input::placeholder{letter-spacing:0;text-transform:none;font-weight:700;color:var(--ink);opacity:.62}.code input:placeholder-shown{text-indent:0}.code input:focus-visible{outline:none}.code input:focus::placeholder{opacity:.25}

@@ -40,12 +40,23 @@ export function beInRoom(): () => void {
 /** Whether any tab is in a room. */
 export const isInRoom = async () => Boolean((await navigator.locks?.query())?.held?.some(lock => lock.name === ROOM))
 
+/** How many players to bring for trying things out: null for as many as there are free places, and undefined for none. It lasts as long as the tab. */
+const TEST = 'bughaus.test'
+export const testing: number | null | undefined = (() => {
+  try {
+    const asked = new URLSearchParams(location.search).get('test')
+    if (asked !== null) sessionStorage.setItem(TEST, asked)
+    const kept = sessionStorage.getItem(TEST), many = Number(kept)
+    return kept === null ? undefined : many >= 1 ? Math.min(20, Math.floor(many)) : null
+  } catch { return undefined }
+})()
+
 const GAME = 'bughaus.game'
 /** The room of a game this person is still playing, so the front page can lead back to it. */
 export const keepGame = (code: string | null) => writeStored(GAME, code)
 export const keptGame = () => readStored<string>(GAME)
 
-/** The size of team last chosen for quick pairing. */
+/** The size of team last chosen for quick join. */
 const TEAMS = 'bughaus.teams'
 export const keptTeams = (): 2 | 3 => { try { return localStorage.getItem(TEAMS) === '3' ? 3 : 2 } catch { return 2 } }
 export const keepTeams = (boards: 2 | 3) => { try { localStorage.setItem(TEAMS, String(boards)) } catch { /* Storage is off. */ } }

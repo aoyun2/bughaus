@@ -1,7 +1,7 @@
 /* Where a player chooses their name and character: a panel of the home page, the page before a room, or a sheet over a lobby.
    The character is as tall as the arrows that change it. */
 .player{display:grid;grid-template:auto minmax(0,1fr) auto auto/minmax(0,1fr) minmax(0,1.12fr);gap:12px 18px}
-.player>.text,.player>.main{grid-column:1/3}.player>.main{margin-top:6px}
+.player>.text,.player>.done{grid-column:1/3}.done{display:flex;gap:12px;margin-top:6px}.done .button{flex:1;padding:0 8px}
 .player-now{display:grid;place-items:center;min-height:0}.player-now>span{display:block;width:min(100%,190px);transform-origin:50% 92%}
 .player>.second{grid-area:3/1;min-height:46px;padding:0 10px;font-size:16px}
 .steps{grid-area:2/2/4/3;display:grid;gap:4px}.steps [data-off=true]{opacity:.35}.steps>div{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;text-align:center}.steps b{font-size:16px;font-weight:700}.steps .icon-button{height:46px;color:var(--ink)}
@@ -13,7 +13,7 @@
 .lobby.arrive{grid-template-columns:minmax(0,460px)}
 /* On a sideways phone the button goes beside the name. */
 @media(max-height:520px) and (orientation:landscape){
-  .player{grid-template:44px minmax(0,1fr) auto/minmax(0,1fr) minmax(0,1.12fr);gap:6px 14px}.player>.text{grid-area:1/1;min-width:0;min-height:44px;height:44px}.player>.main{grid-area:1/2;margin:0;min-height:44px;height:44px}
+  .player{grid-template:44px minmax(0,1fr) auto/minmax(0,1fr) minmax(0,1.12fr);gap:6px 14px}.player>.text{grid-area:1/1;min-width:0;min-height:44px;height:44px}.player>.done{grid-area:1/2;margin:0;gap:8px}.done .button{min-height:44px;height:44px}
   .sheet-player .sheet-body{padding-block:0 6px}
   .player-now>span{width:min(100%,116px)}.player>.second{min-height:44px;height:44px}.steps{gap:0}.steps .icon-button{height:44px}
   .home:has(.player){--crowd:8px}.home:has(.player) .fans{display:none}

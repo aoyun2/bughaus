@@ -7,20 +7,14 @@ const at = (wide: number, high: number, up = 0, turn = 0, offset?: number, easin
   ({ transform: `translateY(${(-up * 100).toFixed(1)}%) rotate(${turn.toFixed(1)}deg) scale(${wide.toFixed(3)},${high.toFixed(3)})`, ...(offset === undefined ? {} : { offset }), ...(easing ? { easing } : {}) })
 const HOME = { transform: 'none' }
 
-/** What a character does. */
-const CHARACTER = {
-  jump: (s, m) => [[at(1.18, .72), at(.9, 1.14, .26 * m, s * 11 * m, .34, 'ease-in'), at(1.16, .8, 0, 0, .68), at(.96, 1.05, 0, 0, .84), HOME], 520],
-  twirl: (s, m) => [[HOME, at(.12, 1.08, .08 * m, s * 5, .22), at(1.06, .98, .12 * m, s * -6, .44), at(.12, 1.06, .06, s * 4, .64), at(1.08, .94, 0, 0, .84), HOME], 560],
-  tumble: (s, m) => [[at(1.14, .78), at(.94, 1.08, .3 * m, s * 170, .4), at(1, 1, .1, s * 330, .72), at(1.18, .78, 0, s * 360, .84), at(.97, 1.04, 0, s * 360, .93), at(1, 1, 0, s * 360)], 680],
-  chomp: (s, m) => [[HOME, at(.94, 1.12 * m, 0, s * 3, .16), at(1.12, .84, 0, s * -2, .34), at(.95, 1.1, 0, s * -4, .54), at(1.1, .86, 0, s * 2, .74), HOME], 480],
-  sneeze: (s, m) => [[HOME, at(.97, 1.04, 0, s * -12 * m, .3), at(.97, 1.05, 0, s * -15 * m, .46), at(1.16, .8, 0, s * 17 * m, .58, 'ease-out'), at(.98, 1.03, 0, s * -4, .8), HOME], 640],
-  peer: (s, m) => [[HOME, at(1.2 * m, 1.2 * m, 0, s * 7, .28), at(1.2 * m, 1.2 * m, 0, s * -6, .58), at(.96, .97, 0, 0, .84), HOME], 620],
-  land: (s, m) => [[at(.88, 1.16, .9 * m, s * 9), at(.92, 1.12, 0, s * 3, .42, 'ease-out'), at(1.24, .68, 0, 0, .54), at(.95, 1.08, .05, 0, .76), HOME], 460],
-  wobble: (s, m) => [[HOME, at(1, 1, 0, s * 15 * m, .2), at(1, 1, 0, s * -12 * m, .42), at(1, 1, 0, s * 7, .64), at(1, 1, 0, s * -3, .84), HOME], 620],
-  flatten: (s, m) => [[HOME, at(1.36 * m, .3, 0, 0, .22, 'ease-out'), at(1.36 * m, .32, 0, 0, .44), at(.82, 1.26, .1, s * 4, .66), at(1.06, .94, 0, 0, .84), HOME], 640],
-  hop: (s, m) => [[at(1.1, .84), at(.96, 1.06, .16 * m, s * -8, .24), at(1.1, .86, 0, 0, .46), at(.96, 1.06, .11 * m, s * 8, .68), at(1.07, .92, 0, 0, .88), HOME], 580],
-} satisfies Record<string, Make>
-export type Act = keyof typeof CHARACTER
+/** How a character is squashed. It stays on its feet. */
+const SQUASHES: Make[] = [
+  (_, m) => [[at(1.24 * m, .66), at(.88, 1.16, 0, 0, .36), at(1.08, .92, 0, 0, .62), at(.98, 1.03, 0, 0, .82), HOME], 460],
+  (_, m) => [[at(1.2 * m, .72), at(.94, 1.08, 0, 0, .24), at(1.26 * m, .62, 0, 0, .46), at(.9, 1.13, 0, 0, .7), at(1.03, .97, 0, 0, .87), HOME], 580],
+  (s, m) => [[at(1.24, .68, 0, s * 9 * m), at(.92, 1.12, 0, s * -7 * m, .36), at(1.09, .91, 0, s * 4, .62), at(.98, 1.02, 0, s * -2, .82), HOME], 520],
+  (_, m) => [[at(1.18, .74), at(.76, 1.3 * m, 0, 0, .34), at(1.16, .82, 0, 0, .58), at(.95, 1.06, 0, 0, .8), HOME], 540],
+  (s, m) => [[HOME, at(1.36 * m, .3, 0, 0, .22, 'ease-out'), at(1.36 * m, .32, 0, 0, .44), at(.84, 1.22, 0, s * 3, .66), at(1.06, .94, 0, 0, .84), HOME], 640],
+]
 
 /** How a button springs back when it is let go. `lean` is how far it was tipped, in degrees. */
 const BUTTON: ((lean: number, side: number, much: number) => [Keyframe[], number])[] = [
@@ -39,12 +33,15 @@ function run(element: Element, [frames, duration]: [Keyframe[], number]) {
   running.set(element, element.animate(frames, { duration: duration * (.92 + Math.random() * .16), easing: 'ease-out' }))
 }
 
-/** Makes a character do one of these, and not what any character did last if there is a choice. */
-let lastAct = ''
-export function act(element: Element, ...acts: Act[]) {
-  const choices = acts.length > 1 ? acts.filter(name => name !== lastAct) : acts, name = choices[Math.floor(Math.random() * choices.length)]
-  lastAct = name
-  run(element, CHARACTER[name](side(), much()))
+/** Squashes a character, in another way than last time. What it does on its own waits until it is done. */
+let last = -1
+export function squash(element: Element) {
+  last = pick(SQUASHES.length, last)
+  const [frames, duration] = SQUASHES[last](side(), much())
+  run(element, [frames, duration])
+  const idling = element.getAnimations({ subtree: true }).filter(animation => animation instanceof CSSAnimation && animation.playState === 'running')
+  for (const animation of idling) animation.pause()
+  setTimeout(() => { for (const animation of idling) animation.play() }, duration)
 }
 
 let lastSpring = -1

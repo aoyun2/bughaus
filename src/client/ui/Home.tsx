@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { clockLabel, DEFAULT_CONFIG, speedName, VARIANT_NAMES } from '../../shared/config'
 import { Match, type MatchState } from '../../shared/match'
 import { CODE_LENGTH, CODE_LETTERS, isCode, randomFace, type Emote, type LobbyMessage, type Guest, type ListedRoom, type RoomState } from '../../shared/protocol'
-import { boardOf, opponentOf, seatsFor, type Seat } from '../../shared/seats'
+import { boardOf, opponentOf, seatsFor, teamOf, type Seat } from '../../shared/seats'
 import type { Grade } from '../engine/grade'
 import { face, keepTeams, keptGame, keptTeams, name, playerKey } from '../identity'
 import { Refused, hostRoom, watchLobby, quickRoom, roomExists } from '../net/link'
@@ -22,8 +22,8 @@ import { StageHost } from './StageHost'
 import { Players } from './Strip'
 
 type Recorded = [seat: Seat, uci: string, grade?: Grade]
-/** Moves of a recorded game played before it is shown, so that pieces are already in play. */
-const SKIPPED = 16
+/** Moves of a recorded game played before it is shown. What is shown starts shortly before the first brilliant move of its last 45 moves and ends with mate. */
+const skipped = (moves: Recorded[]) => moves.findIndex(([, , grade], i) => i >= moves.length - 45 && grade === 'brilliant') - 5
 
 const table = (match: MatchState): RoomState =>
   ({ code: '', listed: false, auto: false, phase: 'playing', host: '', people: [], config: match.config, match, wins: {}, line: [], streaks: {}, games: 0, series: [0, 0], champion: null })
@@ -34,12 +34,14 @@ function playRecorded(session: Session) {
   const begin = () => {
     const match = Match.create({ ...DEFAULT_CONFIG, time: 3600, grading: false }, Date.now() - 1000)
     game = (game + 1) % recorded.length
-    for (at = 0; at < SKIPPED; at++) match.play((recorded[game] as Recorded[])[at][0], { uci: (recorded[game] as Recorded[])[at][1] }, Date.now())
+    const moves = recorded[game] as Recorded[], start = skipped(moves)
+    for (at = 0; at < start; at++) match.play(moves[at][0], { uci: moves[at][1] }, Date.now())
     session.receive({ t: 'room', you: '', now: Date.now(), room: table(match.state) })
   }
   const step = () => {
     const moves = recorded[game] as Recorded[], done = at >= moves.length, last = at === moves.length - 1
-    timer = window.setTimeout(step, last ? 5000 : 650 + Math.random() * 900)
+    // A move with an effect is given time to show it.
+    timer = window.setTimeout(step, last ? 5000 : moves[at]?.[2] ? 2600 : 650 + Math.random() * 900)
     if (document.hidden) return
     if (done) return begin()
     const [seat, uci, grade] = moves[at++], board = session.match!.state.boards[boardOf(seat)]
@@ -102,6 +104,8 @@ function Seated({ session, layout }: { session: Session; layout: Layout }) {
       timers.add(timer)
     }
     const stop = session.on('move', ({ event: { seat, captured, to } }) => {
+      const outcome = session.match?.outcome
+      if (outcome && outcome.winner !== null) { for (const one of seatsFor(2)) show(one, teamOf(one) === outcome.winner ? LOOKS.laughing : LOOKS.bawling, teamOf(one) === outcome.winner ? { mood: 'won' } : {}); return }
       if (!captured) return
       const great = captured.role === 'queen' || captured.role === 'rook'
       show(seat, LOOKS.smug, { mood: 'won', emote: great ? BOASTS[Math.floor(Math.random() * BOASTS.length)] : undefined })
@@ -149,10 +153,10 @@ export function Home() {
     <div class="corner">{!making && <button type="button" class="round me" aria-label="Your piece" onClick={() => make(true)}><Portrait face={face.value} /><bdi>{name.value}</bdi></button>}<SettingsButton /></div>
     <section class="play" key={String(making)} data-way={way.last}>
       {making ? <>
-        <Maker action={name.value ? 'Save' : 'Next'} onDone={() => make(false)} />
+        <Maker action={name.value ? 'Save' : 'Next'} onDone={() => make(false)} onBack={name.value ? () => make(false) : undefined} />
       </> : <>
       {game && <button type="button" class="button main return" onClick={() => visit(game)}>Return to your game</button>}
-      <div class="quick-head"><h2>Quick pairing</h2><Choices label="Teams" value={boards} onChange={value => { setBoards(value); keepTeams(value) }} options={[{ value: 2, label: '2v2' }, { value: 3, label: '3v3' }]} /></div>
+      <div class="quick-head"><h2>Quick join</h2><Choices label="Teams" value={boards} onChange={value => { setBoards(value); keepTeams(value) }} options={[{ value: 2, label: '2v2' }, { value: 3, label: '3v3' }]} /></div>
       <div class="pairing">{PAIRINGS.map(([speed, ...clocks]) => <div key={speed} role="group" aria-label={speed}>
         <h3><svg viewBox="0 0 40 40" aria-hidden="true"><Part name={`mode-${speed.toLowerCase()}`} /></svg>{speed}</h3>
         {clocks.map(([time, increment]) => {
@@ -160,6 +164,7 @@ export function Home() {
           return <button type="button" key={label} disabled={busy !== null} data-busy={busy === label} onClick={() => void enter(label, () => quickRoom(time, increment, boards))}>{label}</button>
         })}
       </div>)}</div>
+      <h2 class="friends">With friends</h2>
       <div class="pair">
         <button type="button" class="button main" disabled={busy !== null} onClick={() => void enter('create', () => hostRoom({ listed: false, config: { ...DEFAULT_CONFIG, boards, time: 300 } }))}>Create a room</button>
         <CodeField onEnter={code => visit(code)} />

@@ -80,10 +80,10 @@ await Promise.all([0, 1].map(async lane => {
     const page = await context.newPage(), button = (text, exact = true) => page.getByRole('button', { name: text, exact })
     page.on('pageerror', e => { total++; console.log(`${size}: script error: ${e.message}`) })
     const look = async (name, wait = 300) => { await page.waitForTimeout(wait); await check(page, `${size}-${name}`) }
-    const close = async () => { await button('Close').click(); await page.waitForTimeout(80) }
+    const close = async () => { await button('Close').click(); await page.locator('.sheet-backdrop').waitFor({ state: 'detached' }) }
     const tabs = async screen => { for (const tab of ['Variant', 'Pieces', 'Winning', 'Room']) { await page.getByRole('tab', { name: tab }).click(); await look(`${screen}-${tab.toLowerCase()}`, 150) } }
     await page.goto(base); await look('player', 1300); await page.getByRole('textbox', { name: 'Your name' }).fill('Wolfeschlegelst'); await button('Next eyes').click(); await button('Next').click(); await look('home', 700)
-    await button('Your piece').click(); await look('player-again'); await button('Save').click()
+    await button('Your piece').click(); await look('player-again'); await button('Back').click(); await button('Your piece').click(); await button('Save').click()
     if (await button('Public rooms', false).count()) { await button('Public rooms', false).click(); await look('public'); await close() }
     await button('Settings').click(); await look('settings')
     for (const tab of ['Pieces', 'Game', 'Effects']) { await page.getByRole('tab', { name: tab }).click(); await look(`settings-${tab.split(' ')[0].toLowerCase()}`) }

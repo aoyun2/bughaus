@@ -1,3 +1,4 @@
+import { describeChanges } from './ui/changes'
 import { canGrade } from '../shared/config'
 import { batch, computed, signal } from '@preact/signals'
 import type { PocketRole } from '../shared/board'
@@ -45,6 +46,8 @@ export class Session {
   readonly chat = signal<ChatLine[]>([])
   /** Lines the browser adds itself count down from zero, so that they never share a number with the server's. */
   private notes = 0
+  /** The last line about the rules, and what they were before it. */
+  private changed: { id: number; from: RoomState } | null = null
   readonly unread = signal(0)
   /** Counts match changes; reading it subscribes to the reserves, turns and results in `match`. */
   readonly version = signal(0)
@@ -179,7 +182,7 @@ export class Session {
       this.reaching.value = {}
       this.me.value = you
       if (chat) this.chat.value = chat
-      if (before && before.code === room.code) this.notice(before.people, room.people)
+      if (before && before.code === room.code) this.notice(before, room)
       if (started) {
         this.grades.value = noGrades()
       }
@@ -202,11 +205,19 @@ export class Session {
     if (chat) this.sendKept()
   }
 
-  /** Puts it in the chat when someone comes or goes. */
-  private notice(before: Person[], after: Person[]) {
-    const line = (note: 'joined' | 'left') => ({ id, name, face }: Person): ChatLine => ({ id: --this.notes, from: id, name, face, scope: 'all', team: null, at: this.now(), note })
-    const lines = [...after.filter(p => !before.some(q => q.id === p.id)).map(line('joined')), ...before.filter(p => !after.some(q => q.id === p.id)).map(line('left'))]
+  /** Puts it in the chat when someone comes or goes, or when the host changes the rules. */
+  private notice(before: RoomState, after: RoomState) {
+    const line = (note: string) => ({ id, name, face }: Person): ChatLine => ({ id: --this.notes, from: id, name, face, scope: 'all', team: null, at: this.now(), note })
+    const lines = [...after.people.filter(p => !before.people.some(q => q.id === p.id)).map(line('joined')), ...before.people.filter(p => !after.people.some(q => q.id === p.id)).map(line('left'))]
     if (lines.length) this.chat.value = [...this.chat.value, ...lines].slice(-80)
+    const host = this.person(after.host)
+    if (!host || !describeChanges(before, after)) return
+    // Several changes in a row are one line, which says what is different in the end.
+    const last = this.chat.value.at(-1), run = this.changed && last?.id === this.changed.id && last.from === host.id ? this.changed : null, from = run?.from ?? before, words = describeChanges(from, after), kept = run ? this.chat.value.slice(0, -1) : this.chat.value
+    if (!words) { this.chat.value = kept; this.changed = null; return }
+    const next = line(words)(host)
+    this.changed = { id: next.id, from }
+    this.chat.value = [...kept, next].slice(-80)
   }
 
   private arrive({ seat, ply, move, at, credit, clock }: Extract<ServerMessage, { t: 'move' }>) {

@@ -30,8 +30,9 @@
 .team:first-child li:first-child .bubble:not(.bubble-emote){left:0;translate:none}.team:last-child li:last-child .bubble:not(.bubble-emote){left:auto;right:0;translate:none}
 /* On a phone the chat has the height that everything else leaves over. Its emotes take the place of the messages and the line to type. */
 .lobby:not(:has(>.docked)){align-content:stretch}.lobby:not(:has(>.docked)){grid-template-rows:minmax(0,1fr)}.table-talk{position:relative;z-index:3;contain:size}.lobby-main>.table-talk{flex:1 1 0;min-height:112px;max-height:360px}
-.table-talk .chat-lines{padding:8px 14px 2px;font-size:16px}.table-talk form{margin:4px 8px 8px}.table-talk .talk:has(.emote-grid){display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr) auto;align-items:center}.table-talk .talk:has(.emote-grid)>:not(.emote-grid,form),.table-talk .emote-grid+form>:not(.pick){display:none}
-.table-talk .emote-grid{height:100%;grid-template-rows:repeat(2,minmax(0,1fr));gap:6px;padding:9px 0 9px 10px}.table-talk .emote-grid button{justify-self:center;height:100%;max-width:100%;aspect-ratio:1}.table-talk .emote-grid+form{margin:0 5px 0 2px}.table-talk .emote-grid+form::before{display:none}
+.table-talk .chat-lines{padding:8px 14px 2px;font-size:16px}.table-talk form{margin:4px 8px 8px}.table-talk .talk:has(.emote-grid)>:not(.emote-grid,form),.table-talk .emote-grid+form>:not(.pick){display:none}.table-talk .emote-grid{flex:1;margin:6px 34px 6px 12px}
+/* While the emotes take up everything, only a cross in the corner is left of the line to type. */
+:is(.table-talk,.side-talk) .emote-grid+:is(form,.say){position:absolute;z-index:1;top:2px;right:2px;margin:0;border-image-source:none!important;background:none!important}
 .lobby .button.main,.lobby-main>.button{min-height:54px}.lobby .watchers{display:none}
 .lobby .waiting{min-height:54px;display:grid;place-items:center;font-weight:700;text-align:center}
 /* Always in the same place: leaving on the left, the chat and settings on the right. */
@@ -101,7 +102,7 @@
 :is(.talk,.feed) p{flex:none;line-height:1.35;overflow-wrap:anywhere}
 :is(.talk,.feed) p b{margin-right:6px;font-weight:750}
 :is(.talk,.feed) p small{margin-right:6px;opacity:.75}
-:is(.talk,.feed) p .emote{display:inline-block;width:44px;vertical-align:middle}
+:is(.talk,.feed) p .emote{display:inline-block;width:48px;vertical-align:middle}
 .quick{display:flex;flex:none;flex-wrap:wrap;gap:5px;padding:4px 12px 6px}
 .quick button{flex:1 0 auto;height:44px;padding:0 7px;font-size:14px;font-weight:700;white-space:nowrap}
 .quick button:not(.ask){max-width:140px}
@@ -111,29 +112,34 @@
 .talk input:focus-visible{outline:none}
 .talk input::placeholder{color:var(--dim);opacity:1}
 .talk form button{min-height:46px;padding:0 16px 0 10px;font-size:15px;font-weight:750}.talk form .pick{min-width:44px;padding:0 8px}
-.emote-grid{display:grid;flex:none;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;padding:8px 14px}
+/* The emotes stand about in two uneven rows, as large as the space allows, and none of them quite in line with the next. */
+.emote-grid{container-type:size;display:flex;flex-wrap:wrap;align-content:center;height:clamp(150px,42cqw,210px);min-height:0}.emote-grid button{width:20cqw;height:min(50cqh,21cqw);display:grid;place-items:center}
+.emote-grid .emote{width:auto;height:100%;transform:rotate(var(--turn,-6deg)) translateY(var(--drop,4%)) scale(var(--size,.94))}
+.emote-grid button:nth-child(2){--turn:4deg;--drop:-3%;--size:.78}.emote-grid button:nth-child(3){--turn:-2deg;--drop:6%}.emote-grid button:nth-child(4){--turn:7deg;--drop:-3%}.emote-grid button:nth-child(5){--turn:-4deg;--drop:7%}
+.emote-grid button:nth-child(6){--turn:5deg;--drop:-4%}.emote-grid button:nth-child(7){--turn:-5deg;--drop:5%}.emote-grid button:nth-child(8){--turn:3deg;--drop:-2%}.emote-grid button:nth-child(9){--turn:-7deg;--drop:4%}.emote-grid button:nth-child(10){--turn:4deg;--drop:-5%}
 /* In the panel that stays open there is room for the emotes or the chat, but not for both. */
 .docked .talk:has(.emote-grid)>:not(.emote-grid,form){display:none}
-.docked .talk .emote-grid{flex:1;min-height:0;grid-template-rows:repeat(2,minmax(0,1fr));padding:12px 14px 2px}.docked .talk .emote-grid button{justify-self:center;height:100%;max-width:100%;aspect-ratio:1}
+.docked .talk .emote-grid{flex:1;margin:12px 14px 4px}
 /* The spectators, over the chat. */
 .watchers{flex:none;display:flex;align-items:center;gap:7px;width:100%;min-height:44px;padding:6px 18px 2px;font-size:14px;text-align:left}
 .watchers .icon{width:18px;height:18px}.watchers span{display:flex}.watchers .critter{width:32px;margin-right:-7px}.watchers b{margin-left:5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .side-talk .watchers{padding:4px 12px 0;gap:4px}.side-talk .watchers .critter{width:28px}
-:is(.talk,.feed) p.note{display:flex;align-items:center;gap:4px;white-space:nowrap;min-width:0;color:var(--dim)}.note .critter{flex:none;width:28px}.note b{min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+:is(.talk,.feed) p.note{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px;color:var(--dim)}.note .critter{flex:none;width:28px}.note b{color:var(--ink)}
 /* Beside the partner's board on a phone. */
 .side-talk{display:flex;flex-direction:column;height:100%}
 .feed{flex:1;min-height:0;display:flex;flex-flow:column-reverse wrap;align-content:flex-start;column-gap:24px;width:100%;padding:6px 12px 6px;overflow:hidden;text-align:left;font-size:15px}.feed p{width:100%;padding-top:4px}
 .feed p>small,.feed .note .critter{display:none}
+/* A name and its emote stay on one line, so that a long name is not cut off at the top. */
+.feed p:has(>.emote){display:flex;align-items:center}.feed p:has(>.emote) b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.feed p .emote{flex:none}
 .asks{position:relative;flex:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:0 10px;padding:0 4px}
 .asks::before{content:'';position:absolute;inset:auto 0 3px;height:42px}.asks h3{grid-column:1/-1;padding:2px 0 3px;font-size:14px;font-weight:650}
 .asks button{position:relative;height:44px;padding:0 1px}
 /* The emotes need the whole panel, so they take the place of the partner's board too for as long as they are open. */
 @container (max-aspect-ratio:2/1){
-  .side-talk:has(>.emote-grid){position:relative;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr) auto;align-items:center;margin:-4px 0 0 calc(-4px - var(--over,0px));height:calc(100% + 8px);background:var(--table)}
-  .side-talk>.emote-grid{height:100%;grid-template-rows:repeat(2,minmax(0,1fr));gap:8px;padding:12px 0 12px 12px}.side-talk>.emote-grid button{justify-self:center;height:100%;max-width:100%;aspect-ratio:1}
-  .side-talk>.emote-grid+.say{margin:0 8px 0 4px}.side-talk>.emote-grid+.say>:not(.pick){display:none}
+  .side-talk:has(>.emote-grid){position:relative;margin:-4px 0 0 calc(-4px - var(--over,0px));height:calc(100% + 8px);background:var(--table)}
+  .side-talk>.emote-grid{flex:1;margin:10px 40px 10px 10px}
 }
-.docked:has(.side-talk>.emote-grid){overflow:visible;z-index:5}.side-talk>.emote-grid~.say>:not(.pick){display:none}.side-talk>.emote-grid~.say>.pick{margin-left:auto}
+.docked:has(.side-talk>.emote-grid){overflow:visible;z-index:5}.side-talk>.emote-grid~.say>:not(.pick){display:none}
 /* The buttons matter most beside a small board. */
 @container (max-height:215px){.side-talk:has(.asks) .watchers{display:none}}
 @container (max-height:170px){.asks h3{display:none}}
@@ -148,13 +154,13 @@
   .side-talk>.watchers{display:none}.side-talk>.feed{grid-column:1/-1;padding:4px 12px}
   .side-talk>.say{grid-area:2/1;margin:2px 0 2px 6px}.side-talk>.asks{grid-area:2/2;align-self:center;margin:0 6px 0 10px}.side-talk>.asks h3{display:none}
   .side-talk:not(:has(.asks))>.say{grid-column:1/-1;margin-right:6px}
-  .side-talk>.emote-grid{grid-area:1/1/2/-1;grid-template:none/repeat(10,minmax(0,1fr));gap:4px;padding:4px 6px 0;overflow:hidden}
+  .side-talk{position:relative}.side-talk>.emote-grid{grid-area:1/1/3/-1;height:auto;margin:2px 44px 2px 4px}.side-talk>.emote-grid button{width:10cqw;height:min(100cqh,11cqw)}
 }
-@container (min-aspect-ratio:2/1) and (min-height:128px){.side-talk>.emote-grid{grid-template:repeat(2,minmax(0,1fr))/repeat(5,minmax(0,1fr))}.side-talk>.emote-grid button{justify-self:center;height:100%;aspect-ratio:1}}
-@container (min-aspect-ratio:2/1) and (max-height:92px){.side-talk>.feed{display:none}.side-talk>.emote-grid{grid-area:2/1/3/-1;z-index:1;margin-right:56px;align-content:center;background:var(--table)}}
+@container (min-aspect-ratio:2/1) and (min-height:128px){.side-talk>.emote-grid button{width:20cqw;height:min(50cqh,21cqw)}}
+@container (min-aspect-ratio:2/1) and (max-height:92px){.side-talk>.feed{display:none}}
 
 /* The result. */
-.result{position:absolute;z-index:26;left:clamp(12px,var(--front-x) - min(180px,50cqw - 12px),100cqw - min(360px,100cqw - 24px) - 12px);width:min(360px,100cqw - 24px);top:12px;bottom:12px;height:fit-content;max-height:calc(100cqh - 24px);margin-block:auto;overflow-y:auto;padding:26px 22px 24px;animation:slam .24s .7s cubic-bezier(.6,0,1,.6) backwards,boil .24s step-end 5}
+.result{position:absolute;z-index:26;left:clamp(12px,var(--front-x) - min(180px,50cqw - 12px),100cqw - min(360px,100cqw - 24px) - 12px);width:min(360px,100cqw - 24px);top:12px;bottom:12px;height:fit-content;max-height:calc(100cqh - 24px);margin-block:auto;overflow-y:auto;padding:26px 22px 24px;animation:slam .24s .7s cubic-bezier(.6,0,1,.6) backwards}
 @keyframes slam{from{transform:translateY(-50%) scale(1.5);opacity:0}}
 /* After a checkmate, the board first shows how it works. */
 .result[data-mate=true]{animation-delay:2.1s}

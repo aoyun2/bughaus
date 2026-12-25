@@ -37,9 +37,9 @@ export class Lobby extends DurableObject<Env> {
   private busy = false
   private gathering = false
   private told = { rows: '', here: '' }
-  /** The hall that last opened a room for quick pairing, by clock. */
+  /** The hall that last opened a room for quick join, by clock. */
   private opened = new Map<string, number>()
-  /** Quick pairing takes one person at a time for each clock, so that people who arrive together share a room. */
+  /** Quick join takes one person at a time for each clock, so that people who arrive together share a room. */
   private turns = new Map<string, Promise<unknown>>()
 
   constructor(ctx: DurableObjectState, env: Env) {

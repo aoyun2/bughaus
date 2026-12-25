@@ -11,6 +11,3 @@ export const CALL_NAMES: Record<Exclude<Call, PocketRole>, string> = {
 export const END_NAMES: Record<EndReason, string> = {
   mate: 'Checkmate', hill: 'King in the middle', checks: 'Three checks', time: 'Out of time', resign: 'Resigned', draw: 'Draw agreed', repetition: 'Repetition', stalemate: 'Stalemate', length: 'Move limit reached', left: 'Left',
 }
-
-/** How the line works, by the room's setting. */
-export const TURNS = { even: 'Everyone takes turns.', winners: 'Winners stay on. The losers go to the back.', off: 'They only watch.' } as const

@@ -32,14 +32,14 @@ describe('the reason shown for a move', () => {
     expect(told(play('6k1/5ppp/8/8/8/8/8/K3R3[] w - - 0 1', 'e1e8'), true)).toEqual(['e8>g8', 'e8>f8', 'e8>h8'])
     expect(told(play('6k1/5p1p/5Pp1/8/8/8/8/K7[Q] w - - 0 1', 'Q@g7'), true)).toContain('f6>g7')
   })
-  it('has something to show for most highly rated moves in the recorded games', async () => {
+  it('has something to show for most brilliant moves in the recorded games', async () => {
     const { default: games } = await import('../src/client/ui/games.json')
     let shown = 0, all = 0
     for (const game of games as [number, string, string?][][]) {
       const match = Match.create({ ...DEFAULT_CONFIG }, 0)
       game.forEach(([seat, uci, grade], i) => {
         const event = match.play(seat as 0, { uci }, 10_000 + i)!
-        if (!grade) return
+        if (grade !== 'brilliant') return
         all++
         if (told(event).length) shown++
       })

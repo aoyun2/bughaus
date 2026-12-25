@@ -19,7 +19,7 @@ const SAVE_AFTER = 15_000
 const REPORT_AFTER = 800
 /** How soon a full hall, or one that could not reach the lobby, reports again. */
 const REPORT_AGAIN = 10_000
-/** A quick pairing keeps a seat for whoever was sent there, until they arrive or this much time passes. */
+/** A quick join keeps a seat for whoever was sent there, until they arrive or this much time passes. */
 const RESERVED = 10_000
 /** A hall with this many people opens no more rooms. Rooms it has can still fill up, so this is below what a hall can carry. */
 const PEOPLE_MAX = 1000
@@ -38,7 +38,7 @@ interface Ticket { room: string; person: string | null; watching?: true }
 export interface HallReport {
   /** The rooms to show in the public list. */
   rows: ListedRoom[]
-  /** Clocks for which quick pairing may find a seat here. */
+  /** Clocks for which quick join may find a seat here. */
   waiting: string[]
   /** The public game on two boards with the most people in it, for the home page. */
   game: { code: string; seated: number } | null
@@ -63,7 +63,7 @@ export const inOrder = (rows: ListedRoom[]) =>
 class Table implements RoomHost {
   readonly room: Room
   row: ListedRoom | null = null
-  /** When each seat promised by quick pairing lapses. */
+  /** When each seat promised by quick join lapses. */
   promised: number[] = []
   /** How many people the lobby knows of. */
   private told = 0
@@ -98,7 +98,7 @@ class Table implements RoomHost {
     return emptySince !== null && Date.now() - emptySince > EXPECTED ? 0 : Math.max(this.places, people.filter(p => p.online).length)
   }
 
-  /** Whether quick pairing may bring people here: a public room with the usual rules, before its first game. */
+  /** Whether quick join may bring people here: a public room with the usual rules, before its first game. */
   get isWaiting() {
     const { row, promised, room: { state } } = this
     return state.people.filter(p => p.seat !== null).length < this.places && (row ? row.open && !row.custom : state.listed && state.phase === 'lobby' && promised.length > 0)

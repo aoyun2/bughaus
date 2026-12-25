@@ -13,8 +13,8 @@ export const SettingsButton = () => <button type="button" class="icon-button rou
 
 type Flag = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings]
 
-function Toggle({ of, name, note }: { of: Flag; name: string; note?: string }) {
-  return <Row name={name} note={note}><Switch label={name} value={settings.value[of]} onChange={value => change({ [of]: value })} /></Row>
+function Toggle({ of, name, help }: { of: Flag; name: string; help?: string }) {
+  return <Row name={name} help={help}><Switch label={name} value={settings.value[of]} onChange={value => change({ [of]: value })} /></Row>
 }
 
 const BOARD_NAMES: Record<BoardTheme, string> = { yellow: 'Yellow', brown: 'Brown', blue: 'Blue', green: 'Green', purple: 'Purple', grey: 'Grey', wood: 'Wood', maple: 'Maple', marble: 'Marble' }
@@ -62,16 +62,16 @@ function Pieces() {
     <div class="samples wide" role="radiogroup" aria-label="Pieces">{PIECE_SETS.map(id => <button type="button" key={id} role="radio" aria-checked={pieces === id} onClick={() => change({ pieces: id })}>
       <i style={squares(board)}><img src={pieceUrl(id, 'white', 'knight')} alt="" /><img src={pieceUrl(id, 'black', 'queen')} alt="" /></i><span>{PIECE_SET_NAMES[id]}</span></button>)}</div>
     <Row name="Move pieces by"><Choices label="Move pieces by" value={moveBy} onChange={next => change({ moveBy: next })} options={[{ value: 'both', label: 'Either' }, { value: 'drag', label: 'Dragging' }, { value: 'tap', label: 'Tapping' }]} /></Row>
-    <Toggle of="magnify" name="Enlarge dragged pieces" />
+    <Toggle of="magnify" name="Enlarge dragged pieces" help="A piece gets bigger under your finger, so that you can see it." />
   </>
 }
 
 const Game = () => <>
-  <Toggle of="premove" name="Premoves" note="Choose a move during your opponent’s turn" />
+  <Toggle of="premove" name="Premoves" help="Choose your next move during your opponent’s turn. It is played as soon as it is your turn." />
   <Toggle of="autoQueen" name="Always promote to a queen" />
   <Toggle of="confirmResign" name="Confirm resignation" />
-  <Toggle of="bubbles" name="Messages over boards" />
-  <Toggle of="grades" name="Mark great moves" />
+  <Toggle of="bubbles" name="Messages over boards" help="What people write shows for a moment over their board." />
+  <Toggle of="grades" name="Mark great moves" help="Shows “!” and “!!” when the engine rates a move highly. The host can turn this off for the whole room." />
   <p class="credits"><a href="https://github.com/aoyun2/bughaus" target="_blank" rel="noopener">Source code and credits</a></p>
 </>
 
@@ -80,8 +80,8 @@ function Effects() {
   return <>
     <Row name="Volume"><input type="range" min="0" max="1" step=".05" value={volume} style={{ '--level': volume }} aria-label="Volume"
       onInput={event => change({ volume: Number(event.currentTarget.value) })} onChange={() => play('move')} /></Row>
-    <Toggle of="lowTime" name="Low time warning" />
-    <Row name="Effects">
+    <Toggle of="lowTime" name="Low time warning" help="A sound when your clock is almost out." />
+    <Row name="Effects" help="The animations for great moves, checks and checkmate.">
       <Choices label="Effects" value={effects} onChange={next => change({ effects: next })} options={[{ value: 'full', label: 'All' }, { value: 'subtle', label: 'Fewer' }, { value: 'off', label: 'Off' }]} /></Row>
     <Row name="Piece speed"><Choices label="Piece speed" value={speed} onChange={next => change({ speed: next })} options={[{ value: 0, label: 'Instant' }, { value: 80, label: 'Fast' }, { value: 130, label: 'Normal' }, { value: 220, label: 'Slow' }]} /></Row>
     {matchMedia('(hover: hover)').matches && <Toggle of="sway" name="Move boards with the mouse" />}

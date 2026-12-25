@@ -26,11 +26,11 @@
 .card[data-running]{animation:tick 1s step-end infinite}@keyframes tick{50%{--line:var(--b)}}
 .tile{position:absolute;z-index:2;right:7px;bottom:1px;width:var(--tile);height:var(--tile);display:grid;align-items:end;pointer-events:none}
 .tile .critter{height:100%}
-.face{display:flex;align-items:center;gap:7px;height:100%;padding:0 calc(var(--tile) + 13px) 0 11px}
-.who{flex:1;min-width:0;display:flex;font-size:max(11.5px,var(--tall)*.4);font-weight:700;font-stretch:84%;line-height:1.15;white-space:nowrap}
+.face{display:flex;align-items:center;gap:7px;height:100%;padding:0 calc(var(--tile) + 6px) 0 11px}
+.who{flex:1;min-width:0;display:flex;font-size:max(11.5px,var(--tall)*.4);font-weight:700;font-stretch:76%;line-height:1.15;white-space:nowrap}
 .who bdi{min-width:0;overflow:hidden;text-overflow:ellipsis}.who:has(.away) bdi{display:none}.who .away{color:var(--red)}:is(.strip[data-side=us],.card[data-running]) .away{color:inherit}
 .time{flex:none;font-size:max(15px,var(--tall)*.56);font-family:var(--head);font-variant-numeric:tabular-nums;letter-spacing:-.03em;line-height:1}
-.over{position:absolute;inset:0 calc(var(--tile) + 4px) 0 0;height:auto;padding-right:10px;visibility:hidden}
+.over{position:absolute;inset:0 calc(var(--tile) - 2px) 0 0;height:auto;padding-right:9px;visibility:hidden}
 .card[data-running] .over{visibility:visible;border:0 solid;border-image:var(--black-1) 45 fill/11px;background:linear-gradient(#25211b 0 0) center/calc(100% - 14px) calc(100% - 14px) no-repeat;color:#fff}.card[data-running] .over .time{color:var(--table)}
 .card[data-running][data-low] .over{border-image-source:var(--red-1);background-image:linear-gradient(var(--red) 0 0)}.card[data-running][data-low] .over .time{color:#fff}
 /* The checks a player has given, in three-check. */
@@ -61,11 +61,11 @@
 [data-scene=menu] .strip :is(.plate,.slot b){display:none}
 
 /* What a player says is shown over their board, clear of the buttons and chat beside it. */
-.bubble{position:absolute;z-index:6;right:calc(var(--beside) + 6px);bottom:calc(100% + 6px);width:max-content;max-width:min(300px,var(--column,40px)*8 - 14px);max-height:4.2em;padding:9px 15px;color:var(--ink);font-size:17px;line-height:1.25;font-weight:600;overflow-wrap:anywhere;pointer-events:none;transform-origin:100% 100%;overflow:hidden;animation:pop .2s cubic-bezier(.3,1.5,.5,1),boil .3s step-end infinite}
+.bubble{position:absolute;z-index:6;right:calc(var(--beside) + 6px);bottom:calc(100% + 6px);width:max-content;max-width:min(300px,var(--column,40px)*8 - 14px);max-height:4.2em;padding:9px 15px;color:var(--ink);font-size:17px;line-height:1.25;font-weight:600;overflow-wrap:anywhere;pointer-events:none;transform-origin:100% 100%;overflow:hidden;animation:pop .2s cubic-bezier(.3,1.5,.5,1)}
 .strip[data-panel$=top] .bubble{bottom:auto;top:calc(100% + 6px);transform-origin:100% 0}
 /* An emote goes over the character of whoever sent it. */
 /* Centred over the character's head. At the top of the screen there is no room above it, so there the emote is below. */
-.bubble.bubble-emote{left:50%;right:auto;translate:-50%;transform-origin:50% 100%;max-height:none;max-width:none;padding:5px;overflow:visible;width:min(clamp(92px,calc(var(--front)*.28),132px),var(--most,100vw));animation:sticker .22s cubic-bezier(.6,0,1,.7),boil .3s step-end infinite}
+.bubble.bubble-emote{left:50%;right:auto;translate:-50%;transform-origin:50% 100%;max-height:none;max-width:none;padding:5px;overflow:visible;width:min(clamp(92px,calc(var(--front)*.28),132px),var(--most,100vw));animation:sticker .22s cubic-bezier(.6,0,1,.7)}
 .strip .bubble.bubble-emote{top:auto;bottom:calc(100% - 2px)}.strip .bubble.bubble-emote[data-under]{top:calc(100% + 2px);bottom:auto;transform-origin:50% 0}
 @keyframes sticker{from{transform:scale(2.4) rotate(14deg)}}
 .bubble.bubble-call{display:flex;align-items:center;gap:4px}

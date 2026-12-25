@@ -20,7 +20,7 @@ function useScope(session: Session) {
   return { scope: forced ?? chosen ?? (playing ? 'team' : 'all'), silent, choose: forced ? null : want, table: forced ?? 'all' }
 }
 
-const Line = ({ session, line }: { session: Session; line: ChatLine }) => line.note ? <p class="note"><Portrait face={line.face} /><b>{line.name}</b>{line.note}</p> : <p><b>{line.name}</b>{line.scope === 'team' && <small>{session.boards === 2 ? 'to partner' : 'to team'}</small>}{line.emote ? <EmoteIcon emote={line.emote} face={line.face} other={rival(session, line.from)} /> : <span>{line.text}</span>}</p>
+const Line = ({ session, line }: { session: Session; line: ChatLine }) => line.note ? <p class="note"><Portrait face={line.face} /><span><b>{line.name}</b>{line.note}</span></p> : <p><b>{line.name}</b>{line.scope === 'team' && <small>{session.boards === 2 ? 'to partner' : 'to team'}</small>}{line.emote ? <EmoteIcon emote={line.emote} face={line.face} other={rival(session, line.from)} /> : <span>{line.text}</span>}</p>
 
 /** The character of whoever this person plays against. */
 const rival = (session: Session, id: string) => { const seat = session.person(id)?.seat ?? null; return seat === null ? undefined : session.at(opponentOf(seat))?.face }

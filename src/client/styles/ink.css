@@ -6,32 +6,28 @@
 :where(.button,.round,.team,.cover,.result,.sheet,.over-board>p,.promotion,.bubble,.docked.box,.table-talk,.bar:not([data-upright=true]),.lobby-list ul,.rules-page main,
   .code,.text,.talk form,.say,.setup-rules,.choices,.presets button,.variants button,.trades button,.pairing button,.score li,.quick button,.notice span,.lost,
   :is(.choices,.samples) button:is([aria-checked=true],[aria-selected=true]),.bar button[data-asked=true]),:where(.asks)::before{
-  --a:var(--paper-1);--b:var(--paper-2);--c:var(--paper-3);--fill:var(--card);--line:var(--a);border:0 solid;border-image:var(--line) 45 fill/15px;
+  --a:var(--paper-1);--b:var(--paper-2);--c:var(--paper-3);--boil:boil-paper;--fill:var(--card);--line:var(--a);border:0 solid;border-image:var(--line) 45 fill/15px;
   /* The same colour again, because browsers can leave a hairline where the pieces of a stretched picture meet. */
   background:linear-gradient(var(--fill) 0 0) center/calc(100% - 18px) calc(100% - 18px) no-repeat}
 :is(button,li,.button,.docked,.bar,form):nth-child(3n+2){--line:var(--b)}:is(button,li,.button,.docked,.bar,form):nth-child(3n){--line:var(--c)}
-:is(.choices,.presets) button:is([aria-checked=true],[aria-pressed=true]),.notice span,.lost{--a:var(--black-1);--b:var(--black-2);--c:var(--black-3);--fill:#25211b;color:var(--table)}
-.button.second,.score [data-side=us],.quick button,.variants button[aria-checked=true],.bar>:is([data-strong=true],.home-board){--a:var(--yellow-1);--b:var(--yellow-2);--c:var(--yellow-3);--fill:var(--table)}
-.button.main,.bar button[data-asked=true],.pairing button[data-busy=true]{--a:var(--red-1);--b:var(--red-2);--c:var(--red-3);--fill:var(--red);color:#fff}
+:is(.choices,.presets) button:is([aria-checked=true],[aria-pressed=true]),.notice span,.lost{--a:var(--black-1);--b:var(--black-2);--c:var(--black-3);--boil:boil-black;--fill:#25211b;color:var(--table)}
+.button.second,.score [data-side=us],.quick button,.variants button[aria-checked=true],.bar>:is([data-strong=true],.home-board){--a:var(--yellow-1);--b:var(--yellow-2);--c:var(--yellow-3);--boil:boil-yellow;--fill:var(--table)}
+.button.main,.bar button[data-asked=true],.pairing button[data-busy=true]{--a:var(--red-1);--b:var(--red-2);--c:var(--red-3);--boil:boil-red;--fill:var(--red);color:#fff}
 
-/* The line moves while something is touched, while it arrives, and all the time on the main button of a page. */
-@keyframes boil{0%{--line:var(--a)}33.3%{--line:var(--b)}66.6%{--line:var(--c)}}
-:is(button,a.button,.code,.text,.talk form):is(:active,:focus-visible,:focus-within,[data-busy=true]){animation:boil .3s step-end infinite}
-.button.main:not(:disabled){animation:boil .84s step-end infinite}
+/* The line of something that can be pressed moves while the pointer is on it, and at no other time. Only a running clock does it by itself. */
+/* Each colour has frames of its own. With one set for all of them, browsers keep the old colour for a moment when a choice is selected. */
+@keyframes boil-paper{0%{border-image-source:var(--paper-1)}33.3%{border-image-source:var(--paper-2)}66.6%{border-image-source:var(--paper-3)}}@keyframes boil-yellow{0%{border-image-source:var(--yellow-1)}33.3%{border-image-source:var(--yellow-2)}66.6%{border-image-source:var(--yellow-3)}}@keyframes boil-red{0%{border-image-source:var(--red-1)}33.3%{border-image-source:var(--red-2)}66.6%{border-image-source:var(--red-3)}}@keyframes boil-black{0%{border-image-source:var(--black-1)}33.3%{border-image-source:var(--black-2)}66.6%{border-image-source:var(--black-3)}}
+:is(button,a.button):active:not(:disabled),.pairing button[data-busy=true]{animation:var(--boil) .3s step-end infinite}
 @media(hover:hover){
-  :is(button,a.button):hover:not(:disabled){animation:boil .3s step-end infinite}
-  .pairing button:hover:not(:disabled,[data-busy=true]){--a:var(--yellow-1);--b:var(--yellow-2);--c:var(--yellow-3);--fill:var(--table)}
+  :is(button,a.button):hover:not(:disabled){animation:var(--boil) .3s step-end infinite}
+  .pairing button:hover:not(:disabled,[data-busy=true]){--a:var(--yellow-1);--b:var(--yellow-2);--c:var(--yellow-3);--boil:boil-yellow;--fill:var(--table)}
 }
-/* A browser can keep the old colours of something that is selected while its line moves, unless another animation takes over. */
-@keyframes boil-on{0%{--line:var(--a)}33.3%{--line:var(--b)}66.6%{--line:var(--c)}}
-:is(.choices,.presets) button:is([aria-checked=true],[aria-pressed=true]):is(:hover,:active,:focus-visible):not(:disabled){animation-name:boil-on}
 /* Buttons give under a finger. ui/press.ts lets them spring back. */
 :is(button,a.button):not(.feed,.poke,.sit){transition:transform .06s ease-out}
 :is(button,a.button):not(.feed,.poke,.sit):active:not(:disabled){transform:scale(.93,.88) rotate(var(--lean,0deg))}
 @media(prefers-reduced-motion:reduce){:is(button,a.button,.code,.text,.talk form){animation:none!important}}
 /* A main button that can't be pressed yet. */
-.button.main:disabled{--a:var(--paper-1);--b:var(--paper-2);--c:var(--paper-3);--fill:var(--card);color:var(--dim);filter:none;opacity:1}
+.button.main:disabled{--a:var(--paper-1);--b:var(--paper-2);--c:var(--paper-3);--boil:boil-paper;--fill:var(--card);color:var(--dim);filter:none;opacity:1}
 
 /* On the yellow of the page these are white, since yellow on yellow disappears. In a sheet they are yellow. */
-.lobby :is(header,.player)>.button.second,.play .player>.button.second{--a:var(--paper-1);--b:var(--paper-2);--c:var(--paper-3);--fill:var(--card)}
-.side-talk .emote{background:var(--card)}
+.lobby :is(header,.player)>.button.second,.play .player>.button.second{--a:var(--paper-1);--b:var(--paper-2);--c:var(--paper-3);--boil:boil-paper;--fill:var(--card)}

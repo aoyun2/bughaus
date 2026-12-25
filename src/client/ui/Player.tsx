@@ -3,18 +3,18 @@ import { cleanName, FACE_PARTS, faceOf, NAME_MAX, partsOf, randomFace } from '..
 import { face, name, rename, setFace } from '../identity'
 import { go, way } from '../route'
 import { Portrait } from './Critter'
-import { act, type Act } from './moves'
+import { squash } from './moves'
 import { Icon, Sheet } from './parts'
 
-/** What can be chosen about a character, where it is in its number, and what the character does when it changes. */
-const PARTS: [label: string, at: number, ...acts: Act[]][] = [['Piece', 0, 'land', 'flatten'], ['Colours', 1, 'twirl', 'wobble'], ['Eyes', 2, 'peer', 'hop'], ['Nose', 3, 'sneeze', 'wobble'], ['Mouth', 4, 'chomp', 'hop']]
+/** What can be chosen about a character, in the order of its number. */
+const PARTS = ['Piece', 'Colours', 'Eyes', 'Nose', 'Mouth']
 /** Horses are drawn from the side, without a nose of their own. */
 const HORSE = 5, NOSE = 3
 
 /** Where a player chooses their name and puts together their character. They need a name to go on. */
-export function Maker({ action, onDone }: { /** What the button says. */ action: string; onDone: () => void }) {
+export function Maker({ action, onDone, onBack }: { /** What the button says. */ action: string; onDone: () => void; /** Leaves everything as it was. */ onBack?: () => void }) {
   const [draft, setDraft] = useState(face.value), [text, setText] = useState(name.value), now = useRef<HTMLSpanElement>(null)
-  const put = (next: number, ...acts: Act[]) => { setDraft(next); act(now.current!, ...acts) }
+  const put = (next: number) => { setDraft(next); squash(now.current!) }
   /** The next or the previous choice for a part. After the last comes the first. */
   const step = (at: number, by: number) => faceOf(...partsOf(draft).map((own, k) => (k === at ? (own + by + FACE_PARTS[at]) % FACE_PARTS[at] : own)))
   const save = (event: Event) => {
@@ -27,13 +27,13 @@ export function Maker({ action, onDone }: { /** What the button says. */ action:
   return <form class="player" onSubmit={save}>
     <input class="text" value={text} onInput={event => setText(event.currentTarget.value)} maxLength={NAME_MAX} placeholder="Your name" autofocus={matchMedia('(hover: hover)').matches} aria-label="Your name" autocomplete="nickname" autocapitalize="words" spellcheck={false} enterkeyhint="done" />
     <div class="player-now"><span ref={now}><Portrait face={draft} /></span></div>
-    <button type="button" class="button second" onClick={() => put(randomFace(), 'tumble', 'land', 'flatten', 'jump')}><Icon name="shuffle" />Random</button>
-    <div class="steps">{PARTS.map(([label, at, ...acts]) => { const off = at === NOSE && partsOf(draft)[0] === HORSE; return <div key={label} role="group" aria-label={label} data-off={off}>
-      <button type="button" disabled={off} class="icon-button" aria-label={`Previous ${label.toLowerCase()}`} onClick={() => put(step(at, -1), ...acts)}><Icon name="back" /></button>
+    <button type="button" class="button second" onClick={() => put(randomFace())}><Icon name="shuffle" />Random</button>
+    <div class="steps">{PARTS.map((label, at) => { const off = at === NOSE && partsOf(draft)[0] === HORSE; return <div key={label} role="group" aria-label={label} data-off={off}>
+      <button type="button" disabled={off} class="icon-button" aria-label={`Previous ${label.toLowerCase()}`} onClick={() => put(step(at, -1))}><Icon name="back" /></button>
       <b>{label}</b>
-      <button type="button" disabled={off} class="icon-button" aria-label={`Next ${label.toLowerCase()}`} onClick={() => put(step(at, 1), ...acts)}><Icon name="next" /></button>
+      <button type="button" disabled={off} class="icon-button" aria-label={`Next ${label.toLowerCase()}`} onClick={() => put(step(at, 1))}><Icon name="next" /></button>
     </div> })}</div>
-    <button type="submit" class="button main" disabled={!cleanName(text)}>{action}</button>
+    <div class="done">{onBack && <button type="button" class="button" onClick={onBack}>Back</button>}<button type="submit" class="button main" disabled={!cleanName(text)}>{action}</button></div>
   </form>
 }
 

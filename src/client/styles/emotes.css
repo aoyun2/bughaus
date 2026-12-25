@@ -3,7 +3,7 @@
  * drawing. Most of it moves in a few steps, held for about a tenth of a second each, as in animation drawn by hand.
  */
 .critter,.emote{display:block;width:100%;overflow:visible}
-.emote{overflow:hidden;border-radius:16%;background:var(--table)}
+.emote-who{overflow:hidden;border-radius:10%}
 /* Someone who is not here yet. */
 .critter[data-shadow=true]{filter:brightness(0);opacity:.13}
 

@@ -1,10 +1,12 @@
-import { MARKS } from '../logo'
+import { INKED, MARKS } from '../logo'
 import { settings } from '../settings'
 import type { Point } from './camera'
 import { animate, clamp, easeOut, mix } from './ticker'
 
 const RED = '#e3241b'
 const BARS = MARKS.bars.map(bar => new Path2D(bar))
+/** Their outlines in ink. */
+const EDGES = { bars: INKED.bars.map(path => new Path2D(path)), dots: INKED.dots.map(path => new Path2D(path)) }
 /** A little longer than either bar. */
 const BAR = 55
 const easeIn = (t: number) => t * t * t
@@ -157,11 +159,11 @@ export class Effects {
     const drawn = clamp(spring(age - 70, 62)), stretch = age - 70 < 62 * Math.PI / 2 ? 1 : spring(age - 70, 62), leave = easeIn(clamp(out / 230)), foot = i ? [43, 58] : [15, 57]
     ctx.save()
     ctx.translate(foot[0], foot[1]); ctx.rotate(Math.sin(age / 58) * .1 * Math.exp(-age / 210)); ctx.scale(1 / Math.sqrt(stretch), stretch); ctx.translate(-foot[0], -foot[1] - leave * 16)
-    ctx.strokeStyle = ctx.fillStyle = RED; ctx.lineWidth = MARKS.weight * 1.15 * (1 - leave * .55)
-    // The path runs from the top down, so what is left of it shortens from its end.
-    if (age > 70 && leave < 1) { ctx.setLineDash([BAR * drawn * (1 - leave), BAR * 2]); ctx.lineDashOffset = -BAR * (1 - drawn); ctx.stroke(BARS[i]) }
+    ctx.strokeStyle = ctx.fillStyle = RED; ctx.lineWidth = MARKS.weight * 1.5 * (1 - leave * .55)
+    // A wide smooth line shows only inside the outline that was drawn in ink. The path runs from the top down, so what is left of it shortens from its end.
+    if (age > 70 && leave < 1) { ctx.clip(EDGES.bars[i]); ctx.setLineDash([BAR * drawn * (1 - leave), BAR * 2]); ctx.lineDashOffset = -BAR * (1 - drawn); ctx.stroke(BARS[i]) }
     ctx.restore()
-    if (dot > .1 && out < 250) { ctx.fillStyle = RED; ctx.beginPath(); ctx.arc(x, y, dot * 1.12, 0, Math.PI * 2); ctx.fill() }
+    if (dot > .1 && out < 250) { ctx.save(); ctx.fillStyle = RED; ctx.translate(x, y); ctx.scale(dot * 1.12 / MARKS.dot, dot * 1.12 / MARKS.dot); ctx.translate(-x, -y); ctx.fill(EDGES.dots[i]); ctx.restore() }
   }
 
   private act(duration: number, draw: Act['draw'], done?: () => void) {

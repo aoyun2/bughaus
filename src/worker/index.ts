@@ -28,7 +28,7 @@ export default {
     if (Number(request.headers.get('content-length') ?? 0) > BODY_MAX) return json({ error: 'too large' }, 413)
     if (opening && (resource === 'rooms' || resource === 'quick')) {
       const body = await request.json<Record<string, unknown>>().catch(() => ({}) as Record<string, unknown>)
-      // A quick pairing has the usual rules, and a clock the room rules allow.
+      // A quick join has the usual rules, and a clock the room rules allow.
       const { time, increment, boards } = patchConfig(DEFAULT_CONFIG, { time: body.time, increment: body.increment, boards: body.boards })
       const opened = await (resource === 'quick' ? lobby.quick(time, increment, boards) : lobby.open({ listed: body.listed === true, config: patchConfig(DEFAULT_CONFIG, body.config) }))
       return opened ? json({ code: opened }, 201) : json({ error: 'full' }, 503)

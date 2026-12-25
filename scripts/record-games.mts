@@ -7,9 +7,9 @@ import create from '../public/engine/fairy.js'
 import { gradeMove, type Grade, type Line } from '../src/client/engine/grade'
 import { DEFAULT_CONFIG } from '../src/shared/config'
 import { Match } from '../src/shared/match'
-import { boardOf, colorOf, SEATS } from '../src/shared/seats'
+import { boardOf, colorOf, seatsFor } from '../src/shared/seats'
 
-const KEEP = 3, GAMES = Number(process.argv[2] ?? 14)
+const KEEP = 5, GAMES = Number(process.argv[2] ?? 14)
 const engine = await create()
 engine.ccall('engine_init', null, ['number'], [8])
 const search = (fen: string, nodes: number, lines: number, fresh: boolean): Line[] =>
@@ -19,12 +19,15 @@ const search = (fen: string, nodes: number, lines: number, fresh: boolean): Line
   })
 
 type Recorded = [seat: number, uci: string, grade?: Grade]
+/** The home page shows the end of a game from its first brilliant move there, so the best games have several close to mate. */
+const worth = (moves: Recorded[]) => { const marked = moves.slice(-45).flatMap((m, i) => (m[2] === 'brilliant' ? [i] : [])); return marked.length ? Math.min(3, marked.length) * 20 + marked[0] : -1 }
+
 const games: Recorded[][] = []
 for (let game = 0; game < GAMES; game++) {
   const match = Match.create({ ...DEFAULT_CONFIG, time: 3600 }, 0), moves: Recorded[] = [], last = [null, null] as (number | null)[]
   let now = 0
-  while (!match.outcome && moves.length < 120) {
-    const ready = SEATS.filter(seat => match.boards[boardOf(seat)].turn === colorOf(seat) && match.boards[boardOf(seat)].hasLegalMove(match.rules(boardOf(seat))))
+  while (!match.outcome && moves.length < 190) {
+    const ready = seatsFor(2).filter(seat => match.boards[boardOf(seat)].turn === colorOf(seat) && match.boards[boardOf(seat)].hasLegalMove(match.rules(boardOf(seat))))
     if (!ready.length) break
     // Early moves vary, and later ones are now and then second best, so games differ and leave something to punish.
     const seat = ready[Math.floor(Math.random() * ready.length)], board = boardOf(seat), options = search(match.boards[board].fen, 12000, moves.length < 12 ? 5 : 2, false)
@@ -38,7 +41,7 @@ for (let game = 0; game < GAMES; game++) {
   const great = moves.filter(m => m[2] === 'brilliant').length
   console.log(game, moves.length, match.outcome?.reason, 'brilliant', great)
   if (match.outcome?.reason === 'mate' && moves.length >= 40) games.push(moves)
+  games.sort((a, b) => worth(b) - worth(a))
+  if (games.length > KEEP) games.length = KEEP
+  writeFileSync('src/client/ui/games.json', JSON.stringify(games) + '\n')
 }
-const worth = (moves: Recorded[]) => Math.min(3, moves.filter(m => m[2] === 'brilliant').length) * 40 - moves.length
-games.sort((a, b) => worth(b) - worth(a))
-writeFileSync('src/client/ui/games.json', JSON.stringify(games.slice(0, KEEP)) + '\n')

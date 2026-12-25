@@ -4,12 +4,11 @@ import type { Color, Role } from '../../shared/board'
 import { pieceUrl } from '../board/theme'
 import type { Rect } from '../scene/layout'
 import { settings } from '../settings'
-import { MARKS } from '../logo'
+import { INKED, MARKS } from '../logo'
 
 /** The annotator's mark for a brilliant move, in pen. With the name it is the logo. */
 export const Brilliant = () => <svg class="brilliant" viewBox={`0 0 ${MARKS.width} ${MARKS.height}`} aria-hidden="true">
-  <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width={MARKS.weight}>{MARKS.bars.map(bar => <path key={bar} d={bar} />)}</g>
-  {MARKS.dots.map(([x, y]) => <circle key={x} cx={x} cy={y} r={MARKS.dot} fill="currentColor" />)}
+  {[...INKED.bars, ...INKED.dots].map(path => <path key={path} d={path} fill="currentColor" />)}
 </svg>
 
 export const PieceIcon = ({ color, role }: { color: Color; role: Role }) =>
@@ -39,31 +38,57 @@ export function Switch({ label, value, onChange, disabled }: { label: string; va
   return <button type="button" class="switch" role="switch" aria-checked={value} aria-label={label} disabled={disabled} onClick={() => onChange(!value)}></button>
 }
 
-/** Picks from a list of steps, which need not be evenly spaced. It reports a value when the thumb is let go. */
-export function Slider({ label, text, steps, value, onChange, disabled }: { label: string; text: (value: number) => string; steps: readonly number[]; value: number; onChange: (value: number) => void; disabled?: boolean }) {
-  const [moving, move] = useState<number | null>(null), found = steps.findIndex(step => step >= value)
-  const at = moving ?? (found < 0 ? steps.length - 1 : found), words = text(moving === null ? value : steps[moving])
-  return <label class="slider">
-    <span>{label}</span><output>{words}</output>
-    <input type="range" min={0} max={steps.length - 1} step={1} value={at} disabled={disabled} aria-valuetext={words} style={{ '--level': at / (steps.length - 1) }}
-      onInput={event => move(Number(event.currentTarget.value))} onChange={event => { move(null); onChange(steps[Number(event.currentTarget.value)]) }} />
-  </label>
+/** A question mark that explains the setting it is next to, over the setting below it, or over the one above near the end of a list. */
+export function Help({ name, children }: { name: string; children: ComponentChildren }) {
+  const [open, setOpen] = useState<'below' | 'above' | null>(null), button = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const away = (event: Event) => { if (!(event.target as Element).closest?.('.tip') && !button.current?.contains(event.target as Node)) setOpen(null) }
+    const key = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.stopPropagation(); setOpen(null) } }
+    addEventListener('pointerdown', away, true); addEventListener('keydown', key, true)
+    return () => { removeEventListener('pointerdown', away, true); removeEventListener('keydown', key, true) }
+  }, [open])
+  const toggle = () => {
+    const row = button.current!.closest('.rule, .slider')!.getBoundingClientRect(), list = button.current!.closest('.sheet-body')!.getBoundingClientRect()
+    setOpen(open ? null : list.bottom - row.bottom > 104 ? 'below' : 'above')
+  }
+  return <><button type="button" class="help" ref={button} aria-label={`About ${name}`} aria-expanded={open !== null} onClick={toggle}>?</button>{open && <span class="tip" role="tooltip" data-at={open}>{children}</span>}</>
 }
 
-/** A panel over the page. Escape and a click outside close it. */
+/** Picks from a list of steps, which need not be evenly spaced. It reports a value when the thumb is let go. */
+export function Slider({ label, help, text, steps, value, onChange, disabled }: { label: string; help?: string; text: (value: number) => string; steps: readonly number[]; value: number; onChange: (value: number) => void; disabled?: boolean }) {
+  const [moving, move] = useState<number | null>(null), found = steps.findIndex(step => step >= value)
+  const at = moving ?? (found < 0 ? steps.length - 1 : found), words = text(moving === null ? value : steps[moving])
+  return <div class="slider">
+    <span class="named">{label}{help && <Help name={label}>{help}</Help>}</span><output>{words}</output>
+    <input type="range" aria-label={label} min={0} max={steps.length - 1} step={1} value={at} disabled={disabled} aria-valuetext={words} style={{ '--level': at / (steps.length - 1) }}
+      onInput={event => move(Number(event.currentTarget.value))} onChange={event => { move(null); onChange(steps[Number(event.currentTarget.value)]) }} />
+  </div>
+}
+
+/** A panel in place of the page. It comes up from below and goes back down. Escape and a click outside close it. */
 export function Sheet({ title, onClose, children, kind = '' }: { title: string; onClose: () => void; children: ComponentChildren; kind?: string }) {
-  const panel = useRef<HTMLDivElement>(null)
+  const panel = useRef<HTMLDivElement>(null), closing = useRef(false)
+  const close = () => {
+    if (closing.current) return
+    closing.current = true
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return onClose()
+    // Nothing can be opened until this is gone, because what closes it would close that too.
+    const page = document.getElementById('root')!, done = () => { page.style.pointerEvents = ''; onClose() }
+    page.style.pointerEvents = 'none'
+    panel.current!.parentElement!.animate([{ transform: 'none' }, { transform: 'translateY(100%)' }], { duration: 150, easing: 'ease-in', fill: 'forwards' }).finished.then(done, done)
+  }
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null
     // A field that asked for focus gets it; otherwise the panel does, so the keyboard starts inside it.
     if (!panel.current?.contains(before)) (panel.current?.querySelector<HTMLElement>('[autofocus]') ?? panel.current)?.focus()
-    const key = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.stopPropagation(); onClose() } }
-    addEventListener('keydown', key, true)
-    return () => { removeEventListener('keydown', key, true); before?.focus?.() }
+    const key = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.stopPropagation(); close() } }
+    addEventListener('keydown', key)
+    return () => { removeEventListener('keydown', key); before?.focus?.() }
   }, [])
-  return <div class={`sheet-backdrop ${kind}`} data-solid onClick={event => { if (event.target === event.currentTarget) onClose() }}>
+  return <div class={`sheet-backdrop ${kind}`} data-solid onClick={event => { if (event.target === event.currentTarget) close() }}>
     <div class="sheet" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={panel}>
-      <header><h2>{title}</h2><button type="button" class="icon-button" aria-label="Close" onClick={onClose}><Icon name="close" /></button></header>
+      <header><h2>{title}</h2><button type="button" class="icon-button" aria-label="Close" onClick={close}><Icon name="close" /></button></header>
       {children}
     </div>
   </div>

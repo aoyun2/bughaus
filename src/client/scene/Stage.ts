@@ -2,7 +2,7 @@ import { effect } from '@preact/signals'
 import type { Color, PocketRole, Square } from '../../shared/board'
 import type { MoveEvent } from '../../shared/match'
 import { boardOf, boardsFor, colorOf, teamOf, type BoardIndex, type Seat } from '../../shared/seats'
-import { play, playGrade } from '../audio/sound'
+import { play, play as playSound, playGrade } from '../audio/sound'
 import { BoardView, type LetGo, NO_MARKS, type Marks } from '../board/BoardView'
 import { pieceUrl } from '../board/theme'
 import type { Hand, Held } from '../hand'
@@ -85,7 +85,7 @@ export class Stage {
     )
     this.resize()
     this.syncBoards()
-    // Quick pairing shows the boards only once the game has started, so its start has already been announced.
+    // Quick join shows the boards only once the game has started, so its start has already been announced.
     this.deal()
   }
 
@@ -348,7 +348,7 @@ export class Stage {
 
     const mated = match.state.boards[board].outcome?.reason === 'mate', quad = this.quad(board, to), front = board === this.front, level = front ? 1 : .34, pan = this.pan(quad)
     const land = () => {
-      if (this.quiet) return
+      const play = this.quiet ? () => {} : playSound
       play(event.captured ? 'capture' : from === null ? 'drop' : 'move', { level, pan })
       if (mated) {
         const { arrivals } = settings.value.effects === 'off' ? { arrivals: [] } : view.explain(reasonFor(event, true)), king = match.boards[board].kingOf(match.boards[board].turn)

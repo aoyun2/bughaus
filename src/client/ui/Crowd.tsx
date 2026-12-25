@@ -15,7 +15,7 @@ const ABOVE = 1.2
 const HOP = 560, NAMED = 1800
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
-interface Fan { face: number; name?: string; /** When it last jumped, and whether it is dropping in. */ since: number; fresh: boolean; /** Which of the moves it does. */ move: number }
+interface Fan { face: number; name?: string; /** When it last jumped, and whether it is dropping in. */ since: number; fresh: boolean; /** Whether it is being squashed by a tap. */ pressed?: boolean; /** Which of the moves it does. */ move: number }
 interface Rows { size: number; columns: number; apart: number; height: number; /** How many there is room for. */ room: number }
 
 /** The largest characters with which this many people fit at the bottom of the screen. Past the smallest, only some of them are shown. */
@@ -57,7 +57,7 @@ function settle(before: Fan[], now: Guest[], more: number[], at: number): Fan[] 
 
 /** Everyone on the home page, standing along the bottom edge of the screen, however many they are. It is a single canvas, on which each character is drawn once and then copied. */
 export function Crowd({ people, more }: { people: Guest[]; more: string }) {
-  const canvas = useRef<HTMLCanvasElement>(null), fans = useRef<Fan[]>([]), movers = useRef(new Set<number>()), drawn = useRef({ cell: 0, sprites: new Map<number, HTMLCanvasElement>() }), hop = useRef<(i: number) => void>(() => {}), [{ width, high, start }, resize] = useState({ width: 0, high: 0, start: 0 }), [named, call] = useState<{ x: number; y: number; name: string } | null>(null)
+  const canvas = useRef<HTMLCanvasElement>(null), fans = useRef<Fan[]>([]), movers = useRef(new Set<number>()), drawn = useRef({ cell: 0, sprites: new Map<number, HTMLCanvasElement>() }), hop = useRef<(i: number, pressed?: boolean) => void>(() => {}), [{ width, high, start }, resize] = useState({ width: 0, high: 0, start: 0 }), [named, call] = useState<{ x: number; y: number; name: string } | null>(null)
   useEffect(() => {
     const node = canvas.current!.parentElement!, watch = new ResizeObserver(() => resize({ width: node.clientWidth, high: node.clientHeight, start: document.querySelector('.now')?.getBoundingClientRect().left ?? 0 }))
     watch.observe(node)
@@ -93,6 +93,7 @@ export function Crowd({ people, more }: { people: Guest[]; more: string }) {
         const still = t >= 1, wave = still ? 0 : Math.sin(Math.PI * t)
         let up = 0, wide = 1, turn = 0
         if (still) { /* It stands. */ }
+        else if (fan.pressed) wide = 1 + Math.sin(Math.PI * t * (2 + fan.move % 3)) * (1 - t) * (.42 + fan.move * .05), turn = fan.move % 2 ? Math.sin(Math.PI * 2 * t) * (1 - t) * .14 : 0
         else if (fan.fresh) up = (1 - Math.min(1, t * 1.7)) ** 2 * size * .4
         else if (fan.move === 0) { up = wave * size * .34; wide = 1 + Math.sin(Math.PI * Math.max(0, t * 2 - 1)) * .14 }
         else if (fan.move === 1) turn = Math.sin(Math.PI * 2 * t) * .2
@@ -117,7 +118,7 @@ export function Crowd({ people, more }: { people: Guest[]; more: string }) {
       return movers.current.size > 0
     }
     all.forEach((fan, i) => { if (performance.now() - fan.since < HOP) movers.current.add(i) })
-    hop.current = i => { all[i].since = performance.now(); all[i].move = (all[i].move + 1 + Math.floor(Math.random() * 4)) % 5; all[i].fresh = false; movers.current.add(i); animate(frame) }
+    hop.current = (i, pressed = false) => { all[i].pressed = pressed; all[i].since = performance.now(); all[i].move = (all[i].move + 1 + Math.floor(Math.random() * 4)) % 5; all[i].fresh = false; movers.current.add(i); animate(frame) }
     void loadImage(sheetUrl).then(image => { sheet = image; animate(frame) })
     // Now and then somebody moves.
     const fidget = setInterval(() => { if (all.length && !document.hidden && !calm.matches) hop.current(Math.floor(Math.random() * all.length)) }, 900)
@@ -125,12 +126,12 @@ export function Crowd({ people, more }: { people: Guest[]; more: string }) {
   }, [people, more, width, high, start])
 
   useEffect(() => { if (!named) return; const timer = setTimeout(() => call(null), NAMED); return () => clearTimeout(timer) }, [named])
-  /** The character in front at a point hops and says its name. */
+  /** The character in front at a point is squashed and says its name. */
   const touch = (event: PointerEvent) => {
     const box = canvas.current!.getBoundingClientRect(), x = event.clientX - box.x, y = event.clientY - box.bottom + rows.height
     const i = fans.current.findIndex((_, i) => { const at = placeOf(i, rows, width, spots); return Math.abs(at.x - x) < rows.size * .34 && y < at.y && y > at.y - rows.size }), fan = fans.current[i]
     if (!fan) return
-    hop.current(i)
+    hop.current(i, true)
     // The name goes over its feet, where it covers neither a face nor the buttons above. It stays on the screen.
     const at = placeOf(i, rows, width, spots), half = (fan.name?.length ?? 0) * 4.6 + 20
     call(fan.name ? { name: fan.name, x: Math.min(width - half, Math.max(half, at.x)), y: at.y } : null)

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { partsOf } from '../../shared/protocol'
 import art from '../art/parts.json'
 import sheetUrl from '../art/parts.webp'
-import { act } from './moves'
+import { squash } from './moves'
 
 export const INK = '#17140f', RED = '#e23b2a'
 const PAPER = '#fffdf6'
@@ -21,8 +21,8 @@ export function Part({ name, x = 0, y = 0, size = 1 }: { name: string; x?: numbe
 /** The height the pieces stand at, on their square of 45. */
 export const FLOOR = 40
 const PIECES = ['P', 'R', 'B', 'Q', 'K', 'N']
-/** The two halves of a piece, in red, yellow, black and white. */
-const WHITE = PAPER, GOLD = '#fcbf1a', BLACK = '#25211b'
+/** The two halves of a piece, in red, yellow, black and white. The yellow is that of the dark squares, which is deeper than the table. */
+const WHITE = PAPER, GOLD = '#f5a50c', BLACK = '#25211b'
 const PAINTS: [left: string, right: string][] = [[WHITE, WHITE], [RED, RED], [GOLD, GOLD], [WHITE, RED], [GOLD, WHITE], [RED, GOLD], [BLACK, WHITE], [GOLD, RED], [BLACK, BLACK], [WHITE, GOLD], [RED, WHITE], [WHITE, BLACK]]
 
 export type Eye = 'almond' | 'ring' | 'lashes' | 'lid' | 'shut' | 'spot' | 'happy' | 'cross' | 'cross_left' | 'cross_right' | 'sad_left' | 'sad_right' | 'side' | 'wide' | 'squeeze_left' | 'squeeze_right' | 'held_left' | 'held_right'
@@ -142,8 +142,8 @@ export function Portrait({ face, look, mood, shadow }: { face: number; /** An ex
 }
 
 const POKED: Look[] = [LOOKS.amazed, LOOKS.haw, LOOKS.judging, LOOKS.fine, LOOKS.holding, LOOKS.scared, LOOKS.smug]
-/** A character that jumps and pulls a face when it is touched. */
-export function Poke({ face, name, away, onOpen }: { face: number; name: string; /** They have lost their connection. */ away?: boolean; /** What a tap opens, once the character has jumped. */ onOpen?: () => void }) {
+/** A character that is squashed and pulls a face when it is touched. */
+export function Poke({ face, name, away, onOpen }: { face: number; name: string; /** They have lost their connection. */ away?: boolean; /** What a tap opens, once the character has been squashed. */ onOpen?: () => void }) {
   const [look, pull] = useState<Look>(), button = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (!look) return
@@ -153,7 +153,7 @@ export function Poke({ face, name, away, onOpen }: { face: number; name: string;
   const touch = () => {
     const others = POKED.filter(other => other !== look)
     pull(others[Math.floor(Math.random() * others.length)])
-    act(button.current!, 'jump', 'twirl', 'tumble', 'wobble', 'flatten', 'hop', 'sneeze', 'peer')
+    squash(button.current!)
   }
   return <button type="button" class="poke" ref={button} aria-label={name} data-away={away} onPointerDown={touch} onClick={onOpen}><Portrait face={face} look={look ?? (away ? LOOKS.calm : undefined)} /></button>
 }
