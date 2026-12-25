@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_CONFIG, patchConfig, VARIANTS, type MatchConfig } from '../src/shared/config'
+import { nextPlayers } from '../src/shared/line'
 import { Match, MOVES_MAX } from '../src/shared/match'
 import { CALLS, EMOTES, MAX_PEOPLE, type ClientMessage, type RoomState, type ServerMessage } from '../src/shared/protocol'
 import { Room, type RoomHost, type SavedRoom } from '../src/shared/room'
@@ -23,7 +24,7 @@ const JUNK = [null, undefined, 0, -1, 1e308, NaN, '', 'x'.repeat(3000), '__proto
 const configs = (random: () => number): Partial<MatchConfig> => {
   const of = <T,>(...list: T[]) => list[Math.floor(random() * list.length)]
   return {
-    boards: of(2, 2, 3), time: of(15, 60, 180, 3600), increment: of(0, 2, 30), delay: of(0, 5), odds: [1, of(1, .25), 1, of(1, .5), 1, of(1, .75)], variant: of(...VARIANTS), ends: of('first', 'both'),
+    boards: of(2, 2, 3), time: of(15, 60, 180, 3600), increment: of(0, 2, 30), delay: of(0, 5), variant: of(...VARIANTS), ends: of('first', 'both'),
     mate: of('wait', 'now'), promotion: of('free', 'partner'), demote: of(true, false), dropCheck: of(true, false), dropMate: of(true, false), pawnRank: of(4, 5, 6, 7),
     repetition: of(true, false), talk: of('all', 'team', 'off'), firstTo: of(0, 1, 2), rotate: of(true, false), mix: of(true, false), turns: of('even', 'winners', 'off'),
   }
@@ -78,7 +79,11 @@ class World {
     if (roll < .02) { const { id } = this.pick(online); return this.do(`leave ${id}`, () => { room.leave(id); this.views.delete(id) }) }
     const person = roll < .5 ? online.find(p => p.id === room.state.host) ?? online[0] : this.pick(online)
     if (room.state.phase === 'playing' && roll > .08) return this.play()
-    if (room.state.phase !== 'playing' && roll > .6) return this.say(room.state.host, { t: this.pick(['start', 'start', 'lobby']) })
+    if (room.state.phase !== 'playing' && roll > .6) {
+      if (this.random() < .3) return this.say(room.state.host, { t: 'lobby' })
+      for (const p of nextPlayers(room.state)) if (p) this.say(p.id, { t: 'ready', ready: true })
+      return
+    }
     this.say(person.id, this.message())
   }
 
@@ -110,8 +115,8 @@ class World {
     const people = this.room.state.people.map(p => p.id), { pick, random } = this, scope = random() < .5 ? 'all' : 'team', of = pick.bind(this)
     const message = of<Record<string, unknown>>([
       { t: 'name', name: of(['Cy', 'Ann', ' ', 'x'.repeat(50)]), face: of([0, 5, -1, 1e9]) }, { t: 'seat', seat: of([0, 1, 2, 3, 4, 5, null]) }, { t: 'seat', seat: of([0, 1, 2, 3, 4, 5]) },
-      { t: 'config', patch: random() < .2 ? { promotion: 'partner', time: 180 } : configs(random) }, { t: 'listed', listed: random() < .5 }, { t: 'line', join: random() < .5 }, { t: 'shuffle' }, { t: 'cover', seat: of([0, 1, 2, 3, 4, 5]) }, { t: 'trade', a: of(people), b: of(people) }, { t: 'host', id: of(people) },
-      { t: 'kick', id: of(people) }, { t: 'start' }, { t: 'lobby' }, { t: 'resign' }, { t: 'draw' }, { t: 'chat', scope, text: 'hello' }, { t: 'emote', scope, emote: of(EMOTES) }, { t: 'call', call: of([...CALLS, 'pawn']) },
+      { t: 'config', patch: random() < .2 ? { promotion: 'partner', time: 180 } : configs(random) }, { t: 'listed', listed: random() < .5 }, { t: 'line', join: random() < .5 }, { t: 'shuffle' }, { t: 'cover', seat: of([0, 1, 2, 3, 4, 5]) }, { t: 'place', id: of(people), seat: of([0, 1, 2, 3, 4, 5]) }, { t: 'host', id: of(people) },
+      { t: 'kick', id: of(people) }, { t: 'ready', ready: true }, { t: 'ready', ready: true }, { t: 'ready', ready: true }, { t: 'ready', ready: random() < .8 }, { t: 'lobby' }, { t: 'resign' }, { t: 'draw' }, { t: 'chat', scope, text: 'hello' }, { t: 'emote', scope, emote: of(EMOTES) }, { t: 'call', call: of([...CALLS, 'pawn']) },
       { t: 'reach', role: of(['pawn', 'king', null]) }, { t: 'sync' }, { t: 'leave' }, { t: 'ping', at: 1 }, { t: 'move', seat: of([0, 1, 2, 3]), ply: 0, lag: 0, move: { uci: 'e2e4' } },
     ])
     if (random() < .25) message[of(Object.keys(message).filter(k => k !== 't').concat('extra'))] = of(JUNK)
@@ -132,6 +137,8 @@ class World {
     unique(people.map(p => p.name.toLowerCase()))
     unique(people.filter(p => p.seat !== null).map(p => p.seat))
     unique(line)
+    unique(state.ready)
+    for (const id of state.ready) expect(people.some(p => p.id === id && p.online), 'someone who is gone is ready').toBe(true)
     for (const p of people) {
       expect(p.seat === null || seatsFor(state.config.boards).includes(p.seat)).toBe(true)
       expect(p.name.length).toBeGreaterThan(0)

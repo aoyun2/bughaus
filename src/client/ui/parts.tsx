@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact'
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { Color, Role } from '../../shared/board'
 import { pieceUrl } from '../board/theme'
 import type { Rect } from '../scene/layout'
@@ -8,7 +8,7 @@ import { INKED, MARKS } from '../logo'
 
 /** The annotator's mark for a brilliant move, in pen. With the name it is the logo. */
 export const Brilliant = () => <svg class="brilliant" viewBox={`0 0 ${MARKS.width} ${MARKS.height}`} aria-hidden="true">
-  {[...INKED.bars, ...INKED.dots].map(path => <path key={path} d={path} fill="currentColor" />)}
+  {INKED.bars.map((bar, i) => <g key={bar} fill="currentColor"><path class="bar-mark" d={bar} /><path class="dot-mark" d={INKED.dots[i]} /></g>)}
 </svg>
 
 export const PieceIcon = ({ color, role }: { color: Color; role: Role }) =>
@@ -19,10 +19,38 @@ export const place = (rect: Rect, leans: boolean) => (leans ? { style: px({ ...r
 
 const px = ({ x, y, width, height }: Rect) => ({ left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px` })
 
+/** Letters get narrower first, and then smaller, down to this share of their size. */
+const NARROW = 62, SMALLEST = .54
+/** Someone's name, on one line and never cut off while it can be made to fit. The element around it says how much room there is. */
+export function Name({ children }: { children?: string }) {
+  const element = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const node = element.current!, around = [node.parentElement!, node.parentElement!.parentElement!], room = () => around.map(e => e.clientWidth).join()
+    let seen = ''
+    const measure = () => {
+      node.style.fontStretch = node.style.fontSize = ''
+      if (node.scrollWidth <= node.clientWidth) return
+      const wide = parseFloat(getComputedStyle(node).fontStretch), full = node.scrollWidth
+      node.style.fontStretch = `${NARROW}%`
+      const narrow = node.scrollWidth
+      if (narrow > node.clientWidth) node.style.fontSize = `${Math.max(SMALLEST, Math.floor(node.clientWidth / narrow * 100) / 100 - .01)}em`
+      else node.style.fontStretch = `${Math.floor(NARROW + (wide - NARROW) * (node.clientWidth - narrow) / Math.max(1, full - narrow)) - 1}%`
+    }
+    // What is measured again is the room there is, not the change that fitting the name made.
+    const fit = () => { if (room() !== seen) { measure(); seen = room() } }
+    const watch = new ResizeObserver(fit)
+    for (const e of around) watch.observe(e)
+    fit()
+    void document.fonts.ready.then(() => { seen = ''; fit() })
+    return () => watch.disconnect()
+  }, [children])
+  return <bdi class="fits" ref={element}>{children}</bdi>
+}
+
 /** Icons from Lucide in ink, in their order on the sheet, eight to a row. */
-const ICONS = ['chat', 'flag', 'menu', 'settings', 'close', 'plus', 'copy', 'more', 'user', 'eye', 'smile', 'crown', 'shuffle', 'volume', 'mute', 'flip', 'leave', 'back', 'next'] as const
+const ICONS = ['chat', 'flag', 'menu', 'settings', 'close', 'plus', 'copy', 'more', 'user', 'eye', 'smile', 'crown', 'shuffle', 'volume', 'mute', 'flip', 'leave', 'back', 'next', 'check'] as const
 type IconName = (typeof ICONS)[number]
-export const Icon = ({ name }: { name: IconName }) => { const at = ICONS.indexOf(name); return <i class="icon" aria-hidden="true" style={{ '--x': at % 8, '--y': Math.floor(at / 8) }} /> }
+export const Icon = ({ name }: { name: IconName }) => { const at = ICONS.indexOf(name); return <i class={`icon icon-${name}`} aria-hidden="true" style={{ '--x': at % 8, '--y': Math.floor(at / 8) }} /> }
 
 /** A row of choices with one selected. */
 export function Choices<T extends string | number | boolean>({ label, value, options, onChange, disabled }: {

@@ -257,7 +257,6 @@ describe('clocks', () => {
     expect(m.checkFlags(T0 + 60_000)).toBe(true)
     expect(m.outcome).toMatchObject({ winner: 1, reason: 'time' })
   })
-  it('applies handicaps', () => expect(match({ time: 60, odds: [.5, 1, 1, 1] }).clock(0, T0)).toBe(30_000))
   it('refuses moves before the start', () => expect(match().play(0, { uci: 'e2e4' }, T0 - 1)).toBeNull())
 })
 
@@ -292,7 +291,7 @@ it('castles by landing square and by rook', () => {
 })
 
 it('ignores invalid settings', () => {
-  const config = patchConfig(DEFAULT_CONFIG, { time: 60, increment: -5, odds: [1, 2, 3, 4], pawnRank: 6, evil: 1 })
+  const config = patchConfig(DEFAULT_CONFIG, { time: 60, increment: -5, pawnRank: 6, evil: 1 })
   expect(config).toEqual({ ...DEFAULT_CONFIG, time: 60, pawnRank: 6 })
 })
 

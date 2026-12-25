@@ -4,15 +4,15 @@
  */
 :root{--paper-1:url(../art/paper-1.webp);--paper-2:url(../art/paper-2.webp);--paper-3:url(../art/paper-3.webp);--yellow-1:url(../art/yellow-1.webp);--yellow-2:url(../art/yellow-2.webp);--yellow-3:url(../art/yellow-3.webp);--red-1:url(../art/red-1.webp);--red-2:url(../art/red-2.webp);--red-3:url(../art/red-3.webp);--black-1:url(../art/black-1.webp);--black-2:url(../art/black-2.webp);--black-3:url(../art/black-3.webp);}
 :where(.button,.round,.team,.cover,.result,.sheet,.over-board>p,.promotion,.bubble,.docked.box,.table-talk,.bar:not([data-upright=true]),.lobby-list ul,.rules-page main,
-  .code,.text,.talk form,.say,.setup-rules,.choices,.presets button,.variants button,.trades button,.pairing button,.score li,.quick button,.notice span,.lost,
-  :is(.choices,.samples) button:is([aria-checked=true],[aria-selected=true]),.bar button[data-asked=true]),:where(.asks)::before{
+  .code,.text,.talk form,.say,.setup-rules,.choices,.presets button,.variants button,button.colour,.pairing button,.score li,.quick button,.notice span,.lost,
+  :is(.choices,.samples) button:is([aria-checked=true],[aria-selected=true]),.bar button[data-asked=true],.bar>.home-board),:where(.asks)::before{
   --a:var(--paper-1);--b:var(--paper-2);--c:var(--paper-3);--boil:boil-paper;--fill:var(--card);--line:var(--a);border:0 solid;border-image:var(--line) 45 fill/15px;
   /* The same colour again, because browsers can leave a hairline where the pieces of a stretched picture meet. */
   background:linear-gradient(var(--fill) 0 0) center/calc(100% - 18px) calc(100% - 18px) no-repeat}
 :is(button,li,.button,.docked,.bar,form):nth-child(3n+2){--line:var(--b)}:is(button,li,.button,.docked,.bar,form):nth-child(3n){--line:var(--c)}
 :is(.choices,.presets) button:is([aria-checked=true],[aria-pressed=true]),.notice span,.lost{--a:var(--black-1);--b:var(--black-2);--c:var(--black-3);--boil:boil-black;--fill:#25211b;color:var(--table)}
-.button.second,.score [data-side=us],.quick button,.variants button[aria-checked=true],.bar>:is([data-strong=true],.home-board){--a:var(--yellow-1);--b:var(--yellow-2);--c:var(--yellow-3);--boil:boil-yellow;--fill:var(--table)}
-.button.main,.bar button[data-asked=true],.pairing button[data-busy=true]{--a:var(--red-1);--b:var(--red-2);--c:var(--red-3);--boil:boil-red;--fill:var(--red);color:#fff}
+.button.second,.variants button[aria-checked=true],.bar>[data-strong=true]{--a:var(--yellow-1);--b:var(--yellow-2);--c:var(--yellow-3);--boil:boil-yellow;--fill:var(--table)}
+.button.main,.bar button[data-asked=true],.bar>.home-board,.score [data-side=us],.pairing button[data-busy=true]{--a:var(--red-1);--b:var(--red-2);--c:var(--red-3);--boil:boil-red;--fill:var(--red);color:#fff}
 
 /* The line of something that can be pressed moves while the pointer is on it, and at no other time. Only a running clock does it by itself. */
 /* Each colour has frames of its own. With one set for all of them, browsers keep the old colour for a moment when a choice is selected. */

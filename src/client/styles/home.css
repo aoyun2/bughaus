@@ -37,7 +37,7 @@
 .lobby-list button:active{background:var(--inset)}
 @media(hover:hover){.lobby-list button:hover{background:var(--inset)}}
 .seats{flex:none;display:flex}.seats .critter{width:34px;margin-right:-6px}.seats[data-many="6"] .critter{width:29px;margin-right:-11px}
-.about{flex:1;min-width:0}.about bdi{display:block;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.about small{display:block;font-size:14px;color:var(--dim)}
+.about{flex:1;min-width:0}.about .fits{font-weight:700}.about small{display:block;font-size:14px;color:var(--dim)}
 .watching{display:flex;align-items:center;gap:4px;font-weight:650}.watching .icon{width:18px;height:18px}
 .lobby-list b{font-weight:800}
 @keyframes drop{from{transform:translateY(-34px) rotate(-9deg)}}
@@ -78,7 +78,7 @@
 
 .corner .round{position:relative}
 .me{display:flex;align-items:center;gap:4px;width:auto;height:50px;padding:0 14px 0 8px;font-size:15px;font-weight:700}
-.me .critter{width:34px}.me bdi{max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.me .critter{width:34px}.me>span{max-width:9em}
 @media(max-width:759px),(orientation:portrait){.me{padding:0 7px}.me bdi{display:none}}
 
 @media(max-width:350px){.play .button{padding:0 6px;font-size:16px}}

@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import { isCoverable, type ErrorCode, type Person } from '../../shared/protocol'
-import { boardOf, colorOf, sharerOf, suppliersOf, teammatesOf, teamOf, type Seat } from '../../shared/seats'
+import { boardOf, colorOf, teammatesOf, teamOf } from '../../shared/seats'
 import { makeSquare } from '../../shared/board'
 import { ready } from '../art/ready'
 import { play, playEmote } from '../audio/sound'
@@ -16,7 +16,7 @@ import { settings } from '../settings'
 import { tell } from './App'
 import { PIECE_NAMES } from './copy'
 import { Arrive, PlayerSheet } from './Player'
-import { Icon, PieceIcon, place, Sheet } from './parts'
+import { Brilliant, Icon, PieceIcon, place, Sheet } from './parts'
 import { LOOKS, Portrait } from './Critter'
 import { Rules, ThreesSheet } from './Rules'
 import { CrowdSheet, Lobby, PersonSheet, useMedia } from './Table'
@@ -110,14 +110,12 @@ function useSessionSounds(session: Session) {
   }, [session])
 }
 
-/** Says who the player is with when their team has changed. */
+/** Says who the player is with when a game starts. */
 function usePartnerNotice(session: Session) {
   useEffect(() => {
-    let before: string | null = null
     return session.on('start', () => {
-      const seat = session.seat.value, mates = seat === null ? [] : teammatesOf(seat, session.boards).flatMap(s => session.at(s) ?? []), now = mates.map(p => p.id).sort().join()
-      if (before !== null && now && now !== before) tell(`You’re with ${mates.map(p => p.name).join(' and ')}`)
-      before = now
+      const seat = session.seat.value, mates = seat === null ? [] : teammatesOf(seat, session.boards).flatMap(s => session.at(s) ?? [])
+      if (mates.length) tell(`You’re with ${mates.map(p => p.name).join(' and ')}`)
     })
   }, [session])
 }
@@ -141,7 +139,7 @@ function useWakeLock(session: Session) {
 type Open = 'talk' | 'threes' | 'name' | 'crowd' | 'rules' | Person | null
 
 /** What opens over the lobby and over a game. */
-function Sheets({ session, open, setOpen, docked }: { session: Session; open: Open; setOpen: (open: Open) => void; /** The chat is already in view. */ docked: boolean }) {
+function Sheets({ session, open, setOpen, docked, onMove }: { session: Session; open: Open; setOpen: (open: Open) => void; /** The chat is already in view. */ docked: boolean; /** Lets the host choose another place for someone. */ onMove?: (id: string) => void }) {
   const room = session.room.value!, host = session.isHost.value, close = () => setOpen(null), person = typeof open === 'object' && open ? session.person(open.id) : undefined
   return <>
     {open === 'talk' && !docked && <Sheet title="Chat" kind="sheet-chat" onClose={close}><Talk session={session} onSent={close} onCrowd={() => setOpen('crowd')} /></Sheet>}
@@ -149,7 +147,7 @@ function Sheets({ session, open, setOpen, docked }: { session: Session; open: Op
     {open === 'threes' && <ThreesSheet onClose={close} />}
     {open === 'rules' && <Rules room={room} host={host ? null : session.person(room.host)?.name ?? ''} onListed={listed => session.send({ t: 'listed', listed })} onChange={patch => session.send({ t: 'config', patch })} onThrees={() => setOpen('threes')} onClose={close} />}
     {open === 'name' && <PlayerSheet onDone={() => session.send({ t: 'name', name: name.value, face: face.value })} onClose={close} />}
-    {person && <PersonSheet session={session} person={person} onClose={close} />}
+    {person && <PersonSheet session={session} person={person} onMove={onMove && (() => onMove(person.id))} onClose={close} />}
   </>
 }
 
@@ -157,10 +155,10 @@ const leave = () => go({ page: 'home' })
 
 /** The lobby and what opens over it. */
 function Before({ session }: { session: Session }) {
-  const [open, setOpen] = useState<Open>(null), docked = useMedia('(min-width:1000px) and (min-height:560px)')
+  const [open, setOpen] = useState<Open>(null), [moving, move] = useState<string | null>(null), docked = useMedia('(min-width:1000px) and (min-height:560px)')
   return <>
-    <Lobby session={session} side={docked} onRules={() => setOpen('rules')} onThrees={() => setOpen('threes')} onPerson={session.isHost.value ? setOpen : undefined} onSelf={() => setOpen('name')} onCrowd={() => setOpen('crowd')} />
-    <Sheets session={session} open={open} setOpen={setOpen} docked={docked} />
+    <Lobby session={session} side={docked} moving={moving} onMove={move} onRules={() => setOpen('rules')} onThrees={() => setOpen('threes')} onPerson={session.isHost.value ? setOpen : undefined} onSelf={() => setOpen('name')} onCrowd={() => setOpen('crowd')} />
+    <Sheets session={session} open={open} setOpen={setOpen} docked={docked} onMove={move} />
   </>
 }
 
@@ -182,12 +180,12 @@ function Play({ session, hand, stage, layout }: { session: Session; hand: Hand; 
     {layout.talk && <div class="docked box" {...place(layout.talk, layout.leans)}><Talk session={session} onCrowd={() => setOpen('crowd')} /></div>}
     {layout.side && <div class="docked" {...place(layout.side, true)} style={{ ...place(layout.side, true).style, '--over': `${Math.max(0, layout.side.x - layout.others[0].board.x)}px` }}><SideTalk session={session} onOpen={() => setOpen('talk')} onCrowd={() => setOpen('crowd')} /></div>}
     <Countdown session={session} />
+    <Watching session={session} />
     <Waiting session={session} />
     {hand.choice.value && stage && <Promotion hand={hand} stage={stage} color={colorOf(session.seat.value!)} />}
-    <Bar session={session} at={place(layout.bar!, layout.leans)} upright={!layout.leans} talk={!layout.talk && !layout.side} eye={!layout.talk && (!layout.side || session.boards === 3)} onTalk={() => setOpen('talk')} onCrowd={() => setOpen('crowd')} onResult={over && dismissed ? () => dismiss(false) : null} />
+    <Bar session={session} at={place(layout.bar!, layout.leans)} upright={layout.bar!.width < 140} short={layout.bar!.height < 146} talk={!layout.talk && !layout.side} eye={!layout.talk && (!layout.side || session.boards === 3)} onTalk={() => setOpen('talk')} onCrowd={() => setOpen('crowd')} onResult={over && dismissed ? () => dismiss(false) : null} />
     <Cover session={session} />
     <Sheets session={session} open={open} setOpen={setOpen} docked={Boolean(layout.talk)} />
-    {over && !dismissed && <div class="result-veil" data-mate={session.match!.state.outcome?.reason === 'mate'} {...place(around(layout.own!), false)} />}
     {over && !dismissed && <Result session={session} onLeave={leave} onClose={() => dismiss(true)} />}
   </>
 }
@@ -205,19 +203,16 @@ function Sure({ label, confirm, strong, disabled, children, onDo }: { label: str
 
 type Place = Partial<ReturnType<typeof place>>
 
-/** The board and both rows of players, and a little more, so that no edge shows. */
-const around = ({ board, top, bottom }: NonNullable<Layout['own']>) => ({ x: Math.min(board.x, top.x) - 3, y: top.y - 3, width: Math.max(board.size, top.width) + 6, height: bottom.y + bottom.height - top.y + 6 })
-
-function Bar({ session, at, upright, talk, eye, onTalk, onCrowd, onResult }: {
-  session: Session; at: Place; upright: boolean; talk: boolean; /** Whether the spectators are listed here rather than by the chat. */ eye: boolean; onTalk: () => void; onCrowd: () => void; onResult: (() => void) | null
+function Bar({ session, at, upright, short, talk, eye, onTalk, onCrowd, onResult }: {
+  session: Session; at: Place; upright: boolean; /** Whether a column of buttons has no room for words. */ short: boolean; talk: boolean; /** Whether the spectators are listed here rather than by the chat. */ eye: boolean; onTalk: () => void; onCrowd: () => void; onResult: (() => void) | null
 }) {
   void session.version.value
   const room = session.room.value!, crowd = room.people.filter(p => p.seat === null).length
   const seat = session.seat.value, { match } = session, running = seat !== null && room.phase === 'playing' && match!.isRunning(boardOf(seat))
   const ahead = room.line.indexOf(session.me.value)
   const draws = match?.state.draws ?? [], offered = seat !== null && draws.includes(seat), theirs = seat !== null && draws.some(s => teamOf(s) !== teamOf(seat)), away = running && session.focus.value !== boardOf(seat)
-  return <div class="bar" data-solid data-upright={upright} {...at}>
-    {away && <button type="button" class="home-board" onClick={() => { session.focus.value = boardOf(seat) }}>Back to my board</button>}
+  return <div class="bar" data-solid data-upright={upright} data-short={upright && short} {...at}>
+    {away && <button type="button" class="home-board" onClick={() => { session.focus.value = boardOf(seat) }}>{match!.boards[boardOf(seat)].turn === colorOf(seat) ? 'Your turn' : 'Your board'}</button>}
     {talk && !away && <button type="button" data-unread={session.unread.value > 0} onClick={onTalk}><Icon name="chat" />Chat</button>}
     {running && !away && <Sure label={offered ? 'Offered' : theirs ? 'Accept draw' : 'Draw'} confirm={!theirs} strong={theirs && !offered} disabled={offered} onDo={() => session.send({ t: 'draw' })}><b class="half">½</b></Sure>}
     {running && !away && <Sure label="Resign" confirm={settings.value.confirmResign} onDo={() => session.send({ t: 'resign' })}><Icon name="flag" /></Sure>}
@@ -229,32 +224,40 @@ function Bar({ session, at, upright, talk, eye, onTalk, onCrowd, onResult }: {
   </div>
 }
 
-/** Where this player's pieces come from in a game on three boards. */
-function handOf(session: Session, seat: Seat) {
-  const sharer = sharerOf(seat, 3), name = (of: Seat) => session.at(of)?.name ?? '', from = suppliersOf(seat, 3).map(name)
-  return sharer === null ? `Your pieces come from ${from.join(' and ')}` : `You share pieces with ${name(sharer)}. They come from ${from[0]}`
-}
-
+/** How long "Go!!" stays, in ms. */
+const GO_FOR = 900
+/** 3, 2, 1, Go!! over the board, in the lettering of the logo. */
 function Countdown({ session }: { session: Session }) {
   // Without this, a second game in the same room would not be noticed.
   void session.version.value
-  const starts = session.match?.state.startsAt ?? 0, [left, setLeft] = useState(0)
+  const starts = session.match?.state.startsAt ?? 0, [left, setLeft] = useState<number | null>(null)
   useEffect(() => {
-    let shown = 0
+    let shown: number | null = null
     const update = () => {
-      const next = Math.min(3, Math.ceil((starts - session.now()) / 1000))
+      const wait = starts - session.now(), next = wait > -GO_FOR ? Math.max(0, Math.min(3, Math.ceil(wait / 1000))) : null
+      if (next === null) clearInterval(timer)
       if (next === shown) return
       shown = next
       setLeft(next)
-      if (next > 0) play((['one', 'two', 'three'] as const)[next - 1])
-      else clearInterval(timer)
+      if (next) play((['one', 'two', 'three'] as const)[next - 1])
     }
     const timer = setInterval(update, 60)
     update()
     return () => clearInterval(timer)
   }, [starts])
-  const seat = session.seat.value, room = session.room.value!
-  return left > 0 ? <div class="countdown" aria-live="assertive"><b key={left}>{left}</b>{seat !== null && <p>You play {colorOf(seat)}{room.config.boards === 3 && <small>{handOf(session, seat)}</small>}</p>}</div> : null
+  return left === null ? null : <div class="countdown" aria-live="assertive"><b key={left} data-go={left === 0}>{left || <>Go<Brilliant /></>}</b></div>
+}
+
+/** Tells a player that the board in front is not theirs: a sign when they switch to it, and a faded board for as long as their own game goes on. */
+function Watching({ session }: { session: Session }) {
+  void session.version.value
+  const seat = session.seat.value, board = session.focus.value, { match } = session, away = seat !== null && match !== null && board !== boardOf(seat), running = away && match.isRunning(boardOf(seat))
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-watching', running)
+    return () => document.documentElement.removeAttribute('data-watching')
+  }, [running])
+  if (!away || session.room.value?.phase !== 'playing') return null
+  return <div class="over-board watching-sign" key={board} role="status"><p><Icon name="eye" />Watching {session.at(session.bottomSeat(board))?.name}</p></div>
 }
 
 /** Shown when the player has no legal move and can only wait for a piece, or has finished before their partner. */

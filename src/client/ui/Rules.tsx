@@ -35,7 +35,7 @@ export function ruleSummary(config: MatchConfig): string {
     config.pawnRank !== usual.pawnRank && `Pawn drops up to rank ${config.pawnRank}`, config.mate !== usual.mate && 'Immediate checkmate',
     config.promotion !== usual.promotion && 'Promote to a partner’s piece', config.demote !== usual.demote && 'Promoted pieces stay promoted',
     !config.repetition && 'No repetition draws', config.delay > 0 && `${config.delay} sec delay`,
-    config.talk === 'team' && 'Team chat only', config.talk === 'off' && 'No chat', config.firstTo > 0 && `First to ${config.firstTo}`, config.turns === 'winners' && 'Winners stay', !config.mix && !config.firstTo && config.turns !== 'winners' && 'Same teams each game', config.odds.some(share => share !== 1) && 'Time odds',
+    config.talk === 'team' && 'Team chat only', config.talk === 'off' && 'No chat', config.firstTo > 0 && `First to ${config.firstTo}`, config.turns === 'winners' && 'Winners stay', !config.mix && !config.firstTo && config.turns !== 'winners' && 'Same teams each game',
   ].filter(rule => rule !== false)
   return rules.map((rule, i) => (i ? rule[0].toLowerCase() + rule.slice(1) : rule)).join(', ')
 }

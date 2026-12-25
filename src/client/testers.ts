@@ -3,6 +3,7 @@ import type { Role } from 'chessops/types'
 import { isDrop } from 'chessops/types'
 import { BughouseBoard, POCKET_ROLES } from '../shared/board'
 import { CALLS, EMOTES, randomFace, type Call, type Emote } from '../shared/protocol'
+import { nextPlayers } from '../shared/line'
 import { boardOf, colorOf, type Seat } from '../shared/seats'
 import { Link } from './net/link'
 import { Session } from './session'
@@ -51,7 +52,7 @@ function tester(code: string, number: number) {
     },
     status: status => { session.status.value = status },
   }))
-  let due = 0, quiet = Date.now() + 6000 + Math.random() * 20_000, agree = 0
+  let set = 0, due = 0, quiet = Date.now() + 6000 + Math.random() * 20_000, agree = 0
   session.on('over', () => { setTimeout(() => { if (Math.random() < .5) session.send({ t: 'emote', scope: 'all', emote: 'gg' }) }, 1500 + Math.random() * 2500) })
   const timer = setInterval(() => {
     const seat = session.seat.value, { match } = session, now = session.now()
@@ -60,6 +61,9 @@ function tester(code: string, number: number) {
       if (seat !== null && match && !match.outcome && Math.random() < .5) session.send({ t: 'call', call: pick(CALLS) as Call })
       else session.send({ t: 'emote', scope: 'all', emote: pick(EMOTES) as Emote })
     }
+    const room = session.room.value, next = room && room.phase !== 'playing' && !room.ready.includes(session.me.value) && nextPlayers(room).some(p => p?.id === session.me.value)
+    if (!next) set = 0
+    else { set ||= Date.now() + 900 + Math.random() * 2200; if (Date.now() > set) session.send({ t: 'ready', ready: true }) }
     if (seat === null || !match || match.outcome) return
     const { draws } = match.state
     if (draws.length && !draws.includes(seat)) { agree ||= Date.now() + 1500 + Math.random() * 2000; if (Date.now() > agree) { agree = 0; session.send({ t: 'draw' }) } } else agree = 0

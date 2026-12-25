@@ -153,7 +153,12 @@ export class Session {
         if (message.line.from !== this.me.value) this.unread.value++
         this.emit('chat', message.line)
         return
-      case 'call': this.emit('call', message); return
+      case 'call': {
+        const person = this.at(message.from)
+        if (person) this.chat.value = [...this.chat.value, { id: --this.notes, from: person.id, name: person.name, face: person.face, scope: 'team' as const, team: teamOf(message.from), at: this.now(), call: message.call }].slice(-80)
+        this.emit('call', message)
+        return
+      }
       case 'reach': this.reaching.value = { ...this.reaching.value, [message.from]: message.role }; return
       case 'pong': return this.measure(message.at, message.now)
       case 'error': this.emit('error', message.code); return

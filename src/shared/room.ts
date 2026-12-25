@@ -3,8 +3,8 @@ import { DEFAULT_CONFIG, isCustom, mixes, patchConfig, upgradeConfig, type Match
 import { Match, MAX_LAG_CREDIT, type MatchState } from './match'
 import {
   CALLS, COVER_TIME, isCoverable, cleanName, cleanText, EMOTES, MAX_PEOPLE, RETURN_TIME,
-  type ChatLine, type ClientMessage, type ListedRoom, type Person, type RoomState, type ServerMessage, type WatchMessage, isFace, nickname, randomFace } from './protocol'
-import { swaps } from './line'
+  type ChatLine, type ClientMessage, type ListedRoom, type Person, type RoomState, type ServerMessage, type WatchMessage, isFace, NAME_MAX, nickname, randomFace } from './protocol'
+import { nextPlayers, swaps } from './line'
 import { boardOf, colorOf, opponentOf, seatOf, seatsFor, seatsOf, sharerOf, teamOf, type BoardIndex, type Seat, type Team } from './seats'
 
 /** What a room needs from whatever runs it: a Durable Object on the server, or a test. */
@@ -35,6 +35,8 @@ export interface SavedRoom {
   emptySince: number | null
   /** Keys of people the host removed, who may not come back. */
   removed: string[]
+  /** When the players of a public game who are not ready lose their places. */
+  readyBy?: number
 }
 
 const COUNTDOWN = 3600
@@ -43,6 +45,8 @@ const CHAT_KEPT = 60, REMOVED_KEPT = 200
 const EMPTY_LIFE = 30 * 60_000
 /** How long a seat is kept between games for someone whose connection dropped, for example while they share the link. */
 const HOLD = 90_000
+/** How long the players of a public game wait for the last of them, from when the first is ready. */
+const READY_TIME = 30_000
 /** How long a host who dropped between games stays the host. */
 const HOST_HOLD = 20_000
 /** Talk allowance per person: a burst, then one line per interval. */
@@ -75,6 +79,7 @@ export class Room {
   constructor(private saved: SavedRoom, private host: RoomHost) {
     // A room saved by an older version has fewer settings.
     saved.state.config = upgradeConfig(saved.state.config)
+    saved.state.ready ??= []
     if (saved.state.match) saved.state.match = upgradeMatch(saved.state.match)
     this.match = saved.state.match ? new Match(saved.state.match) : null
   }
@@ -82,7 +87,7 @@ export class Room {
   static blank(code: string, now: number, { listed = false, auto = false, config = {} }: RoomOptions = {}): SavedRoom {
     return {
       state: {
-        code, listed, auto, phase: 'lobby', host: '', people: [], config: patchConfig(DEFAULT_CONFIG, config), match: null,
+        code, listed, auto, phase: 'lobby', host: '', people: [], config: patchConfig(DEFAULT_CONFIG, config), match: null, ready: [],
         wins: {}, line: [], streaks: {}, games: 0, series: [0, 0], champion: null,
       },
       chat: [], keys: {}, nextId: 1, emptySince: now, removed: [],
@@ -130,6 +135,7 @@ export class Room {
     if (!person) return
     person.online = false
     person.away ??= this.host.now()
+    this.unready(id)
     const playing = this.state.phase === 'playing' && person.seat !== null
     // A seat is kept for a while so that a dropped connection can return. Whoever chooses to go gives it up at once.
     const board = playing ? boardOf(person.seat!) : null
@@ -154,6 +160,7 @@ export class Room {
       const late = away.filter(p => now - p.away! >= HOLD), { host, line } = this.state
       late.forEach(p => this.remove(p.id))
       this.settle()
+      if (this.saved.readyBy !== undefined && now >= this.saved.readyBy) return this.dropLate()
       if (late.length || host !== this.state.host || line.length !== this.state.line.length) this.publish()
     }
     this.schedule()
@@ -190,10 +197,14 @@ export class Room {
         if (lead && next?.online) { this.state.host = next.id; this.publish() }
         return
       }
-      case 'trade': if (lead && this.state.phase === 'lobby') this.trade(message.a, message.b); return
+      case 'place': {
+        const other = this.person(message.id)
+        if (lead && other?.online && this.state.phase === 'lobby' && this.isSeat(message.seat)) this.place(other, message.seat)
+        return
+      }
       case 'shuffle': if (lead && idle) this.shuffle(); return
       case 'kick': if (lead && message.id !== id && (idle || this.person(message.id)?.seat === null)) this.kick(message.id); return
-      case 'start': if (lead && idle) this.start(); return
+      case 'ready': if (idle) this.ready(id, message.ready === true); return
       case 'lobby': if (lead && this.state.phase === 'over') this.toLobby(); return
       case 'move': return this.move(person, message)
       case 'resign':
@@ -230,7 +241,7 @@ export class Room {
     const taken = new Set(this.state.people.filter(p => p.id !== id).map(p => p.name.toLowerCase()))
     if (!taken.has(name.toLowerCase())) return name
     for (let n = 2; ; n++) {
-      const next = `${name.slice(0, 13)} ${n}`
+      const next = `${name.slice(0, NAME_MAX - String(n).length - 1).trimEnd()} ${n}`
       if (!taken.has(next.toLowerCase())) return next
     }
   }
@@ -241,19 +252,24 @@ export class Room {
     delete this.state.wins[id]
     delete this.state.streaks[id]
     this.state.line = this.state.line.filter(other => other !== id)
+    this.unready(id)
     this.talk.delete(id)
   }
 
-  /** Takes a seat. Someone who has gone loses it, and a person who is here keeps it. */
+  /** Takes a seat. Someone who has gone loses it, and a person who is here keeps it, except that partners can change places before a game. */
   private sit(person: Person, seat: Seat | null) {
     if (seat !== null) {
       const holder = this.at(seat)
       if (holder && holder.id !== person.id) {
-        if (holder.online) return
+        if (holder.online) {
+          if (this.state.phase === 'lobby' && person.seat !== null && teamOf(person.seat) === teamOf(seat)) this.place(person, seat)
+          return
+        }
         this.remove(holder.id)
       }
     }
     person.seat = seat
+    this.unready(person.id)
     this.state.line = this.state.line.filter(id => id !== person.id)
     this.resetSeries()
     this.settle()
@@ -270,6 +286,7 @@ export class Room {
     for (const p of standing) p.seat = null
     this.state.line.unshift(...standing.map(p => p.id))
     if (boards !== this.state.config.boards) this.resetSeries()
+    this.state.ready = []
     this.settle()
     this.publish()
   }
@@ -300,18 +317,21 @@ export class Room {
     const seated = this.state.people.filter(p => p.seat !== null)
     const seats = [...this.seats].sort(() => Math.random() - .5)
     seated.forEach((p, i) => { p.seat = seats[i] })
+    this.state.ready = []
     this.resetSeries()
     this.publish()
   }
 
-  /** Has two people change places. One of them can be without a seat. */
-  private trade(a: string, b: string) {
-    const one = this.person(a), other = this.person(b)
-    if (!one || !other || one === other || (one.seat === null && other.seat === null)) return
-    ;[one.seat, other.seat] = [other.seat, one.seat]
-    this.state.line = this.state.line.filter(id => id !== a && id !== b)
-    // Whoever gave up a seat is first in line for the next one.
-    for (const p of [one, other]) if (p.seat === null) this.state.line.unshift(p.id)
+  /** Puts a person on a seat before a game. Whoever has it gets the seat that the person leaves, or else is first in line. */
+  private place(person: Person, seat: Seat) {
+    const holder = this.at(seat)
+    if (!holder || !holder.online) return this.sit(person, seat)
+    if (holder === person) return
+    holder.seat = person.seat
+    person.seat = seat
+    this.state.line = this.state.line.filter(id => id !== person.id)
+    if (holder.seat === null) this.state.line.unshift(holder.id)
+    this.state.ready = []
     this.resetSeries()
     this.settle()
     this.publish()
@@ -367,20 +387,44 @@ export class Room {
     for (const team of [0, 1] as const) if (changes.some(({ seat }) => teamOf(seat) === team)) this.state.series[team] = 0
   }
 
+  private unready(id: string) { this.state.ready = this.state.ready.filter(other => other !== id) }
+
+  private ready(id: string, ready: boolean) {
+    if (this.state.ready.includes(id) === ready) return
+    if (ready) this.state.ready.push(id)
+    else this.unready(id)
+    if (nextPlayers(this.state).every(p => p && this.state.ready.includes(p.id))) return this.start()
+    // With strangers, nobody has to wait long for someone who has walked away.
+    if (this.state.auto && this.state.phase === 'over') this.saved.readyBy ??= this.host.now() + READY_TIME
+    if (!this.state.ready.length) delete this.saved.readyBy
+    this.publish()
+  }
+
+  /** Lets the others look for someone else when a player of a public game has not got ready in time. */
+  private dropLate() {
+    const ready = nextPlayers(this.state).flatMap(p => (p && this.state.ready.includes(p.id) ? p.id : []))
+    for (const p of this.state.people) if (p.seat !== null && !ready.includes(p.id)) p.seat = null
+    this.state.line = this.state.line.filter(id => ready.includes(id))
+    this.toLobby()
+    this.state.ready = ready.filter(id => this.person(id)?.seat != null)
+    this.publish()
+  }
+
+  /** Starts a game once every seat has a player. */
   private start() {
-    const after = this.state.phase === 'over'
-    if (after) {
-      const coming = swaps(this.state)
-      if (this.seats.some(seat => !this.at(seat)?.online && !coming.some(change => change.seat === seat))) return
+    if (nextPlayers(this.state).includes(null)) return
+    delete this.saved.readyBy
+    if (this.state.phase === 'over') {
       if (this.state.champion !== null) this.resetSeries()
       this.takeTurns()
       if (mixes(this.state.config)) this.mix()
       else if (this.state.config.rotate) this.rotate()
       this.settle()
-    } else if (this.seats.some(seat => !this.at(seat)?.online)) return
+    }
     this.match = Match.create(this.state.config, this.host.now() + COUNTDOWN)
     this.state.match = this.match.state
     this.state.phase = 'playing'
+    this.state.ready = []
     this.publish()
   }
 
@@ -405,6 +449,8 @@ export class Room {
   private toLobby() {
     this.takeTurns()
     this.state.phase = 'lobby'
+    this.state.ready = []
+    delete this.saved.readyBy
     this.state.match = this.match = null
     for (const p of [...this.state.people]) if (!p.online) this.remove(p.id)
     this.settle()
@@ -524,7 +570,7 @@ export class Room {
     const close = this.saved.emptySince === null ? null : this.saved.emptySince + EMPTY_LIFE
     const now = this.host.now(), playing = this.state.phase === 'playing'
     const holds = this.state.people.flatMap(p => (p.away === null ? [] : playing ? [p.away + (p.seat === null ? HOLD : p.left ? COVER_TIME : RETURN_TIME)] : [p.away + HOLD, p.away + HOST_HOLD])).filter(at => at > now)
-    const times = [flag === null ? null : flag + MAX_LAG_CREDIT, close, ...holds].filter(t => t !== null)
+    const times = [flag === null ? null : flag + MAX_LAG_CREDIT, close, playing ? null : this.saved.readyBy ?? null, ...holds].filter(t => t !== null)
     this.host.wake(times.length ? Math.min(...times) : null)
   }
 

@@ -1,4 +1,4 @@
-import type { BoardCount, Seat } from './seats'
+import type { BoardCount } from './seats'
 
 /**
  * What makes a game different from the usual one: the back rank shuffled for both sides alike (`chess960`) or for each on its own
@@ -24,8 +24,6 @@ export interface MatchConfig {
   increment: number
   /** Seconds that pass before the clock starts running on each move. */
   delay: number
-  /** Share of the starting time each seat receives, for handicaps. */
-  odds: number[]
   variant: Variant
   /** `first`: one finished board ends the match. `both`: every board is played out and scored. */
   ends: 'first' | 'both'
@@ -55,7 +53,7 @@ export interface MatchConfig {
 }
 
 export const DEFAULT_CONFIG: MatchConfig = {
-  boards: 2, time: 180, increment: 0, delay: 0, odds: [1, 1, 1, 1, 1, 1],
+  boards: 2, time: 180, increment: 0, delay: 0,
   variant: 'standard', ends: 'first', mate: 'wait', promotion: 'free',
   demote: true, dropCheck: true, dropMate: true, pawnRank: 7, repetition: true,
   talk: 'all', grading: true, firstTo: 0, rotate: true, mix: true, turns: 'even',
@@ -65,8 +63,8 @@ export const DEFAULT_CONFIG: MatchConfig = {
 export const mixes = ({ mix, firstTo, turns }: Pick<MatchConfig, 'mix' | 'firstTo' | 'turns'>) => mix && firstTo === 0 && turns !== 'winners'
 
 /** Settings from a room that was saved by an older version. */
-export function upgradeConfig(saved: Partial<MatchConfig> & { start?: unknown }): MatchConfig {
-  const { start, ...rest } = saved
+export function upgradeConfig(saved: Partial<MatchConfig> & { start?: unknown; odds?: unknown }): MatchConfig {
+  const { start, odds: _, ...rest } = saved
   // Rooms from before teams could change keep theirs.
   return { ...DEFAULT_CONFIG, mix: false, ...(start === 'chess960' ? { variant: 'chess960' } : {}), ...rest }
 }
@@ -78,7 +76,6 @@ export function speedName({ time, increment, delay }: Pick<MatchConfig, 'time' |
 }
 
 export const TIME_STEPS = [30, 60, 90, 120, 180, 240, 300, 420, 600, 900, 1200, 1800]
-export const ODDS_STEPS = [1, 0.75, 0.5, 0.25]
 
 /** Whether anything but the clock and the size of the teams differs from the usual rules. */
 export const isCustom = (config: MatchConfig) =>
@@ -92,7 +89,6 @@ const flag: Check = value => typeof value === 'boolean'
 const CHECKS: { [K in keyof MatchConfig]: Check } = {
   boards: oneOf(2, 3),
   time: integer(15, 3600), increment: integer(0, 30), delay: integer(0, 30),
-  odds: value => Array.isArray(value) && value.length === 6 && value.every(v => ODDS_STEPS.includes(v)),
   variant: oneOf(...VARIANTS), ends: oneOf('first', 'both'), mate: oneOf('wait', 'now'), promotion: oneOf('free', 'partner'),
   demote: flag, dropCheck: flag, dropMate: flag, pawnRank: oneOf(4, 5, 6, 7), repetition: flag,
   talk: oneOf('all', 'team', 'off'), grading: flag, firstTo: integer(0, 10), rotate: flag, mix: flag, turns: oneOf('even', 'winners', 'off'),
@@ -111,7 +107,7 @@ export function patchConfig(config: MatchConfig, patch: unknown): MatchConfig {
   return next
 }
 
-export const startingClock = (config: MatchConfig, seat: Seat) => Math.round(config.time * 1000 * (config.odds[seat] ?? 1))
+export const startingClock = (config: MatchConfig) => config.time * 1000
 
 /** "3+0" in minutes and seconds; "3 d2" when a delay is used instead of an increment. */
 export function clockLabel(config: Pick<MatchConfig, 'time' | 'increment' | 'delay'>) {

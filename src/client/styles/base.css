@@ -55,3 +55,4 @@ svg{display:block;flex:none}
 .lost{position:absolute;z-index:50;top:calc(env(safe-area-inset-top) + 10px);left:50%;transform:translateX(-50%);white-space:nowrap}
 @keyframes notice{from{transform:translateY(-160%)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01s!important;transition-duration:.01s!important}}
+.fits{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

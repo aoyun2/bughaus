@@ -25,16 +25,16 @@ function inspect() {
     const r = e.getBoundingClientRect(), slot = e.matches('.slot')
     if (r.left < -1 || r.right > W + 1) faults.push(`off the side: ${name(e)}`)
     if (!scroller(e) && (r.top < -1 || r.bottom > H + 1)) faults.push(`off the page: ${name(e)}`)
-    if (!slot && !e.closest('.asks, .feed, .cells, .emote-grid, .plate, .bar:has(> :nth-child(6))') && (e.offsetHeight < 43 || e.offsetWidth < 40)) faults.push(`small ${e.offsetWidth}x${e.offsetHeight}: ${name(e)}`)
+    if (!slot && !e.closest('.asks, .colour, .feed, .cells, .emote-grid, .plate, .bar[data-upright=true]') && (e.offsetHeight < 43 || e.offsetWidth < 40)) faults.push(`small ${e.offsetWidth}x${e.offsetHeight}: ${name(e)}`)
     if (inView(e) && !e.disabled && !(document.querySelector('.shade') && !e.closest('.bar'))) {
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
-      if (hit && !(hit === e || e.contains(hit) || hit.contains(e) || hit.closest('label')?.contains(e) || hit.closest('.result, .promotion, .options, .setup, .bubble, .result-veil'))) faults.push(`covered by ${name(hit)}: ${name(e)}`)
+      if (hit && !(hit === e || e.contains(hit) || hit.contains(e) || hit.closest('label')?.contains(e) || hit.closest('.result, .promotion, .options, .setup, .bubble'))) faults.push(`covered by ${name(hit)}: ${name(e)}`)
     }
   }
   for (const e of front.querySelectorAll('button, h1, h2, h3, b, small, span, p, output, bdi, strong')) {
     if (!shown(e) || !e.textContent.trim() || e.children.length || getComputedStyle(e).textOverflow === 'ellipsis' || e.matches('bdi, h2, .asks h3, .setup-rules small')) continue
     const s = getComputedStyle(e)
-    if (e.scrollWidth > e.clientWidth + 2 && s.display !== 'inline' && !/cells/.test(e.parentElement.className)) faults.push(`text clipped: ${name(e)}`)
+    if (e.scrollWidth > e.clientWidth + 2 && s.display !== 'inline' && !e.matches('.colour') && !/cells/.test(e.parentElement.className)) faults.push(`text clipped: ${name(e)}`)
   }
   for (const bar of front.querySelectorAll('.bar[data-upright=true]')) if (shown(bar) && bar.scrollHeight > bar.clientHeight + 1) faults.push(`buttons run over by ${bar.scrollHeight - bar.clientHeight}px: ${name(bar)}`)
   // Boards must be whole, and nothing may sit on them except what is meant to.
@@ -44,7 +44,8 @@ function inspect() {
     if (r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > H + 1) faults.push(`board ${i + 1} cut off: ${[r.left, r.top, r.right, r.bottom].map(Math.round)}`)
   })
   const cross = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 3 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3
-  const texts = [...document.querySelectorAll('.face:not(.over) .who, .clock, .reserve, .bar, .docked:not(:has(.side-talk))')].filter(shown)
+  for (const e of front.querySelectorAll('.fits')) if (shown(e) && e.scrollWidth > e.clientWidth + 1) faults.push(`cut off: ${name(e)}`)
+  const texts = [...document.querySelectorAll('.face:not(.time-bar) :is(.who, .time), .reserve, .bar, .docked:not(:has(.side-talk))')].filter(shown)
   if (!document.querySelector('.sheet-backdrop, .result')) texts.forEach((a, i) => {
     // The panel's contents share its tilt; the layout tests check them in its plane.
     if (!a.closest('[data-panel^=back]')) stations.forEach((r, n) => { if (cross(box(a), r)) faults.push(`on board ${n + 1}: ${name(a)}`) })
@@ -104,13 +105,15 @@ await Promise.all([0, 1].map(async lane => {
     }
     await look('room-full')
     await button('Emotes').click(); await look('room-emotes'); await button('Emotes').click()
-    await button('Options for', false).first().click(); await look('person'); await close()
+    await button('Options for', false).first().click(); await look('person'); await button('Move').click(); await look('move'); await button('Cancel').click()
     await button('Change your piece').click(); await look('player-sheet'); await close()
     await page.locator('.setup-rules').click(); await look('rules'); await tabs('rules'); await close()
-    await button('Start game').click(); await look('countdown', 700); await look('play', 4300)
+    for (const socket of others) socket.send('{"t":"ready","ready":true}')
+    await look('lobby-ready', 300); await button('Ready').click(); await look('countdown', 700); await look('play', 4300)
     if (await button('Spectators', false).count()) { await button('Spectators', false).first().click(); await look('spectators'); await close() }
     if (await button('Chat').count()) { await button('Chat').click(); await look('chat'); await close() }
     if (await button('Emotes').count()) { await button('Emotes').first().click(); await look('emotes'); await button('Emotes').first().click() }
+    if (await button('Quick messages').count()) { await button('Quick messages').click(); await look('calls'); await button('Quick messages').click() }
     const swap = () => page.locator('.station:not([data-front])').first().click(); await swap(); await look('swapped', 900); await swap(); await page.waitForTimeout(900)
     await button('Resign').click(); await button('Resign?').click(); await look('result', 3600)
     for (const socket of others) socket.close()

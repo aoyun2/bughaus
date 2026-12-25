@@ -216,8 +216,8 @@ export class Stage {
         const at = this.pose(this.slot(index))
         pose = flat ? { ...at, z: at.z + offset.z } : { ...at, z: at.z + offset.z, yaw: at.yaw + offset.yaw, pitch: at.pitch + offset.pitch }
       }
-      // The player's own board faces the screen and stays there.
-      this.camera.sway = flat && isFront && !joined ? { x: 0, y: 0 } : sway
+      // In a game the boards face the screen and stay there.
+      this.camera.sway = flat && !joined ? { x: 0, y: 0 } : sway
       station.projection = this.camera.project(pose, size, size)
       station.element.style.transform = cssMatrix(station.projection)
       this.camera.sway = sway

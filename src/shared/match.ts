@@ -86,11 +86,11 @@ export class Match {
 
   static create(config: MatchConfig, startsAt: number, random: () => number = Math.random): Match {
     const opening = openingFor(config.variant, random)
-    const board = (index: BoardIndex): BoardState => {
+    const board = (): BoardState => {
       const parsed = BughouseBoard.fromFen(startFen(opening))
       return {
         fen: parsed.fen, since: startsAt, moves: [], seen: { [parsed.key]: 1 }, given: [], checks: [0, 0], outcome: null,
-        clocks: [startingClock(config, seatAt(index, 'white')), startingClock(config, seatAt(index, 'black'))],
+        clocks: [startingClock(config), startingClock(config)],
       }
     }
     return new Match({ config, opening, startsAt, boards: boardsFor(config.boards).map(board), draws: [], outcome: null })

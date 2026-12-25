@@ -16,7 +16,7 @@ import { LOOKS, Part, Portrait, type Look } from './Critter'
 import { Crowd } from './Crowd'
 import { EmoteIcon } from './Emote'
 import { Maker } from './Player'
-import { Brilliant, Choices, Icon, Sheet } from './parts'
+import { Brilliant, Choices, Icon, Name, Sheet } from './parts'
 import { SettingsButton } from './Settings'
 import { StageHost } from './StageHost'
 import { Players } from './Strip'
@@ -26,7 +26,7 @@ type Recorded = [seat: Seat, uci: string, grade?: Grade]
 const skipped = (moves: Recorded[]) => moves.findIndex(([, , grade], i) => i >= moves.length - 45 && grade === 'brilliant') - 5
 
 const table = (match: MatchState): RoomState =>
-  ({ code: '', listed: false, auto: false, phase: 'playing', host: '', people: [], config: match.config, match, wins: {}, line: [], streaks: {}, games: 0, series: [0, 0], champion: null })
+  ({ code: '', listed: false, auto: false, phase: 'playing', host: '', people: [], config: match.config, match, ready: [], wins: {}, line: [], streaks: {}, games: 0, series: [0, 0], champion: null })
 
 /** Plays recorded engine games one after another. Returns a function that stops. */
 function playRecorded(session: Session) {
@@ -150,7 +150,7 @@ export function Home() {
   const visit = (code: string) => go({ page: 'room', code }), game = keptGame()
   return <main class="home">
     <Splash session={session}>{live && <button type="button" class="button watch-live" onClick={() => visit(live)}><Icon name="eye" />Watch</button>}</Splash>
-    <div class="corner">{!making && <button type="button" class="round me" aria-label="Your piece" onClick={() => make(true)}><Portrait face={face.value} /><bdi>{name.value}</bdi></button>}<SettingsButton /></div>
+    <div class="corner">{!making && <button type="button" class="round me" aria-label="Your piece" onClick={() => make(true)}><Portrait face={face.value} /><span><Name>{name.value}</Name></span></button>}<SettingsButton /></div>
     <section class="play" key={String(making)} data-way={way.last}>
       {making ? <>
         <Maker action={name.value ? 'Save' : 'Next'} onDone={() => make(false)} onBack={name.value ? () => make(false) : undefined} />
@@ -210,7 +210,7 @@ function OpenRooms({ rooms, onEnter, onClose }: { rooms: ListedRoom[]; onEnter: 
   return <Sheet title="Public rooms" onClose={onClose}><div class="sheet-body lobby-list">
     <ul>{rooms.map(room => <li key={room.code}><button type="button" onClick={() => onEnter(room.code)}>
       <span class="seats" data-many={room.boards * 2} aria-label={`${room.seated} of ${room.boards * 2} players`}>{seatsFor(room.boards).map(i => <Portrait key={i} face={room.faces[i] ?? i} shadow={i >= room.faces.length} />)}</span>
-      <span class="about"><bdi>{room.host}</bdi><small>{room.boards === 3 && '3v3, '}{clockLabel(room)} {room.variant !== 'standard' ? VARIANT_NAMES[room.variant] : room.custom ? 'Custom rules' : speedName(room)}</small></span>
+      <span class="about"><Name>{room.host}</Name><small>{room.boards === 3 && '3v3, '}{clockLabel(room)} {room.variant !== 'standard' ? VARIANT_NAMES[room.variant] : room.custom ? 'Custom rules' : speedName(room)}</small></span>
       {room.watching > 0 && <span class="watching" aria-label={`Spectators: ${room.watching}`}><Icon name="eye" />{room.watching}</span>}
       <b>{room.open && room.seated < room.boards * 2 ? 'Join' : 'Watch'}</b>
     </button></li>)}</ul>

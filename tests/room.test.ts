@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { packFaces, unpackFaces, type ClientMessage, type ServerMessage } from '../src/shared/protocol'
+import { nextPlayers } from '../src/shared/line'
 import { Room, type RoomHost, type SavedRoom } from '../src/shared/room'
 
 let now: number, sent: { to: string; message: ServerMessage }[], wake: number | null, saved: SavedRoom | null
@@ -14,7 +15,9 @@ const full = () => {
   const say = (n: number, message: ClientMessage) => room.receive(ids[n], message)
   return { room, ids, say }
 }
-const started = () => { const r = full(); r.say(0, { t: 'start' }); now = r.room.state.match!.startsAt; return r }
+const started = () => { const r = full(); begin(r.room); now = r.room.state.match!.startsAt; return r }
+/** Everyone who plays in the next game gets ready. */
+const begin = (room: Room) => { for (const p of nextPlayers(room.state)) if (p) room.receive(p.id, { t: 'ready', ready: true }) }
 const last = (to: string, t: ServerMessage['t']) => sent.filter(s => s.to === to && s.message.t === t).at(-1)?.message
 
 beforeEach(() => { now = 1_000_000; sent = []; wake = null; saved = null })
@@ -27,11 +30,10 @@ describe('lobby', () => {
     expect(room.state.people[4].name).toBe('P0 2')
     expect(room.state.host).toBe(room.state.people[0].id)
   })
-  it('keeps settings and starting to the host', () => {
+  it('keeps the settings to the host', () => {
     const { room, say } = full()
-    say(1, { t: 'config', patch: { time: 60 } }); say(1, { t: 'start' })
+    say(1, { t: 'config', patch: { time: 60 } })
     expect(room.state.config.time).toBe(180)
-    expect(room.state.phase).toBe('lobby')
     say(0, { t: 'config', patch: { time: 60 } })
     expect(room.state.config.time).toBe(60)
   })
@@ -41,9 +43,33 @@ describe('lobby', () => {
     expect(room.state.host).toBe(ids[1])
     expect(room.state.people.length).toBe(3)
   })
+  it('starts when the last player is ready, and asks again after a change', () => {
+    const { room, say } = full()
+    for (const n of [0, 1, 2]) say(n, { t: 'ready', ready: true })
+    expect(room.state.phase).toBe('lobby')
+    say(1, { t: 'ready', ready: false }); say(3, { t: 'ready', ready: true })
+    expect(room.state.phase).toBe('lobby')
+    say(0, { t: 'config', patch: { time: 60 } })
+    expect(room.state.ready).toEqual([])
+    begin(room)
+    expect(room.state.phase).toBe('playing')
+    expect(room.state.ready).toEqual([])
+  })
+  it('gives up on a player of a public game who does not get ready', () => {
+    const room = new Room(Room.blank('BCDF', now, { listed: true, auto: true }), host), ids = [0, 1, 2, 3].map(n => room.join(key(n), `P${n}`, 0)!)
+    expect(room.state.phase).toBe('playing')
+    now = room.state.match!.startsAt; room.receive(ids[0], { t: 'resign' })
+    for (const n of [0, 1, 2]) room.receive(ids[n], { t: 'ready', ready: true })
+    now += 29_000; room.tick()
+    expect(room.state.phase).toBe('over')
+    now += 1000; room.tick()
+    expect(room.state.phase).toBe('lobby')
+    expect(room.state.people.find(p => p.id === ids[3])!.seat).toBeNull()
+    expect(room.state.ready.length).toBe(3)
+  })
   it('will not start with an empty seat', () => {
     const room = new Room(Room.blank('BCDF', now, { listed: true }), host), id = room.join(key(0), 'A', 0)!
-    room.receive(id, { t: 'start' })
+    room.receive(id, { t: 'ready', ready: true })
     expect(room.state.phase).toBe('lobby')
   })
 })
@@ -73,17 +99,17 @@ describe('play', () => {
   })
   it('keeps the score with the players when colours rotate', () => {
     const { room, ids, say } = full()
-    say(0, { t: 'config', patch: { mix: false } }); say(0, { t: 'start' }); now = room.state.match!.startsAt
+    say(0, { t: 'config', patch: { mix: false } }); begin(room); now = room.state.match!.startsAt
     say(1, { t: 'resign' })
     expect(room.state.series).toEqual([1, 0])
-    say(0, { t: 'start' })
+    begin(room)
     expect(room.state.people.map(p => p.seat)).toEqual([1, 0, 3, 2])
     expect(room.state.series).toEqual([0, 1])
     expect(room.state.wins).toEqual({ [ids[0]]: 1, [ids[3]]: 1 })
   })
   it('names a champion at the target', () => {
     const r = full()
-    r.say(0, { t: 'config', patch: { firstTo: 1 } }); r.say(0, { t: 'start' })
+    r.say(0, { t: 'config', patch: { firstTo: 1 } }); begin(r.room)
     r.say(1, { t: 'resign' })
     expect(r.room.state.champion).toBe(0)
   })
@@ -99,10 +125,10 @@ describe('play', () => {
 describe('teams', () => {
   const pairs = (room: Room) => { const at = (seat: number) => room.state.people.find(p => p.seat === seat)!.name; return [[at(0), at(3)].sort().join('+'), [at(1), at(2)].sort().join('+')].sort().join(' ') }
   it('makes new teams after every game, and in time every team there is', () => {
-    const { room, ids, say } = started(), seen = new Set([pairs(room)]), colours = new Set<number>()
+    const { room, ids } = started(), seen = new Set([pairs(room)]), colours = new Set<number>()
     for (let n = 0; n < 40; n++) {
       const before = pairs(room), seat = room.state.people[0].seat!
-      room.receive(ids[n % 4], { t: 'resign' }); say(0, { t: 'start' }); now = room.state.match!.startsAt
+      room.receive(ids[n % 4], { t: 'resign' }); begin(room); now = room.state.match!.startsAt
       expect(pairs(room)).not.toBe(before)
       expect(room.state.people.map(p => p.seat).sort()).toEqual([0, 1, 2, 3])
       seen.add(pairs(room)); colours.add(Math.abs(seat - room.state.people[0].seat!) % 2)
@@ -114,22 +140,31 @@ describe('teams', () => {
   it('keeps teams through a series, and while winners stay', () => {
     for (const patch of [{ firstTo: 3 }, { turns: 'winners' as const }, { mix: false }]) {
       const { room, say } = full(), before = pairs(room)
-      say(0, { t: 'config', patch }); say(0, { t: 'start' }); now = room.state.match!.startsAt
-      say(1, { t: 'resign' }); say(0, { t: 'start' })
+      say(0, { t: 'config', patch }); begin(room); now = room.state.match!.startsAt
+      say(1, { t: 'resign' }); begin(room)
       expect(pairs(room)).toBe(before)
     }
   })
-  it('lets the host have two people trade places, before a game only', () => {
-    const { room, ids, say } = full(), fifth = room.join(key(4), 'P4', 0)!
-    say(1, { t: 'trade', a: ids[0], b: ids[1] })
-    expect(room.state.people[0].seat).toBe(0)
-    say(0, { t: 'trade', a: ids[0], b: ids[1] })
-    expect(room.state.people.map(p => p.seat)).toEqual([1, 0, 2, 3, null])
-    say(0, { t: 'trade', a: fifth, b: ids[2] })
-    expect(room.state.people.map(p => p.seat)).toEqual([1, 0, null, 3, 2])
+  it('lets the host put anyone on any seat, before a game only', () => {
+    const { room, ids, say } = full(), fifth = room.join(key(4), 'P4', 0)!, seats = () => room.state.people.map(p => p.seat)
+    say(1, { t: 'place', id: ids[0], seat: 1 })
+    expect(seats()).toEqual([0, 1, 2, 3, null])
+    say(0, { t: 'place', id: ids[0], seat: 1 })
+    expect(seats()).toEqual([1, 0, 2, 3, null])
+    say(0, { t: 'place', id: fifth, seat: 2 })
+    expect(seats()).toEqual([1, 0, null, 3, 2])
     expect(room.state.line).toEqual([ids[2]])
-    say(0, { t: 'start' }); say(0, { t: 'trade', a: ids[0], b: ids[1] })
-    expect(room.state.people[0].seat).toBe(1)
+    begin(room); say(0, { t: 'place', id: ids[0], seat: 0 })
+    expect(seats()).toEqual([1, 0, null, 3, 2])
+  })
+  it('lets partners swap colours before a game, but not opponents', () => {
+    const { room, say } = full(), seats = () => room.state.people.map(p => p.seat)
+    say(1, { t: 'seat', seat: 0 })
+    expect(seats()).toEqual([0, 1, 2, 3])
+    say(1, { t: 'seat', seat: 2 })
+    expect(seats()).toEqual([0, 2, 1, 3])
+    begin(room); say(1, { t: 'seat', seat: 1 })
+    expect(seats()).toEqual([0, 2, 1, 3])
   })
   it('opens a room from an older version, with its teams and its shuffled pieces', () => {
     const { room } = started(), old = structuredClone(saved!) as any
@@ -181,7 +216,7 @@ describe('teams of three', () => {
   it('starts with six players, and tells only the teammate with the same hand what is picked up', () => {
     const { room, ids, say } = six()
     expect(room.state.people.map(p => p.seat)).toEqual([0, 1, 2, 3, 4, 5])
-    say(0, { t: 'start' })
+    begin(room)
     expect(room.state.match!.boards).toHaveLength(3)
     sent = []; say(0, { t: 'reach', role: 'knight' }); say(3, { t: 'reach', role: 'knight' })
     expect(sent).toEqual([{ to: ids[4], message: { t: 'reach', from: 0, role: 'knight' } }])
@@ -192,7 +227,7 @@ describe('teams of three', () => {
     const { room, say } = six(), team = () => room.state.people.map(p => p.seat! ), middle = new Set<number>()
     say(0, { t: 'config', patch: { mix: false } })
     for (let game = 0; game < 3; game++) {
-      say(0, { t: 'start' }); now = room.state.match!.startsAt
+      begin(room); now = room.state.match!.startsAt
       const seats = team(), side = (n: number) => (Math.floor(seats[n] / 2) + seats[n]) % 2
       expect([side(3), side(4)]).toEqual([side(0), side(0)])
       seats.forEach((seat, n) => { if (seat === 2 || seat === 3) middle.add(n) })
@@ -236,7 +271,7 @@ describe('after the review', () => {
   })
   it('keeps team chat from the other team after colours swap', () => {
     const { room, ids, say } = started()
-    say(0, { t: 'chat', scope: 'team', text: 'secret' }); say(0, { t: 'resign' }); say(0, { t: 'start' })
+    say(0, { t: 'chat', scope: 'team', text: 'secret' }); say(0, { t: 'resign' }); begin(room)
     const reads = ids.map((id, n) => { say(n, { t: 'sync' }); const m = last(id, 'room'); return m?.t === 'room' && m.chat!.length })
     expect(room.state.phase).toBe('playing')
     expect(reads).toEqual([1, 0, 0, 1])
@@ -250,7 +285,7 @@ describe('after the review', () => {
 })
 
 describe('playing on for someone', () => {
-  const five = () => { const r = full(), id = r.room.join(key(4), 'P4', 0)!; r.say(0, { t: 'start' }); now = r.room.state.match!.startsAt; return { ...r, id, fifth: (message: ClientMessage) => r.room.receive(id, message) } }
+  const five = () => { const r = full(), id = r.room.join(key(4), 'P4', 0)!; begin(r.room); now = r.room.state.match!.startsAt; return { ...r, id, fifth: (message: ClientMessage) => r.room.receive(id, message) } }
   it('keeps the game going when a player leaves and someone who watches takes over', () => {
     const { room, ids, say, id, fifth } = five()
     say(0, { t: 'move', seat: 0, ply: 0, lag: 0, move: { uci: 'e2e4' } })
@@ -301,7 +336,7 @@ describe('more than four people', () => {
     const seated = () => [0, 1, 2, 3].map(seat => room.state.people.find(p => p.seat === seat)?.name)
     /** Plays a game that the holder of `loser` resigns. */
     const game = (loser: number) => {
-      say(0, { t: 'start' })
+      begin(room)
       now = room.state.match!.startsAt + 1000
       const played = seated()
       room.receive(room.state.people.find(p => p.seat === loser)!.id, { t: 'resign' })
@@ -319,9 +354,9 @@ describe('more than four people', () => {
     expect(Object.values(count)).toEqual([8, 8, 8, 8, 8, 8])
   })
   it('keeps the winners on when the host chose that', () => {
-    const { game, seated, say, room } = crowd(6, 'winners')
+    const { game, seated, room } = crowd(6, 'winners')
     game(1)
-    say(0, { t: 'start' })
+    begin(room)
     expect(seated()).toEqual(['P0', expect.stringMatching(/P[45]/), expect.stringMatching(/P[45]/), 'P3'])
     expect(room.state.series).toEqual([1, 0])
     expect(room.state.line.length).toBe(2)
@@ -405,7 +440,7 @@ describe('people in line who have dropped', () => {
     if (!room.state.line.includes(fifth)) { room.receive(fifth, { t: 'line', join: true }); room.receive(sixth, { t: 'line', join: true }) }
     room.leave(fifth)
     say(0, { t: 'resign' })
-    room.receive(room.state.host, { t: 'start' })
+    begin(room)
     expect(room.state.phase).toBe('playing')
     expect(room.state.people.find(p => p.id === sixth)?.seat).not.toBeNull()
     expect(ids).toContain(room.state.host)

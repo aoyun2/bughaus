@@ -4,7 +4,8 @@ import { boardOf, opponentOf, seatsFor, seatsOf, teamOf, type Team } from '../..
 import type { Session } from '../session'
 import { END_NAMES } from './copy'
 import { LOOKS, Portrait } from './Critter'
-import { Invite } from './Table'
+import { Icon, Name } from './parts'
+import { Invite, Ready } from './Table'
 
 const points = (n: number) => (n % 1 ? `${Math.floor(n) || ''}½` : String(n))
 
@@ -34,22 +35,21 @@ export function Result({ session, onLeave, onClose }: { session: Session; onLeav
       {!mixed && <strong>{room.series[team]}</strong>}
       {seatsOf(team, boards).map(s => {
         const { great, brilliant } = grades[s]
-        return <div class="member" key={s}><Portrait face={session.at(s)?.face ?? 0} mood={outcome.winner === null ? undefined : outcome.winner === team ? 'won' : 'lost'} /><bdi>{session.at(s)?.name}</bdi>{mixed && <strong title="Games won">{room.wins[session.at(s)?.id ?? ''] ?? 0}</strong>}{brilliant > 0 && <em title="Brilliant moves">{brilliant}!!</em>}{great > 0 && <em title="Great moves">{great}!</em>}</div>
+        return <div class="member" key={s}><Portrait face={session.at(s)?.face ?? 0} mood={outcome.winner === null ? undefined : outcome.winner === team ? 'won' : 'lost'} /><span><Name>{session.at(s)?.name}</Name></span>{room.ready.includes(session.at(s)?.id ?? '') && <Icon name="check" />}{mixed && <strong title="Games won">{room.wins[session.at(s)?.id ?? ''] ?? 0}</strong>}{brilliant > 0 && <em title="Brilliant moves">{brilliant}!!</em>}{great > 0 && <em title="Great moves">{great}!</em>}</div>
       })}
     </li>)}</ul>
     {coming.length > 0 && <div class="swaps" role="group" aria-label={`Next game: ${listed(coming.map(c => c.in.name))} in${leaving.length ? `, ${listed(leaving)} out` : ''}`}>
       <h2>Next game</h2>
       <ul data-many={coming.length}>{coming.map(({ out, in: next, seat }) => <li key={seat}>
-        <figure class="goes">{out ? <Portrait face={out.face} look={LOOKS.kind} /> : <Portrait face={0} shadow />}<figcaption>{out?.name}</figcaption></figure>
+        <figure class="goes">{out ? <Portrait face={out.face} look={LOOKS.kind} /> : <Portrait face={0} shadow />}<figcaption><Name>{out?.name}</Name></figcaption></figure>
         <svg class="turns" viewBox="0 0 34 26" aria-hidden="true"><path d="M2 14.5C9.5 8.2 18.6 7.6 30.6 12.4M22.4 4.6C25.8 7 28.7 9.6 31.4 12.7 27.4 15 24.2 17.6 21.6 21.2" /></svg>
-        <figure class="comes"><Portrait face={next.face} look={LOOKS.fine} /><figcaption>{next.name}</figcaption></figure>
+        <figure class="comes"><Portrait face={next.face} look={LOOKS.fine} /><figcaption><Name>{next.name}</Name></figcaption></figure>
       </li>)}</ul>
     </div>}
     <div class="result-actions">
       {gone.length > 0 && <p class="waiting">{gone.length === 1 ? `${gone[0]} left. Invite someone to take their place.` : `${gone.length} players left. Invite others to take their places.`}</p>}
-      {host ? <button type="button" class="button main" disabled={!everyone} onClick={() => session.send({ t: 'start' })}>Play again</button>
-        : session.seat.value === null && !room.line.includes(session.me.value) ? <button type="button" class="button main" onClick={() => session.send({ t: 'line', join: true })}>{everyone ? 'Play next' : 'Take the place'}</button>
-        : everyone && <p class="waiting">Waiting for {session.person(room.host)?.name ?? 'the host'} to start the next game</p>}
+      {session.seat.value === null && !room.line.includes(session.me.value) ? <button type="button" class="button main" onClick={() => session.send({ t: 'line', join: true })}>{everyone ? 'Play next' : 'Take the place'}</button>
+        : everyone && <Ready session={session} label="Play again" />}
       <div class="pair">
         {everyone ? <button type="button" class="button second" onClick={onClose}>View boards</button> : <Invite code={room.code} />}
         {host ? <button type="button" class="button second" onClick={() => session.send({ t: 'lobby' })}>Lobby</button> : <button type="button" class="button second" onClick={onLeave}>Leave</button>}

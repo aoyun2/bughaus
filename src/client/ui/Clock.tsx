@@ -23,40 +23,30 @@ export function clockText(ms: number): string {
 }
 
 /**
- * A seat's clock. It writes to the page directly, so a running clock never re-renders anything. A card shows its text twice, dark on the
- * row and light on the block of time that is left; `over` is the clock on that block, which it also cuts to size.
+ * A seat's clock. It writes to the page directly, so a running clock never re-renders anything. A nameplate shows its text twice: dark on the plate,
+ * and again on the bar that lies over it. `bar` is the clock on that bar, which it also cuts to the share of the time that is left.
  */
-export function Clock({ session, seat, over }: { session: Session; seat: Seat; over?: boolean }) {
+export function Clock({ session, seat, bar }: { session: Session; seat: Seat; bar?: boolean }) {
   const element = useRef<HTMLSpanElement>(null)
   useEffect(() => {
     let shown = '', cut = -1, previous = Infinity
     const update = () => {
-      const { match } = session, node = element.current, config = session.room.value?.config
-      if (!node) return
-      const card = node.closest('.card')
-      const block = (share: number) => {
-        if (!over || share === cut) return
-        cut = share
-        node.closest<HTMLElement>('.over')!.style.clipPath = `inset(0 0 0 ${100 - share}%)`
-      }
-      if (!match) {
-        const text = config ? clockText(startingClock(config, seat)) : ''
-        if (text !== shown) node.textContent = shown = text
-        card?.removeAttribute('data-running'); card?.removeAttribute('data-low')
-        return block(0)
-      }
-      const now = session.now(), left = match.clock(seat, now), board = boardOf(seat)
-      const running = now >= match.state.startsAt && match.isRunning(board) && match.boards[board].turn === colorOf(seat), text = clockText(left)
+      const { match } = session, node = element.current, config = match?.config ?? session.room.value?.config
+      if (!node || !config) return
+      const now = session.now(), left = match ? match.clock(seat, now) : startingClock(config), board = boardOf(seat), text = clockText(left)
       if (text !== shown) node.textContent = shown = text
-      block(Math.round(Math.min(1, left / startingClock(match.config, seat)) * 400) / 4)
-      if (over) return
-      node.toggleAttribute('data-running', running); node.toggleAttribute('data-low', left < WARN)
-      card?.toggleAttribute('data-running', running); card?.toggleAttribute('data-low', left < WARN)
-      if (seat === session.seat.value && running && settings.value.lowTime && match.config.time * 1000 > WARN * 1.5 && previous >= WARN && left < WARN && previous !== Infinity) play('lowTime')
+      if (bar) {
+        const share = Math.round(Math.min(1, left / startingClock(config)) * 1000) / 10
+        if (share !== cut) node.closest<HTMLElement>('.time-bar')!.style.clipPath = `inset(0 0 0 ${100 - (cut = share)}% round var(--round))`
+        return
+      }
+      const card = node.closest('.card')!, running = match !== null && now >= match.state.startsAt && match.isRunning(board) && match.boards[board].turn === colorOf(seat), low = left < WARN
+      card.toggleAttribute('data-running', running); card.toggleAttribute('data-low', low)
+      if (seat === session.seat.value && running && settings.value.lowTime && config.time * 1000 > WARN * 1.5 && previous >= WARN && low && previous !== Infinity) play('lowTime')
       previous = left
     }
     update()
     return every(update)
   }, [session, seat])
-  return <span class={over ? 'time' : 'time clock'} ref={element} role={over ? undefined : 'timer'} aria-live="off" />
+  return <span class="time" ref={element} role={bar ? undefined : 'timer'} aria-live="off" />
 }

@@ -22,7 +22,7 @@ export function describeChanges(from: Rules, to: Rules): string {
     ...did('ends', ends => (ends === 'both' ? 'set every board to count' : 'set the first board to decide the game')),
     ...did('mate', mate => (mate === 'now' ? 'set checkmate to immediate' : 'set checkmate to wait for pieces')),
     ...did('firstTo', wins => (wins ? `set a series to ${wins} wins` : 'ended the series')),
-    ...did('turns', turns => TURNS[turns]), ...did('talk', talk => TALK[talk]), ...did('odds', () => 'changed the starting times'),
+    ...did('turns', turns => TURNS[turns]), ...did('talk', talk => TALK[talk]),
     ...(from.listed === to.listed ? [] : [to.listed ? 'let anyone join' : 'made the room private']),
   ]
   return parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`

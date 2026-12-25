@@ -15,28 +15,35 @@
 .frame{position:absolute;z-index:0;border-radius:var(--corner);background:var(--table);transition:opacity .15s}
 /* A player: a row that continues the board's grid. Pieces have five of the eight columns. */
 .strip{position:absolute;z-index:3;display:flex;color:var(--ink);transition:opacity .15s}
-.strip[data-panel$=top],.strip[data-panel$=top] .plate{border-top-right-radius:var(--corner)}.strip[data-panel$=top]{border-top-left-radius:var(--corner)}
-.strip[data-panel$=bottom],.strip[data-panel$=bottom] .plate{border-bottom-right-radius:var(--corner)}.strip[data-panel$=bottom]{border-bottom-left-radius:var(--corner)}
 .strip:has(.bubble){z-index:23}
 .stage[data-swapping] :is(.strip,.frame,.docked:has(.side-talk),.bar[data-upright=true]){opacity:0}
-/* A player's nameplate, the same on every board: their name, their time and their character on an outlined plate. It fills with black while their clock
-   runs, and the black shrinks as the time does. The character stands in front of the plate and is half as tall again, so its head is well above the outline. Nothing else comes near the outline. */
-.plate{--tall:min(var(--high)*.68,46px,var(--plate)*.21);--tile:min(var(--high) - 2px,var(--tall)*1.5);flex:0 1 var(--plate);min-width:calc(var(--plate)*.7);margin-left:auto;display:flex;align-items:flex-end;padding:0 4px 3px 0}
-.card{--a:var(--paper-1);--b:var(--paper-2);--line:var(--a);position:relative;flex:1;min-width:0;height:var(--tall);border:0 solid;border-image:var(--line) 45 fill/11px;background:linear-gradient(var(--card) 0 0) center/calc(100% - 14px) calc(100% - 14px) no-repeat}
-.card[data-running]{animation:tick 1s step-end infinite}@keyframes tick{50%{--line:var(--b)}}
+/* A player's nameplate, the same on every board: their name, their time and their character on an outlined plate. A red ring around it means the player's own team.
+   The time they have left is a bar behind the text, white or black like their pieces, which gets shorter from the left. Text on the bar is a second copy that is cut together
+   with it. The time is faint while it does not run. The character is half as tall again as the plate, so its head is well above the outline. */
+.plate{--tall:clamp(26px,var(--high)*.74,46px);--tile:min(var(--high)*1.08,var(--tall)*1.8);position:relative;flex:1;min-width:0;max-width:330px;margin-left:auto;display:flex;align-items:flex-end;padding:0 4px 3px 0}
+.card{position:relative;flex:1;min-width:0;height:var(--tall);border:0 solid;border-image:var(--yellow-1) 45 fill/calc(var(--tall)*.44);background:linear-gradient(var(--table) 0 0) center/calc(100% - 14px) calc(100% - 14px) no-repeat}
+.strip[data-side=us] .card::before{content:'';position:absolute;z-index:-1;inset:-3.5px;border-radius:calc(var(--tall)*.42);background:var(--red)}.plate{isolation:isolate}
 .tile{position:absolute;z-index:2;right:7px;bottom:1px;width:var(--tile);height:var(--tile);display:grid;align-items:end;pointer-events:none}
 .tile .critter{height:100%}
-.face{display:flex;align-items:center;gap:7px;height:100%;padding:0 calc(var(--tile) + 6px) 0 11px}
-.who{flex:1;min-width:0;display:flex;font-size:max(11.5px,var(--tall)*.4);font-weight:700;font-stretch:76%;line-height:1.15;white-space:nowrap}
-.who bdi{min-width:0;overflow:hidden;text-overflow:ellipsis}.who:has(.away) bdi{display:none}.who .away{color:var(--red)}:is(.strip[data-side=us],.card[data-running]) .away{color:inherit}
-.time{flex:none;font-size:max(15px,var(--tall)*.56);font-family:var(--head);font-variant-numeric:tabular-nums;letter-spacing:-.03em;line-height:1}
-.over{position:absolute;inset:0 calc(var(--tile) - 2px) 0 0;height:auto;padding-right:9px;visibility:hidden}
-.card[data-running] .over{visibility:visible;border:0 solid;border-image:var(--black-1) 45 fill/11px;background:linear-gradient(#25211b 0 0) center/calc(100% - 14px) calc(100% - 14px) no-repeat;color:#fff}.card[data-running] .over .time{color:var(--table)}
-.card[data-running][data-low] .over{border-image-source:var(--red-1);background-image:linear-gradient(var(--red) 0 0)}.card[data-running][data-low] .over .time{color:#fff}
+.face{display:flex;align-items:center;gap:5px;height:100%;padding:0 calc(var(--tile) + 6px) 0 clamp(8px,var(--tall)*.3,12px)}
+.time-bar{--round:calc(var(--tall)*.26);position:absolute;inset:5px 6px;height:auto;padding:0 calc(var(--tile)) 0 clamp(2px,var(--tall)*.3 - 6px,6px);border-radius:var(--round);background:var(--card);color:var(--ink)}[data-color=black] .time-bar{background:var(--ink);color:#fff}
+.card:not([data-running]) .time{opacity:.45}.card[data-low] .time-bar .time{color:var(--red);opacity:1}.card[data-low][data-running] .time{animation:low 1s ease-in-out infinite}@keyframes low{50%{transform:scale(1.1)}}
+.who{flex:1;min-width:0;display:flex;font-size:clamp(11.5px,var(--tall)*.4,17px);font-weight:700;font-stretch:78%;line-height:1.15;white-space:nowrap}
+.who .fits{flex:1}
+.time{flex:none;font-size:clamp(15px,var(--tall)*.56,26px);font-family:var(--head);font-variant-numeric:tabular-nums;letter-spacing:-.03em;line-height:1}
+/* With little width the name is over the time. */
+.strip[data-stack=true] .plate{--tall:44px;--tile:54px;padding:0 3px 2px}
+.strip[data-stack=true] .face{display:grid;grid-template:auto auto/minmax(0,1fr);align-content:center;justify-items:start;gap:1px 0;padding:0 calc(var(--tile) - 4px) 0 13px}.strip[data-stack=true] .time-bar{padding:0 calc(var(--tile) - 10px) 0 7px}
+.strip[data-stack=true] .who{width:100%;font-size:14px}.strip[data-stack=true] .time{font-size:19px}.strip[data-stack=true] .tile{right:5px;bottom:4px}
+.strip[data-stack=true] .checks{position:absolute;right:calc(var(--tile) - 6px);bottom:8px;flex-direction:row}
+/* In a column the character stands beside them, or on the plate where that is too narrow. */
+.strip[data-column]{align-items:flex-end}.strip[data-column] .plate{max-width:none}
+.strip[data-column=narrow] .plate{--tile:56px}.strip[data-column=narrow] .face{justify-items:center;padding:0 7px}.strip[data-column=narrow] .time-bar{padding:0 1px}.strip[data-column=narrow] .who{font-size:12.5px;text-align:center}
+.strip[data-column=narrow] .tile{right:calc(50% - var(--tile)/2);bottom:calc(var(--tall) - 5px)}.strip[data-column=narrow] .checks{top:-6px;bottom:auto;right:0;flex-direction:column}
+/* Pieces along the edge of a board. The empty places are only shown to the player who picks from them. */
+.hand .reserve{height:100%}.hand:not([data-mine=true]) .slot[data-count="0"] .piece-icon{opacity:0}.hand:not([data-mine=true]) .slot .piece-icon{padding:2px 0;object-fit:contain;object-position:0 50%}
 /* The checks a player has given, in three-check. */
-.checks{flex:none;display:flex;flex-direction:column;gap:2px}.checks i{width:6px;height:6px;border:1.5px solid;border-radius:50%}.checks i[data-on=true]{background:var(--red);border-color:var(--red)}.card[data-running][data-low] .over .checks i[data-on=true]{background:#fff;border-color:#fff}
-.card[data-low][data-running] .time{animation:low 1s ease-in-out infinite;transform-origin:0 50%}
-@keyframes low{50%{transform:scale(1.06)}}
+.checks{flex:none;display:flex;flex-direction:column;gap:2px}.checks i{width:6px;height:6px;border:1.5px solid;border-radius:50%}.checks i[data-on=true]{background:var(--red);border-color:var(--red)}
 .reserve{flex:none;display:grid;grid-template-columns:repeat(5,var(--column))}
 .slot{position:relative;min-width:0;min-height:0}
 .slot .piece-icon{position:absolute;inset:0}
@@ -63,6 +70,8 @@
 /* What a player says is shown over their board, clear of the buttons and chat beside it. */
 .bubble{position:absolute;z-index:6;right:calc(var(--beside) + 6px);bottom:calc(100% + 6px);width:max-content;max-width:min(300px,var(--column,40px)*8 - 14px);max-height:4.2em;padding:9px 15px;color:var(--ink);font-size:17px;line-height:1.25;font-weight:600;overflow-wrap:anywhere;pointer-events:none;transform-origin:100% 100%;overflow:hidden;animation:pop .2s cubic-bezier(.3,1.5,.5,1)}
 .strip[data-panel$=top] .bubble{bottom:auto;top:calc(100% + 6px);transform-origin:100% 0}
+/* In a column it goes over the board, because the buttons are under it. */
+.strip[data-column] .bubble:not(.bubble-emote){right:calc(100% + 16px)}.strip[data-column][data-panel$=top] .bubble:not(.bubble-emote){top:0}.strip[data-column][data-panel$=bottom] .bubble:not(.bubble-emote){bottom:0}
 /* An emote goes over the character of whoever sent it. */
 /* Centred over the character's head. At the top of the screen there is no room above it, so there the emote is below. */
 .bubble.bubble-emote{left:50%;right:auto;translate:-50%;transform-origin:50% 100%;max-height:none;max-width:none;padding:5px;overflow:visible;width:min(clamp(92px,calc(var(--front)*.28),132px),var(--most,100vw));animation:sticker .22s cubic-bezier(.6,0,1,.7)}
@@ -73,10 +82,16 @@
 @keyframes pop{from{transform:scale(.4);opacity:0}}
 
 /* The middle of the board is empty while the pieces are set up. */
-.countdown{position:absolute;z-index:12;left:calc(var(--front-x) - var(--front)/2);top:calc(var(--front-y) - var(--front)/4);width:var(--front);height:calc(var(--front)/2);display:grid;place-content:center;text-align:center;pointer-events:none}
-.countdown b{color:var(--red);font-size:calc(var(--front)*.27);line-height:.95;font-weight:900;letter-spacing:-.05em;font-variant-numeric:tabular-nums;animation:count .2s cubic-bezier(.6,0,1,.6)}
-.countdown p{font-size:max(15px,calc(var(--front)*.042));font-weight:700}.countdown small{display:block;font-size:max(14px,.8em);font-weight:600;line-height:1.3;text-wrap:balance}.countdown p{max-width:calc(var(--front)*.86);margin-inline:auto}
-@keyframes count{from{transform:scale(2.2)}}
+.countdown{position:absolute;z-index:12;left:calc(var(--front-x) - var(--front)/2);top:calc(var(--front-y) - var(--front)/4);width:var(--front);height:calc(var(--front)/2);display:grid;place-content:center;pointer-events:none}
+.countdown b{display:flex;font-family:var(--head);font-weight:400;font-size:calc(var(--front)*.42);line-height:1;letter-spacing:-.03em;transform-origin:50% 82%;animation:count .34s cubic-bezier(.5,0,.8,.6)}
+.countdown b[data-go=true]{font-size:calc(var(--front)*.32);animation:count .34s cubic-bezier(.5,0,.8,.6),gone .16s .74s ease-in forwards}
+/* It drops onto the board and is squashed by the fall. */
+@keyframes count{0%{transform:translateY(-34%) scale(1.5,1.7);opacity:0}30%{opacity:1}48%{transform:scale(1.18,.7);animation-timing-function:ease-out}72%{transform:scale(.95,1.07)}100%{transform:none}}
+@keyframes gone{to{transform:scale(1.25,0)}}
+/* The marks come up out of their dots, one after the other. */
+.countdown .dot-mark{transform-box:fill-box;transform-origin:50% 50%;animation:dot .16s .26s cubic-bezier(.3,1.8,.5,1) backwards}.countdown .bar-mark{transform-box:fill-box;transform-origin:30% 100%;animation:bar .24s .32s cubic-bezier(.3,1.7,.5,1) backwards}
+.countdown g+g .dot-mark{animation-delay:.36s}.countdown g+g .bar-mark{animation-delay:.42s}
+@keyframes dot{from{transform:scale(0)}}@keyframes bar{from{transform:scale(1.3,0)}}
 .over-board{position:absolute;z-index:12;left:calc(var(--front-x) - var(--front)/2);width:var(--front);top:calc(var(--front-y) + var(--front)/2 - 62px);display:flex;justify-content:center;pointer-events:none}
 /* A checkmate plays out on the board first. */
 .over-board[data-late=true]{animation:fade .25s 2.1s ease-out backwards}
@@ -86,3 +101,9 @@
 .promotion button{position:relative;width:var(--cell);height:var(--cell);padding:5px}
 .promotion button:active{background:var(--inset)}.promotion small{position:absolute;right:5px;bottom:2px;font-size:13px;font-weight:750}
 @media(hover:hover){.promotion button:hover{background:var(--inset)}}
+/* The sign that says whose board this is drops on it and goes again. */
+.watching-sign{top:calc(var(--front-y) - 28px);animation:sign 1.7s both}.watching-sign>p{font-size:min(17px,var(--front)*.053);max-width:94%;padding:3px 18px 3px 14px;gap:9px;white-space:nowrap}.watching-sign .icon{width:22px;height:22px}
+@keyframes sign{0%{transform:translateY(-60px) scale(1.25);opacity:0}9%{transform:scale(1.08,.86);opacity:1}15%,86%{transform:none;opacity:1}100%{transform:scale(.9);opacity:0}}
+.station{transition:opacity .2s}[data-watching] .station[data-front]{opacity:.62}
+.strip[data-column] .bubble.bubble-emote{width:84px}
+@media(max-width:350px){.strip[data-column=narrow] .time{font-size:17px}.strip[data-column=narrow] .who{font-size:11.5px}}

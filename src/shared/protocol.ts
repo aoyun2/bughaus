@@ -3,7 +3,7 @@ import type { MatchState, MoveRequest, Outcome } from './match'
 import type { PocketRole } from './board'
 import type { BoardCount, Seat, Team } from './seats'
 
-export const NAME_MAX = 16
+export const NAME_MAX = 12
 export const CHAT_MAX = 200
 export const CODE_LENGTH = 4
 /** Consonants without look-alikes, so codes are easy to read out and do not spell words. */
@@ -60,7 +60,7 @@ export interface Person {
 export type Phase = 'lobby' | 'playing' | 'over'
 export type Scope = 'all' | 'team'
 
-export interface ChatLine { id: number; from: string; name: string; face: number; scope: Scope; team: Team | null; text?: string; emote?: Emote; at: number; /** Not said by this person but about them. The browser adds these lines itself. */ note?: string }
+export interface ChatLine { id: number; from: string; name: string; face: number; scope: Scope; team: Team | null; text?: string; emote?: Emote; at: number; /** Not said by this person but about them. The browser adds these lines itself. */ note?: string; /** A ready-made message, which the browser also adds itself. */ call?: Call }
 
 export interface RoomState {
   code: string
@@ -73,6 +73,8 @@ export interface RoomState {
   people: Person[]
   config: MatchConfig
   match: MatchState | null
+  /** Who is ready for the next game. */
+  ready: string[]
   /** Match wins, keyed by person, so they survive a change of teams. */
   wins: Record<string, number>
   /** People waiting for a seat, first in line first. Anyone else without a seat is only watching. */
@@ -98,12 +100,13 @@ export type ClientMessage =
   /** Plays on for someone who is gone. */
   | { t: 'cover'; seat: Seat }
   | { t: 'shuffle' }
-  /** Has two people change places. */
-  | { t: 'trade'; a: string; b: string }
+  /** Puts someone on a seat. Whoever has it takes theirs. */
+  | { t: 'place'; id: string; seat: Seat }
   /** Makes someone else the host. */
   | { t: 'host'; id: string }
   | { t: 'kick'; id: string }
-  | { t: 'start' }
+  /** Says that this person is ready for the next game, or takes it back. It starts when everyone who plays in it is ready. */
+  | { t: 'ready'; ready: boolean }
   | { t: 'lobby' }
   | { t: 'move'; seat: Seat; ply: number; lag: number; move: MoveRequest }
   | { t: 'resign' }

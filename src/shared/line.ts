@@ -23,3 +23,9 @@ export function swaps(room: RoomState): Swap[] {
   const leaving = [...spare, ...(room.config.turns === 'winners' ? longest.filter(seat => losers.includes(seat)) : longest)]
   return leaving.slice(0, line.length).map((seat, i) => ({ seat, out: at(seat), in: line[i] }))
 }
+
+/** Who plays in the next game, by seat before anyone changes places. A seat nobody can take is null. */
+export function nextPlayers(room: RoomState): (Person | null)[] {
+  const coming = room.phase === 'over' ? swaps(room) : []
+  return seatsFor(room.config.boards).map(seat => coming.find(change => change.seat === seat)?.in ?? room.people.find(p => p.seat === seat && p.online) ?? null)
+}

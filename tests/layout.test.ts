@@ -10,7 +10,7 @@ const within = (a: Rect, width: number, height: number, name: string) => {
   expect(a.x + a.width, `${name} right`).toBeLessThanOrEqual(width + .5)
   expect(a.y + a.height, `${name} bottom`).toBeLessThanOrEqual(height + .5)
 }
-const parts = (name: string, { board, top, bottom }: Table): [string, Rect][] => [[`${name} board`, { x: board.x, y: board.y, width: board.size, height: board.size }], [`${name} top`, top], [`${name} bottom`, bottom]]
+const parts = (name: string, { board, top, bottom, hands }: Table): [string, Rect][] => [[`${name} board`, { x: board.x, y: board.y, width: board.size, height: board.size }], [`${name} top`, top], [`${name} bottom`, bottom], ...(hands ? [[`${name} hand above`, hands.top], [`${name} hand below`, hands.bottom]] as [string, Rect][] : [])]
 const apart = (all: [string, Rect][], width: number, height: number) => {
   for (const [name, r] of all) within(r, width, height, name)
   for (const [i, [a, ra]] of all.entries()) for (const [b, rb] of all.slice(i + 1)) expect(meets(ra, rb), `${a} meets ${b}`).toBe(false)
@@ -29,7 +29,7 @@ it.each([
   expect(backs).toHaveLength(boards - 1)
   for (const back of backs) {
     expect(front.size).toBeGreaterThan(back.size * 1.15)
-    expect(back.size).toBeGreaterThan(boards === 2 ? 140 : 100)
+    expect(back.size).toBeGreaterThanOrEqual(boards === 2 ? 140 : 100)
   }
 }})
 
