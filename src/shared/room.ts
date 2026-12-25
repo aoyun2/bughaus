@@ -80,6 +80,7 @@ export class Room {
     // A room saved by an older version has fewer settings.
     saved.state.config = upgradeConfig(saved.state.config)
     saved.state.ready ??= []
+    saved.state.played ??= []
     if (saved.state.match) saved.state.match = upgradeMatch(saved.state.match)
     this.match = saved.state.match ? new Match(saved.state.match) : null
   }
@@ -87,7 +88,7 @@ export class Room {
   static blank(code: string, now: number, { listed = false, auto = false, config = {} }: RoomOptions = {}): SavedRoom {
     return {
       state: {
-        code, listed, auto, phase: 'lobby', host: '', people: [], config: patchConfig(DEFAULT_CONFIG, config), match: null, ready: [],
+        code, listed, auto, phase: 'lobby', host: '', people: [], config: patchConfig(DEFAULT_CONFIG, config), match: null, played: [], ready: [],
         wins: {}, line: [], streaks: {}, games: 0, series: [0, 0], champion: null,
       },
       chat: [], keys: {}, nextId: 1, emptySince: now, removed: [],
@@ -108,6 +109,8 @@ export class Room {
     const known = this.saved.keys[key]
     const back = known && this.person(known)
     const clean = cleanName(name)
+    // While nobody was here, nobody was late. The others get their full time to return.
+    if (this.isEmpty) for (const p of this.state.people) if (p.away !== null && !p.left) p.away = this.host.now()
     if (back) {
       back.online = true
       back.away = null
@@ -149,17 +152,18 @@ export class Room {
   tick() {
     const now = this.host.now()
     if (this.state.phase === 'playing' && this.match?.checkFlags(now - MAX_LAG_CREDIT)) this.afterChange()
-    const away = this.state.people.filter(p => p.away !== null)
+    // Places are given up for the sake of the others. With nobody here they are kept until the room closes.
+    const away = this.isEmpty ? [] : this.state.people.filter(p => p.away !== null)
     if (this.state.phase === 'playing') {
-      // Somebody has to be here to win.
       const late = away.filter(p => p.seat === null && now - p.away! >= HOLD)
       late.forEach(p => this.remove(p.id))
       if (late.length) { this.settle(); this.publish() }
-      for (const p of away) if (p.seat !== null && now - p.away! >= (p.left ? COVER_TIME : RETURN_TIME) && !this.isEmpty && this.match?.resign(p.seat, now, 'left')) { this.afterChange(); break }
+      for (const p of away) if (p.seat !== null && now - p.away! >= (p.left ? COVER_TIME : RETURN_TIME) && this.match?.resign(p.seat, now, 'left')) { this.afterChange(); break }
     } else {
       const late = away.filter(p => now - p.away! >= HOLD), { host, line } = this.state
       late.forEach(p => this.remove(p.id))
       this.settle()
+      if (this.isEmpty) delete this.saved.readyBy
       if (this.saved.readyBy !== undefined && now >= this.saved.readyBy) return this.dropLate()
       if (late.length || host !== this.state.host || line.length !== this.state.line.length) this.publish()
     }
@@ -351,7 +355,7 @@ export class Room {
   private settle() {
     const online = this.state.people.filter(p => p.online)
     const host = this.person(this.state.host), held = host && host.away !== null && !host.left && (this.state.phase === 'playing' || this.host.now() - host.away < HOST_HOLD)
-    if (!held && !online.some(p => p.id === this.state.host)) this.state.host = online[0]?.id ?? ''
+    if (online.length && !held && !online.some(p => p.id === this.state.host)) this.state.host = online[0]?.id ?? ''
     while (this.state.phase === 'lobby') {
       const next = this.state.line.find(id => this.person(id)?.online), seat = this.openSeat()
       if (next === undefined || seat === null) break
@@ -424,6 +428,7 @@ export class Room {
     this.match = Match.create(this.state.config, this.host.now() + COUNTDOWN)
     this.state.match = this.match.state
     this.state.phase = 'playing'
+    this.state.played = []
     this.state.ready = []
     this.publish()
   }
@@ -449,6 +454,7 @@ export class Room {
   private toLobby() {
     this.takeTurns()
     this.state.phase = 'lobby'
+    this.state.played = []
     this.state.ready = []
     delete this.saved.readyBy
     this.state.match = this.match = null
@@ -496,6 +502,7 @@ export class Room {
         const target = this.state.config.firstTo
         if (target && this.state.series[winner] >= target) this.state.champion = winner
       }
+      this.state.played = this.state.people.flatMap(({ seat, id, name, face }) => (seat === null ? [] : { seat, id, name, face, wins: this.state.wins[id] ?? 0 }))
     }
   }
 

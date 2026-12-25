@@ -1,3 +1,4 @@
+import { useSignalEffect } from '@preact/signals'
 import type { ComponentChildren } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { clockLabel, DEFAULT_CONFIG, speedName, VARIANT_NAMES } from '../../shared/config'
@@ -7,6 +8,7 @@ import { boardOf, opponentOf, seatsFor, teamOf, type Seat } from '../../shared/s
 import type { Grade } from '../engine/grade'
 import { face, keepTeams, keptGame, keptTeams, name, playerKey } from '../identity'
 import { Refused, hostRoom, watchLobby, quickRoom, roomExists } from '../net/link'
+import { outdated } from '../net/version'
 import { go, way } from '../route'
 import type { Layout, Rect } from '../scene/layout'
 import { Session } from '../session'
@@ -26,7 +28,7 @@ type Recorded = [seat: Seat, uci: string, grade?: Grade]
 const skipped = (moves: Recorded[]) => moves.findIndex(([, , grade], i) => i >= moves.length - 45 && grade === 'brilliant') - 5
 
 const table = (match: MatchState): RoomState =>
-  ({ code: '', listed: false, auto: false, phase: 'playing', host: '', people: [], config: match.config, match, ready: [], wins: {}, line: [], streaks: {}, games: 0, series: [0, 0], champion: null })
+  ({ code: '', listed: false, auto: false, phase: 'playing', host: '', people: [], config: match.config, match, played: [], ready: [], wins: {}, line: [], streaks: {}, games: 0, series: [0, 0], champion: null })
 
 /** Plays recorded engine games one after another. Returns a function that stops. */
 function playRecorded(session: Session) {
@@ -58,6 +60,7 @@ type Here = Extract<LobbyMessage, { t: 'here' }>
 
 /** The public rooms, who is on the site, and a session that follows the game being played in one of them, or a recorded one when there is none. */
 function useLobby() {
+  useSignalEffect(() => { if (outdated.value && !(document.activeElement instanceof HTMLInputElement)) location.reload() })
   const session = useMemo(() => new Session(), []), [rooms, setRooms] = useState<ListedRoom[] | null>(null), [live, setLive] = useState<string | null>(null), [here, setHere] = useState<Here | null>(null), lobby = useRef<ReturnType<typeof watchLobby>>(null)
   useEffect(() => {
     let stopRecorded: (() => void) | null = playRecorded(session)
@@ -118,7 +121,7 @@ function Seated({ session, layout }: { session: Session; layout: Layout }) {
   const front = session.focus.value, bottom = session.bottomSeat(front), rear = session.bottomSeat(front === 0 ? 1 : 0), [partner] = layout.others, column = layout.own!.board.size / 8
   const places: [Seat, Rect, number][] = [[opponentOf(bottom), layout.own!.top, .9], [bottom, layout.own!.bottom, 1.25], [opponentOf(rear), partner.top, .9], [rear, partner.bottom, 1.25]]
   return <>{places.map(([seat, row, down]) => {
-    const now = acting[seat], face = session.at(seat)?.face ?? strangers[seat]
+    const now = acting[seat], face = session.player(seat)?.face ?? strangers[seat]
     return <div key={seat} class="seated" data-stand={`${row.x + column * 6.55},${row.y + row.height * down},${column * 2.3}`}><div>
       <Portrait face={face} look={now?.look} mood={now?.mood} />
       {now?.emote && <span class="bubble bubble-emote" key={now.key}><EmoteIcon emote={now.emote} face={face} /></span>}

@@ -1,3 +1,4 @@
+import { useSignalEffect } from '@preact/signals'
 import type { ComponentChildren } from 'preact'
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import { isCoverable, type ErrorCode, type Person } from '../../shared/protocol'
@@ -8,6 +9,7 @@ import { play, playEmote } from '../audio/sound'
 import { Hand } from '../hand'
 import { beInRoom, face, keepGame, name, playerKey, testing } from '../identity'
 import { Link } from '../net/link'
+import { outdated } from '../net/version'
 import { go } from '../route'
 import type { Layout } from '../scene/layout'
 import type { Stage } from '../scene/Stage'
@@ -57,6 +59,8 @@ function Room({ code }: { code: string }) {
   useSessionSounds(session)
   usePartnerNotice(session)
   useWakeLock(session)
+  // A page from before an update loads itself again, but not in the middle of a game.
+  useSignalEffect(() => { if (outdated.value && session.room.value && session.room.value.phase !== 'playing') location.reload() })
   const lost = useLost(session)
 
   const room = session.room.value, phase = room?.phase ?? 'lobby', playing = phase === 'playing' && session.seat.value !== null

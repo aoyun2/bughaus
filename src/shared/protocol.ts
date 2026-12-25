@@ -57,6 +57,9 @@ export interface Person {
   left?: true
 }
 
+/** Someone who played in the last game, as they were when it ended. They may have gone since. */
+export interface Played { seat: Seat; id: string; name: string; face: number; wins: number }
+
 export type Phase = 'lobby' | 'playing' | 'over'
 export type Scope = 'all' | 'team'
 
@@ -73,6 +76,8 @@ export interface RoomState {
   people: Person[]
   config: MatchConfig
   match: MatchState | null
+  /** Who played in the game that has just ended, for its result. Empty in the lobby and during a game. */
+  played: Played[]
   /** Who is ready for the next game. */
   ready: string[]
   /** Match wins, keyed by person, so they survive a change of teams. */
@@ -132,6 +137,8 @@ export type ServerMessage =
   | { t: 'pong'; at: number; now: number }
   /** Asks for any answer, to find connections that died without closing. */
   | { t: 'hey' }
+  /** When the code that is running was deployed, sent first on every connection. A page that hears two different times loads itself again. */
+  | { t: 'version'; at: number }
   | { t: 'error'; code: ErrorCode }
 
 /** What it takes to follow a game without being in the room. */
@@ -139,6 +146,7 @@ export type WatchMessage = Extract<ServerMessage, { t: 'room' | 'move' }>
 
 /** Sent to people on the home page. */
 export type LobbyMessage =
+  | { t: 'version'; at: number }
   /** The public list, whenever it changes. */
   | { t: 'rooms'; rooms: ListedRoom[] }
   /** The public game shown on the home page, as it is played; null when there is none. */

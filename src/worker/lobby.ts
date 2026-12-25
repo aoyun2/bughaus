@@ -115,6 +115,7 @@ export class Lobby extends DurableObject<Env> {
   fetch() {
     const { 0: client, 1: server } = new WebSocketPair()
     this.ctx.acceptWebSocket(server)
+    server.send(JSON.stringify({ t: 'version', at: deployed(this.env) } satisfies LobbyMessage))
     server.send(this.rows())
     server.send(JSON.stringify(this.picture()))
     void this.showNext()

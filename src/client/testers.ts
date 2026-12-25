@@ -41,9 +41,15 @@ function choose(session: Session, seat: Seat): string | null {
   return best
 }
 
+/** Kept while the tab is open, so that after a reload the same players come back to their places. */
+const seed = (() => {
+  const fresh = Array.from(crypto.getRandomValues(new Uint8Array(15)), b => b.toString(16).padStart(2, '0')).join('')
+  try { const kept = sessionStorage.getItem('testers') ?? fresh; sessionStorage.setItem('testers', kept); return kept } catch { return fresh }
+})()
+
 /** One player who comes in, plays and now and then sends an emote. Returns a function that makes them leave. */
 function tester(code: string, number: number) {
-  const session = new Session(), key = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''), face = randomFace()
+  const session = new Session(), key = seed + number.toString(16).padStart(2, '0'), face = randomFace(() => (parseInt(seed.slice(0, 8), 16) * number * .618034) % 1)
   session.connect(new Link(code, () => ({ t: 'hello', key, name: `Tester ${number}`, face }), {
     message: message => {
       // Nobody looks at what they see, so their moves are not rated.

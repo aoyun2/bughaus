@@ -30,7 +30,7 @@ function useSaid(session: Session, seat: Seat): Said | null {
       timer = window.setTimeout(() => setSaid(null), ms)
     }
     const stop = [
-      session.on('chat', line => { if (settings.value.bubbles && session.at(seat)?.id === line.from) show({ line }, line.emote ? 2600 : 4200) }),
+      session.on('chat', line => { if (settings.value.bubbles && session.player(seat)?.id === line.from) show({ line }, line.emote ? 2600 : 4200) }),
       session.on('call', ({ from, call }) => { if (from === seat) show({ call }, 3800) }),
     ]
     return () => { clearTimeout(timer); for (const off of stop) off() }
@@ -40,7 +40,7 @@ function useSaid(session: Session, seat: Seat): Said | null {
 
 function Bubble({ session, said, seat }: { session: Session; said: Said; seat: Seat }) {
   const { line, call } = said
-  if (line?.emote) return <Shown key={said.key}><EmoteIcon emote={line.emote} face={line.face} other={session.at(opponentOf(seat))?.face} /></Shown>
+  if (line?.emote) return <Shown key={said.key}><EmoteIcon emote={line.emote} face={line.face} other={session.player(opponentOf(seat))?.face} /></Shown>
   if (line) return <span class="bubble" key={said.key}>{line.text}</span>
   return call ? <span class="bubble bubble-call" key={said.key}><Called call={call} seat={seat} /></span> : null
 }
@@ -60,7 +60,7 @@ function Shown({ children }: { children: ComponentChildren }) {
 function Reserve({ session, stage, seat, own, front }: { session: Session; stage: Stage | null; seat: Seat; own: boolean; front: boolean }) {
   void session.version.value
   const color = colorOf(seat), board = session.match?.boards[boardOf(seat)], sharer = own ? sharerOf(seat, session.boards) : null, reached = sharer === null ? null : session.reaching.value[sharer]
-  return <div class="reserve" role="group" aria-label={`${session.at(seat)?.name ?? ''} reserve`}>
+  return <div class="reserve" role="group" aria-label={`${session.player(seat)?.name ?? ''} reserve`}>
     {POCKET_ROLES.map(role => {
       const count = Math.max(0, (board?.reserve(color, role) ?? 0) - (stage?.flying(seat, role) ?? 0))
       return <Slot key={role} seat={seat} role={role} count={count} own={own && (front || count > 0)} reached={role === reached} />
@@ -114,13 +114,13 @@ function useActing(session: Session, seat: Seat): Look | undefined {
     const watch = setInterval(() => { const { match } = session; worry(Boolean(match && match.isRunning(boardOf(seat)) && match.clock(seat, session.now()) < WARN)) }, 400)
     return () => { clearTimeout(timer); clearInterval(watch); for (const off of stop) off() }
   }, [session, seat])
-  return look ?? (session.at(seat)?.online === false ? LOOKS.calm : worried ? LOOKS.scared : undefined)
+  return look ?? (session.player(seat)?.online === false ? LOOKS.calm : worried ? LOOKS.scared : undefined)
 }
 
 /** One player, at their edge of the board: the pieces they hold, and a plate with their name, time and character. Beside a small board these are in a column. */
 export function Strip({ session, stage, seat, panel, table, leans, chatting }: { session: Session; stage: Stage | null; seat: Seat; panel: Panel; table: Table; leans: boolean; /** Whether the chat is in view, so that text is not shown twice. */ chatting: boolean; }) {
   void session.version.value
-  const room = session.room.value, seated = room?.phase !== 'lobby', person = session.at(seat), said = useSaid(session, seat), mine = session.seat.value, me = mine === seat, look = useActing(session, seat), winner = room?.phase === 'over' ? session.match?.outcome?.winner ?? null : null, end = panel.endsWith('top') ? 'top' : 'bottom', on = leans || panel.startsWith('back'), at = place(table[end], on), hand = table.hands?.[end], held = <Reserve session={session} stage={stage} seat={seat} own={me} front={panel.startsWith('front')} />, column = `${table.board.size / 8}px`
+  const room = session.room.value, seated = room?.phase !== 'lobby', person = session.player(seat), said = useSaid(session, seat), mine = session.seat.value, me = mine === seat, look = useActing(session, seat), winner = room?.phase === 'over' ? session.match?.outcome?.winner ?? null : null, end = panel.endsWith('top') ? 'top' : 'bottom', on = leans || panel.startsWith('back'), at = place(table[end], on), hand = table.hands?.[end], held = <Reserve session={session} stage={stage} seat={seat} own={me} front={panel.startsWith('front')} />, column = `${table.board.size / 8}px`
   const given = session.match?.state.boards[boardOf(seat)].checks[colorOf(seat) === 'white' ? 0 : 1] ?? 0, emote = Boolean(said?.line?.emote && person && seated)
   return <>
   {hand && <div class="strip hand" {...place(hand, on)} style={{ ...place(hand, on).style, '--high': `${hand.height}px`, '--column': column }} data-panel={panel} data-solid data-mine={me}>{held}</div>}

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { packFaces, unpackFaces, type ClientMessage, type ServerMessage } from '../src/shared/protocol'
+import { teamOf } from '../src/shared/seats'
 import { nextPlayers } from '../src/shared/line'
 import { Room, type RoomHost, type SavedRoom } from '../src/shared/room'
 
@@ -412,6 +413,28 @@ describe('lost connections', () => {
     const { room, ids } = started()
     ids.forEach(id => room.leave(id)); now += 70_000; room.tick()
     expect(room.state.phase).toBe('playing')
+  })
+  it('keeps every seat while nobody is here, and gives the others time to return after the first', () => {
+    const { room, ids, say } = started()
+    say(1, { t: 'resign' }); ids.forEach(id => room.leave(id)); now += 10 * 60_000; room.tick()
+    expect(room.state.people.map(p => p.seat).sort()).toEqual([0, 1, 2, 3])
+    expect(room.join(key(1), 'P1', 0)).toBe(ids[1])
+    now += 60_000; room.tick()
+    expect(room.state.people).toHaveLength(4)
+    now += 40_000; room.tick()
+    expect(room.state.people.map(p => p.id)).toEqual([ids[1]])
+    expect(room.state.host).toBe(ids[1])
+  })
+  it('remembers who played after they have gone, until the next game or the lobby', () => {
+    const { room, ids, say } = started()
+    expect(room.state.played).toEqual([])
+    say(1, { t: 'resign' }); say(2, { t: 'leave' })
+    expect(room.state.people.some(p => p.id === ids[2])).toBe(false)
+    const { winner } = room.state.match!.outcome!
+    expect(room.state.played.map(p => p.name).sort()).toEqual(['P0', 'P1', 'P2', 'P3'])
+    for (const p of room.state.played) expect(p.wins).toBe(teamOf(p.seat) === winner ? 1 : 0)
+    say(0, { t: 'lobby' })
+    expect(room.state.played).toEqual([])
   })
   it('keeps a place in line through a short drop', () => {
     const { room } = full(), id = room.join(key(7), 'Eve', 0)!

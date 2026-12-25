@@ -114,6 +114,13 @@ export class Session {
   person(id: string): Person | undefined { return this.room.value?.people.find(p => p.id === id) }
   at(seat: Seat): Person | undefined { return this.room.value?.people.find(p => p.seat === seat) }
 
+  /** Who plays in this seat, or after a game who played in it, even if they have gone since. */
+  player(seat: Seat): Person | undefined {
+    const room = this.room.value, played = room?.phase === 'over' ? room.played.find(p => p.seat === seat) : undefined
+    if (!played) return this.at(seat)
+    return { ...this.person(played.id) ?? { ...played, online: false, away: null }, seat }
+  }
+
   get boards(): BoardCount { return this.match?.config.boards ?? this.room.value?.config.boards ?? 2 }
 
   /** The seat at the bottom of a board, seen from this player's side of the table. */
@@ -166,6 +173,8 @@ export class Session {
   }
 
   private adopt({ room, you, now, chat, refused }: Extract<ServerMessage, { t: 'room' }>) {
+    // A room that has been playing since before an update does not say who played.
+    room.played ??= []
     const before = this.room.value, was = this.match?.state, had = this.seat.value
     if (this.bestTrip === Infinity) this.offset = now - Date.now()
     this.match = room.match ? new Match(room.match) : null

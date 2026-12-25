@@ -146,7 +146,7 @@ button.colour{min-height:32px;padding:0 11px 0 5px;font-weight:750;position:rela
 .feed{flex:1;min-height:0;display:flex;flex-flow:column-reverse wrap;align-content:flex-start;column-gap:24px;width:100%;padding:4px 6px;overflow:hidden;text-align:left;font-size:14.5px}.feed p{width:100%;padding-top:4px}
 .feed p>small,.feed .note .critter{display:none}.feed p.note{display:block}
 /* A name and its emote stay on one line, so that a long name is not cut off at the top. */
-.feed p:has(>.emote){display:flex;align-items:center}.feed p:has(>.emote) b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.feed p .emote{flex:none}
+.feed p b{display:inline-block;max-width:100%}.feed p:has(>.emote){display:flex;flex-wrap:wrap;align-items:center}.feed p .emote{flex:none}
 .asks{position:relative;flex:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:0;padding:0 4px}
 .talk .asks::before{content:'';position:absolute}.side-talk>:is(.asks,.say){border-top:1.5px solid var(--line)}
 .asks button{position:relative;height:44px;padding:0 1px}
@@ -202,10 +202,10 @@ button.colour{min-height:32px;padding:0 11px 0 5px;font-weight:750;position:rela
 .result-actions{display:grid;gap:10px}.result .pair{gap:8px}.result .button{padding:0 10px;font-size:clamp(14px,4.6vw,17px)}.result .waiting{min-height:44px}
 @container (max-height:480px){.result{padding:12px 16px}.result h1{font-size:26px}.score{margin:8px 0}.score li{padding:7px 12px}.score strong{margin:0;font-size:24px}.member .critter{width:30px}.faces .critter{max-width:34px}.result .button{min-height:44px}.swaps h2{display:none}.swaps{margin-bottom:6px}.swaps ul{--face:44px;--turn:26px}}
 @container (max-height:480px) and (min-width:560px){.result .button{font-size:15px;padding:0 4px}.result .pair{gap:6px}.result{width:min(560px,100cqw - 24px);left:calc(50cqw - min(280px,50cqw - 12px));display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 20px;align-items:center}.score{margin:4px 0;grid-row:2/4}.score li{padding:5px 12px}.score strong{position:absolute;top:4px;right:12px}.result:not(:has(.swaps)) .result-actions{grid-row:2/4}.result-head{grid-column:1/-1}.score{grid-template-columns:minmax(0,1fr)}.swaps{margin:0}}
-@container (max-width:759px) and (min-height:481px){.result{margin-block:auto 0}}
+@container (max-width:759px) and (min-height:481px){.result{left:max(12px,50cqw - 180px);margin-block:auto 0}}
 @container (max-height:700px) and (min-height:481px){.result{padding:20px 20px 18px}.result h1{font-size:42px}.score{margin:8px 0}.score li{padding:7px 14px}.score strong{margin-bottom:2px;font-size:30px}}
 .free{min-height:44px}
-@media(max-width:350px){.member{gap:3px}.member .critter{width:26px}.score li{padding-inline:7px}.member strong{font-size:17px!important}}
+@media(max-width:350px){.member{gap:3px}.member .critter{width:26px}.score li{padding-inline:8px 12px}.member strong{font-size:17px!important}}
 /* Red is the player's own team, here and in the names on the nameplates. */
 .score [data-side=us] :is(em,.icon){color:#fff}
 @media(max-height:680px) and (orientation:portrait){.lobby[data-boards="3"] .lobby-main{gap:7px}.lobby[data-boards="3"] .team ul{gap:1px}.lobby[data-boards="3"] .team{padding-block:7px}}

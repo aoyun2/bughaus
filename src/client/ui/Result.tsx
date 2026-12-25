@@ -1,5 +1,5 @@
 import { mixes } from '../../shared/config'
-import { swaps } from '../../shared/line'
+import { nextPlayers, swaps } from '../../shared/line'
 import { boardOf, opponentOf, seatsFor, seatsOf, teamOf, type Team } from '../../shared/seats'
 import type { Session } from '../session'
 import { END_NAMES } from './copy'
@@ -14,17 +14,17 @@ const listed = (names: string[]) => (names.length < 2 ? names.join('') : `${name
 export function Result({ session, onLeave, onClose }: { session: Session; onLeave: () => void; onClose: () => void }) {
   const room = session.room.value!, outcome = session.match?.outcome
   if (!outcome) return null
-  const seat = session.seat.value, mine: Team | null = seat === null ? null : teamOf(seat), order: Team[] = mine === 1 ? [1, 0] : [0, 1]
-  const { boards } = session, names = (team: Team) => listed(seatsOf(team, boards).map(s => session.at(s)?.name ?? ''))
+  const own = room.played.find(p => p.id === session.me.value)?.seat ?? session.seat.value, mine: Team | null = own === null ? null : teamOf(own), order: Team[] = mine === 1 ? [1, 0] : [0, 1]
+  const { boards } = session, names = (team: Team) => listed(seatsOf(team, boards).map(s => session.player(s)?.name ?? ''))
   const title = room.champion !== null ? (room.champion === mine ? 'You won the series' : `${names(room.champion)} won the series`)
     : outcome.winner === null ? 'Draw' : mine === null ? `${names(outcome.winner)} won` : outcome.winner === mine ? 'You won' : 'You lost'
-  const host = session.isHost.value, coming = swaps(room), everyone = seatsFor(boards).every(s => session.at(s)?.online || coming.some(c => c.seat === s)), grades = session.grades.value
+  const host = session.isHost.value, coming = swaps(room).map(change => ({ ...change, out: change.out ?? session.player(change.seat) })), next = nextPlayers(room), everyone = !next.includes(null), grades = session.grades.value
   // On a single board the player it happened to is named.
   const loser = outcome.winner === null || outcome.board === null ? undefined : seatsOf((1 - outcome.winner) as Team, boards).find(s => boardOf(s) === outcome.board)
-  const ending = loser === undefined ? END_NAMES[outcome.reason] : outcome.reason === 'hill' ? `${session.at(opponentOf(loser))?.name ?? 'A player'}’s king reached the middle` : outcome.reason === 'checks' ? `${session.at(opponentOf(loser))?.name ?? 'A player'} gave three checks`
-    : `${session.at(loser)?.name ?? 'A player'} ${{ time: 'ran out of time', resign: 'resigned', left: 'left', mate: 'was checkmated' }[outcome.reason as 'mate']}`
+  const ending = loser === undefined ? END_NAMES[outcome.reason] : outcome.reason === 'hill' ? `${session.player(opponentOf(loser))?.name ?? 'A player'}’s king reached the middle` : outcome.reason === 'checks' ? `${session.player(opponentOf(loser))?.name ?? 'A player'} gave three checks`
+    : `${session.player(loser)?.name ?? 'A player'} ${{ time: 'ran out of time', resign: 'resigned', left: 'left', mate: 'was checkmated' }[outcome.reason as 'mate']}`
   // Whoever left without anyone in line to take their place.
-  const gone = seatsFor(boards).filter(s => !session.at(s)?.online && !coming.some(c => c.seat === s)).map(s => session.at(s)?.name ?? 'Someone')
+  const gone = seatsFor(boards).filter((_, i) => !next[i]).map(s => session.player(s)?.name ?? 'Someone')
   const leaving = coming.flatMap(c => c.out?.name ?? [])
   // When teams change after every game, wins belong to people and not to teams.
   const mixed = mixes(room.config)
@@ -35,15 +35,15 @@ export function Result({ session, onLeave, onClose }: { session: Session; onLeav
       {!mixed && <strong>{room.series[team]}</strong>}
       {seatsOf(team, boards).map(s => {
         const { great, brilliant } = grades[s]
-        return <div class="member" key={s}><Portrait face={session.at(s)?.face ?? 0} mood={outcome.winner === null ? undefined : outcome.winner === team ? 'won' : 'lost'} /><span><Name>{session.at(s)?.name}</Name></span>{room.ready.includes(session.at(s)?.id ?? '') && <Icon name="check" />}{mixed && <strong title="Games won">{room.wins[session.at(s)?.id ?? ''] ?? 0}</strong>}{brilliant > 0 && <em title="Brilliant moves">{brilliant}!!</em>}{great > 0 && <em title="Great moves">{great}!</em>}</div>
+        return <div class="member" key={s}><Portrait face={session.player(s)?.face ?? 0} mood={outcome.winner === null ? undefined : outcome.winner === team ? 'won' : 'lost'} /><span><Name>{session.player(s)?.name}</Name></span>{room.ready.includes(session.player(s)?.id ?? '') && <Icon name="check" />}{mixed && <strong title="Games won">{room.played.find(p => p.seat === s)?.wins ?? 0}</strong>}{brilliant > 0 && <em title="Brilliant moves">{brilliant}!!</em>}{great > 0 && <em title="Great moves">{great}!</em>}</div>
       })}
     </li>)}</ul>
     {coming.length > 0 && <div class="swaps" role="group" aria-label={`Next game: ${listed(coming.map(c => c.in.name))} in${leaving.length ? `, ${listed(leaving)} out` : ''}`}>
       <h2>Next game</h2>
-      <ul data-many={coming.length}>{coming.map(({ out, in: next, seat }) => <li key={seat}>
+      <ul data-many={coming.length}>{coming.map(({ out, in: joins, seat }) => <li key={seat}>
         <figure class="goes">{out ? <Portrait face={out.face} look={LOOKS.kind} /> : <Portrait face={0} shadow />}<figcaption><Name>{out?.name}</Name></figcaption></figure>
         <svg class="turns" viewBox="0 0 34 26" aria-hidden="true"><path d="M2 14.5C9.5 8.2 18.6 7.6 30.6 12.4M22.4 4.6C25.8 7 28.7 9.6 31.4 12.7 27.4 15 24.2 17.6 21.6 21.2" /></svg>
-        <figure class="comes"><Portrait face={next.face} look={LOOKS.fine} /><figcaption><Name>{next.name}</Name></figcaption></figure>
+        <figure class="comes"><Portrait face={joins.face} look={LOOKS.fine} /><figcaption><Name>{joins.name}</Name></figcaption></figure>
       </li>)}</ul>
     </div>}
     <div class="result-actions">

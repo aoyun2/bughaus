@@ -245,6 +245,7 @@ export class Hall extends DurableObject<Env> {
     if (resource === 'watch' && !table?.isPlaying) return new Response(null, { status: 404 })
     const { 0: client, 1: server } = new WebSocketPair()
     this.ctx.acceptWebSocket(server)
+    if (resource !== 'watch') server.send(JSON.stringify({ t: 'version', at: deployed(this.env) } satisfies ServerMessage))
     if (!table) {
       server.send(JSON.stringify({ t: 'error', code: 'missing' } satisfies ServerMessage))
       server.close(4004, 'missing')

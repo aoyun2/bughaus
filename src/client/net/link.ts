@@ -3,6 +3,7 @@ import type { MatchConfig } from '../../shared/config'
 import type { ClientMessage, Hello, LobbyMessage, ServerMessage } from '../../shared/protocol'
 import { BEAT, BEAT_EVERY } from '../../shared/protocol'
 import { isInRoom } from '../identity'
+import { heardVersion } from './version'
 
 /** `replaced`: the same player has connected from another tab. */
 export type LinkStatus = 'connecting' | 'open' | 'lost' | 'replaced'
@@ -66,6 +67,7 @@ export class Link {
       this.expect(SILENCE)
       this.show('open')
       if (message.t === 'hey') this.send({ t: 'here' })
+      else if (message.t === 'version') heardVersion(message.at)
       else this.events.message(message)
     }
     socket.onclose = ({ code }) => {
@@ -130,7 +132,7 @@ export const roomExists = async (id: string) => ((await (await api(`rooms/${id}`
 const AWAY_AFTER = 5000
 
 /** Follows the home page's server, and tells it who is here. */
-export function watchLobby(onMessage: (message: LobbyMessage) => void, me: () => Omit<Hello, 't'>) {
+export function watchLobby(onMessage: (message: Exclude<LobbyMessage, { t: 'version' }>) => void, me: () => Omit<Hello, 't'>) {
   let socket: WebSocket | null = null, timer = 0, ended = false
   /** Someone who is in a room in another tab is counted there. */
   let counted = false
@@ -145,7 +147,12 @@ export function watchLobby(onMessage: (message: LobbyMessage) => void, me: () =>
     url.protocol = url.protocol.replace('http', 'ws')
     socket = new WebSocket(url)
     counted = false
-    socket.onmessage = ({ data }) => { if (data !== BEAT) onMessage(JSON.parse(data)) }
+    socket.onmessage = ({ data }) => { 
+      if (data === BEAT) return
+      const message = JSON.parse(data) as LobbyMessage
+      if (message.t === 'version') heardVersion(message.at)
+      else onMessage(message)
+    }
     socket.onopen = () => void introduce()
     socket.onclose = () => { if (!ended) timer = window.setTimeout(connect, 3000 + Math.random() * 3000) }
   }
