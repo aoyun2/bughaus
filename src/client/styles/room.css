@@ -212,15 +212,3 @@ button.colour{min-height:32px;padding:0 11px 0 5px;font-weight:750;position:rela
 @media(max-height:600px) and (orientation:portrait){.lobby[data-boards="3"] .lobby-main{gap:5px}.lobby[data-boards="3"] .lobby-main>.table-talk{min-height:64px}.lobby[data-boards="3"] .team{padding-block:4px}}
 /* The button that closes the emotes keeps its size, however low the card is. */
 .side-talk .emote-grid+.say{height:44px}
-/* The player's own team has its names on red, here as on the nameplates. The characters stay on white, since some of them are red. */
-:is(.team[data-own=true],.score [data-side=us]){position:relative;isolation:isolate}
-:is(.team[data-own=true],.score [data-side=us])::before{content:'';position:absolute;z-index:-1;inset:0;border:0 solid;border-image:var(--red-1) 45 fill/15px;background:linear-gradient(var(--red) 0 0) center/calc(100% - 18px) calc(100% - 18px) no-repeat;clip-path:polygon(calc(var(--cut) + 5px) 0,100% 0,100% 100%,calc(var(--cut) - 5px) 100%)}
-.versus+.team[data-own=true]::before{clip-path:polygon(0 0,calc(100% - var(--cut) - 5px) 0,calc(100% - var(--cut) + 5px) 100%,0 100%)}
-.team[data-own=true] :is(.name,.icon-check,span.colour,.free b),.score [data-side=us] :is(.member,strong,em,.icon){color:#fff}
-.teams{--cut:calc(var(--piece) + 11px)}.score{--cut:50px}
-@media(min-width:1000px) and (min-height:560px){.lobby:has(>.docked) .teams{--cut:calc(var(--piece) + 25px)}}
-@container (max-height:480px){.score{--cut:44px}}@container (max-height:700px) and (min-height:481px){.score{--cut:52px}}
-@media(max-width:350px){.teams{--cut:calc(var(--piece) + 6px)}.score{--cut:34px}}
-/* Names keep clear of the slanted edge. */
-.team li:not([data-moving]) .about{padding-left:8px}.versus+.team li .about{padding:0 8px 0 0}.score .member .critter{margin-right:8px}
-@media(max-width:350px){.team li:not([data-moving]) .about{padding-left:4px}.versus+.team li:not([data-moving]) .about{padding-right:4px}.score .member .critter{margin-right:5px}}

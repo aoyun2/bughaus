@@ -17,28 +17,23 @@
 .strip{position:absolute;z-index:3;display:flex;color:var(--ink);transition:opacity .15s}
 .strip:has(.bubble){z-index:23}
 .stage[data-swapping] :is(.strip,.frame,.docked:has(.side-talk),.bar[data-upright=true]){opacity:0}
-/* A player's nameplate, the same on every board: their name, their time and their character on an outlined plate. The part with the name is red for the
-   player's own team, as in the lobby and in the result, and otherwise white or black like their pieces. The time they have left is a bar behind the clock in that colour. The digits on the bar are
-   a second copy that is cut together with it. The time is faint while it does not run. The character is half as tall again as the plate, so its head is well above the outline. */
+/* A player's nameplate, the same on every board: their name, their time and their character on an outlined plate. The time they have left is a bar behind the text, white or black
+   like their pieces, which gets shorter from the left. Text on the bar is a second copy that is cut together with it. The time is faint while it does not run. The character is
+   half as tall again as the plate, so its head is well above the outline. */
 .plate{--tall:clamp(26px,var(--high)*.74,46px);--tile:min(var(--high)*1.08,var(--tall)*1.8);position:relative;flex:1;min-width:0;max-width:330px;margin-left:auto;display:flex;align-items:flex-end;padding:0 4px 3px 0}
-.card{container-type:inline-size;position:relative;flex:1;min-width:0;height:var(--tall);border:0 solid;border-image:var(--yellow-1) 45 fill/calc(var(--tall)*.44);background:linear-gradient(var(--table) 0 0) center/calc(100% - max(14px,var(--tall)*.36)) calc(100% - max(14px,var(--tall)*.36)) no-repeat}
-/* The same outline in another colour, cut off where the name ends. */
-.card::before{content:'';position:absolute;z-index:1;inset:0;border:0 solid;border-image:var(--paper-1) 45 fill/calc(var(--tall)*.44);background:linear-gradient(var(--card) 0 0) center/calc(100% - max(14px,var(--tall)*.36)) calc(100% - max(14px,var(--tall)*.36)) no-repeat;--tag:calc((100cqw - var(--tile))*.56);clip-path:polygon(0 0,calc(var(--tag) + 4px) 0,calc(var(--tag) - 4px) 100%,0 100%)}
-.strip[data-color=black] .card::before{border-image-source:var(--black-1);background-image:linear-gradient(#25211b 0 0)}.strip[data-side=us] .card::before{border-image-source:var(--red-1);background-image:linear-gradient(var(--red) 0 0)}
-.strip:is([data-side=us],[data-color=black]) .who{color:#fff}
+.card{position:relative;flex:1;min-width:0;height:var(--tall);border:0 solid;border-image:var(--yellow-1) 45 fill/calc(var(--tall)*.44);background:linear-gradient(var(--table) 0 0) center/calc(100% - max(14px,var(--tall)*.36)) calc(100% - max(14px,var(--tall)*.36)) no-repeat}
 .tile{position:absolute;z-index:2;right:7px;bottom:1px;width:var(--tile);height:var(--tile);display:grid;align-items:end;pointer-events:none}
 .tile .critter{height:100%}
-.face{--tag:calc((100cqw - var(--tile))*.56);display:flex;align-items:center;justify-content:flex-end;gap:5px;height:100%;padding:0 calc(var(--tile) + 6px) 0 clamp(8px,var(--tall)*.3,12px)}
-.time-bar{position:absolute;inset:0;border:0 solid;border-image:var(--paper-1) 45 fill/calc(var(--tall)*.44);background:linear-gradient(var(--card) 0 0) center/calc(100% - max(14px,var(--tall)*.36)) calc(100% - max(14px,var(--tall)*.36)) no-repeat;clip-path:inset(0 0 0 calc(var(--tag) - 4px + (100% - var(--tag) + 4px)*var(--gone,0)))}
+.face{display:flex;align-items:center;gap:5px;height:100%;padding:0 calc(var(--tile) + 6px) 0 clamp(8px,var(--tall)*.3,12px)}
+.time-bar{position:absolute;inset:0;border:0 solid;border-image:var(--paper-1) 45 fill/calc(var(--tall)*.44);background:linear-gradient(var(--card) 0 0) center/calc(100% - max(14px,var(--tall)*.36)) calc(100% - max(14px,var(--tall)*.36)) no-repeat;clip-path:inset(0 0 0 calc(100%*var(--gone,0)))}
 .strip[data-color=black] .time-bar{border-image-source:var(--black-1);background-image:linear-gradient(#25211b 0 0);color:#fff}
 .card:not([data-running]) .time{opacity:.45}.card[data-low] .time-bar .time{color:var(--red);opacity:1}.card[data-low][data-running] .time{animation:low 1s ease-in-out infinite}@keyframes low{50%{transform:scale(1.1)}}
-.who{position:relative;z-index:2;flex:none;width:calc(var(--tag) - clamp(8px,var(--tall)*.3,12px) - 5px);margin-right:auto;min-width:0;display:flex;font-size:clamp(11.5px,var(--tall)*.4,17px);font-weight:700;font-stretch:78%;line-height:1.15;white-space:nowrap}
+.who{flex:1;min-width:0;display:flex;font-size:clamp(11.5px,var(--tall)*.4,17px);font-weight:700;font-stretch:78%;line-height:1.15;white-space:nowrap}
 .who .fits{flex:1}
 .time{flex:none;font-size:clamp(15px,var(--tall)*.56,26px);font-family:var(--head);font-variant-numeric:tabular-nums;letter-spacing:-.03em;line-height:1}
 /* With little width the name is over the time. */
 .strip[data-stack=true] .plate{--tall:clamp(46px,var(--high)*.84,62px);--tile:calc(var(--tall)*1.23);padding:0 3px 2px}
-.strip[data-stack=true] .card::before{clip-path:polygon(0 0,100% 0,100% 46%,0 49%)}
-.strip[data-stack=true] .face{display:grid;grid-template:calc(var(--tall)*.37) calc(var(--tall)*.38)/minmax(0,1fr);align-content:start;align-items:center;justify-items:start;gap:0;padding:calc(var(--tall)*.1) calc(var(--tile) - 4px) 0 calc(var(--tall)*.33)}.strip[data-stack=true] .time-bar{clip-path:inset(45% 0 0 calc(100%*var(--gone,0)))}.strip[data-stack=true] .time-bar .time{grid-row:2}
+.strip[data-stack=true] .face{display:grid;grid-template:calc(var(--tall)*.37) calc(var(--tall)*.38)/minmax(0,1fr);align-content:start;align-items:center;justify-items:start;gap:0;padding:calc(var(--tall)*.1) calc(var(--tile) - 4px) 0 calc(var(--tall)*.33)}
 .strip[data-stack=true] .who{width:100%;font-size:calc(var(--tall)*.285)}.strip[data-stack=true] .time{font-size:calc(var(--tall)*.35)}.strip[data-stack=true] .tile{right:5px;bottom:4px}
 .strip[data-stack=true] .checks{position:absolute;right:calc(var(--tile) - 6px);bottom:8px;flex-direction:row}
 /* In a column the character stands beside them, or on the plate where that is too narrow. */
@@ -121,3 +116,5 @@
   .strip .bubble.bubble-emote,.strip .bubble.bubble-emote[data-under]{top:auto;bottom:0;width:max(calc(var(--tile)*1.12),52px);padding:0;border:0;border-image:none;background:none;transform-origin:50% 100%;animation:pop .2s cubic-bezier(.3,1.5,.5,1)}
   .strip[data-column=narrow] .bubble.bubble-emote.bubble-emote{bottom:5px}
 }
+/* A small heart by the head of whoever is on the player's team. */
+.mate{position:absolute;z-index:1;left:1%;top:6%;width:37%;height:37%;overflow:visible;rotate:-12deg}.mate path{fill:var(--red);stroke:var(--ink);stroke-width:2.8;stroke-linejoin:round}

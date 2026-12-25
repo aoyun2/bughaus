@@ -11,7 +11,7 @@ import { Clock, WARN } from './Clock'
 import { PIECE_NAMES } from './copy'
 import { LOOKS, Portrait, type Look } from './Critter'
 import { EmoteIcon } from './Emote'
-import { Name, PieceIcon, place } from './parts'
+import { Mate, Name, PieceIcon, place } from './parts'
 import { Called } from './Talk'
 
 /** A player's place: at the board in front, or on the tilted plane. */
@@ -128,12 +128,12 @@ export function Strip({ session, stage, seat, panel, table, leans, chatting }: {
     {!hand && held}
     {(person || !room || seated) && <div class="plate">
       <div class="card">{[false, true].map(bar => <div key={bar} class={bar ? 'face time-bar' : 'face'} aria-hidden={bar}>
-        {!bar && <div class="who">{person?.away ? <Away session={session} since={person.away} left={person.left === true} /> : <Name>{person?.name}</Name>}</div>}
+        <div class="who">{person?.away ? <Away session={session} since={person.away} left={person.left === true} /> : <Name>{person?.name}</Name>}</div>
         {room?.config.variant === 'checks' && session.match && <span class="checks" role={bar ? undefined : 'img'} aria-label={bar ? undefined : `Checks given: ${given}`}>{[1, 2, 3].map(n => <i key={n} data-on={given >= n} />)}</span>}
         <Clock session={session} seat={seat} bar={bar} />
       </div>)}</div>
       {/* At the far end from the pieces they hold, so that it is not taken for one of them. */}
-      {person && seated && <span class="tile"><Portrait face={person.face} look={look} mood={winner === null ? undefined : winner === teamOf(seat) ? 'won' : 'lost'} />{emote && <Bubble session={session} said={said!} seat={seat} />}</span>}
+      {person && seated && <span class="tile"><Mate session={session} seat={seat} /><Portrait face={person.face} look={look} mood={winner === null ? undefined : winner === teamOf(seat) ? 'won' : 'lost'} />{emote && <Bubble session={session} said={said!} seat={seat} />}</span>}
     </div>}
     {said && !emote && (!me || said.line?.emote) && !(chatting && said.line && !said.line.emote) && <Bubble session={session} said={said} seat={seat} />}
   </div></>

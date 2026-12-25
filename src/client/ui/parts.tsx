@@ -2,7 +2,9 @@ import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { Color, Role } from '../../shared/board'
 import { pieceUrl } from '../board/theme'
+import { teamOf, type Seat } from '../../shared/seats'
 import type { Rect } from '../scene/layout'
+import type { Session } from '../session'
 import { settings } from '../settings'
 import { INKED, MARKS } from '../logo'
 
@@ -51,6 +53,13 @@ export function Name({ children }: { children?: string }) {
 const ICONS = ['chat', 'flag', 'menu', 'settings', 'close', 'plus', 'copy', 'more', 'user', 'eye', 'smile', 'crown', 'shuffle', 'volume', 'mute', 'flip', 'leave', 'back', 'next', 'check'] as const
 type IconName = (typeof ICONS)[number]
 export const Icon = ({ name }: { name: IconName }) => { const at = ICONS.indexOf(name); return <i class={`icon icon-${name}`} aria-hidden="true" style={{ '--x': at % 8, '--y': Math.floor(at / 8) }} /> }
+
+/** Hangs by the head of whoever is on this player's team. Nobody needs telling about themselves. */
+export const Mate = ({ session, seat }: { session: Session; seat: Seat }) => {
+  const own = session.seat.value
+  return own === null || seat === own || teamOf(seat) !== teamOf(own) ? null
+    : <svg class="mate" viewBox="0 0 24 24" role="img" aria-label="On your team"><path d="M12.4 21.4C8.2 17.9 2.6 14 2.3 8.7 2.1 5 4.6 2.7 7.4 2.9 9.7 3 11.4 4.4 12.1 6.6 13 4 14.9 2.4 17.3 2.6 20.3 2.8 22 5.3 21.7 8.5 21.2 13.7 16.4 17.5 12.4 21.4Z" /></svg>
+}
 
 /** A row of choices with one selected. */
 export function Choices<T extends string | number | boolean>({ label, value, options, onChange, disabled }: {
