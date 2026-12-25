@@ -1,5 +1,5 @@
 import { useRef, useState } from 'preact/hooks'
-import { FACE_PARTS, faceOf, NAME_MAX, nickname, partsOf, randomFace } from '../../shared/protocol'
+import { cleanName, FACE_PARTS, faceOf, NAME_MAX, partsOf, randomFace } from '../../shared/protocol'
 import { face, name, rename, setFace } from '../identity'
 import { Feature, Portrait } from './Critter'
 import { act, type Act } from './moves'
@@ -11,12 +11,13 @@ const HORSE = 5
 /** What the character does when one of its parts changes, in the order of `PARTS`. */
 const REACTIONS: Act[][] = [['land', 'flatten'], ['twirl', 'wobble'], ['peer', 'hop'], ['sneeze', 'wobble'], ['chomp', 'hop']]
 
-/** Where a player puts together their character and chooses their name. It opens at any time, and nothing waits for it. */
+/** Where a player puts together their character and chooses their name. They need a name to go on. */
 export function PlayerSheet({ action = 'Save', onDone, onClose }: { /** What the button says. */ action?: string; onDone?: () => void; onClose: () => void }) {
   const [draft, setDraft] = useState(face.value), [part, setPart] = useState(0), [text, setText] = useState(name.value), chosen = partsOf(draft), now = useRef<HTMLSpanElement>(null)
   const put = (next: number, ...acts: Act[]) => { if (next === draft) return; setDraft(next); act(now.current!, ...acts) }
   const save = (event: Event) => {
     event.preventDefault()
+    if (!cleanName(text)) return
     setFace(draft)
     rename(text)
     onDone?.()
@@ -28,7 +29,7 @@ export function PlayerSheet({ action = 'Save', onDone, onClose }: { /** What the
       <div class="player-top">
         <span class="player-now" ref={now}><Portrait face={draft} /></span>
         <div>
-          <input class="text" value={text} onInput={event => setText(event.currentTarget.value)} maxLength={NAME_MAX} placeholder={nickname(draft)} aria-label="Your name" autocomplete="nickname" autocapitalize="words" spellcheck={false} enterkeyhint="done" />
+          <input class="text" value={text} onInput={event => setText(event.currentTarget.value)} maxLength={NAME_MAX} placeholder="Your name" autofocus={matchMedia('(hover: hover)').matches} aria-label="Your name" autocomplete="nickname" autocapitalize="words" spellcheck={false} enterkeyhint="done" />
           <button type="button" class="button second" onClick={() => put(randomFace(), 'tumble', 'land', 'flatten', 'jump')}><Icon name="shuffle" />Reroll</button>
         </div>
       </div>
@@ -37,7 +38,7 @@ export function PlayerSheet({ action = 'Save', onDone, onClose }: { /** What the
         const option = faceOf(...chosen.map((own, k) => (k === at ? i : own)))
         return <button key={i} type="button" role="radio" aria-checked={chosen[at] === i} aria-label={`${PARTS[at][0]} ${i + 1}`} onClick={() => put(option, ...REACTIONS[at])}><Feature part={at} choice={i} face={draft} lit={chosen[at] === i} /></button>
       })}</div>
-      <button type="submit" class="button main">{action}</button>
+      <button type="submit" class="button main" disabled={!cleanName(text)}>{action}</button>
     </form>
   </Sheet>
 }

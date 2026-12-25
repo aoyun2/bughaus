@@ -1,8 +1,8 @@
-import { computed, signal } from '@preact/signals'
-import { cleanName, isFace, nickname, randomFace } from '../shared/protocol'
-import { route } from './route'
+import { signal } from '@preact/signals'
+import { cleanName, isFace, randomFace } from '../shared/protocol'
 import { readStored, writeStored } from './settings'
 
+/** The player's name. It is empty until they have made their piece, and nobody gets into a room before that. */
 export const name = signal(cleanName(readStored<string>('bughaus.name') ?? ''))
 export function rename(value: string) {
   name.value = cleanName(value)
@@ -17,15 +17,6 @@ export function setFace(value: number) {
   writeStored('bughaus.face', value)
 }
 if (!isFace(kept)) setFace(face.value)
-
-/** Whether this person has just come to the site by a link to a room, and has never seen the piece they were given. */
-const ARRIVED = 'bughaus.arrived'
-let newcomer = route.value.page === 'room' && !name.value && !readStored<boolean>(ARRIVED)
-export const isNewcomer = () => newcomer
-export const arrive = () => { newcomer = false; writeStored(ARRIVED, true) }
-
-/** What others see: the chosen name, or one that goes with the character. */
-export const shownName = computed(() => name.value || nickname(face.value))
 
 /**
  * A secret for this browser. With it a returning player gets their seat back. Every tab has the same one, so a person is one person however

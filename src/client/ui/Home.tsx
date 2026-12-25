@@ -5,7 +5,7 @@ import { Match, type MatchState } from '../../shared/match'
 import { CODE_LENGTH, CODE_LETTERS, isCode, randomFace, type Emote, type LobbyMessage, type Guest, type ListedRoom, type RoomState } from '../../shared/protocol'
 import { boardOf, opponentOf, seatsFor, type BoardCount, type Seat } from '../../shared/seats'
 import type { Grade } from '../engine/grade'
-import { face, keepTeams, keptGame, keptTeams, playerKey, shownName } from '../identity'
+import { face, keepTeams, keptGame, keptTeams, name, playerKey } from '../identity'
 import { Refused, hostRoom, watchLobby, quickRoom, roomExists } from '../net/link'
 import { go } from '../route'
 import type { Layout, Rect } from '../scene/layout'
@@ -74,10 +74,10 @@ function useLobby() {
         if (news.room.match) news.room.match.config.grading = false
       }
       session.receive(news)
-    }, () => ({ key: playerKey(), name: shownName.value, face: face.value }))
+    }, () => ({ key: playerKey(), name: name.value, face: face.value }))
     return () => { lobby.current!.stop(); stopRecorded?.(); session.close() }
   }, [session])
-  useEffect(() => lobby.current?.introduce(), [shownName.value, face.value])
+  useEffect(() => lobby.current?.introduce(), [name.value, face.value])
   return { session, rooms, live, here }
 }
 
@@ -133,19 +133,21 @@ const Splash = ({ session, children }: { session: Session; children?: ComponentC
 </section>
 
 /** The player stands in front of everyone else. */
-const ownFirst = (people: Guest[]) => { const mine = people.findIndex(p => p.name === shownName.value && p.face === face.value); return mine < 0 ? people : [people[mine], ...people.filter((_, i) => i !== mine)] }
+const ownFirst = (people: Guest[]) => { const mine = people.findIndex(p => p.name === name.value && p.face === face.value); return mine < 0 ? people : [people[mine], ...people.filter((_, i) => i !== mine)] }
 
 export function Home() {
-  const { session, rooms, live, here } = useLobby(), [busy, setBusy] = useState<string | null>(null), [creating, create] = useState(false), [boards, setBoards] = useState(keptTeams), [editing, edit] = useState(false), [browsing, browse] = useState(false)
+  const { session, rooms, live, here } = useLobby(), [busy, setBusy] = useState<string | null>(null), [creating, create] = useState(false), [boards, setBoards] = useState(keptTeams), [editing, edit] = useState<{ action?: string; then?: () => void } | null>(null), [browsing, browse] = useState(false)
   const enter = async (key: string, find: () => Promise<string>) => {
     if (busy) return
     setBusy(key)
     try { go({ page: 'room', code: await find() }) } catch (error) { tell(error instanceof Refused ? error.message : 'Could not reach the server'); setBusy(null) }
   }
+  /** Goes on once the player has made their piece, which they do the first time. */
+  const asPlayer = (action: string, then: () => void) => { if (name.value) then(); else edit({ action, then }) }
   const visit = (code: string) => go({ page: 'room', code }), game = keptGame()
   return <main class="home">
     <Splash session={session}>{live && <button type="button" class="button watch-live" onClick={() => visit(live)}><Icon name="eye" />Watch</button>}</Splash>
-    <div class="corner"><button type="button" class="round me" aria-label="Your piece" onClick={() => edit(true)}><Portrait face={face.value} /><bdi>{shownName.value}</bdi></button><SettingsButton /></div>
+    <div class="corner"><button type="button" class="round me" aria-label="Your piece" onClick={() => edit({})}><Portrait face={face.value} /><bdi>{name.value || 'Your piece'}</bdi></button><SettingsButton /></div>
     <section class="play">
       {game && <button type="button" class="button main return" onClick={() => visit(game)}>Return to your game</button>}
       <div class="quick-head"><h2>Quick pairing</h2><Choices label="Teams" value={boards} onChange={value => { setBoards(value); keepTeams(value) }} options={[{ value: 2, label: '2v2' }, { value: 3, label: '3v3' }]} /></div>
@@ -153,11 +155,11 @@ export function Home() {
         <h3><svg viewBox="0 0 40 40" aria-hidden="true"><Part name={`mode-${speed.toLowerCase()}`} /></svg>{speed}</h3>
         {clocks.map(([time, increment]) => {
           const label = clockLabel({ time, increment, delay: 0 })
-          return <button type="button" key={label} disabled={busy !== null} data-busy={busy === label} onClick={() => void enter(label, () => quickRoom(time, increment, boards))}>{label}</button>
+          return <button type="button" key={label} disabled={busy !== null} data-busy={busy === label} onClick={() => asPlayer('Play', () => void enter(label, () => quickRoom(time, increment, boards)))}>{label}</button>
         })}
       </div>)}</div>
       <div class="pair">
-        <button type="button" class="button main" onClick={() => create(true)}>Create a room</button>
+        <button type="button" class="button main" onClick={() => asPlayer('Next', () => create(true))}>Create a room</button>
         <CodeField onEnter={code => visit(code)} />
       </div>
       <div class="now"><p role="status">{here && <><b>{here.total} online</b>{here.inRooms > 0 && ` ${here.inRooms} in ${here.inRooms === 1 ? 'a room' : 'rooms'}`}</>}</p>
@@ -166,7 +168,7 @@ export function Home() {
     {here && <Crowd people={ownFirst(here.people)} more={here.more} />}
     {browsing && rooms && <OpenRooms rooms={rooms} onEnter={code => visit(code)} onClose={() => browse(false)} />}
     {creating && <Create boards={boards} busy={busy !== null} onClose={() => create(false)} onCreate={options => { create(false); void enter('create', () => hostRoom(options)) }} />}
-    {editing && <PlayerSheet onClose={() => edit(false)} />}
+    {editing && <PlayerSheet action={editing.action} onDone={editing.then} onClose={() => edit(null)} />}
   </main>
 }
 

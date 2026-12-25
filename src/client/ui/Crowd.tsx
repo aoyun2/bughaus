@@ -16,7 +16,7 @@ const HOP = 460, NAMED = 1800
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
 interface Fan { face: number; name?: string; /** When it last jumped, and whether it is dropping in. */ since: number; fresh: boolean }
-interface Rows { size: number; columns: number; apart: number; height: number; /** How many there is room for. */ room: number }
+interface Rows { size: number; /** How many fit side by side over the whole width. */ across: number; columns: number; apart: number; height: number; /** How many there is room for. */ room: number }
 
 /** The largest characters with which this many people fit at the bottom of the screen. Past the smallest, only some of them are shown. */
 function arrange(count: number, width: number, height: number): Rows {
@@ -25,15 +25,23 @@ function arrange(count: number, width: number, height: number): Rows {
     // Every other row has one fewer, so that each looks out between two in front.
     const room = rows * columns - Math.floor(rows / 2)
     // A few people spread out a little, and more of them close up.
-    if (count <= room || size <= SMALL) return { size, columns: Math.min(columns, count), apart: size * (count < columns ? Math.min(1.15, (width - size) / Math.max(1, count - 1) / size) : ACROSS), height, room }
+    if (count <= room || size <= SMALL) return { size, across: columns, columns: Math.min(columns, count), apart: size * (count < columns ? Math.min(1.15, (width - size) / Math.max(1, count - 1) / size) : ACROSS), height, room }
   }
 }
 
+/** The places along the edge in the order they are taken: first the corners, and then always the one farthest from everyone. Nobody moves when another person comes. */
+function scatter(places: number): number[] {
+  const taken = [0], room = (place: number) => Math.min(...taken.map(other => Math.abs(other - place)))
+  while (taken.length < places) taken.push(Array.from({ length: places }, (_, i) => i).reduce((best, place) => (room(place) > room(best) ? place : best)))
+  return taken
+}
+
 /** Where the character with this number stands. The first stand in front. */
-function placeOf(i: number, { size, columns, apart, height }: Rows, width: number) {
+function placeOf(i: number, { size, across, columns, apart, height }: Rows, width: number, spots: number[] | null) {
   const two = Math.max(1, columns * 2 - 1), pair = Math.floor(i / two), rest = i % two, odd = rest >= columns, row = pair * 2 + Number(odd)
   // Nobody stands quite in line.
   const stray = ((Math.imul(i + 1, 0x9e3779b1) >>> 0) / 2 ** 32 - .5) * size * .16
+  if (spots) return { x: size * .55 + spots[i] * (width - size * 1.1) / Math.max(1, across - 1) + stray * .6, y: height - Math.abs(stray) * .5 }
   return { x: (width - apart * (columns - 1)) / 2 + (odd ? rest - columns + .5 : rest) * apart + stray, y: height - row * size * DEEP - Math.abs(stray) * .5 }
 }
 
@@ -55,13 +63,13 @@ export function Crowd({ people, more }: { people: Guest[]; more: string }) {
     watch.observe(node)
     return () => watch.disconnect()
   }, [])
-  const count = people.length + Math.floor(more.length / 3), rows = arrange(count, width || 360, high || 80)
+  const count = people.length + Math.floor(more.length / 3), rows = arrange(count, width || 360, high || 80), spots = count <= rows.across ? scatter(rows.across) : null
 
   useEffect(() => {
     if (!width) return
     const node = canvas.current!, ctx = node.getContext('2d')!, ratio = Math.min(3, devicePixelRatio), { size, height } = rows, above = size * ABOVE, cell = Math.ceil(size * ratio)
     if (drawn.current.cell !== cell) drawn.current = { cell, sprites: new Map() }
-    const { sprites } = drawn.current, all = fans.current = settle(fans.current, people, unpackFaces(more), performance.now()).slice(0, rows.room), places = all.map((_, i) => placeOf(i, rows, width))
+    const { sprites } = drawn.current, all = fans.current = settle(fans.current, people, unpackFaces(more), performance.now()).slice(0, rows.room), places = all.map((_, i) => placeOf(i, rows, width, spots))
     let sheet: HTMLImageElement | null = null, ended = false
     node.width = width * ratio; node.height = (height + above) * ratio
     ctx.setTransform(ratio, 0, 0, ratio, 0, above * ratio)
@@ -110,14 +118,14 @@ export function Crowd({ people, more }: { people: Guest[]; more: string }) {
   /** The character in front at a point hops and says its name. */
   const touch = (event: PointerEvent) => {
     const box = canvas.current!.getBoundingClientRect(), x = event.clientX - box.x, y = event.clientY - box.bottom + rows.height
-    const i = fans.current.findIndex((_, i) => { const at = placeOf(i, rows, width); return Math.abs(at.x - x) < rows.size * .34 && y < at.y && y > at.y - rows.size }), fan = fans.current[i]
+    const i = fans.current.findIndex((_, i) => { const at = placeOf(i, rows, width, spots); return Math.abs(at.x - x) < rows.size * .34 && y < at.y && y > at.y - rows.size }), fan = fans.current[i]
     if (!fan) return
     hop.current(i)
-    const at = placeOf(i, rows, width)
+    const at = placeOf(i, rows, width, spots)
     call(fan.name ? { name: fan.name, x: Math.min(width - 64, Math.max(64, at.x)), y: at.y - rows.size * .98 } : null)
   }
   return <div class="fans">
-    <canvas ref={canvas} style={{ height: `${rows.height + rows.size * ABOVE}px` }} role="img" aria-label={people.slice(0, 20).map(p => p.name).join(', ')} onPointerDown={touch} />
+    <canvas ref={canvas} style={{ height: `${rows.height + rows.size * ABOVE}px` }} role="img" aria-label={people.flatMap(p => p.name || []).slice(0, 20).join(', ')} onPointerDown={touch} />
     {named && <span class="bubble" key={`${named.name}${named.x}`} style={{ left: `${named.x}px`, top: `${named.y}px` }}>{named.name}</span>}
   </div>
 }

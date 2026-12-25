@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers'
 import { Match } from '../shared/match'
-import { BEAT, BEAT_EVERY, cleanName, HALLS, hallOf, isFace, nickname, packFaces, type Guest, type Hello, type LobbyMessage, type RoomState, type WatchMessage } from '../shared/protocol'
+import { BEAT, BEAT_EVERY, cleanName, HALLS, hallOf, isFace, packFaces, type Guest, type Hello, type LobbyMessage, type RoomState, type WatchMessage } from '../shared/protocol'
 import type { RoomOptions } from '../shared/room'
 import type { BoardCount } from '../shared/seats'
 import type { Env } from './env'
@@ -125,7 +125,7 @@ export class Lobby extends DurableObject<Env> {
   webSocketMessage(socket: WebSocket, data: string | ArrayBuffer) {
     const { said = 0, since } = (socket.deserializeAttachment() ?? {}) as Partial<Visitor>, hello = typeof data === 'string' && data.length < HELLO_MAX && said < HELLOS ? parse(data) : null
     if (hello?.t !== 'me' || typeof hello.name !== 'string' || typeof hello.key !== 'string' || !isFace(hello.face)) return socket.close(1008, 'refused')
-    socket.serializeAttachment({ key: hello.key.slice(0, 40), name: cleanName(hello.name) || nickname(hello.face), face: hello.face, said: said + 1, since: since ?? Date.now() } satisfies Visitor)
+    socket.serializeAttachment({ key: hello.key.slice(0, 40), name: cleanName(hello.name), face: hello.face, said: said + 1, since: since ?? Date.now() } satisfies Visitor)
     // Whoever has just come or changed their name sees themselves at once. The others are told with the next news.
     socket.send(this.here())
     this.newsSoon()

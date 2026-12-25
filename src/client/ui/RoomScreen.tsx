@@ -6,7 +6,7 @@ import { makeSquare } from '../../shared/board'
 import { ready } from '../art/ready'
 import { play, playEmote } from '../audio/sound'
 import { Hand } from '../hand'
-import { arrive, beInRoom, face, keepGame, playerKey, shownName, isNewcomer } from '../identity'
+import { beInRoom, face, keepGame, name, playerKey } from '../identity'
 import { Link } from '../net/link'
 import { go } from '../route'
 import type { Layout } from '../scene/layout'
@@ -27,18 +27,17 @@ import { SideTalk, Talk } from './Talk'
 
 const ERRORS: Record<ErrorCode, string> = { full: 'That room is full', kicked: 'The host removed you', missing: 'No room has that code', 'slow-down': 'Wait a moment before sending more' }
 
-/** Someone who opens a link to a room makes their piece first, the first time. Closing the sheet joins with the one they were given. */
+/** However someone comes to a room, they make their piece first. */
 export function RoomScreen({ code }: { code: string }) {
-  const [isNew, setNew] = useState(isNewcomer)
-  if (!isNew) return <Room code={code} />
-  return <main class="room"><PlayerSheet action="Join" onClose={() => { arrive(); setNew(false) }} /></main>
+  if (name.value) return <Room code={code} />
+  return <main class="room"><PlayerSheet action="Join" onClose={() => { if (!name.value) go({ page: 'home' }, true) }} /></main>
 }
 
 function Room({ code }: { code: string }) {
   const [visit, again] = useState(0), session = useMemo(() => new Session(), [visit]), hand = useMemo(() => new Hand(session), [session])
   useEffect(() => {
     const events = { message: (message: Parameters<Session['receive']>[0]) => session.receive(message), status: (status: Session['status']['value']) => { session.status.value = status } }
-    session.connect(new Link(code, () => ({ t: 'hello', key: playerKey(), name: shownName.value, face: face.value }), events))
+    session.connect(new Link(code, () => ({ t: 'hello', key: playerKey(), name: name.value, face: face.value }), events))
     const off = session.on('error', error => {
       tell(error === 'missing' && session.room.value ? 'That room has closed' : ERRORS[error])
       if (error !== 'slow-down') go({ page: 'home' }, true)
@@ -153,7 +152,7 @@ function Play({ session, hand, stage, layout }: { session: Session; hand: Hand; 
     {open === 'crowd' && <CrowdSheet session={session} onPick={setOpen} onClose={close} />}
     {open === 'threes' && <ThreesSheet onClose={close} />}
     {open === 'rules' && <Rules room={room} host={host ? null : session.person(room.host)?.name ?? ''} onListed={listed => session.send({ t: 'listed', listed })} onChange={patch => session.send({ t: 'config', patch })} onClose={close} />}
-    {open === 'name' && <PlayerSheet onDone={() => session.send({ t: 'name', name: shownName.value, face: face.value })} onClose={close} />}
+    {open === 'name' && <PlayerSheet onDone={() => session.send({ t: 'name', name: name.value, face: face.value })} onClose={close} />}
     {person && <PersonSheet session={session} person={person} onClose={close} />}
     {over && !dismissed && <Result session={session} onLeave={leave} onClose={() => dismiss(true)} />}
   </>
