@@ -67,16 +67,16 @@ export function arrange(scene: Scene, width: number, height: number, insets: Ins
  * boards are in view. The partner's board stands farther back, and each is turned its own way, as boards on a table are.
  */
 function menu(width: number, height: number): Layout {
-  const flat = width > height * 1.5, eye = { x: width / 2, y: height / 2 }, camera = new Camera(), back = .12, gap = 1.3
+  const flat = width > height * 1.5, eye = { x: width / 2, y: height / 2 }, camera = new Camera(), back = .06, gap = 1.09
   camera.resize(width, height, eye)
-  const pose: Pose = { x: 0, y: 0, z: 0, yaw: 0, pitch: flat ? .8 : .7, roll: 0 }, plane = (size: number) => ({ pose, width: size * (1 + gap), height: size * (1 + 2 * ROW + back) })
-  const tables = (size: number): [Table, Table] => [{ ...table(0, size * back, size, size, size * ROW, true), turn: -.3 }, { ...table(size * gap, 0, size, size, size * ROW, true), turn: .16 }]
+  const pose: Pose = { x: 0, y: 0, z: 0, yaw: 0, pitch: flat ? .46 : .42, roll: 0 }, plane = (size: number) => ({ pose, width: size * (1 + gap), height: size * (1 + 2 * ROW + back) })
+  const tables = (size: number): [Table, Table] => [{ ...table(0, size * back, size, size, size * ROW, true), turn: -.07 }, { ...table(size * gap, 0, size, size, size * ROW, true), turn: .045 }]
   let size = Math.min(width, height)
   for (let i = 0; i < 12; i++) {
     const { width: w, height: h } = plane(size), base = camera.project(pose, w, h), box = around(tables(size).flatMap(t => corners(base, t)))
-    size *= Math.min(width * .95 / box.width, height * .86 / box.height)
+    size *= Math.min(width * .95 / box.width, height * .83 / box.height)
     // There is room above and below for the characters, who stand at the ends of the boards.
-    pose.x += width / 2 - box.x - box.width / 2; pose.y += height * .53 - box.y - box.height / 2
+    pose.x += width / 2 - box.x - box.width / 2; pose.y += height * .55 - box.y - box.height / 2
   }
   const [own, partner] = tables(size), { width: w, height: h } = plane(size), on = ({ board, turn }: Table) => ({ ...camera.onPlane(pose, w, h, board), roll: turn })
   return { eye, own, plane: plane(size), partner, joined: true, leans: true, talk: null, bar: null, front: on(own), back: on(partner) }
