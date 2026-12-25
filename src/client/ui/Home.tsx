@@ -127,7 +127,7 @@ const BOASTS: Emote[] = ['haw', 'ez', 'sixseven']
 /** The name of the site over a game on both boards. */
 const Splash = ({ session, children }: { session: Session; children?: ComponentChildren }) => <section class="splash">
   <h1 aria-label="Bughaus"><Letters of="Bug" /><em><Letters of="haus" /><Brilliant /></em></h1>
-  <p>Bughouse chess for teams of two or three. Pieces you capture go to your partner. <a href="/rules">Rules</a></p>
+  <p>Bughouse chess for teams of two or three. <span>Pieces you capture go to your partner. </span><a href="/rules">Rules</a></p>
   <StageHost session={session} hand={null} scene="menu" quiet>{(stage, layout) => layout?.own && <><Players session={session} stage={stage} layout={layout} /><Seated session={session} layout={layout} /></>}</StageHost>
   {children}
 </section>
@@ -197,7 +197,6 @@ function CodeField({ onEnter }: { onEnter: (code: string) => void }) {
   }
   return <form class="code" data-wrong={wrong} onSubmit={event => { event.preventDefault(); void enter(value) }}>
     <input value={value} onInput={event => enter(event.currentTarget.value)} placeholder="Room code" aria-label="Room code" aria-invalid={wrong} autocomplete="off" autocapitalize="characters" spellcheck={false} enterkeyhint="go" />
-    <button type="submit" disabled={!isCode(value)}>Join</button>
   </form>
 }
 

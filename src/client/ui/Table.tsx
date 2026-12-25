@@ -67,7 +67,7 @@ export function Setup({ session, onRules, onThrees }: { session: Session; onRule
     <button type="button" class="setup-rules" onClick={onRules}><b>{clockLabel(config)}</b><small>{ruleSummary(config)}</small><em>{host ? 'Edit' : 'View'}</em></button>
     <Cast session={session} />
     {config.boards === 3 && <button type="button" class="how" onClick={onThrees}>How 3v3 works</button>}
-    {host ? <button type="button" class="button main" disabled={missing > 0} onClick={() => session.send({ t: 'start' })}>Start game</button>
+    {host ? <button type="button" class="button main" disabled={missing > 0} onClick={() => session.send({ t: 'start' })}>{missing > 0 ? `Waiting for ${missing} more` : 'Start game'}</button>
       : <p class="waiting">{session.person(room.host)?.name ?? 'The host'} starts the game</p>}
   </>)
 }

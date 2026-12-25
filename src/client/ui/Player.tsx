@@ -34,7 +34,7 @@ export function PlayerSheet({ action = 'Save', onDone, onClose }: { /** What the
         </div>
       </div>
       <div class="tabs" role="tablist" aria-label="Parts">{open.map(([label, value]) => <button key={label} type="button" role="tab" aria-selected={value === at} onClick={() => setPart(value)}>{label}</button>)}</div>
-      <div class="looks" role="radiogroup" aria-label={PARTS[at][0]}>{Array.from({ length: FACE_PARTS[at] }, (_, i) => {
+      <div class="looks" data-many={FACE_PARTS[at]} role="radiogroup" aria-label={PARTS[at][0]}>{Array.from({ length: FACE_PARTS[at] }, (_, i) => {
         const option = faceOf(...chosen.map((own, k) => (k === at ? i : own)))
         return <button key={i} type="button" role="radio" aria-checked={chosen[at] === i} aria-label={`${PARTS[at][0]} ${i + 1}`} onClick={() => put(option, ...REACTIONS[at])}><Feature part={at} choice={i} face={draft} lit={chosen[at] === i} /></button>
       })}</div>

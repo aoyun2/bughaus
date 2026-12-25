@@ -140,9 +140,9 @@
 .result h1{font-size:50px;letter-spacing:-.03em;word-spacing:.05em;line-height:1;text-wrap:balance}
 .result-head p{margin-top:6px}
 .score{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:18px 0}
-.score li{position:relative;padding:14px 16px}
+.score li{position:relative;padding:14px 12px}
 /* Each player's piece is next to their name. */
-.member{display:flex;align-items:center;gap:8px;min-width:0;font-weight:650;line-height:1.2}.member .critter{flex:none;width:40px;margin-left:-4px}.member strong{margin:0 0 0 auto!important;position:static!important;font-size:22px!important}.member bdi{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.member{display:flex;align-items:center;gap:5px;min-width:0;font-size:15px;font-weight:650;line-height:1.2}.member .critter{flex:none;width:36px;margin-left:-3px}.member strong{margin:0 0 0 auto!important;position:static!important;font-size:22px!important}.member bdi{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .score strong{display:block;margin-bottom:6px;font-size:38px;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}
 .score em{font-style:normal;font-weight:900;margin-left:5px;white-space:nowrap;color:var(--red)}
 /* Who takes whose seat. The one walks off, and the other drops in. */
