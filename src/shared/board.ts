@@ -5,6 +5,7 @@ import {
 import { kingAttacks } from 'chessops/attacks'
 import { castlingSide, normalizeMove } from 'chessops/chess'
 import { makeFen, parseFen } from 'chessops/fen'
+import { Material } from 'chessops/setup'
 import { Crazyhouse } from 'chessops/variant'
 import type { MatchConfig } from './config'
 
@@ -32,7 +33,10 @@ export class BughouseBoard {
   private constructor(private pos: Crazyhouse) {}
 
   static fromFen(fen: string): BughouseBoard {
-    const pos = parseFen(fen).chain(setup => Crazyhouse.fromSetup(setup)).unwrap()
+    const setup = parseFen(fen).unwrap(), pockets = setup.pockets ?? Material.empty()
+    // Crazyhouse has 64 pieces at most, and here a hand can be filled from two other boards, so it is put back afterwards.
+    const pos = Crazyhouse.fromSetup({ ...setup, pockets: Material.empty() }).unwrap()
+    pos.pockets = pockets
     return new BughouseBoard(pos)
   }
 
@@ -49,6 +53,7 @@ export class BughouseBoard {
   kingOf(color: Color) { return this.pos.board.kingOf(color) }
   reserve(color: Color, role: PocketRole) { return this.pos.pockets![color][role] }
   addReserve(color: Color, role: PocketRole) { this.pos.pockets![color][role]++ }
+  takeReserve(color: Color, role: PocketRole) { this.pos.pockets![color][role]-- }
 
   /** Whether another piece of `color` covers a square. */
   isDefended(square: Square, color: Color) {

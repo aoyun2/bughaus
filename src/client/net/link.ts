@@ -1,3 +1,4 @@
+import type { BoardCount } from '../../shared/seats'
 import type { MatchConfig } from '../../shared/config'
 import type { ClientMessage, Hello, LobbyMessage, ServerMessage } from '../../shared/protocol'
 import { BEAT, BEAT_EVERY } from '../../shared/protocol'
@@ -122,8 +123,8 @@ async function code(response: Promise<Response>): Promise<string> {
 }
 
 export const hostRoom = (options: { listed: boolean; config: Partial<MatchConfig> }) => code(api('rooms', { method: 'POST', body: JSON.stringify(options) }))
-/** Joins an open public room with this clock, or opens one. */
-export const quickRoom = (time: number, increment: number) => code(api('quick', { method: 'POST', body: JSON.stringify({ time, increment }) }))
+/** Joins an open public room with this clock and size of team, or opens one. */
+export const quickRoom = (time: number, increment: number, boards: BoardCount) => code(api('quick', { method: 'POST', body: JSON.stringify({ time, increment, boards }) }))
 export const roomExists = async (id: string) => ((await (await api(`rooms/${id}`)).json()) as { exists: boolean }).exists
 /** A hidden home page stays connected this long, in ms. */
 const AWAY_AFTER = 5000

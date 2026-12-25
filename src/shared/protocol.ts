@@ -1,7 +1,7 @@
 import type { MatchConfig } from './config'
 import type { MatchState, MoveRequest, Outcome } from './match'
 import type { PocketRole } from './board'
-import type { Seat, Team } from './seats'
+import type { BoardCount, Seat, Team } from './seats'
 
 export const NAME_MAX = 16
 export const CHAT_MAX = 200
@@ -30,6 +30,10 @@ const MOODS = ['Dizzy', 'Soggy', 'Sneaky', 'Grumpy', 'Sleepy', 'Wobbly', 'Nosy',
 /** What someone is called until they choose a name. It goes with their character. */
 export const nickname = (face: number) => `${MOODS[Math.floor(face / KINDS.length) % MOODS.length]} ${KINDS[face % KINDS.length]}`
 export const isFace = (face: unknown): face is number => Number.isInteger(face) && (face as number) >= 0 && (face as number) < FACES
+/** Characters as text, three letters each, for a crowd too large to send with names. */
+const DIGITS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
+export const packFaces = (faces: number[]) => faces.map(face => DIGITS[face >> 12] + DIGITS[face >> 6 & 63] + DIGITS[face & 63]).join('')
+export const unpackFaces = (text: string) => Array.from({ length: Math.floor(text.length / 3) }, (_, i) => [0, 1, 2].reduce((face, k) => face * 64 + DIGITS.indexOf(text[i * 3 + k]), 0)).filter(isFace)
 export const randomFace = (random: () => number = Math.random) => Math.floor(random() * FACES)
 
 /** Quick calls to a partner. A piece call asks for that piece; the others are about how to play right now. */
@@ -55,7 +59,7 @@ export interface ChatLine { id: number; from: string; name: string; face: number
 export interface RoomState {
   code: string
   listed: boolean
-  /** The first game starts by itself once four people are seated, as in quick pairing. */
+  /** The first game starts by itself once every seat is taken, as in quick pairing. */
   auto: boolean
   phase: Phase
   /** Person who can change settings and start. */
@@ -97,6 +101,8 @@ export type ClientMessage =
   | { t: 'chat'; scope: Scope; text: string }
   | { t: 'emote'; scope: Scope; emote: Emote }
   | { t: 'call'; call: Call }
+  /** What this player has picked up from a hand that a teammate shares, or null when they have let go. */
+  | { t: 'reach'; role: PocketRole | null }
   | { t: 'sync' }
   /** Leaves for good, rather than by losing the connection. */
   | { t: 'leave' }
@@ -109,6 +115,7 @@ export type ServerMessage =
   | { t: 'move'; seat: Seat; ply: number; move: MoveRequest; at: number; credit: number; clock: number }
   | { t: 'chat'; line: ChatLine }
   | { t: 'call'; from: Seat; call: Call }
+  | { t: 'reach'; from: Seat; role: PocketRole | null }
   | { t: 'pong'; at: number; now: number }
   /** Asks for any answer, to find connections that died without closing. */
   | { t: 'hey' }
@@ -123,8 +130,8 @@ export type LobbyMessage =
   | { t: 'rooms'; rooms: ListedRoom[] }
   /** The public game shown on the home page, as it is played; null when there is none. */
   | { t: 'live'; message: WatchMessage | null }
-  /** Who is on the site: how many, how many of them are in rooms, and those on the home page. */
-  | { t: 'here'; total: number; inRooms: number; people: Guest[] }
+  /** Who is on the site: how many, how many of them are in rooms, and those on the home page, the newest first. `more` is the characters of those after the first hundred. */
+  | { t: 'here'; total: number; inRooms: number; people: Guest[]; more: string }
 
 export type ErrorCode = 'full' | 'kicked' | 'missing' | 'slow-down'
 
@@ -141,6 +148,7 @@ export interface Guest { name: string; face: number }
 export interface ListedRoom {
   code: string
   host: string
+  boards: BoardCount
   /** The characters of the players. */
   faces: number[]
   seated: number

@@ -3,9 +3,9 @@
  * drawings, and something that is touched goes through all three, as in animation drawn by hand.
  */
 :root{--paper-1:url(../art/paper-1.webp);--paper-2:url(../art/paper-2.webp);--paper-3:url(../art/paper-3.webp);--yellow-1:url(../art/yellow-1.webp);--yellow-2:url(../art/yellow-2.webp);--yellow-3:url(../art/yellow-3.webp);--red-1:url(../art/red-1.webp);--red-2:url(../art/red-2.webp);--red-3:url(../art/red-3.webp);--black-1:url(../art/black-1.webp);--black-2:url(../art/black-2.webp);--black-3:url(../art/black-3.webp);}
-:where(.button,.round,.setup>div,.result,.sheet,.menu,.over-board>p,.promotion,.bubble,.docked.box,.bar:not([data-upright=true]),.lobby-list ul,.rules-page main,
+:where(.button,.round,.setup>div,.result,.sheet,.menu,.over-board>p,.promotion,.bubble,.docked.box,.threes-card,.bar:not([data-upright=true]),.lobby-list ul,.rules-page main,
   .code,.text,.talk form,.say,.setup-rules,.choices,.presets button,.pairing button,.score li,.quick button,.notice span,.lost,
-  :is(.samples,.tabs,.looks) button:is([aria-checked=true],[aria-selected=true]),.bar button[data-asked=true]),:where(.asks)::before{
+  :is(.choices,.samples,.tabs,.looks) button:is([aria-checked=true],[aria-selected=true]),.bar button[data-asked=true]),:where(.asks)::before{
   --a:var(--paper-1);--b:var(--paper-2);--c:var(--paper-3);--fill:var(--card);--line:var(--a);border:0 solid;border-image:var(--line) 45 fill/15px;
   /* The same colour again, because browsers can leave a hairline where the pieces of a stretched picture meet. */
   background:linear-gradient(var(--fill) 0 0) center/calc(100% - 18px) calc(100% - 18px) no-repeat}

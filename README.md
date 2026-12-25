@@ -1,15 +1,15 @@
 # Bughaus
 
-[Bughaus](https://bugha.us) is a website for playing bughouse, which is chess for two teams of two. Each team has one player on each of two boards, with opposite colours. When you capture a piece, your partner gets it and can place it on their own board instead of moving.
+[Bughaus](https://bugha.us) is a website for playing bughouse, which is chess for two teams of two or three. Each team has one player on every board, and its colours alternate from board to board. When you capture a piece, your partner gets it and can place it on their own board instead of moving.
 
 ![A game on a computer. Your board is on the left. Your partner's board, the chat and the buttons are on the right.](docs/desktop.webp)
 
 ## Playing
 
-- **Quick pairing** puts you in a public room with the time control you choose. The game starts when four people are seated.
+- **Quick pairing** puts you in a public room with the time control you choose. You can play 2v2 or 3v3. The game starts when every seat is taken.
 - **Create a room** gives you a four-letter code to send to friends. The room is private unless you list it on the home page.
 - The first person in a room is its host. The host sets the rules, starts the games, and can make someone else the host.
-- When a room has more than four people, the others wait in line. The host decides whether players take turns or the winners stay.
+- When a room has more people than seats, the others wait in line. The host decides whether players take turns or the winners stay.
 
 The host can change the time control, the starting position, how drops and promotions work, whether a drop may give check or checkmate, how the match is scored, and who may chat.
 

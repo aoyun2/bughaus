@@ -5,7 +5,7 @@ import {
   CALLS, cleanName, cleanText, EMOTES, MAX_PEOPLE, RETURN_TIME,
   type ChatLine, type ClientMessage, type ListedRoom, type Person, type RoomState, type ServerMessage, type WatchMessage, isFace, randomFace } from './protocol'
 import { swaps } from './line'
-import { boardOf, opponentOf, partnerOf, SEATS, teamOf, type Seat } from './seats'
+import { boardOf, opponentOf, seatOf, seatsFor, seatsOf, sharerOf, teamOf, type BoardIndex, type Seat } from './seats'
 
 /** What a room needs from whatever runs it: a Durable Object on the server, or a test. */
 export interface RoomHost {
@@ -48,8 +48,6 @@ const HOST_HOLD = 20_000
 /** Talk allowance per person: a burst, then one line per interval. */
 const TALK_BURST = 6, TALK_INTERVAL = 1200
 
-const isSeat = (value: unknown): value is Seat => SEATS.includes(value as Seat)
-
 /**
  * A room: who is here, where they sit, the settings and the current match. It trusts nothing in a message except
  * its sender, which the host has identified.
@@ -59,6 +57,9 @@ export class Room {
   private talk = new Map<string, { left: number; at: number }>()
 
   constructor(private saved: SavedRoom, private host: RoomHost) {
+    // A room saved by an older version has fewer settings.
+    saved.state.config = { ...DEFAULT_CONFIG, ...saved.state.config }
+    if (saved.state.match) saved.state.match.config = { ...DEFAULT_CONFIG, ...saved.state.match.config }
     this.match = saved.state.match ? new Match(saved.state.match) : null
   }
 
@@ -155,10 +156,10 @@ export class Room {
         return
       }
       case 'seat':
-        if (idle && (message.seat === null || isSeat(message.seat))) this.sit(person, message.seat)
+        if (idle && (message.seat === null || this.isSeat(message.seat))) this.sit(person, message.seat)
         return
       case 'config':
-        if (lead && idle) { this.state.config = patchConfig(this.state.config, message.patch); this.publish() }
+        if (lead && idle) this.configure(message.patch)
         return
       case 'listed':
         if (lead && typeof message.listed === 'boolean') { this.state.listed = message.listed; this.publish() }
@@ -189,6 +190,7 @@ export class Room {
         if (EMOTES.includes(message.emote)) this.say(person, message.scope === 'team' ? 'team' : 'all', { emote: message.emote })
         return
       case 'call': return this.call(person, message.call)
+      case 'reach': return this.reach(person, message.role)
       case 'leave': return this.leave(id, true)
       case 'sync': this.host.send(id, { t: 'room', you: id, room: this.state, now: this.host.now(), chat: this.visibleChat(id) }); return
       case 'ping': this.host.send(id, { t: 'pong', at: message.at, now: this.host.now() }); return
@@ -197,9 +199,11 @@ export class Room {
 
   // People and seats
 
+  private get seats() { return seatsFor(this.state.config.boards) }
+  private isSeat(value: unknown): value is Seat { return this.seats.includes(value as Seat) }
   private person(id: string) { return this.state.people.find(p => p.id === id) }
   private at(seat: Seat) { return this.state.people.find(p => p.seat === seat) }
-  private openSeat(): Seat | null { return SEATS.find(seat => !this.at(seat)) ?? null }
+  private openSeat(): Seat | null { return this.seats.find(seat => !this.at(seat)) ?? null }
 
   private uniqueName(name: string, id: string) {
     const taken = new Set(this.state.people.filter(p => p.id !== id).map(p => p.name.toLowerCase()))
@@ -235,6 +239,20 @@ export class Room {
     if (!this.startWhenFull()) this.publish()
   }
 
+  /** Changes the rules. With one board fewer, whoever sat there goes to the front of the line, and with one more the line fills it. */
+  private configure(patch: unknown) {
+    const { boards } = this.state.config
+    this.state.config = patchConfig(this.state.config, patch)
+    // The result on the screen still belongs to the boards that were played.
+    if (this.state.phase !== 'lobby') this.state.config.boards = boards
+    const standing = this.state.people.filter(p => p.seat !== null && !this.isSeat(p.seat))
+    for (const p of standing) p.seat = null
+    this.state.line.unshift(...standing.map(p => p.id))
+    if (boards !== this.state.config.boards) this.resetSeries()
+    this.settle()
+    this.publish()
+  }
+
   private queue(person: Person, join: boolean) {
     if (person.seat !== null || this.state.line.includes(person.id) === join) return
     if (join) this.state.line.push(person.id)
@@ -245,7 +263,7 @@ export class Room {
 
   private shuffle() {
     const seated = this.state.people.filter(p => p.seat !== null)
-    const seats = [...SEATS].sort(() => Math.random() - .5)
+    const seats = [...this.seats].sort(() => Math.random() - .5)
     seated.forEach((p, i) => { p.seat = seats[i] })
     this.resetSeries()
     this.publish()
@@ -277,9 +295,9 @@ export class Room {
 
   // Match
 
-  /** Quick pairing: four people seated in a new room start their first game without a host having to. */
+  /** Quick pairing: the people who fill a new room start their first game without a host having to. */
   private startWhenFull() {
-    const ready = this.state.auto && this.state.phase === 'lobby' && !this.state.games && SEATS.every(seat => this.at(seat)?.online)
+    const ready = this.state.auto && this.state.phase === 'lobby' && !this.state.games && this.seats.every(seat => this.at(seat)?.online)
     if (ready) this.start()
     return ready
   }
@@ -305,21 +323,22 @@ export class Room {
     const after = this.state.phase === 'over'
     if (after) {
       const coming = swaps(this.state)
-      if (SEATS.some(seat => !this.at(seat)?.online && !coming.some(change => change.seat === seat))) return
+      if (this.seats.some(seat => !this.at(seat)?.online && !coming.some(change => change.seat === seat))) return
       if (this.state.champion !== null) this.resetSeries()
       this.takeTurns()
       if (this.state.config.rotate) this.rotate()
       this.settle()
-    } else if (SEATS.some(seat => !this.at(seat)?.online)) return
+    } else if (this.seats.some(seat => !this.at(seat)?.online)) return
     this.match = Match.create(this.state.config, this.host.now() + COUNTDOWN)
     this.state.match = this.match.state
     this.state.phase = 'playing'
     this.publish()
   }
 
-  /** Swaps colours on both boards. Teams stay together, but each now holds the other's seats. */
+  /** Swaps colours on every board. Teams stay together, but each now holds the other's seats. With three boards everyone also moves one board along, so that all get to play in the middle. */
   private rotate() {
-    for (const p of this.state.people) if (p.seat !== null) p.seat = opponentOf(p.seat)
+    const { boards } = this.state.config
+    for (const p of this.state.people) if (p.seat !== null) p.seat = boards === 2 ? opponentOf(p.seat) : seatOf(teamOf(opponentOf(p.seat)), (boardOf(p.seat) + 1) % boards as BoardIndex)
     this.state.series.reverse()
   }
 
@@ -335,7 +354,7 @@ export class Room {
   private resetSeries() { this.state.series = [0, 0]; this.state.champion = null }
 
   private move(person: Person, message: Extract<ClientMessage, { t: 'move' }>) {
-    if (!this.match || this.state.phase !== 'playing' || !isSeat(message.seat) || typeof message.move?.uci !== 'string') return
+    if (!this.match || this.state.phase !== 'playing' || !this.isSeat(message.seat) || typeof message.move?.uci !== 'string') return
     const board = this.match.state.boards[boardOf(message.seat)]
     const now = this.host.now()
     const lag = Number.isFinite(message.lag) ? Math.max(0, Math.min(message.lag, MAX_LAG_CREDIT)) : 0
@@ -397,7 +416,7 @@ export class Room {
       id: this.saved.nextId++, from: person.id, name: person.name, face: person.face, scope,
       team: person.seat === null ? null : teamOf(person.seat), at: this.host.now(), ...content,
     }
-    const to = scope === 'all' ? null : [person.seat!, partnerOf(person.seat!)].flatMap(seat => this.at(seat)?.id ?? [])
+    const to = scope === 'all' ? null : seatsOf(teamOf(person.seat!), this.state.config.boards).flatMap(seat => this.at(seat)?.id ?? [])
     this.saved.chat = [...this.saved.chat, { line, to }].slice(-CHAT_KEPT)
     for (const p of this.state.people) if (p.online && (!to || to.includes(p.id))) this.host.send(p.id, { t: 'chat', line })
     this.persist()
@@ -408,10 +427,16 @@ export class Room {
   private call(person: Person, call: unknown) {
     if (person.seat === null || this.state.phase !== 'playing' || this.state.config.talk === 'off') return
     if (![...CALLS, ...POCKET_ROLES].includes(call as never) || !this.allowTalk(person.id)) return
-    for (const seat of [person.seat, partnerOf(person.seat)]) {
+    for (const seat of seatsOf(teamOf(person.seat), this.state.config.boards)) {
       const p = this.at(seat)
       if (p?.online) this.host.send(p.id, { t: 'call', from: person.seat, call: call as never })
     }
+  }
+
+  /** Tells the teammate who shares this player's hand which piece they are about to drop. */
+  private reach(person: Person, role: unknown) {
+    const sharer = person.seat === null || this.state.phase !== 'playing' ? null : sharerOf(person.seat, this.state.config.boards), other = sharer === null ? undefined : this.at(sharer)
+    if (other?.online && (role === null || POCKET_ROLES.includes(role as never))) this.host.send(other.id, { t: 'reach', from: person.seat!, role: role as never })
   }
 
   // Output
@@ -445,9 +470,9 @@ export class Room {
 
   private row(): ListedRoom | null {
     if (!this.state.listed || this.isEmpty) return null
-    const seated = this.state.people.filter(p => p.seat !== null), { time, increment, delay } = this.state.config
+    const seated = this.state.people.filter(p => p.seat !== null), { time, increment, delay, boards } = this.state.config
     return {
-      code: this.state.code, host: this.person(this.state.host)?.name ?? '', open: this.state.phase === 'lobby', time, increment, delay, custom: isCustom(this.state.config),
+      code: this.state.code, host: this.person(this.state.host)?.name ?? '', open: this.state.phase === 'lobby', boards, time, increment, delay, custom: isCustom(this.state.config),
       seated: seated.length, faces: seated.map(p => p.face), watching: this.state.people.filter(p => p.seat === null && p.online).length,
     }
   }

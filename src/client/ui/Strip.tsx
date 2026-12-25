@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { POCKET_ROLES, type PocketRole } from '../../shared/board'
 import { RETURN_TIME, type Call, type ChatLine, type Person } from '../../shared/protocol'
-import { boardOf, colorOf, opponentOf, otherBoard, partnerOf, teamOf, type Seat } from '../../shared/seats'
+import { boardOf, boardsFor, colorOf, opponentOf, sharerOf, teamOf, type Seat } from '../../shared/seats'
 import type { Layout, Table } from '../scene/layout'
 import type { Stage } from '../scene/Stage'
 import type { Session } from '../session'
 import { settings } from '../settings'
-import { Clock } from './Clock'
+import { Clock, WARN } from './Clock'
 import { CALL_NAMES, PIECE_NAMES } from './copy'
-import { Portrait } from './Critter'
+import { LOOKS, Portrait, type Look } from './Critter'
 import { EmoteIcon } from './Emote'
 import { Icon, PieceIcon, place } from './parts'
 
@@ -46,18 +46,18 @@ function Bubble({ session, said, seat }: { session: Session; said: Said; seat: S
 }
 
 /** The five pieces a player can hold, in the board's first five columns. Each has its own place, and is faint while there are none. */
-function Reserve({ session, stage, seat, own }: { session: Session; stage: Stage | null; seat: Seat; own: boolean }) {
+function Reserve({ session, stage, seat, own, front }: { session: Session; stage: Stage | null; seat: Seat; own: boolean; front: boolean }) {
   void session.version.value
-  const color = colorOf(seat), board = session.match?.boards[boardOf(seat)]
+  const color = colorOf(seat), board = session.match?.boards[boardOf(seat)], sharer = own ? sharerOf(seat, session.boards) : null, reached = sharer === null ? null : session.reaching.value[sharer]
   return <div class="reserve" role="group" aria-label={`${session.at(seat)?.name ?? ''} reserve`}>
     {POCKET_ROLES.map(role => {
       const count = Math.max(0, (board?.reserve(color, role) ?? 0) - (stage?.flying(seat, role) ?? 0))
-      return <Slot key={role} seat={seat} role={role} count={count} own={own} />
+      return <Slot key={role} seat={seat} role={role} count={count} own={own && (front || count > 0)} reached={role === reached} />
     })}
   </div>
 }
 
-function Slot({ seat, role, count, own }: { seat: Seat; role: PocketRole; count: number; own: boolean }) {
+function Slot({ seat, role, count, own, reached }: { seat: Seat; role: PocketRole; count: number; own: boolean; /** The teammate who shares this hand has picked one of these up. */ reached: boolean }) {
   const before = useRef(count), element = useRef<HTMLSpanElement>(null)
   useEffect(() => {
     if (count > before.current) {
@@ -69,7 +69,7 @@ function Slot({ seat, role, count, own }: { seat: Seat; role: PocketRole; count:
     before.current = count
   }, [count])
   const label = `${count} ${PIECE_NAMES[role]}${count === 1 ? '' : 's'}`
-  return <span ref={element} class="slot" data-reserve={`${seat}-${role}`} data-count={count} aria-label={label} role={own ? 'button' : 'img'}>
+  return <span ref={element} class="slot" data-reserve={`${seat}-${role}`} data-count={count} data-reached={reached && count === 1} aria-label={label} role={own ? 'button' : 'img'}>
     <PieceIcon color={colorOf(seat)} role={role} />
     {count > 1 && <b>{count}</b>}
   </span>
@@ -82,35 +82,63 @@ function Away({ session, since }: { session: Session; since: number }) {
   return <small class="away">{session.room.value?.phase === 'playing' ? `Offline ${seconds}s` : 'Offline'}</small>
 }
 
-/** One player: a row in their team's colour that continues the board, with the pieces they hold, their name and their clock. */
+/** How long a character keeps a face, in ms. */
+const FACE_FOR = 1700
+
+/** What a player's character thinks of the game: captures, checks and good moves pass, and little time or a lost connection stays on its face. */
+function useActing(session: Session, seat: Seat): Look | undefined {
+  const [look, pull] = useState<Look>(), [worried, worry] = useState(false)
+  useEffect(() => {
+    let timer = 0
+    const show = (next: Look) => { pull(next); clearTimeout(timer); timer = window.setTimeout(() => pull(undefined), FACE_FOR) }
+    const stop = [
+      session.on('move', ({ event: { seat: mover, captured, check, to } }) => {
+        const great = captured !== null && ['queen', 'rook'].includes(captured.role)
+        if (mover === seat && captured) show(great ? LOOKS.haw : LOOKS.smug)
+        else if (opponentOf(mover) === seat && (captured || check)) show(great ? LOOKS.hurt : LOOKS.scared)
+        else if (to?.seats.includes(seat)) show(LOOKS.fine)
+      }),
+      session.on('grade', ({ event, grade }) => { if (grade === 'brilliant' && event.seat === seat) show(LOOKS.haw) }),
+    ]
+    const watch = setInterval(() => { const { match } = session; worry(Boolean(match && match.isRunning(boardOf(seat)) && match.clock(seat, session.now()) < WARN)) }, 400)
+    return () => { clearTimeout(timer); clearInterval(watch); for (const off of stop) off() }
+  }, [session, seat])
+  return look ?? (session.at(seat)?.online === false ? LOOKS.calm : worried ? LOOKS.scared : undefined)
+}
+
+/** One player: a row in their team's colour that continues the board. It has the pieces they hold and their character, who holds up a sign with their name and time. */
 export function Strip({ session, stage, seat, panel, table, leans, chatting, onPerson }: { session: Session; stage: Stage | null; seat: Seat; panel: Panel; table: Table; leans: boolean; /** Whether the chat is in view, so that text is not shown twice. */ chatting: boolean; /** Opens what the host can do with a player. */ onPerson?: (person: Person) => void }) {
   void session.version.value
-  const room = session.room.value, seated = room?.phase !== 'lobby', person = session.at(seat), said = useSaid(session, seat), mine = session.seat.value, me = mine === seat, partner = mine !== null && seat === partnerOf(mine), at = place(panel.endsWith('top') ? table.top : table.bottom, leans || panel.startsWith('back'))
+  const room = session.room.value, seated = room?.phase !== 'lobby', person = session.at(seat), said = useSaid(session, seat), mine = session.seat.value, me = mine === seat, partner = mine !== null && session.boards === 2 && !me && teamOf(seat) === teamOf(mine), look = useActing(session, seat), winner = room?.phase === 'over' ? session.match?.outcome?.winner ?? null : null, at = place(panel.endsWith('top') ? table.top : table.bottom, leans || panel.startsWith('back'))
+  const emote = Boolean(said?.line?.emote && person && seated), options = Boolean(onPerson && person && !me)
   return <div class="strip" {...at} style={{ ...at.style, fontSize: `${table.text}px`, '--column': `${table.board.size / 8}px`, '--beside': `${table.side?.width ?? 0}px` }} data-panel={panel} data-solid data-mine={me} data-stacked={table.stacked} data-side={teamOf(seat) === (mine === null ? 0 : teamOf(mine)) ? 'us' : 'them'}>
-    <Reserve session={session} stage={stage} seat={seat} own={me} />
+    <Reserve session={session} stage={stage} seat={seat} own={me} front={panel.startsWith('front')} />
     {!person && room?.phase === 'lobby' ? <button type="button" class="plate sit" onClick={() => session.send({ t: 'seat', seat })}><Icon name="plus" />Play {colorOf(seat)}</button>
-      : (person || !room || room.phase !== 'lobby') && <div class="plate">{person && seated && <span class="tile"><Portrait face={person.face} /></span>}<div class="who">
+      : (person || !room || room.phase !== 'lobby') && <div class="plate"><div class="sign"><div class="who">
         <bdi data-offline={person ? !person.online : undefined}>{person?.name}</bdi>
         {room?.phase === 'lobby' && person?.id === room.host && <Icon name="crown" />}
         {person?.away ? <Away session={session} since={person.away} /> : partner && <small>Partner</small>}
-      </div>{onPerson && person && !me ? <button type="button" class="options" aria-label={`Options for ${person.name}`} onClick={() => onPerson(person)}><Icon name="more" /></button> : <Clock session={session} seat={seat} />}
+      </div>{!options && <Clock session={session} seat={seat} />}</div>{options ? <button type="button" class="options" aria-label={`Options for ${person!.name}`} onClick={() => onPerson!(person!)}><Icon name="more" /></button> : null}
+        {/* At the far end from the pieces they hold, so that it is not taken for one of them. */}
+        {person && seated && <span class="tile"><Portrait face={person.face} look={look} mood={winner === null ? undefined : winner === teamOf(seat) ? 'won' : 'lost'} />{emote && <Bubble session={session} said={said!} seat={seat} />}</span>}
       </div>}
-    {said && (!me || said.line?.emote) && !(chatting && said.line && !said.line.emote) && <Bubble session={session} said={said} seat={seat} />}
+    {said && !emote && (!me || said.line?.emote) && !(chatting && said.line && !said.line.emote) && <Bubble session={session} said={said} seat={seat} />}
   </div>
 }
 
 /** Behind a board, its rows and what is beside it, so that they are one shape. */
-function Frame({ table, leans }: { table: Table; leans: boolean }) {
+function Frame({ table, leans, panel }: { table: Table; leans: boolean; panel: 'front' | 'back' }) {
   const { x, y, width } = table.top
-  return <div class="frame" {...place({ x, y, width, height: table.bottom.y + table.bottom.height - y }, leans)} />
+  return <div class="frame" data-panel={panel} {...place({ x, y, width, height: table.bottom.y + table.bottom.height - y }, leans)} />
 }
 
-/** All four players, each at their own edge of their board. */
+/** Every player, each at their own edge of their board. */
 export function Players({ session, stage, layout, onPerson }: { session: Session; stage: Stage | null; layout: Layout; onPerson?: (person: Person) => void }) {
-  const front = session.focus.value, bottom = session.bottomSeat(front), rear = session.bottomSeat(otherBoard(front)), own = layout.own!, partner = layout.partner!
-  const strips: [Panel, Seat, Table][] = [['front-top', opponentOf(bottom), own], ['front-bottom', bottom, own], ['back-top', opponentOf(rear), partner], ['back-bottom', rear, partner]]
+  const front = session.focus.value, own = layout.own!
+  const tables: ['front' | 'back', Seat, Table][] = [['front', session.bottomSeat(front), own], ...boardsFor(session.boards).filter(board => board !== front).map((board, i): ['back', Seat, Table] => ['back', session.bottomSeat(board), layout.others[i]])]
+  const strips = tables.flatMap(([place, bottom, table]): [Panel, Seat, Table][] => [[`${place}-top`, opponentOf(bottom), table], [`${place}-bottom`, bottom, table]])
   return <>
-    <Frame table={own} leans={layout.joined} /><Frame table={partner} leans />
-    {strips.map(([panel, seat, table]) => <Strip key={`${panel}${seat}`} session={session} stage={stage} seat={seat} panel={panel} table={table} leans={layout.joined} chatting={Boolean(layout.talk ?? partner.side)} onPerson={onPerson} />)}
+    {tables.map(([place, seat, table]) => <Frame key={boardOf(seat)} table={table} panel={place} leans={layout.joined || place === 'back'} />)}
+    {strips.map(([panel, seat, table]) => <Strip key={`${panel}${seat}`} session={session} stage={stage} seat={seat} panel={panel} table={table} leans={layout.joined} chatting={Boolean(layout.talk ?? layout.side)} onPerson={onPerson} />)}
   </>
 }

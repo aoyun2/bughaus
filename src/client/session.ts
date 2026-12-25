@@ -1,5 +1,6 @@
 import { batch, computed, signal } from '@preact/signals'
-import { boardOf, colorOf, partnerOf, type BoardIndex, type Seat } from '../shared/seats'
+import type { PocketRole } from '../shared/board'
+import { boardOf, colorOf, seatOf, teamOf, type BoardCount, type BoardIndex, type Seat } from '../shared/seats'
 import { Match, type MoveEvent, type MoveRequest } from '../shared/match'
 import type { Call, ChatLine, ClientMessage, ErrorCode, Person, RoomState, ServerMessage } from '../shared/protocol'
 import { Engine } from './engine/Engine'
@@ -47,6 +48,8 @@ export class Session {
   /** Counts match changes; reading it subscribes to the reserves, turns and results in `match`. */
   readonly version = signal(0)
   readonly grades = signal<Record<Seat, Record<Grade, number>>>(noGrades())
+  /** What each teammate has picked up from the hand they share with this player. */
+  readonly reaching = signal<Partial<Record<Seat, PocketRole | null>>>({})
   /** The board in front. */
   readonly focus = signal<BoardIndex>(0)
   match: Match | null = null
@@ -107,11 +110,11 @@ export class Session {
   person(id: string): Person | undefined { return this.room.value?.people.find(p => p.id === id) }
   at(seat: Seat): Person | undefined { return this.room.value?.people.find(p => p.seat === seat) }
 
+  get boards(): BoardCount { return this.match?.config.boards ?? this.room.value?.config.boards ?? 2 }
+
   /** The seat at the bottom of a board, seen from this player's side of the table. */
   bottomSeat(board: BoardIndex): Seat {
-    const seat = this.seat.value
-    if (seat === null) return board === 0 ? 0 : 3
-    return boardOf(seat) === board ? seat : partnerOf(seat)
+    return seatOf(this.seat.value === null ? 0 : teamOf(this.seat.value), board)
   }
 
   // Playing
@@ -130,6 +133,7 @@ export class Session {
   }
 
   private applied(event: MoveEvent, own: boolean) {
+    if (this.reaching.value[event.seat]) this.reaching.value = { ...this.reaching.value, [event.seat]: null }
     this.version.value++
     this.emit('move', { event, own })
     void this.rate(event)
@@ -146,6 +150,7 @@ export class Session {
         this.emit('chat', message.line)
         return
       case 'call': this.emit('call', message); return
+      case 'reach': this.reaching.value = { ...this.reaching.value, [message.from]: message.role }; return
       case 'pong': return this.measure(message.at, message.now)
       case 'error': this.emit('error', message.code); return
     }
@@ -170,12 +175,14 @@ export class Session {
     const over = room.phase === 'over' && before?.phase === 'playing'
     batch(() => {
       this.room.value = room
+      this.reaching.value = {}
       this.me.value = you
       if (chat) this.chat.value = chat
       if (before && before.code === room.code) this.notice(before.people, room.people)
       if (started) {
         this.grades.value = noGrades()
       }
+      if (this.focus.value >= room.config.boards) this.focus.value = 0
       // Before a game and at its start, a player has their own board in front.
       if ((started || room.phase === 'lobby') && this.seat.value !== null) this.focus.value = boardOf(this.seat.value)
       this.version.value++
@@ -256,5 +263,5 @@ function landing(uci: string): number {
 
 function noGrades(): Record<Seat, Record<Grade, number>> {
   const none = () => ({ great: 0, brilliant: 0 })
-  return { 0: none(), 1: none(), 2: none(), 3: none() }
+  return { 0: none(), 1: none(), 2: none(), 3: none(), 4: none(), 5: none() }
 }

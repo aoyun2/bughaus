@@ -64,6 +64,8 @@ async function check(page, label) {
   total += faults.length
   for (const fault of faults) console.log(`${label}: ${fault}`)
 }
+/** `TEAMS=3` checks games on three boards. */
+const three = process.env.TEAMS === '3'
 const only = process.env.SIZE?.split(',')
 await Promise.all([0, 1].map(async lane => {
   for (const [size, width, height, touch] of SIZES.filter(s => !only || only.includes(s[0])).filter((_, i) => i % 2 === lane)) {
@@ -76,13 +78,14 @@ await Promise.all([0, 1].map(async lane => {
     await button('Settings').click(); await look('settings')
     for (const tab of ['Game', 'Sound and motion']) { await page.getByRole('tab', { name: tab }).click(); await look(`settings-${tab.split(' ')[0].toLowerCase()}`) }
     await close()
-    await button('Your player').click(); await look('player'); await page.getByRole('textbox', { name: 'Name' }).fill('Wolfeschlegelst'); await page.getByRole('tab', { name: 'Eyes' }).click(); await look('player-eyes'); await button('Save').click()
+    await button('Your piece').click(); await look('player'); await page.getByRole('textbox', { name: 'Name' }).fill('Wolfeschlegelst'); await page.getByRole('tab', { name: 'Eyes' }).click(); await look('player-eyes'); await button('Save').click()
     await page.locator('.pairing button').first().click(); await look('waiting', 900); await button('Cancel').click(); await page.waitForTimeout(400)
+    if (three) { await page.getByRole('radio', { name: '3v3' }).click(); await page.locator('.pairing button').first().click(); await look('waiting-3v3', 900); await button('Cancel').click(); await page.waitForTimeout(400) }
     await button('Create a room').click(); await look('create'); await button('Create').click(); await page.waitForSelector('.setup')
     await look('room', 700)
     // Four more people, one of them without a seat, join over plain connections.
     const code = new URL(page.url()).pathname.slice(1), others = []
-    for (const name of ['Maximilianus', 'Bo', 'Cassiopeia12', 'Dee']) {
+    for (const name of ['Maximilianus', 'Bo', 'Cassiopeia12', 'Dee', ...three ? ['Ezekiel', 'Fay'] : []]) {
       const socket = new WebSocket(`${base.replace('http', 'ws')}/api/rooms/${code}`)
       others.push(socket)
       await new Promise(done => { socket.onopen = done })
@@ -92,13 +95,14 @@ await Promise.all([0, 1].map(async lane => {
     }
     await look('room-full')
     await button('Options for', false).first().click(); await look('person'); await close()
+    if (three) { await button('How 3v3 works').click(); await look('how'); await close() }
     await page.locator('.setup-rules').click(); await look('rules'); await close()
     await button('Spectators', false).click(); await look('spectators'); await close()
     await button('Start game').click(); await look('countdown', 700); await look('play', 4300)
     if (await button('Chat').count()) { await button('Chat').click(); await look('chat'); await close() }
     if (await button('Emotes').count()) { await button('Emotes').first().click(); await look('emotes'); await button('Emotes').first().click() }
     await button('Menu').click(); await look('menu', 220); await page.locator('.shade').click({ position: { x: 5, y: 5 } })
-    const swap = () => page.locator('.station:not([data-front])').click(); await swap(); await look('swapped', 900); await swap(); await page.waitForTimeout(900)
+    const swap = () => page.locator('.station:not([data-front])').first().click(); await swap(); await look('swapped', 900); await swap(); await page.waitForTimeout(900)
     await button('Resign').click(); await button('Resign?').click(); await look('result', 3600)
     for (const socket of others) socket.close()
     await context.close()

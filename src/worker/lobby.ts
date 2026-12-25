@@ -1,7 +1,8 @@
 import { DurableObject } from 'cloudflare:workers'
 import { Match } from '../shared/match'
-import { BEAT, BEAT_EVERY, cleanName, HALLS, hallOf, isFace, nickname, type Guest, type Hello, type LobbyMessage, type RoomState, type WatchMessage } from '../shared/protocol'
+import { BEAT, BEAT_EVERY, cleanName, HALLS, hallOf, isFace, nickname, packFaces, type Guest, type Hello, type LobbyMessage, type RoomState, type WatchMessage } from '../shared/protocol'
 import type { RoomOptions } from '../shared/room'
+import type { BoardCount } from '../shared/seats'
 import type { Env } from './env'
 import { clockKey, inOrder, type HallReport } from './hall'
 
@@ -12,8 +13,8 @@ const SHOWN_AFTER = 6000
 const NEWS_AFTER = 1200, NEWS_EACH = 4
 /** A page that has not been heard from for this long is gone, in ms. */
 const SILENT = BEAT_EVERY * 2.25
-/** How many of the people on the home page are shown. */
-const HERE_MAX = 24
+/** How many of the people on the home page are sent with their names, and how many after them as characters only. */
+const NAMED = 100, FACES = 900
 /** A name and a character take less than this many characters, and nobody changes theirs this often in one visit. */
 const HELLO_MAX = 300, HELLOS = 60
 
@@ -69,21 +70,21 @@ export class Lobby extends DurableObject<Env> {
   }
 
   /** A seat in a public room with this clock and the usual rules, or a new room. */
-  quick(time: number, increment: number): Promise<string | null> {
-    const clock = clockKey(time, increment)
-    const turn = (this.turns.get(clock) ?? Promise.resolve()).then(() => this.pair(clock, time, increment))
+  quick(time: number, increment: number, boards: BoardCount): Promise<string | null> {
+    const clock = clockKey(time, increment, boards)
+    const turn = (this.turns.get(clock) ?? Promise.resolve()).then(() => this.pair(clock, time, increment, boards))
     const settled = turn.catch(() => {}).then(() => { if (this.turns.get(clock) === settled) this.turns.delete(clock) })
     this.turns.set(clock, settled)
     return turn
   }
 
-  private async pair(clock: string, time: number, increment: number) {
+  private async pair(clock: string, time: number, increment: number, boards: BoardCount) {
     const last = this.opened.get(clock), waiting = [...this.halls].filter(([, report]) => report.waiting.includes(clock)).map(([hall]) => hall)
     for (const hall of new Set(last === undefined ? waiting : [last, ...waiting])) {
-      const code = await this.hall(hall).reserve(time, increment).catch(() => null)
+      const code = await this.hall(hall).reserve(time, increment, boards).catch(() => null)
       if (code) return code
     }
-    const code = await this.open({ listed: true, auto: true, config: { time, increment } })
+    const code = await this.open({ listed: true, auto: true, config: { time, increment, boards } })
     if (code) this.opened.set(clock, hallOf(code))
     return code
   }
@@ -151,8 +152,8 @@ export class Lobby extends DurableObject<Env> {
       if (visitor && visitor.since >= (visitors.get(visitor.key)?.since ?? 0)) visitors.set(visitor.key, visitor)
     }
     const inRooms = [...this.halls.values()].reduce((sum, { online }) => sum + online, 0)
-    const people = [...visitors.values()].sort((a, b) => b.since - a.since).slice(0, HERE_MAX).map(({ name, face }): Guest => ({ name, face }))
-    return JSON.stringify({ t: 'here', total: visitors.size + inRooms, inRooms, people } satisfies LobbyMessage)
+    const newest = [...visitors.values()].sort((a, b) => b.since - a.since), people = newest.slice(0, NAMED).map(({ name, face }): Guest => ({ name, face }))
+    return JSON.stringify({ t: 'here', total: visitors.size + inRooms, inRooms, people, more: packFaces(newest.slice(NAMED, NAMED + FACES).map(({ face }) => face)) } satisfies LobbyMessage)
   }
 
   /** Lets go of pages that have gone silent, such as those on a phone that went to sleep. */

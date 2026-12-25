@@ -29,8 +29,8 @@ export default {
     if (opening && (resource === 'rooms' || resource === 'quick')) {
       const body = await request.json<Record<string, unknown>>().catch(() => ({}) as Record<string, unknown>)
       // A quick pairing has the usual rules, and a clock the room rules allow.
-      const { time, increment } = patchConfig(DEFAULT_CONFIG, { time: body.time, increment: body.increment })
-      const opened = await (resource === 'quick' ? lobby.quick(time, increment) : lobby.open({ listed: body.listed === true, config: patchConfig(DEFAULT_CONFIG, body.config) }))
+      const { time, increment, boards } = patchConfig(DEFAULT_CONFIG, { time: body.time, increment: body.increment, boards: body.boards })
+      const opened = await (resource === 'quick' ? lobby.quick(time, increment, boards) : lobby.open({ listed: body.listed === true, config: patchConfig(DEFAULT_CONFIG, body.config) }))
       return opened ? json({ code: opened }, 201) : json({ error: 'full' }, 503)
     }
     if (hall) return json({ exists: await hall.exists(code) })

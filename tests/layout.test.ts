@@ -19,19 +19,22 @@ const apart = (all: [string, Rect][], width: number, height: number) => {
 it.each([
   [320, 568], [375, 550], [360, 640], [390, 664], [360, 740], [390, 844], [430, 932], [820, 1180],
   [568, 320], [750, 342], [844, 390], [932, 430], [1180, 820], [1280, 720], [1440, 900], [1920, 1080], [2560, 1300],
-])('keeps everything apart and on a %i by %i screen', (width, height) => {
-  const { front, back, own, eye, bar, talk, plane, partner, leans } = arrange('play', width, height, none), camera = new Camera()
+])('keeps everything apart and on a %i by %i screen', (width, height) => { for (const boards of [2, 3] as const) {
+  const { front, backs, own, eye, bar, talk, side, plane, others, leans } = arrange('play', width, height, none, boards), camera = new Camera()
   camera.resize(width, height, eye)
-  const rest: [string, Rect][] = [['bar', bar!], ...(talk ? [['talk', talk] as [string, Rect]] : [])], beside: [string, Rect][] = partner!.side ? [['chat', partner!.side]] : []
+  const rest: [string, Rect][] = [['bar', bar!], ...(talk ? [['talk', talk] as [string, Rect]] : [])], beside: [string, Rect][] = side ? [['chat', side]] : []
   apart([...parts('own', own!), ['plane', outline(camera, plane!.pose, plane!.width, plane!.height)], ...(leans ? [] : rest)], width, height)
-  apart([...parts('partner', partner!), ...beside, ...(leans ? rest : [])], plane!.width, plane!.height)
-  // The player's own board is plainly the larger one, and neither is too small to follow.
-  expect(front.size / back.size).toBeGreaterThan(1.12)
-  expect(back.size).toBeGreaterThan(140)
-})
+  apart([...others.flatMap((table, i) => parts(`other ${i}`, table)), ...beside, ...(leans ? rest : [])], plane!.width, plane!.height)
+  // The player's own board is plainly the larger one, and none of the others is too small to follow.
+  expect(backs).toHaveLength(boards - 1)
+  for (const back of backs) {
+    expect(front.size).toBeGreaterThan(back.size * 1.15)
+    expect(back.size).toBeGreaterThan(boards === 2 ? 140 : 100)
+  }
+}})
 
 it.each([[390, 180], [360, 160], [820, 300], [860, 560], [1200, 800], [1600, 980]])('shows both boards whole on a %i by %i home page', (width, height) => {
-  const { eye, plane, own, partner } = arrange('menu', width, height, none), camera = new Camera()
+  const { eye, plane, own, others: [partner] } = arrange('menu', width, height, none), camera = new Camera()
   camera.resize(width, height, eye)
-  within(around([own!, partner!].flatMap(t => corners(camera.project(plane!.pose, plane!.width, plane!.height), t))), width, height, 'boards')
+  within(around([own!, partner].flatMap(t => corners(camera.project(plane!.pose, plane!.width, plane!.height), t))), width, height, 'boards')
 })

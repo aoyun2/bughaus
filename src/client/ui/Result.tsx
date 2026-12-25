@@ -1,5 +1,5 @@
 import { swaps } from '../../shared/line'
-import { boardOf, SEATS, seatsOf, teamOf, type Team } from '../../shared/seats'
+import { boardOf, seatsFor, seatsOf, teamOf, type Team } from '../../shared/seats'
 import type { Session } from '../session'
 import { END_NAMES } from './copy'
 import { Portrait } from './Critter'
@@ -12,20 +12,20 @@ export function Result({ session, onLeave, onClose }: { session: Session; onLeav
   const room = session.room.value!, outcome = session.match?.outcome
   if (!outcome) return null
   const seat = session.seat.value, mine: Team | null = seat === null ? null : teamOf(seat), order: Team[] = mine === 1 ? [1, 0] : [0, 1]
-  const names = (team: Team) => seatsOf(team).map(s => session.at(s)?.name ?? '').join(' and ')
+  const { boards } = session, names = (team: Team) => listed(seatsOf(team, boards).map(s => session.at(s)?.name ?? ''))
   const title = room.champion !== null ? (room.champion === mine ? 'You won the series' : `${names(room.champion)} won the series`)
     : outcome.winner === null ? 'Draw' : mine === null ? `${names(outcome.winner)} won` : outcome.winner === mine ? 'You won' : 'You lost'
-  const host = session.isHost.value, coming = swaps(room), everyone = SEATS.every(s => session.at(s)?.online || coming.some(c => c.seat === s)), grades = session.grades.value
+  const host = session.isHost.value, coming = swaps(room), everyone = seatsFor(boards).every(s => session.at(s)?.online || coming.some(c => c.seat === s)), grades = session.grades.value
   // On a single board the player it happened to is named.
-  const loser = outcome.winner === null || outcome.board === null ? undefined : seatsOf((1 - outcome.winner) as Team).find(s => boardOf(s) === outcome.board)
+  const loser = outcome.winner === null || outcome.board === null ? undefined : seatsOf((1 - outcome.winner) as Team, boards).find(s => boardOf(s) === outcome.board)
   const ending = loser === undefined ? END_NAMES[outcome.reason] : `${session.at(loser)?.name ?? 'A player'} ${{ time: 'ran out of time', resign: 'resigned', left: 'left', mate: 'was checkmated' }[outcome.reason as 'mate']}`
   const leaving = coming.flatMap(c => c.out?.name ?? [])
-  const boards = session.match!.config.ends === 'both' ? `, ${order.map(team => points(session.match!.score()[team])).join('–')} on boards` : ''
+  const scored = session.match!.config.ends === 'both' ? `, ${order.map(team => points(session.match!.score()[team])).join('–')} on boards` : ''
   return <section class="result" data-mate={outcome.reason === 'mate'} data-solid aria-label="Result" data-won={outcome.winner !== null && outcome.winner === mine}>
-    <div class="result-head"><h1>{title}</h1><p>{ending}{boards}</p></div>
+    <div class="result-head"><h1>{title}</h1><p>{ending}{scored}</p></div>
     <ul class="score">{order.map(team => <li key={team} data-side={team === order[0] ? 'us' : 'them'}>
       <strong>{room.series[team]}</strong>
-      {seatsOf(team).map(s => {
+      {seatsOf(team, boards).map(s => {
         const { great, brilliant } = grades[s]
         return <div class="member" key={s}><Portrait face={session.at(s)?.face ?? 0} mood={outcome.winner === null ? undefined : outcome.winner === team ? 'won' : 'lost'} /><bdi>{session.at(s)?.name}</bdi>{brilliant > 0 && <em title="Brilliant moves">{brilliant}!!</em>}{great > 0 && <em title="Great moves">{great}!</em>}</div>
       })}

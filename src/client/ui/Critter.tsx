@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { partsOf } from '../../shared/protocol'
 import art from '../art/parts.json'
 import sheetUrl from '../art/parts.webp'
+import { act } from './moves'
 
 export const INK = '#17140f', RED = '#e23b2a'
 const PAPER = '#fffdf6'
@@ -37,8 +38,8 @@ const PLACES: [left: Point, right: Point][] = [[[-5, -2.6], [4.9, -2]], [[-5, -1
 export function parts(number: number) {
   const [piece, paint, eyes, nose, mouth, place] = partsOf(number)
   const { shape, split, face: [x, y, size] } = art.pieces[piece], letter = PIECES[piece]
-  // How a piece stands also follows from its number: which way it faces, how far it leans and how wide it is. Another face does not change that.
-  const chance = (Math.imul(piece + paint * 6 + place * 72 + 1, 0x9e3779b1) >>> 0) / 2 ** 32, flip = chance < .5, tilt = (chance * 16 % 1 - .5) * 17, wide = .92 + (chance * 256 % 1) * .18
+  // How a piece stands also follows from its number: which way it faces, how far it leans and how wide it is. Another face or colour does not change that.
+  const chance = (Math.imul(piece + place * 6 + 1, 0x9e3779b1) >>> 0) / 2 ** 32, flip = chance < .5, tilt = (chance * 16 % 1 - .5) * 17, wide = .92 + (chance * 256 % 1) * .18
   // A horse is drawn from the side, so it has one eye, and its mouth is on its muzzle.
   return { letter, shape, split, paint: PAINTS[paint], eyes: EYES[eyes], nose: NOSES[nose], mouth: MOUTHS[mouth], place: PLACES[place], side: letter === 'N', flip, tilt, wide, drawn: { x, y, size }, /** The middle of the face as it is seen. */ at: { x: flip ? 45 - x : x, y, size } }
 }
@@ -58,6 +59,41 @@ function Features({ it, look, tone, plain }: { it: ReturnType<typeof parts>; loo
   return <g transform={`translate(${x} ${y}) scale(${size})`}>
     <Part name={`nose-${plain ? 'hook' : it.nose}${tone}`} x={.2} y={.6} /><Part name={`eye-${left}${tone}`} x={lx} y={ly} size={1.02} /><Part name={`eye-${right}${tone}`} x={rx} y={ry} size={.94} /><Part name={`mouth-${mouth}${tone}`} x={.5} y={7.4} size={.95} />
   </g>
+}
+
+/** The same drawing on a canvas, for places that show very many characters. It covers the square from (-1, -3) to (46, 43). */
+export function paint(ctx: CanvasRenderingContext2D, sheet: CanvasImageSource, face: number) {
+  const it = parts(face), shape = new Path2D(it.shape), split = new Path2D(it.split), [left, right] = it.paint, dark = [left === BLACK, right === BLACK]
+  const part = (name: string, x = 0, y = 0, size = 1) => {
+    const [sx, sy, width, height, x0, y0, x1, y1] = (art.parts as Record<string, number[]>)[name]
+    ctx.drawImage(sheet, sx, sy, width, height, x + x0 * size, y + y0 * size, (x1 - x0) * size, (y1 - y0) * size)
+  }
+  const features = (tone: string) => {
+    const [one, two] = it.eyes, { x, y, size } = it.drawn
+    ctx.save(); ctx.translate(x, y); ctx.scale(size, size)
+    if (it.side) { part(`eye-${one}${tone}`, -.6, -2.6, 1.35); part(`mouth-${it.mouth}${tone}`, -10.4, 10.4, .95) }
+    else {
+      const [[lx, ly], [rx, ry]] = it.place
+      part(`nose-${it.nose}${tone}`, .2, .6); part(`eye-${one}${tone}`, lx, ly, 1.02); part(`eye-${two}${tone}`, rx, ry, .94); part(`mouth-${it.mouth}${tone}`, .5, 7.4, .95)
+    }
+    ctx.restore()
+  }
+  ctx.save()
+  ctx.translate(22.5, FLOOR); ctx.rotate(it.tilt * Math.PI / 180); ctx.scale(it.wide, 2 - it.wide); ctx.translate(-22.5, -FLOOR)
+  if (it.flip) { ctx.translate(45, 0); ctx.scale(-1, 1) }
+  ctx.fillStyle = PAPER; ctx.fill(shape)
+  ctx.save(); ctx.translate(.7, .5); ctx.fillStyle = left; ctx.fill(shape)
+  if (left !== right) { ctx.clip(shape); ctx.fillStyle = right; ctx.fill(split) }
+  ctx.restore()
+  part(`${it.letter}-wax`); part(`${it.letter}-line`)
+  if (!dark[0] || !dark[1]) features('')
+  if (dark[0] || dark[1]) {
+    ctx.clip(shape)
+    if (!dark[0]) ctx.clip(split)
+    else if (!dark[1]) ctx.clip(new Path2D(`M-5-8H50V50H-5z${it.split}`), 'evenodd')
+    features('-w')
+  }
+  ctx.restore()
 }
 
 const MIRROR = 'translate(45 0) scale(-1 1)'
@@ -97,6 +133,25 @@ export function Portrait({ face, look, mood, shadow }: { face: number; /** An ex
   </svg>
 }
 
+/** One choice for one part of a character, alone and as large as its tile: a bare piece, a pair of colours, eyes, a nose or a mouth. `lit` is for a dark background. */
+export function Feature({ part, choice, face, lit }: { part: number; choice: number; /** The character it is for, which may face the other way. */ face: number; lit: boolean }) {
+  const { side, flip } = parts(face), tone = lit ? '-w' : ''
+  const draw = (box: string, children: ComponentChildren) => <svg class="feature" viewBox={box} style={flip ? { transform: 'scaleX(-1)' } : undefined} aria-hidden="true">{children}</svg>
+  /** Marks from the sheet, on a square that just holds them. `least` keeps a dot from filling the tile. */
+  const fit = (least: number, ...marks: { name: string; x?: number }[]) => {
+    const boxes = marks.map(({ name, x = 0 }) => { const [, , , , x0, y0, x1, y1] = (art.parts as Record<string, number[]>)[name + tone]; return [x + x0, y0, x + x1, y1] })
+    const [x0, y0, x1, y1] = [0, 1, 2, 3].map(i => Math[i < 2 ? 'min' : 'max'](...boxes.map(box => box[i]))), size = Math.max(least, x1 - x0, y1 - y0) * .84
+    return draw([(x0 + x1 - size) / 2, (y0 + y1 - size) / 2, size, size].join(' '), marks.map(({ name, x }) => <Part key={`${name}${x}`} name={name + tone} x={x} />))
+  }
+  if (part === 0) return draw('-1 -3 47 46', <><path d={art.pieces[choice].shape} fill={PAPER} /><Part name={`${PIECES[choice]}-line`} /></>)
+  if (part === 1) {
+    const [left, right] = PAINTS[choice], blot = 'M20.4 3.2C31 2.3 37.8 9.4 37.3 19.6 36.9 30.4 30.6 37.2 19.8 37 9.2 36.8 2.9 30.2 3.1 19.8 3.3 9.6 9.9 4 20.4 3.2Z'
+    return draw('0 0 40 40', <><clipPath id={`paint-${choice}`}><path d={blot} /></clipPath><g clip-path={`url(#paint-${choice})`}><path d="M0 0H40V40H0Z" fill={left} /><path d="M20.6 0C19.4 13 21.4 26 19.6 40H40V0Z" fill={right} /></g><path d={blot} fill="none" stroke={lit ? PAPER : INK} stroke-width="2.6" /></>)
+  }
+  if (part === 2) return side ? fit(7.5, { name: `eye-${EYES[choice][0]}` }) : fit(15, { name: `eye-${EYES[choice][0]}`, x: -4.6 }, { name: `eye-${EYES[choice][1]}`, x: 4.6 })
+  return part === 3 ? fit(7, { name: `nose-${NOSES[choice]}` }) : fit(8, { name: `mouth-${MOUTHS[choice]}` })
+}
+
 const POKED: Look[] = [LOOKS.amazed, LOOKS.haw, LOOKS.judging, LOOKS.fine, LOOKS.holding, LOOKS.scared, LOOKS.smug]
 /** A character that jumps and pulls a face when it is touched. */
 export function Poke({ face, name }: { face: number; name: string }) {
@@ -107,9 +162,9 @@ export function Poke({ face, name }: { face: number; name: string }) {
     return () => clearTimeout(timer)
   }, [look])
   const touch = () => {
-    pull(POKED[Math.floor(Math.random() * POKED.length)])
-    const side = Math.random() < .5 ? -1 : 1
-    button.current!.animate([{ transform: 'scale(1.18,.72)' }, { transform: `translateY(-26%) scale(.9,1.14) rotate(${side * 11}deg)`, offset: .34, easing: 'ease-in' }, { transform: 'scale(1.16,.8)', offset: .68 }, { transform: 'scale(.96,1.05)', offset: .84 }, { transform: 'none' }], { duration: 520, easing: 'ease-out' })
+    const others = POKED.filter(other => other !== look)
+    pull(others[Math.floor(Math.random() * others.length)])
+    act(button.current!, 'jump', 'twirl', 'tumble', 'wobble', 'flatten', 'hop', 'sneeze', 'peer')
   }
   return <button type="button" class="poke" ref={button} aria-label={name} onPointerDown={touch}><Portrait face={face} look={look} /></button>
 }

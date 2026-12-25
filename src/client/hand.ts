@@ -1,7 +1,7 @@
-import { computed, signal } from '@preact/signals'
+import { computed, effect, signal } from '@preact/signals'
 import { BughouseBoard, isDrop, makeSquare, parseSquare, type PocketRole, type Square } from '../shared/board'
 import type { MoveRequest } from '../shared/match'
-import { boardOf, colorOf } from '../shared/seats'
+import { boardOf, colorOf, sharerOf } from '../shared/seats'
 import { play } from './audio/sound'
 import { premoveDests, predropSquares } from './board/premove'
 import type { Session } from './session'
@@ -24,6 +24,15 @@ export class Hand {
     // Later, so a queued move is played after the move that allowed it has been shown.
     const later = () => queueMicrotask(() => this.update())
     for (const type of ['move', 'reset', 'begin'] as const) session.on(type, later)
+    // Whoever shares this hand sees which piece is about to go.
+    let told: PocketRole | null = null
+    effect(() => {
+      const held = this.held.value, role = held && 'role' in held ? held.role : null
+      if (role === told) return
+      told = role
+      const seat = session.seat.peek()
+      if (seat !== null && sharerOf(seat, session.boards) !== null) session.send({ t: 'reach', role })
+    })
   }
 
   private get seat() { return this.session.seat.value }

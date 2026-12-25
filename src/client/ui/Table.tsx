@@ -1,8 +1,8 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
-import { clockLabel, ODDS_STEPS, speedName, startingClock, type MatchConfig } from '../../shared/config'
+import { clockLabel, ODDS_STEPS, speedName, startingClock } from '../../shared/config'
 import { randomFace, type Emote, type Person, type RoomState } from '../../shared/protocol'
-import { SEATS, type Seat } from '../../shared/seats'
+import { seatsFor, type Seat } from '../../shared/seats'
 import { go, roomLink } from '../route'
 import type { Session } from '../session'
 import { tell } from './App'
@@ -10,7 +10,7 @@ import { clockText } from './Clock'
 import { Part, Poke, Portrait } from './Critter'
 import { EmoteIcon } from './Emote'
 import { Choices, Icon, Sheet } from './parts'
-import { Row, ruleSummary } from './Rules'
+import { Row, ruleSummary, Threes } from './Rules'
 import { EmotePicker } from './Talk'
 
 async function copyLink(code: string) {
@@ -26,44 +26,46 @@ const Invite = ({ code, main }: { code: string; main?: boolean }) => <button typ
 /** A room made by quick pairing, before its first game. Nobody there is in charge yet. */
 export const isPairing = ({ auto, games, phase }: RoomState) => auto && !games && phase === 'lobby'
 
-/** The four players, each with their character. Until someone has come, outlines of random ones take turns in their place. */
+/** The players, each with their character. Until someone has come, outlines of random ones take turns in their place. */
 function Cast({ session }: { session: Session }) {
-  const [shadows, shuffle] = useState(() => SEATS.map(() => randomFace())), people = SEATS.map(seat => session.at(seat)), ready = people.filter(p => p?.online).length
+  const seats = seatsFor(session.boards), [shadows, shuffle] = useState(() => seatsFor(3).map(() => randomFace())), people = seats.map(seat => session.at(seat)), ready = people.filter(p => p?.online).length
   useEffect(() => {
-    if (ready === 4 || matchMedia('(prefers-reduced-motion:reduce)').matches) return
-    const timer = setInterval(() => shuffle(SEATS.map(() => randomFace())), 420)
+    if (ready === seats.length || matchMedia('(prefers-reduced-motion:reduce)').matches) return
+    const timer = setInterval(() => shuffle(seatsFor(3).map(() => randomFace())), 420)
     return () => clearInterval(timer)
-  }, [ready === 4])
-  return <ul class="cast" aria-label={`${ready} of 4 players`}>{people.map((person, seat) => <li key={person?.id ?? `free${seat}`} data-here={Boolean(person)}>
+  }, [ready === seats.length])
+  return <ul class="cast" data-many={seats.length} aria-label={`${ready} of ${seats.length} players`}>{people.map((person, seat) => <li key={person?.id ?? `free${seat}`} data-here={Boolean(person)}>
     <Portrait face={person?.face ?? shadows[seat]} shadow={!person?.online} /><bdi>{person?.name}</bdi>
   </li>)}</ul>
 }
 
-/** While quick pairing looks for four people. The game then starts by itself, so all there is to do is to pull faces and send emotes. */
+/** While quick pairing looks for players. The game then starts by itself, so all there is to do is to pull faces and send emotes. */
 export function Pairing({ session }: { session: Session }) {
-  const { config, code } = session.room.value!, people = SEATS.map(seat => session.at(seat)), here = people.filter(p => p?.online).length, speed = speedName(config).toLowerCase()
+  const { config, code } = session.room.value!, people = seatsFor(config.boards).map(seat => session.at(seat)), here = people.filter(p => p?.online).length, speed = speedName(config).toLowerCase()
   const [said, say] = useState<Record<string, { emote: Emote; key: number }>>({})
   useEffect(() => session.on('chat', line => { if (line.emote) say(now => ({ ...now, [line.from]: { emote: line.emote!, key: line.id } })) }), [session])
-  return <section class="pairing-page" aria-label={`Waiting for players, ${here} of 4`}>
-    <header><p>{speed !== 'classical' && <svg viewBox="0 0 40 40" aria-hidden="true"><Part name={`mode-${speed}`} /></svg>}{clockLabel(config)} {speedName(config)}</p><h1>Waiting for players</h1></header>
+  return <section class="pairing-page" data-boards={config.boards} aria-label={`Waiting for players, ${here} of ${people.length}`}>
+    <header><p>{speed !== 'classical' && <svg viewBox="0 0 40 40" aria-hidden="true"><Part name={`mode-${speed}`} /></svg>}{clockLabel(config)} {speedName(config)}{config.boards === 3 && ', 3v3'}</p><h1>Waiting for players</h1></header>
     <ul>{people.map((person, seat) => <li key={person?.id ?? `free${seat}`} data-here={Boolean(person)}>
       {person ? <Poke face={person.face} name={person.name} /> : <Portrait face={seat} shadow />}
       <bdi>{person?.name ?? ''}</bdi>
       {person && said[person.id] && <span class="bubble bubble-emote" key={said[person.id].key}><EmoteIcon emote={said[person.id].emote} face={person.face} /></span>}
     </li>)}</ul>
     <EmotePicker session={session} scope="all" />
+    {config.boards === 3 && <div class="threes-card"><h2>How 3v3 works</h2><Threes /></div>}
     <div class="pair"><Invite code={code} main /><button type="button" class="button" onClick={() => go({ page: 'home' })}>Cancel</button></div>
   </section>
 }
 
 /** What stands on the empty board before a game: the room's code, its rules, and the button that starts it. */
-export function Setup({ session, onRules }: { session: Session; onRules: () => void }) {
-  const room = session.room.value!, { config, code } = room, host = session.isHost.value, ready = SEATS.filter(s => session.at(s)?.online).length, missing = 4 - ready
+export function Setup({ session, onRules, onThrees }: { session: Session; onRules: () => void; onThrees: () => void }) {
+  const room = session.room.value!, { config, code } = room, host = session.isHost.value, seats = seatsFor(config.boards), missing = seats.filter(s => !session.at(s)?.online).length
   const card = (children: ComponentChildren) => <section class="setup" data-solid aria-label="Room"><div>{children}</div></section>
   return card(<>
     <div class="setup-code"><div><small>Room code</small><strong aria-label={`Room code ${[...code].join(' ')}`}>{code}</strong></div><Invite code={code} /></div>
     <button type="button" class="setup-rules" onClick={onRules}><b>{clockLabel(config)}</b><small>{ruleSummary(config)}</small><em>{host ? 'Edit' : 'View'}</em></button>
     <Cast session={session} />
+    {config.boards === 3 && <button type="button" class="how" onClick={onThrees}>How 3v3 works</button>}
     {host ? <button type="button" class="button main" disabled={missing > 0} onClick={() => session.send({ t: 'start' })}>Start game</button>
       : <p class="waiting">{session.person(room.host)?.name ?? 'The host'} starts the game</p>}
   </>)
@@ -72,11 +74,11 @@ export function Setup({ session, onRules }: { session: Session; onRules: () => v
 /** What the host can do with another player. */
 export function PersonSheet({ session, person, onClose }: { session: Session; person: Person; onClose: () => void }) {
   const { config, host } = session.room.value!, { seat } = person, act = (run: () => void) => () => { run(); onClose() }
-  const setOdds = (at: Seat, value: number) => session.send({ t: 'config', patch: { odds: config.odds.map((odds, i) => (i === at ? value : odds)) as MatchConfig['odds'] } })
+  const setOdds = (at: Seat, value: number) => session.send({ t: 'config', patch: { odds: config.odds.map((odds, i) => (i === at ? value : odds)) } })
   return <Sheet title={person.name} onClose={onClose}>
     <div class="sheet-body">
       {seat !== null && <Row name="Starting time"><Choices label="Starting time" value={config.odds[seat]} onChange={value => setOdds(seat, value)}
-        options={ODDS_STEPS.map(value => ({ value, label: clockText(startingClock({ ...config, odds: [value, value, value, value] }, seat)).replace(/\.0$/, '') }))} /></Row>}
+        options={ODDS_STEPS.map(value => ({ value, label: clockText(startingClock({ ...config, odds: Array(6).fill(value) }, seat)).replace(/\.0$/, '') }))} /></Row>}
       {person.id !== host && <div class="stack">
         {person.online && <button type="button" class="button" onClick={act(() => session.send({ t: 'host', id: person.id }))}><Icon name="crown" />Make host</button>}
         <button type="button" class="button danger" onClick={act(() => session.send({ t: 'kick', id: person.id }))}><Icon name="close" />Remove from room</button>

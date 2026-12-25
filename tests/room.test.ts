@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { ClientMessage, ServerMessage } from '../src/shared/protocol'
+import { packFaces, unpackFaces, type ClientMessage, type ServerMessage } from '../src/shared/protocol'
 import { Room, type RoomHost, type SavedRoom } from '../src/shared/room'
 
 let now: number, sent: { to: string; message: ServerMessage }[], wake: number | null, saved: SavedRoom | null
@@ -123,6 +123,48 @@ it('starts a quick pairing by itself once four people are seated', () => {
   room.join('quick-key-number-3', 'P3', 0)
   expect(room.state.phase).toBe('playing')
   expect(room.state.match!.config.time).toBe(60)
+})
+
+describe('teams of three', () => {
+  const six = () => {
+    const room = new Room(Room.blank('BCDF', now, { listed: true, config: { boards: 3 } }), host), ids = [0, 1, 2, 3, 4, 5].map(n => room.join(key(n), `P${n}`, 0)!)
+    return { room, ids, say: (n: number, message: ClientMessage) => room.receive(ids[n], message) }
+  }
+  it('starts with six players, and tells only the teammate with the same hand what is picked up', () => {
+    const { room, ids, say } = six()
+    expect(room.state.people.map(p => p.seat)).toEqual([0, 1, 2, 3, 4, 5])
+    say(0, { t: 'start' })
+    expect(room.state.match!.boards).toHaveLength(3)
+    sent = []; say(0, { t: 'reach', role: 'knight' }); say(3, { t: 'reach', role: 'knight' })
+    expect(sent).toEqual([{ to: ids[4], message: { t: 'reach', from: 0, role: 'knight' } }])
+    sent = []; say(0, { t: 'chat', scope: 'team', text: 'hi' })
+    expect(sent.map(s => s.to)).toEqual([ids[0], ids[3], ids[4]])
+  })
+  it('keeps teams together and gives everyone a turn in the middle', () => {
+    const { room, say } = six(), team = () => room.state.people.map(p => p.seat! ), middle = new Set<number>()
+    for (let game = 0; game < 3; game++) {
+      say(0, { t: 'start' }); now = room.state.match!.startsAt
+      const seats = team(), side = (n: number) => (Math.floor(seats[n] / 2) + seats[n]) % 2
+      expect([side(3), side(4)]).toEqual([side(0), side(0)])
+      seats.forEach((seat, n) => { if (seat === 2 || seat === 3) middle.add(n) })
+      say(0, { t: 'resign' })
+    }
+    expect(middle.size).toBe(6)
+  })
+  it('puts people in line when a board is taken away, and seats them again when it comes back', () => {
+    const { room, ids, say } = six()
+    say(0, { t: 'config', patch: { boards: 2 } })
+    expect(room.state.people.map(p => p.seat)).toEqual([0, 1, 2, 3, null, null])
+    expect(room.state.line).toEqual([ids[4], ids[5]])
+    say(0, { t: 'config', patch: { boards: 3 } })
+    expect(room.state.people.map(p => p.seat)).toEqual([0, 1, 2, 3, 4, 5])
+  })
+  it('loads a room saved before there were three boards', () => {
+    const { room } = started(), old = structuredClone(saved ?? undefined) as unknown as SavedRoom
+    delete (old.state.config as Partial<typeof old.state.config>).boards; delete (old.state.match!.config as Partial<typeof old.state.config>).boards
+    expect(new Room(old, host).state.config.boards).toBe(2)
+    expect(room.state.config.boards).toBe(2)
+  })
 })
 
 describe('after the review', () => {
@@ -275,4 +317,10 @@ describe('people in line who have dropped', () => {
     expect(room.state.people.find(p => p.id === sixth)?.seat).not.toBeNull()
     expect(ids).toContain(room.state.host)
   })
+})
+
+it('packs characters into three letters each', () => {
+  const faces = [0, 1, 63, 64, 4095, 4096, 96767]
+  expect(packFaces(faces)).toHaveLength(21)
+  expect(unpackFaces(packFaces(faces))).toEqual(faces)
 })

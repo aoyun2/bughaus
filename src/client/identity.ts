@@ -46,3 +46,8 @@ const GAME = 'bughaus.game'
 /** The room of a game this person is still playing, so the front page can lead back to it. */
 export const keepGame = (code: string | null) => writeStored(GAME, code)
 export const keptGame = () => readStored<string>(GAME)
+
+/** The size of team last chosen for quick pairing. */
+const TEAMS = 'bughaus.teams'
+export const keptTeams = (): 2 | 3 => { try { return localStorage.getItem(TEAMS) === '3' ? 3 : 2 } catch { return 2 } }
+export const keepTeams = (boards: 2 | 3) => { try { localStorage.setItem(TEAMS, String(boards)) } catch { /* Storage is off. */ } }

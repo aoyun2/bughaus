@@ -1,7 +1,9 @@
-import type { Seat } from './seats'
+import type { BoardCount, Seat } from './seats'
 
 /** Everything the host chooses for a room. Personal display settings live in the client. */
 export interface MatchConfig {
+  /** Two boards for two teams of two, or three boards for two teams of three. */
+  boards: BoardCount
   /** Starting time in seconds. */
   time: number
   /** Seconds added after each move. */
@@ -9,14 +11,14 @@ export interface MatchConfig {
   /** Seconds that pass before the clock starts running on each move. */
   delay: number
   /** Share of the starting time each seat receives, for handicaps. */
-  odds: [number, number, number, number]
-  /** `chess960` shuffles the back rank, the same on both boards. */
+  odds: number[]
+  /** `chess960` shuffles the back rank, the same on every board. */
   start: 'standard' | 'chess960'
-  /** `first`: one finished board ends the match. `both`: both boards are played out and scored. */
+  /** `first`: one finished board ends the match. `both`: every board is played out and scored. */
   ends: 'first' | 'both'
   /** `wait`: a check that a dropped piece could block is not mate. `now`: mate is judged on the reserve in hand. */
   mate: 'wait' | 'now'
-  /** `free`: promote to any piece. `partner`: take the piece from your partner's board, as in Tandemschach. */
+  /** `free`: promote to any piece. `partner`: take the piece from your partner's board, as in Tandemschach. Only with two boards. */
   promotion: 'free' | 'partner'
   /** A captured promoted piece reaches the reserve as a pawn. */
   demote: boolean
@@ -38,7 +40,7 @@ export interface MatchConfig {
 }
 
 export const DEFAULT_CONFIG: MatchConfig = {
-  time: 180, increment: 0, delay: 0, odds: [1, 1, 1, 1],
+  boards: 2, time: 180, increment: 0, delay: 0, odds: [1, 1, 1, 1, 1, 1],
   start: 'standard', ends: 'first', mate: 'wait', promotion: 'free',
   demote: true, dropCheck: true, dropMate: true, pawnRank: 7, repetition: true,
   talk: 'all', grading: true, firstTo: 0, rotate: true, turns: 'even',
@@ -53,9 +55,9 @@ export function speedName({ time, increment, delay }: Pick<MatchConfig, 'time' |
 export const TIME_STEPS = [30, 60, 90, 120, 180, 240, 300, 420, 600, 900, 1200, 1800]
 export const ODDS_STEPS = [1, 0.75, 0.5, 0.25]
 
-/** Whether anything but the clock differs from the usual rules. */
+/** Whether anything but the clock and the size of the teams differs from the usual rules. */
 export const isCustom = (config: MatchConfig) =>
-  (Object.keys(DEFAULT_CONFIG) as (keyof MatchConfig)[]).some(key => key !== 'time' && key !== 'increment' && String(config[key]) !== String(DEFAULT_CONFIG[key]))
+  (Object.keys(DEFAULT_CONFIG) as (keyof MatchConfig)[]).some(key => !['time', 'increment', 'boards'].includes(key) && String(config[key]) !== String(DEFAULT_CONFIG[key]))
 
 type Check = (value: unknown) => boolean
 const oneOf = (...options: unknown[]): Check => value => options.includes(value)
@@ -63,8 +65,9 @@ const integer = (min: number, max: number): Check => value => Number.isInteger(v
 const flag: Check = value => typeof value === 'boolean'
 
 const CHECKS: { [K in keyof MatchConfig]: Check } = {
+  boards: oneOf(2, 3),
   time: integer(15, 3600), increment: integer(0, 30), delay: integer(0, 30),
-  odds: value => Array.isArray(value) && value.length === 4 && value.every(v => ODDS_STEPS.includes(v)),
+  odds: value => Array.isArray(value) && value.length === 6 && value.every(v => ODDS_STEPS.includes(v)),
   start: oneOf('standard', 'chess960'), ends: oneOf('first', 'both'), mate: oneOf('wait', 'now'), promotion: oneOf('free', 'partner'),
   demote: flag, dropCheck: flag, dropMate: flag, pawnRank: oneOf(4, 5, 6, 7), repetition: flag,
   talk: oneOf('all', 'team', 'off'), grading: flag, firstTo: integer(0, 10), rotate: flag, turns: oneOf('even', 'winners', 'off'),
@@ -78,10 +81,12 @@ export function patchConfig(config: MatchConfig, patch: unknown): MatchConfig {
     const value = (patch as Record<string, unknown>)[key]
     if (value !== undefined && CHECKS[key](value)) Object.assign(next, { [key]: value })
   }
+  // The middle player has two boards beside theirs, so it would not be clear which one a piece came from.
+  if (next.boards === 3) next.promotion = 'free'
   return next
 }
 
-export const startingClock = (config: MatchConfig, seat: Seat) => Math.round(config.time * 1000 * config.odds[seat])
+export const startingClock = (config: MatchConfig, seat: Seat) => Math.round(config.time * 1000 * (config.odds[seat] ?? 1))
 
 /** "3+0" in minutes and seconds; "3 d2" when a delay is used instead of an increment. */
 export function clockLabel(config: Pick<MatchConfig, 'time' | 'increment' | 'delay'>) {

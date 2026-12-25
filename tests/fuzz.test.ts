@@ -3,7 +3,7 @@ import { DEFAULT_CONFIG, patchConfig, type MatchConfig } from '../src/shared/con
 import { Match, MOVES_MAX } from '../src/shared/match'
 import { CALLS, EMOTES, MAX_PEOPLE, type ClientMessage, type RoomState, type ServerMessage } from '../src/shared/protocol'
 import { Room, type RoomHost, type SavedRoom } from '../src/shared/room'
-import { boardOf, colorOf, SEATS, seatAt, teamOf } from '../src/shared/seats'
+import { boardOf, boardsFor, colorOf, seatsFor, seatAt, teamOf } from '../src/shared/seats'
 
 /** The same numbers for the same seed, so that a failure can be repeated. */
 function numbers(seed: number) {
@@ -23,7 +23,7 @@ const JUNK = [null, undefined, 0, -1, 1e308, NaN, '', 'x'.repeat(3000), '__proto
 const configs = (random: () => number): Partial<MatchConfig> => {
   const of = <T,>(...list: T[]) => list[Math.floor(random() * list.length)]
   return {
-    time: of(15, 60, 180, 3600), increment: of(0, 2, 30), delay: of(0, 5), odds: [1, of(1, .25), 1, of(1, .5)], start: of('standard', 'chess960'), ends: of('first', 'both'),
+    boards: of(2, 2, 3), time: of(15, 60, 180, 3600), increment: of(0, 2, 30), delay: of(0, 5), odds: [1, of(1, .25), 1, of(1, .5), 1, of(1, .75)], start: of('standard', 'chess960'), ends: of('first', 'both'),
     mate: of('wait', 'now'), promotion: of('free', 'partner'), demote: of(true, false), dropCheck: of(true, false), dropMate: of(true, false), pawnRank: of(4, 5, 6, 7),
     repetition: of(true, false), talk: of('all', 'team', 'off'), firstTo: of(0, 1, 2), rotate: of(true, false), turns: of('even', 'winners', 'off'),
   }
@@ -53,6 +53,7 @@ class World {
         expect(teamOf(person.seat!), 'team chat reached the other team').toBe(message.line.team)
       }
       if (message.t === 'room') this.views.set(to, { room: message.room, match: message.room.match && new Match(message.room.match) })
+      if (message.t === 'reach') expect(teamOf(message.from), 'the other team saw a hand').toBe(teamOf(this.room.state.people.find(p => p.id === to)!.seat!))
       if (message.t === 'move') expect(this.views.get(to)?.match?.play(message.seat, message.move, message.at, message.credit), 'a move the browser could not repeat').toBeTruthy()
     },
   }
@@ -69,7 +70,7 @@ class World {
       if (this.wake !== null && this.wake <= at) this.wake = at + 5
       if (room.isExpired) return
     }
-    if (online.length < 4 ? roll < .5 : roll < .01) {
+    if (online.length < room.state.config.boards * 2 ? roll < .5 : roll < .01) {
       const away = [...this.ids.keys()].filter(key => !online.some(p => p.id === this.ids.get(key))), key = away.length && random() < .6 ? this.pick(away) : `key-${this.keys++}`.padEnd(20, 'x')
       return this.do(`join ${key}`, () => { const id = room.join(key, this.pick(['Ann', 'ann', '', 'Bo', 'x'.repeat(40)]), this.pick([0, 7, -1, NaN]), () => {}); if (id) this.ids.set(key, id) })
     }
@@ -85,7 +86,7 @@ class World {
 
   play() {
     const { state } = this.room, match = new Match(state.match!)
-    const ready = SEATS.filter(seat => match.canMove(seat, this.now) && state.people.some(p => p.seat === seat && (p.online)))
+    const ready = seatsFor(match.config.boards).filter(seat => match.canMove(seat, this.now) && state.people.some(p => p.seat === seat && (p.online)))
     if (!ready.length) return
     const seat = this.pick(ready), board = match.boards[boardOf(seat)], color = colorOf(seat), moves: { uci: string; donor?: string }[] = []
     const name = (square: number) => 'abcdefgh'[square % 8] + (Math.floor(square / 8) + 1)
@@ -108,10 +109,10 @@ class World {
   message(): ClientMessage {
     const people = this.room.state.people.map(p => p.id), { pick, random } = this, scope = random() < .5 ? 'all' : 'team', of = pick.bind(this)
     const message = of<Record<string, unknown>>([
-      { t: 'name', name: of(['Cy', 'Ann', ' ', 'x'.repeat(50)]), face: of([0, 5, -1, 1e9]) }, { t: 'seat', seat: of([0, 1, 2, 3, null]) }, { t: 'seat', seat: of([0, 1, 2, 3]) },
+      { t: 'name', name: of(['Cy', 'Ann', ' ', 'x'.repeat(50)]), face: of([0, 5, -1, 1e9]) }, { t: 'seat', seat: of([0, 1, 2, 3, 4, 5, null]) }, { t: 'seat', seat: of([0, 1, 2, 3, 4, 5]) },
       { t: 'config', patch: random() < .2 ? { promotion: 'partner', time: 180 } : configs(random) }, { t: 'listed', listed: random() < .5 }, { t: 'line', join: random() < .5 }, { t: 'shuffle' }, { t: 'host', id: of(people) },
       { t: 'kick', id: of(people) }, { t: 'start' }, { t: 'lobby' }, { t: 'resign' }, { t: 'draw' }, { t: 'chat', scope, text: 'hello' }, { t: 'emote', scope, emote: of(EMOTES) }, { t: 'call', call: of([...CALLS, 'pawn']) },
-      { t: 'sync' }, { t: 'leave' }, { t: 'ping', at: 1 }, { t: 'move', seat: of([0, 1, 2, 3]), ply: 0, lag: 0, move: { uci: 'e2e4' } },
+      { t: 'reach', role: of(['pawn', 'king', null]) }, { t: 'sync' }, { t: 'leave' }, { t: 'ping', at: 1 }, { t: 'move', seat: of([0, 1, 2, 3]), ply: 0, lag: 0, move: { uci: 'e2e4' } },
     ])
     if (random() < .25) message[of(Object.keys(message).filter(k => k !== 't').concat('extra'))] = of(JUNK)
     if (random() < .03) message.t = of(JUNK)
@@ -132,7 +133,7 @@ class World {
     unique(people.filter(p => p.seat !== null).map(p => p.seat))
     unique(line)
     for (const p of people) {
-      expect(p.seat === null || SEATS.includes(p.seat)).toBe(true)
+      expect(p.seat === null || seatsFor(state.config.boards).includes(p.seat)).toBe(true)
       expect(p.name.length).toBeGreaterThan(0)
       expect(p.name.length).toBeLessThanOrEqual(16)
       expect(p.online, 'only people who are gone have a time of leaving').toBe(p.away === null)
@@ -153,7 +154,8 @@ class World {
     if (match) {
       const boards = new Match(structuredClone(match)).boards
       let pieces = 0
-      for (const board of boards) {
+      if (match) expect(boards.length).toBe(match.config.boards)
+      for (const [i, board] of boards.entries()) {
         let kings = 0
         for (const [square, piece] of board.pieces()) {
           pieces++
@@ -161,13 +163,18 @@ class World {
           if (piece.role === 'pawn') expect(square >= 8 && square < 56, 'a pawn on the last rank').toBe(true)
         }
         expect(kings).toBe(2)
-        for (const color of ['white', 'black'] as const) for (const role of ROLES) { expect(board.reserve(color, role)).toBeGreaterThanOrEqual(0); pieces += board.reserve(color, role) }
+        for (const color of ['white', 'black'] as const) for (const role of ROLES) {
+          expect(board.reserve(color, role)).toBeGreaterThanOrEqual(0)
+          // The outer boards hold the same pieces.
+          if (i === 2) expect(board.reserve(color, role), 'a shared hand differs').toBe(boards[0].reserve(color, role))
+          else pieces += board.reserve(color, role)
+        }
       }
-      expect(pieces, 'a piece was lost or made').toBe(64)
+      expect(pieces, 'a piece was lost or made').toBe(boards.length * 32)
       for (const color of ['white', 'black'] as const) {
         const count = (role: string) => boards.reduce((total, board) => total + board.reserve(color, role as never) + [...board.pieces()].filter(([, p]) => p.color === color && p.role === role).length, 0)
         if (match.config.promotion === 'partner') expect([count('queen'), count('rook'), count('knight'), count('bishop'), count('pawn')]).toEqual([2, 4, 4, 4, 16])
-        expect(count('king')).toBe(2)
+        expect(count('king')).toBe(boards.length)
       }
       for (const { clocks, moves, since, outcome } of match.boards) {
         for (const clock of clocks) expect(Number.isFinite(clock) && clock >= 0, `clock ${clock}`).toBe(true)
@@ -176,7 +183,7 @@ class World {
       }
       // A match that is over has a winner that agrees with how its boards ended.
       if (match.outcome?.board != null) expect(match.boards[match.outcome.board].outcome).toEqual(match.outcome)
-      for (const board of [0, 1] as const) if (match.boards[board].outcome?.reason === 'mate') expect(teamOf(seatAt(board, boards[board].turn))).not.toBe(match.boards[board].outcome!.winner)
+      for (const board of boardsFor(match.config.boards)) if (match.boards[board].outcome?.reason === 'mate') expect(teamOf(seatAt(board, boards[board].turn))).not.toBe(match.boards[board].outcome!.winner)
     }
 
     // Everyone here sees what the server has.

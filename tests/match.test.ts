@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { BughouseBoard, parseSquare, type BoardRules } from '../src/shared/board'
 import { DEFAULT_CONFIG, patchConfig, type MatchConfig } from '../src/shared/config'
 import { Match, MOVES_MAX } from '../src/shared/match'
-import { partnerOf, seatsOf, teamOf, type Seat } from '../src/shared/seats'
+import { nextTo, seatsOf, sharerOf, suppliersOf, teammatesOf, teamOf, type Seat } from '../src/shared/seats'
 import { backRank, startFen } from '../src/shared/start'
 
 const T0 = 1_000_000
 const match = (config: Partial<MatchConfig> = {}) => Match.create({ ...DEFAULT_CONFIG, ...config }, T0)
 /** Plays alternating moves on one board, one second apart. */
-function line(m: Match, board: 0 | 1, moves: string, from = T0) {
+function line(m: Match, board: 0 | 1 | 2, moves: string, from = T0) {
   let now = from
   const events = moves.split(' ').map(uci => {
     const seat = (board * 2 + (m.boards[board].turn === 'white' ? 0 : 1)) as Seat
@@ -29,10 +29,58 @@ const sq = (name: string) => parseSquare(name)!
 
 describe('seats', () => {
   it('pairs opposite colours on different boards', () => {
-    expect([0, 1, 2, 3].map(s => partnerOf(s as Seat))).toEqual([3, 2, 1, 0])
-    expect(seatsOf(0)).toEqual([0, 3])
+    expect([0, 1, 2, 3].map(s => teammatesOf(s as Seat, 2))).toEqual([[3], [2], [1], [0]])
+    expect(seatsOf(0, 2)).toEqual([0, 3])
     expect(teamOf(1)).toBe(teamOf(2))
   })
+})
+
+describe('three boards', () => {
+  const three = (config: Partial<MatchConfig> = {}) => match({ boards: 3, ...config }), held = (m: Match, color: 'white' | 'black', role = 'pawn' as const) => m.boards.map(b => b.reserve(color, role))
+  it('seats teams side by side with alternating colours', () => {
+    expect([seatsOf(0, 3), seatsOf(1, 3)]).toEqual([[0, 3, 4], [1, 2, 5]])
+    expect([nextTo(0, 3), nextTo(1, 3), nextTo(2, 3)]).toEqual([[1], [0, 2], [1]])
+    expect([suppliersOf(0, 3), suppliersOf(3, 3), suppliersOf(5, 3)]).toEqual([[3], [0, 4], [2]])
+    expect([0, 1, 2, 3, 4, 5].map(s => sharerOf(s as Seat, 3))).toEqual([4, 5, null, null, 0, 1])
+    expect(sharerOf(0, 2)).toBe(null)
+  })
+  it('gives what an outer board captures to the middle', () => {
+    const m = three(), { events } = line(m, 2, 'e2e4 d7d5 e4d5')
+    expect(events[2].to).toEqual({ seats: [3], role: 'pawn' })
+    expect(held(m, 'black')).toEqual([0, 1, 0])
+  })
+  it('gives what the middle captures to both outer boards, for whoever drops it first', () => {
+    const m = three(), { events } = line(m, 1, 'e2e4 d7d5 a2a3 d5e4')
+    expect(events[3].to).toEqual({ seats: [0, 4], role: 'pawn' })
+    expect(held(m, 'white')).toEqual([1, 0, 1])
+    expect(m.play(4, { uci: 'P@e5' }, T0 + 5000)).not.toBe(null)
+    expect(held(m, 'white')).toEqual([0, 0, 0])
+    expect(m.play(0, { uci: 'P@e5' }, T0 + 5001)).toBe(null)
+    expect(m.play(0, { uci: 'e2e4' }, T0 + 5002)).not.toBe(null)
+  })
+  it('keeps the shared hand when the match is loaded again', () => {
+    const m = three()
+    line(m, 1, 'e2e4 d7d5 a2a3 d5e4')
+    expect(held(new Match(structuredClone(m.state)), 'white')).toEqual([1, 0, 1])
+  })
+  it('scores three boards, and waits for a piece while a board beside it is still played', () => {
+    const m = three({ ends: 'both' })
+    m.resign(0, T0 + 1); expect(m.outcome).toBe(null)
+    expect([0, 1, 2].map(b => m.rules(b as 0).supplied)).toEqual([true, true, true])
+    m.resign(2, T0 + 2); expect([0, 1, 2].map(b => m.rules(b as 0).supplied)).toEqual([false, true, false])
+    m.resign(5, T0 + 3)
+    expect(m.score()).toEqual([2, 1])
+    expect(m.outcome).toMatchObject({ winner: 0 })
+  })
+  it('mates a player whose teammate drops the last piece that could have blocked', () => {
+    const m = three({ mate: 'now' })
+    m.state.boards[0].fen = '4k3/8/8/8/8/8/PPP5/K6r[P] w - - 0 1'
+    m.state.boards[2].fen = m.state.boards[2].fen.replace('[]', '[P]')
+    const n = new Match(structuredClone(m.state))
+    expect(n.play(4, { uci: 'P@e5' }, T0 + 100)).not.toBe(null)
+    expect(n.outcome).toEqual({ winner: 1, reason: 'mate', board: 0 })
+  })
+  it('does not take promotions from a partner', () => expect(patchConfig(DEFAULT_CONFIG, { boards: 3, promotion: 'partner' }).promotion).toBe('free'))
 })
 
 describe('starting positions', () => {
@@ -52,7 +100,7 @@ describe('reserves', () => {
   it('sends a captured piece to the partner', () => {
     const m = match()
     const { events } = line(m, 0, 'e2e4 d7d5 e4d5')
-    expect(events[2].to).toEqual({ seat: 3, role: 'pawn' })
+    expect(events[2].to).toEqual({ seats: [3], role: 'pawn' })
     expect(m.boards[1].reserve('black', 'pawn')).toBe(1)
     expect(m.boards[0].reserve('white', 'pawn')).toBe(0)
   })

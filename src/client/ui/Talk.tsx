@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { PocketRole } from '../../shared/board'
 import { CALLS, CHAT_MAX, EMOTES, type ChatLine, type Scope } from '../../shared/protocol'
-import { colorOf, opponentOf, partnerOf } from '../../shared/seats'
+import { colorOf, opponentOf, suppliersOf } from '../../shared/seats'
 import { sanMoves } from '../san'
 import { face } from '../identity'
 import type { Session } from '../session'
@@ -20,7 +20,7 @@ function useScope(session: Session) {
   return { scope: forced ?? chosen ?? (playing ? 'team' : 'all'), silent, choose: forced ? null : want, table: forced ?? 'all' }
 }
 
-const Line = ({ session, line }: { session: Session; line: ChatLine }) => line.note ? <p class="note"><Portrait face={line.face} /><b>{line.name}</b>{line.note}</p> : <p><b>{line.name}</b>{line.scope === 'team' && <small>to partner</small>}{line.emote ? <EmoteIcon emote={line.emote} face={line.face} other={rival(session, line.from)} /> : <span>{line.text}</span>}</p>
+const Line = ({ session, line }: { session: Session; line: ChatLine }) => line.note ? <p class="note"><Portrait face={line.face} /><b>{line.name}</b>{line.note}</p> : <p><b>{line.name}</b>{line.scope === 'team' && <small>{session.boards === 2 ? 'to partner' : 'to team'}</small>}{line.emote ? <EmoteIcon emote={line.emote} face={line.face} other={rival(session, line.from)} /> : <span>{line.text}</span>}</p>
 
 /** The character of whoever this person plays against. */
 const rival = (session: Session, id: string) => { const seat = session.person(id)?.seat ?? null; return seat === null ? undefined : session.at(opponentOf(seat))?.face }
@@ -71,9 +71,9 @@ export function Talk({ session, focus, onSent, onCrowd }: { session: Session; fo
     {picking && !silent && <EmotePicker session={session} scope={table} onSent={() => { pick(false); onSent?.() }} />}
     <form onSubmit={submit}>
       <input ref={input} value={text} onInput={event => setText(event.currentTarget.value)} maxLength={CHAT_MAX} disabled={silent} enterkeyhint="send" autocomplete="off"
-        placeholder={silent ? 'Chat is off during play' : choose ? 'Message' : scope === 'team' ? 'Message your partner' : 'Message everyone'} aria-label="Message" />
+        placeholder={silent ? 'Chat is off during play' : choose ? 'Message' : scope === 'team' ? session.boards === 2 ? 'Message your partner' : 'Message your team' : 'Message everyone'} aria-label="Message" />
       {!silent && <button type="button" class="pick" aria-label="Emotes" aria-expanded={picking} onClick={() => pick(!picking)}><Icon name="smile" /></button>}
-      {choose && <button type="button" onClick={() => choose(scope === 'team' ? 'all' : 'team')}>{scope === 'team' ? 'To partner' : 'To all'}</button>}
+      {choose && <button type="button" onClick={() => choose(scope === 'team' ? 'all' : 'team')}>{scope !== 'team' ? 'To all' : session.boards === 2 ? 'To partner' : 'To team'}</button>}
     </form>
   </div>
 }
@@ -85,7 +85,7 @@ export function SideTalk({ session, onOpen, onCrowd }: { session: Session; onOpe
     {!picking && <Crowd session={session} onCrowd={onCrowd} />}
     {picking ? <EmotePicker session={session} scope={table} onSent={() => pick(false)} /> : <button type="button" class="feed" aria-label="Open chat" onClick={onOpen}>{session.chat.value.slice(-5).map(line => <Line key={line.id} session={session} line={line} />)}</button>}
     {calling && !picking && <div class="asks" role="group" aria-label="Tell your partner">
-      <h3><span>Ask for</span><Portrait face={session.at(partnerOf(seat))?.face ?? 0} /></h3>
+      <h3><span>Ask for</span>{suppliersOf(seat, session.boards).map(s => <Portrait key={s} face={session.at(s)?.face ?? 0} />)}</h3>
       {(Object.keys(PIECE_NAMES) as PocketRole[]).map(role => <button type="button" key={role} aria-label={`Ask for a ${PIECE_NAMES[role]}`} onClick={() => session.send({ t: 'call', call: role })}><PieceIcon color={colorOf(seat)} role={role} /></button>)}
     </div>}
     <div class="say"><button type="button" aria-label="Chat" onClick={onOpen}>Chat</button>

@@ -27,18 +27,33 @@ export function ClockPicker({ clock, disabled, onChange }: { clock: Pick<MatchCo
 
 /** The rules that differ from the usual ones, in a few words. */
 export function ruleSummary(config: MatchConfig): string {
-  const usual = DEFAULT_CONFIG
+  const usual = DEFAULT_CONFIG, all = config.boards === 2 ? 'Both boards' : 'All boards'
   const rules = [
-    config.dropCheck ? !config.dropMate && 'No drop checkmate' : 'No drop check', config.ends === 'both' && 'Both boards scored',
+    config.dropCheck ? !config.dropMate && 'No drop checkmate' : 'No drop check', config.ends === 'both' && `${all} scored`,
     config.pawnRank !== usual.pawnRank && `Pawn drops up to rank ${config.pawnRank}`, config.mate !== usual.mate && 'Immediate checkmate',
     config.promotion !== usual.promotion && 'Promote to a partner’s piece', config.demote !== usual.demote && 'Promoted pieces stay promoted',
     config.start !== usual.start && 'Chess960', !config.repetition && 'No repetition draws', config.delay > 0 && `${config.delay} sec delay`,
     config.talk === 'team' && 'Team chat only', config.talk === 'off' && 'No chat', config.firstTo > 0 && `First to ${config.firstTo}`, config.turns === 'winners' && 'Winners stay', config.odds.some(share => share !== 1) && 'Time odds',
   ].filter(rule => rule !== false)
-  return !rules.length ? 'Standard rules' : rules.map((rule, i) => (i && !rule.startsWith('Chess960') ? rule[0].toLowerCase() + rule.slice(1) : rule)).join(', ')
+  const teams = config.boards === 3 ? '3v3, ' : ''
+  return !rules.length ? `${teams}${teams ? 's' : 'S'}tandard rules` : teams + rules.map((rule, i) => (i && !rule.startsWith('Chess960') ? rule[0].toLowerCase() + rule.slice(1) : rule)).join(', ')
 }
 
 type Change = (patch: Partial<MatchConfig>) => void
+
+/** Two or three on a team, with two or three boards. */
+export const Teams = ({ boards, disabled, onChange }: { boards: MatchConfig['boards']; disabled?: boolean; onChange: Change }) => <Row name="Teams" note={boards === 2 ? 'Two boards' : 'Three boards'}>
+  <Choices label="Teams" value={boards} disabled={disabled} onChange={value => onChange({ boards: value })} options={[{ value: 2, label: '2v2' }, { value: 3, label: '3v3' }]} />
+</Row>
+
+const PICTURES = [
+  ['What you take on an outer board goes to your middle player.', 'Two outer boards. On each, a white rook takes a black piece, which goes to the hand of the player in the middle.'],
+  ['What the middle player takes goes to both outer players.', 'On the middle board, a black queen takes a white bishop, which appears in the hands of both outer players.'],
+  ['The outer players share that hand. When one of them drops a piece, it’s gone for the other.', 'An outer player drops the bishop on their board, and it leaves the other outer player’s hand.'],
+] as const
+/** Where pieces go with teams of three, in pictures. */
+export const Threes = () => <ol class="threes">{PICTURES.map(([text, alt], i) => <li key={text}><img src={`${import.meta.env.BASE_URL}three-${i + 1}.webp`} alt={alt} width={1184} height={476} /><p>{text}</p></li>)}</ol>
+export const ThreesSheet = ({ onClose }: { onClose: () => void }) => <Sheet title="How 3v3 works" onClose={onClose}><div class="sheet-body"><Threes /></div></Sheet>
 
 /** Every rule except the clock, by what it is about. */
 export function RuleList({ config, disabled: off, onChange }: { config: MatchConfig; disabled?: boolean; onChange: Change }) {
@@ -52,27 +67,27 @@ export function RuleList({ config, disabled: off, onChange }: { config: MatchCon
       <Choices label="Highest rank for pawn drops" value={config.pawnRank} disabled={off} onChange={pawnRank => onChange({ pawnRank })} options={([4, 5, 6, 7] as const).map(rank => ({ value: rank, label: rank, name: `Rank ${rank}` }))} />
     </Row>
     <h3>Winning</h3>
-    <Row name="Match result" note={config.ends === 'both' ? 'Each board is worth a point' : 'The match ends when either board ends'}>
-      <Choices label="Match result" value={config.ends} disabled={off} onChange={ends => onChange({ ends })} options={[{ value: 'first', label: 'First board' }, { value: 'both', label: 'Both boards' }]} />
+    <Row name="Match result" note={config.ends === 'both' ? 'Each board is worth a point' : 'The match ends when one board ends'}>
+      <Choices label="Match result" value={config.ends} disabled={off} onChange={ends => onChange({ ends })} options={[{ value: 'first', label: 'First board' }, { value: 'both', label: config.boards === 2 ? 'Both boards' : 'All boards' }]} />
     </Row>
     <Row name="Checkmate" note={config.mate === 'wait' ? 'Counts only if no dropped piece could block it' : 'Counts unless you hold a piece that can block it'}>
       <Choices label="Checkmate" value={config.mate} disabled={off} onChange={mate => onChange({ mate })} options={[{ value: 'wait', label: 'Wait for pieces' }, { value: 'now', label: 'Immediate' }]} />
     </Row>
     {toggle('repetition', 'Draw by repetition', 'Applies when a position occurs three times')}
     <h3>Promotion</h3>
-    <Row name="Pawns promote to" note={config.promotion === 'partner' ? 'The piece is taken from your partner’s board' : undefined}>
+    {config.boards === 2 && <Row name="Pawns promote to" note={config.promotion === 'partner' ? 'The piece is taken from your partner’s board' : undefined}>
       <Choices label="Pawns promote to" value={config.promotion} disabled={off} onChange={promotion => onChange({ promotion })} options={[{ value: 'free', label: 'Any piece' }, { value: 'partner', label: 'Partner’s piece' }]} />
-    </Row>
+    </Row>}
     {toggle('demote', 'Promoted pieces revert', 'A captured promoted piece becomes a pawn')}
     <h3>Game</h3>
-    <Row name="Starting position" note={config.start === 'chess960' ? 'Both boards use the same starting position' : undefined}>
+    <Row name="Starting position" note={config.start === 'chess960' ? 'Every board uses the same starting position' : undefined}>
       <Choices label="Start" value={config.start} disabled={off} onChange={start => onChange({ start })} options={[{ value: 'standard', label: 'Standard' }, { value: 'chess960', label: 'Chess960' }]} />
     </Row>
     <Row name="Chat during play">
       <Choices label="Chat during play" value={config.talk} disabled={off} onChange={talk => onChange({ talk })} options={[{ value: 'all', label: 'All' }, { value: 'team', label: 'Team' }, { value: 'off', label: 'Off' }]} />
     </Row>
-    <Row name="More than four players" note={TURNS[config.turns]}>
-      <Choices label="More than four players" value={config.turns} disabled={off} onChange={turns => onChange({ turns })} options={[{ value: 'even', label: 'Take turns' }, { value: 'winners', label: 'Winners stay' }, { value: 'off', label: 'Off' }]} />
+    <Row name="Extra players" note={TURNS[config.turns]}>
+      <Choices label="Extra players" value={config.turns} disabled={off} onChange={turns => onChange({ turns })} options={[{ value: 'even', label: 'Take turns' }, { value: 'winners', label: 'Winners stay' }, { value: 'off', label: 'Off' }]} />
     </Row>
     {toggle('rotate', 'Swap colours each game')}
     {toggle('grading', 'Mark great moves', 'An engine rates each move')}
@@ -86,6 +101,7 @@ export function Rules({ room: { config, listed }, host, onListed, onChange, onCl
   return <Sheet title="Rules" onClose={onClose}>
     <div class="sheet-body">
       {host !== null && <p class="hint">{host} is the host and sets these.</p>}
+      <Teams boards={config.boards} disabled={host !== null} onChange={onChange} />
       <ClockPicker clock={config} disabled={host !== null} onChange={onChange} />
       {host === null && <Row name="Public" note="Anyone can join from the home page"><Switch label="Public" value={listed} onChange={onListed} /></Row>}
       <RuleList config={config} disabled={host !== null} onChange={onChange} />

@@ -237,6 +237,41 @@ def draw_arrows():
         picture(lay(sheet(drawn.shape), RED, drawn)).save(PUBLIC / f'rules-{name}.webp', quality=90, method=6)
 
 
+def draw_threes():
+    """The pictures that explain teams of three. Each has the three boards of one team, which plays from below, with a hand under each."""
+    cell, gap, hand, side, apart = 22, 16, 27, 88, 4
+    width, height, scale = side * 3 + gap * 2, side + apart + hand, 4
+    left = [i * (side + gap) for i in range(3)]
+    def piece(name, x, y, size=cell, faint=1):
+        inner = (ROOT / f'public/piece/cburnett/{name}.svg').read_text()
+        inner = inner[inner.index('<svg'):]
+        body = inner[inner.index('>') + 1:inner.rindex('</svg>')]
+        return f'<g opacity="{faint}" transform="translate({x} {y}) scale({size / 45})">{body}</g>'
+    def on(board, name, file, rank): return piece(name, left[board] + file * cell, rank * cell)
+    def held(board, name, at=0, faint=1): return piece(name, left[board] + 2 + at * cell, side + apart + 2.5, cell, faint)
+    kings = ''.join(on(i, a, 3, 0) + on(i, b, 3, 3) for i, (a, b) in enumerate([('bK', 'wK'), ('wK', 'bK'), ('bK', 'wK')]))
+    steps = {
+        # What the outer boards take goes to the middle.
+        1: (on(0, 'wR', 1, 3) + on(0, 'bN', 1, 1) + on(0, 'bP', 2, 0) + on(0, 'wP', 2, 2) + on(1, 'bP', 1, 2) + on(1, 'wP', 2, 1) + on(2, 'wR', 1, 3) + on(2, 'bP', 1, 1) + on(2, 'wP', 2, 2) + on(2, 'bP', 2, 0) + held(1, 'bN') + held(1, 'bP', 1),
+            [[(33, 68), (33.6, 58), (33, 47)], ['!', (28, 53), (33, 45.6), (38.6, 53)], [(241, 68), (241.6, 58), (241, 47)], ['!', (236, 53), (241, 45.6), (246.6, 53)],
+             [(46, 33), (84, 38), (97, 66), (111, 90)], ['!', (101, 86), (112, 92), (114.6, 80)], [(228, 34), (207, 42), (199, 84), (180, 104), (154, 107)], ['!', (161, 99), (152, 107), (162, 113)]]),
+        # What the middle takes goes to both outer hands.
+        2: (on(0, 'wP', 1, 2) + on(0, 'bP', 2, 1) + on(1, 'bQ', 1, 3) + on(1, 'wB', 1, 1) + on(1, 'wP', 2, 0) + on(1, 'bP', 2, 2) + on(2, 'wP', 1, 2) + on(2, 'bP', 2, 1) + held(0, 'wB') + held(2, 'wB'),
+            [[(137, 68), (137.6, 58), (137, 47)], ['!', (132, 53), (137, 45.6), (142.6, 53)],
+             [(124, 32), (103, 41), (95, 84), (72, 103), (28, 107)], ['!', (35, 98.6), (26, 107), (36.4, 113)], [(150, 32), (188, 38), (201, 66), (215, 91)], ['!', (205, 87), (216, 93), (218.6, 81)]]),
+        # One of them drops it, and it leaves the other's hand too.
+        3: (on(0, 'wP', 1, 2) + on(0, 'bP', 2, 1) + on(1, 'bQ', 1, 1) + on(1, 'wP', 2, 0) + on(1, 'bP', 2, 2) + on(2, 'wP', 1, 2) + on(2, 'bP', 2, 1) + on(2, 'wB', 0, 1) + held(0, 'wB', 0, .35) + held(2, 'wB', 0, .35),
+            [[(213, 95), (208, 74), (216, 48)], ['!', (209, 53), (217, 45), (222.4, 55)], [(5, 96), (14, 106), (23, 116)], [(23, 96), (14, 106), (5, 116)]]),
+    }
+    squares = ''.join(f'<rect x="{x}" width="{side}" height="{side}" fill="#fffdf6"/><rect x="{x}" y="{side + apart}" width="{side}" height="{hand}" fill="#fcbf1a"/>'
+                      + ''.join(f'<rect x="{x + f * cell}" y="{r * cell}" width="{cell}" height="{cell}" fill="#fcbf1a"/>' for f in range(4) for r in range(4) if (f + r) % 2) for x in left)
+    for n, (pieces, strokes) in steps.items():
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{width * scale}" height="{height * scale}" viewBox="0 0 {width} {height}">{squares}{kings}{pieces}</svg>'
+        base = np.asarray(Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode()))).convert('RGBA'), np.float32) / 255
+        drawn = ink(brush(strokes, 3, (0, 0, width, height), scale, 91 + n, .8), 91 + n, .5)
+        picture(lay(base, RED, drawn)).save(PUBLIC / f'three-{n}.webp', quality=88, method=6)
+
+
 def raster(svg):
     png = cairosvg.svg2png(bytestring=svg.encode())
     return np.asarray(Image.open(io.BytesIO(png)).convert('RGBA'), np.float32)[..., 3] / 255
@@ -327,5 +362,5 @@ def draw_app_icon():
 
 
 if __name__ == '__main__':
-    steps = {'parts': lambda: (draw_parts(), draw_modes(), pack()), 'blocks': draw_blocks, 'arrows': draw_arrows, 'icons': draw_icons, 'font': make_font, 'app': draw_app_icon}
+    steps = {'parts': lambda: (draw_parts(), draw_modes(), pack()), 'blocks': draw_blocks, 'arrows': draw_arrows, 'threes': draw_threes, 'icons': draw_icons, 'font': make_font, 'app': draw_app_icon}
     for step in sys.argv[1:] or steps: steps[step]()

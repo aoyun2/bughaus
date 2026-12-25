@@ -3,9 +3,9 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { clockLabel, DEFAULT_CONFIG, speedName, type MatchConfig } from '../../shared/config'
 import { Match, type MatchState } from '../../shared/match'
 import { CODE_LENGTH, CODE_LETTERS, isCode, randomFace, type Emote, type LobbyMessage, type ListedRoom, type RoomState } from '../../shared/protocol'
-import { boardOf, opponentOf, otherBoard, SEATS, type Seat } from '../../shared/seats'
+import { boardOf, opponentOf, seatsFor, type BoardCount, type Seat } from '../../shared/seats'
 import type { Grade } from '../engine/grade'
-import { face, keptGame, playerKey, shownName } from '../identity'
+import { face, keepTeams, keptGame, keptTeams, playerKey, shownName } from '../identity'
 import { Refused, hostRoom, watchLobby, quickRoom, roomExists } from '../net/link'
 import { go } from '../route'
 import type { Layout, Rect } from '../scene/layout'
@@ -13,10 +13,11 @@ import { Session } from '../session'
 import { tell } from './App'
 import recorded from './games.json'
 import { LOOKS, Part, Poke, Portrait, type Look } from './Critter'
+import { Crowd } from './Crowd'
 import { EmoteIcon } from './Emote'
 import { PlayerSheet } from './Player'
-import { Brilliant, Icon, Sheet, Switch } from './parts'
-import { ClockPicker, Row, RuleList } from './Rules'
+import { Brilliant, Choices, Icon, Sheet, Switch } from './parts'
+import { ClockPicker, Row, RuleList, Teams } from './Rules'
 import { SettingsButton } from './Settings'
 import { StageHost } from './StageHost'
 import { Players } from './Strip'
@@ -91,7 +92,7 @@ type Acting = { look: Look; mood?: 'won'; emote?: Emote; key: number }
 
 /** The players of the game on the home page. They stand at their ends of the boards and react to what is taken. */
 function Seated({ session, layout }: { session: Session; layout: Layout }) {
-  const strangers = useMemo(() => SEATS.map(() => randomFace()), []), [acting, act] = useState<Partial<Record<Seat, Acting>>>({})
+  const strangers = useMemo(() => seatsFor(3).map(() => randomFace()), []), [acting, act] = useState<Partial<Record<Seat, Acting>>>({})
   useEffect(() => {
     let key = 0
     const timers = new Set<number>()
@@ -106,13 +107,13 @@ function Seated({ session, layout }: { session: Session; layout: Layout }) {
       const great = captured.role === 'queen' || captured.role === 'rook'
       show(seat, LOOKS.smug, { mood: 'won', emote: great ? BOASTS[Math.floor(Math.random() * BOASTS.length)] : undefined })
       show(opponentOf(seat), great ? LOOKS.hurt : LOOKS.scared)
-      if (to) show(to.seat, LOOKS.fine)
+      for (const mate of to?.seats ?? []) show(mate, LOOKS.fine)
     })
     return () => { stop(); for (const timer of timers) clearTimeout(timer) }
   }, [session])
   void session.version.value
-  const front = session.focus.value, bottom = session.bottomSeat(front), rear = session.bottomSeat(otherBoard(front)), column = layout.own!.board.size / 8
-  const places: [Seat, Rect, number][] = [[opponentOf(bottom), layout.own!.top, .9], [bottom, layout.own!.bottom, 1.25], [opponentOf(rear), layout.partner!.top, .9], [rear, layout.partner!.bottom, 1.25]]
+  const front = session.focus.value, bottom = session.bottomSeat(front), rear = session.bottomSeat(front === 0 ? 1 : 0), [partner] = layout.others, column = layout.own!.board.size / 8
+  const places: [Seat, Rect, number][] = [[opponentOf(bottom), layout.own!.top, .9], [bottom, layout.own!.bottom, 1.25], [opponentOf(rear), partner.top, .9], [rear, partner.bottom, 1.25]]
   return <>{places.map(([seat, row, down]) => {
     const now = acting[seat], face = session.at(seat)?.face ?? strangers[seat]
     return <div key={seat} class="seated" data-stand={`${row.x + column * 6.55},${row.y + row.height * down},${column * 2.3}`}><div>
@@ -126,13 +127,13 @@ const BOASTS: Emote[] = ['haw', 'ez', 'sixseven']
 /** The name of the site over a game on both boards. */
 const Splash = ({ session, children }: { session: Session; children?: ComponentChildren }) => <section class="splash">
   <h1 aria-label="Bughaus"><Letters of="Bug" /><em><Letters of="haus" /><Brilliant /></em></h1>
-  <p>Bughouse chess for two teams of two. Pieces you capture go to your partner. <a href="/rules">Rules</a></p>
+  <p>Bughouse chess for teams of two or three. Pieces you capture go to your partner. <a href="/rules">Rules</a></p>
   <StageHost session={session} hand={null} scene="menu" quiet>{(stage, layout) => layout?.own && <><Players session={session} stage={stage} layout={layout} /><Seated session={session} layout={layout} /></>}</StageHost>
   {children}
 </section>
 
 export function Home() {
-  const { session, rooms, live, here } = useLobby(), [busy, setBusy] = useState<string | null>(null), [creating, create] = useState(false), [editing, edit] = useState(false)
+  const { session, rooms, live, here } = useLobby(), [busy, setBusy] = useState<string | null>(null), [creating, create] = useState(false), [boards, setBoards] = useState(keptTeams), [editing, edit] = useState(false)
   const enter = async (key: string, find: () => Promise<string>) => {
     if (busy) return
     setBusy(key)
@@ -141,15 +142,15 @@ export function Home() {
   const visit = (code: string) => go({ page: 'room', code }), game = keptGame()
   return <main class="home">
     <Splash session={session}>{live && <button type="button" class="button watch-live" onClick={() => visit(live)}><Icon name="eye" />Watch</button>}</Splash>
-    <div class="corner"><button type="button" class="round me" aria-label="Your player" onClick={() => edit(true)}><Portrait face={face.value} /><bdi>{shownName.value}</bdi></button><SettingsButton /></div>
+    <div class="corner"><button type="button" class="round me" aria-label="Your piece" onClick={() => edit(true)}><Portrait face={face.value} /><bdi>{shownName.value}</bdi></button><SettingsButton /></div>
     <section class="play">
       {game && <button type="button" class="button main return" onClick={() => visit(game)}>Return to your game</button>}
-      <h2>Quick pairing</h2>
+      <div class="quick-head"><h2>Quick pairing</h2><Choices label="Teams" value={boards} onChange={value => { setBoards(value); keepTeams(value) }} options={[{ value: 2, label: '2v2' }, { value: 3, label: '3v3' }]} /></div>
       <div class="pairing">{PAIRINGS.map(([speed, ...clocks]) => <div key={speed} role="group" aria-label={speed}>
         <h3><svg viewBox="0 0 40 40" aria-hidden="true"><Part name={`mode-${speed.toLowerCase()}`} /></svg>{speed}</h3>
         {clocks.map(([time, increment]) => {
           const label = clockLabel({ time, increment, delay: 0 })
-          return <button type="button" key={label} disabled={busy !== null} data-busy={busy === label} onClick={() => void enter(label, () => quickRoom(time, increment))}>{label}</button>
+          return <button type="button" key={label} disabled={busy !== null} data-busy={busy === label} onClick={() => void enter(label, () => quickRoom(time, increment, boards))}>{label}</button>
         })}
       </div>)}</div>
       <div class="pair">
@@ -159,15 +160,16 @@ export function Home() {
       {rooms && rooms.length > 0 && <OpenRooms rooms={rooms} onEnter={code => visit(code)} />}
       {here && <Online here={here} />}
     </section>
-    {creating && <Create busy={busy !== null} onClose={() => create(false)} onCreate={options => { create(false); void enter('create', () => hostRoom(options)) }} />}
+    {creating && <Create boards={boards} busy={busy !== null} onClose={() => create(false)} onCreate={options => { create(false); void enter('create', () => hostRoom(options)) }} />}
     {editing && <PlayerSheet onClose={() => edit(false)} />}
   </main>
 }
 
-function Create({ busy, onClose, onCreate }: { busy: boolean; onClose: () => void; onCreate: (options: { listed: boolean; config: MatchConfig }) => void }) {
-  const [listed, setListed] = useState(false), [config, setConfig] = useState<MatchConfig>({ ...DEFAULT_CONFIG, time: 300 }), change = (patch: Partial<MatchConfig>) => setConfig(now => ({ ...now, ...patch }))
+function Create({ boards, busy, onClose, onCreate }: { boards: BoardCount; busy: boolean; onClose: () => void; onCreate: (options: { listed: boolean; config: MatchConfig }) => void }) {
+  const [listed, setListed] = useState(false), [config, setConfig] = useState<MatchConfig>({ ...DEFAULT_CONFIG, boards, time: 300 }), change = (patch: Partial<MatchConfig>) => setConfig(now => ({ ...now, ...patch }))
   return <Sheet title="Create a room" onClose={onClose}>
     <div class="sheet-body">
+      <Teams boards={config.boards} onChange={change} />
       <ClockPicker clock={config} onChange={change} />
       <Row name="Public" note="Anyone can join from the home page"><Switch label="Public" value={listed} onChange={setListed} /></Row>
       <RuleList config={config} onChange={change} />
@@ -202,20 +204,22 @@ function OpenRooms({ rooms, onEnter }: { rooms: ListedRoom[]; onEnter: (code: st
   return <section class="lobby-list">
     <h2>Public rooms</h2>
     <ul>{rooms.map(room => <li key={room.code}><button type="button" onClick={() => onEnter(room.code)}>
-      <span class="seats" aria-label={`${room.seated} of 4 players`}>{SEATS.map(i => <Portrait key={i} face={room.faces[i] ?? i} shadow={i >= room.faces.length} />)}</span>
-      <span class="about"><bdi>{room.host}</bdi><small>{clockLabel(room)} {room.custom ? 'Custom rules' : speedName(room)}</small></span>
+      <span class="seats" aria-label={`${room.seated} of ${room.boards * 2} players`}>{seatsFor(room.boards).map(i => <Portrait key={i} face={room.faces[i] ?? i} shadow={i >= room.faces.length} />)}</span>
+      <span class="about"><bdi>{room.host}</bdi><small>{room.boards === 3 && '3v3, '}{clockLabel(room)} {room.custom ? 'Custom rules' : speedName(room)}</small></span>
       {room.watching > 0 && <span class="watching" aria-label={`Spectators: ${room.watching}`}><Icon name="eye" />{room.watching}</span>}
-      <b>{room.open && room.seated < 4 ? 'Join' : 'Watch'}</b>
+      <b>{room.open && room.seated < room.boards * 2 ? 'Join' : 'Watch'}</b>
     </button></li>)}</ul>
   </section>
 }
 
+/** Up to this many people stand side by side with their names. More of them stand in a crowd. */
+const FEW = 12
 /** Everyone on the site: the people on this page with their characters, the player first, and how many are in rooms. */
-function Online({ here: { total, inRooms, people } }: { here: Here }) {
+function Online({ here: { total, inRooms, people, more } }: { here: Here }) {
   const mine = people.findIndex(p => p.name === shownName.value && p.face === face.value), list = mine < 0 ? people : [people[mine], ...people.filter((_, i) => i !== mine)]
   return <section class="online">
     <h2>{total} online</h2>
-    <ul>{list.map((person, i) => <li key={`${person.name}${person.face}${i}`}><Poke face={person.face} name={person.name} /><bdi>{person.name}</bdi></li>)}</ul>
+    {people.length > FEW ? <Crowd people={list} more={more} /> : <ul>{list.map((person, i) => <li key={`${person.name}${person.face}${i}`}><Poke face={person.face} name={person.name} /><bdi>{person.name}</bdi></li>)}</ul>}
     {inRooms > 0 && <p>{inRooms} in {inRooms === 1 ? 'a room' : 'rooms'}</p>}
   </section>
 }
