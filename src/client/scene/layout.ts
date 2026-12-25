@@ -163,7 +163,7 @@ function tall(width: number, height: number, insets: Insets, boards: BoardCount)
   // A phone with height to spare gets higher rows, which are easier to pick a piece from.
   const row = Math.min(56, Math.max(size * ROW, 40, (room - size * 1.95) / 5)), across = size + rail, x = (width - across) / 2
   const most = boards === 2 ? (across - 126) * (1 + 2 * ROW) + 10 : (across - 10) / 2 + Math.max(LEAST, (across - 10) / 2 * ROW) * 2 + 150, high = Math.min(room - gap - size - row * 2, most), spare = room - gap - size - row * 2 - high
-  const own = table(x, top + spare * .7 + high + gap, size, across, row, row >= 50)
+  const own = table(x, top + spare * .7 + high + gap, size, across, row, row >= 50 || row >= 33 && across - size * 5 / 8 - row < 165)
   return build(width, height, own, { x, y: top + spare * .3, width: across, height: high }, { yaw: 0, pitch: -TILT }, (w, h) => {
     if (boards === 3) {
       const [others, high] = pair(w, h, 10), left = h - high - 10, roomy = left >= ASKS

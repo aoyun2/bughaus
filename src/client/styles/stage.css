@@ -19,28 +19,30 @@
 .strip[data-panel$=bottom],.strip[data-panel$=bottom] .plate{border-bottom-right-radius:var(--r)}.strip[data-panel$=bottom]{border-bottom-left-radius:var(--r)}
 .strip:has(.bubble){z-index:23}
 .stage[data-swapping] :is(.strip,.frame,.docked:has(.side-talk),.bar[data-upright=true]){opacity:0}
-.plate{flex:1;min-width:0;container-type:inline-size;display:flex;align-items:center;justify-content:flex-end;padding:0 calc(var(--column)*.09) 0 0}
-/* A player's character, as tall as the row, stands at its end and holds up a sign with their name and time. The sign is in ink while their clock runs. */
-.tile{position:relative;z-index:1;flex:none;display:block;height:min(97%,calc(var(--column)*1.12));aspect-ratio:1;margin-left:-.25em;pointer-events:none}
-.strip[data-panel^=back] .tile{height:97%}
-.sign{position:relative;flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:.6em;height:96%;padding:0 .7em .34em}
-.strip[data-panel^=back] .sign{flex:0 1 auto}
-[data-stacked=true] .who{line-height:1.02}[data-stacked=true] .sign{flex-direction:column;align-items:flex-start;justify-content:center;gap:.12em;padding:.06em .7em .4em}
-.sign:has([data-running]){--a:var(--black-1);--b:var(--black-2);--c:var(--black-3);--line:var(--a);border:0 solid;border-image:var(--line) 45 fill/11px;background:linear-gradient(#25211b 0 0) center/calc(100% - 12px) calc(100% - 12px) no-repeat;color:#fff;animation:boil .84s step-end infinite}
-.sign:has([data-running][data-low]){--a:var(--red-1);--b:var(--red-2);--c:var(--red-3);background-image:linear-gradient(var(--red) 0 0)}
-.time-left{position:absolute;left:.75em;right:.75em;bottom:max(1px,.14em);width:calc(100% - 1.5em);height:max(3px,.3em);overflow:visible}
-.time-left path{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;vector-effect:non-scaling-stroke}
-.sign:has([data-running]) .time-left{color:var(--table)}.sign:has([data-running][data-low]) .time-left{color:#fff}
+.plate{flex:1;min-width:0;container-type:inline-size;display:flex;align-items:stretch;justify-content:flex-end}
+/* The row ends in a square like those of the board, on which the player's character stands. */
+.tile{position:relative;z-index:1;flex:none;display:grid;align-items:end;height:100%;aspect-ratio:1;background:var(--square,var(--them));pointer-events:none}.strip[data-side=them] .tile{--square:var(--us)}
+.tile .critter{height:100%;margin-bottom:-2%}
+.strip[data-panel$=top] .tile{border-top-right-radius:var(--r)}.strip[data-panel$=bottom] .tile{border-bottom-right-radius:var(--r)}
+/* Between it and the pieces is the card. The block behind the name and time is the time that is left. It shrinks towards the character, and what is written changes colour where it ends. */
+.card{position:relative;flex:1;min-width:0}
+.strip[data-panel^=back] .card{flex:0 1 auto;min-width:calc(var(--column)*2.4)}
+.face{display:flex;align-items:center;justify-content:space-between;gap:.6em;height:100%;padding:0 .7em}
+[data-stacked=true] .face{flex-direction:column;align-items:flex-start;justify-content:center;gap:.08em}
+.over{position:absolute;inset:0;background:#ff920047;transition:background-color .12s}
+.strip[data-side=them] .over{background:#17140f17}
+.card[data-running] .over{background:var(--ink);color:#fff}
+.card[data-running][data-low] .over{background:var(--red)}
 .who{display:flex;align-items:baseline;gap:.45em;min-width:0;max-width:100%;font-weight:700;line-height:1.15}
 .who bdi{min-width:1.6em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.who bdi[data-offline=true]{opacity:.65}
 .who small{flex:none;font-size:.85em;font-weight:600;white-space:nowrap}
 .who .away{color:var(--red)}
-:is(.strip[data-side=us],.sign:has([data-running])) .away{color:inherit}
+:is(.strip[data-side=us],.card[data-running]) .away{color:inherit}
 /* The label goes where it would leave no room for the name. */
 @container (max-width:150px){[data-stacked=true] .who small:not(.away){display:none}}
 @container (max-width:170px){[data-stacked=false] .who small:not(.away){display:none}}
-.clock{flex:none;font-size:min(1.45em,26cqw);font-variant-numeric:tabular-nums;letter-spacing:-.03em;line-height:1}
-.clock[data-low][data-running]{animation:low 1s ease-in-out infinite;transform-origin:0 50%}
+.time{flex:none;font-size:min(1.62em,26cqw);font-family:var(--head);font-variant-numeric:tabular-nums;letter-spacing:-.03em;line-height:1}
+.card[data-low][data-running] .time{animation:low 1s ease-in-out infinite;transform-origin:0 50%}
 @keyframes low{50%{transform:scale(1.06)}}
 .reserve{flex:none;display:grid;grid-template-columns:repeat(5,var(--column))}
 .slot{position:relative;min-width:0;min-height:0}

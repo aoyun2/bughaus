@@ -10,7 +10,7 @@ import { clockText } from './Clock'
 import { Part, Poke, Portrait } from './Critter'
 import { EmoteIcon } from './Emote'
 import { Choices, Icon, Sheet } from './parts'
-import { Row, ruleSummary, Threes } from './Rules'
+import { Row, ruleSummary, ThreesSheet } from './Rules'
 import { EmotePicker } from './Talk'
 
 async function copyLink(code: string) {
@@ -42,7 +42,7 @@ function Cast({ session }: { session: Session }) {
 /** While quick pairing looks for players. The game then starts by itself, so all there is to do is to pull faces and send emotes. */
 export function Pairing({ session }: { session: Session }) {
   const { config, code } = session.room.value!, people = seatsFor(config.boards).map(seat => session.at(seat)), here = people.filter(p => p?.online).length, speed = speedName(config).toLowerCase()
-  const [said, say] = useState<Record<string, { emote: Emote; key: number }>>({})
+  const [said, say] = useState<Record<string, { emote: Emote; key: number }>>({}), [explained, explain] = useState(false)
   useEffect(() => session.on('chat', line => { if (line.emote) say(now => ({ ...now, [line.from]: { emote: line.emote!, key: line.id } })) }), [session])
   return <section class="pairing-page" data-boards={config.boards} aria-label={`Waiting for players, ${here} of ${people.length}`}>
     <header><p>{speed !== 'classical' && <svg viewBox="0 0 40 40" aria-hidden="true"><Part name={`mode-${speed}`} /></svg>}{clockLabel(config)} {speedName(config)}{config.boards === 3 && ', 3v3'}</p><h1>Waiting for players</h1></header>
@@ -52,8 +52,9 @@ export function Pairing({ session }: { session: Session }) {
       {person && said[person.id] && <span class="bubble bubble-emote" key={said[person.id].key}><EmoteIcon emote={said[person.id].emote} face={person.face} /></span>}
     </li>)}</ul>
     <EmotePicker session={session} scope="all" />
-    {config.boards === 3 && <div class="threes-card"><h2>How 3v3 works</h2><Threes /></div>}
+    {config.boards === 3 && <button type="button" class="how" onClick={() => explain(true)}>How 3v3 works</button>}
     <div class="pair"><Invite code={code} main /><button type="button" class="button" onClick={() => go({ page: 'home' })}>Cancel</button></div>
+    {explained && <ThreesSheet onClose={() => explain(false)} />}
   </section>
 }
 

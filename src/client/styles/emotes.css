@@ -43,7 +43,10 @@
 .emote-cooked .sizzle{animation:sizzle .16s steps(2,jump-none) infinite alternate}.emote-cooked .flame{animation:flame .3s steps(3,jump-none) infinite alternate}
 @keyframes sizzle{from{transform:rotate(-2deg)}to{transform:rotate(2deg) translateY(-1px)}}
 @keyframes flame{from{transform:scaleY(.75)}to{transform:scaleY(1.2)}}
-.emote-gg .tip{animation:tip 2.4s infinite}.emote-gg .hop{animation:hop 2.4s infinite}
+/* Both stand in the middle, and move over for the one that falls. Where nothing moves it has fallen already. */
+.emote-gg .aside{animation:aside 2.4s infinite}.emote-gg .tip{transform:rotate(84deg);animation:tip 2.4s infinite}
+@keyframes aside{0%,28%{transform:translateX(7px);animation-timing-function:ease-in}44%,100%{transform:none}}
+.emote-gg .hop{animation:hop 2.4s infinite}
 @keyframes tip{0%,18%{transform:none;animation-timing-function:ease-in}28%{transform:rotate(-6deg);animation-timing-function:cubic-bezier(.7,0,1,.6)}44%{transform:rotate(84deg)}50%{transform:rotate(76deg)}55%,100%{transform:rotate(84deg)}}
 @keyframes hop{0%,44%{transform:none}50%{transform:translateY(-9px)}56%{transform:scale(1.08,.88)}62%,100%{transform:none}}
 

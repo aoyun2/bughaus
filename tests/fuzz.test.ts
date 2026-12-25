@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_CONFIG, patchConfig, type MatchConfig } from '../src/shared/config'
 import { Match, MOVES_MAX } from '../src/shared/match'
 import { CALLS, EMOTES, MAX_PEOPLE, type ClientMessage, type RoomState, type ServerMessage } from '../src/shared/protocol'
@@ -201,9 +201,12 @@ class World {
 }
 
 describe('a room given random events', () => {
+  afterEach(() => { vi.restoreAllMocks() })
   for (let run = 0; run < RUNS; run++) {
     const seed = Number(import.meta.env.VITE_SEED ?? 1) + run
     it(`keeps its rules, seed ${seed}`, () => {
+      // The room shuffles seats and picks starting positions at random, which has to be repeatable too.
+      vi.spyOn(Math, 'random').mockImplementation(numbers(seed + 1e6))
       const world = new World(numbers(seed))
       try { for (let i = 0; i < STEPS && !world.room.isExpired; i++) world.step() }
       catch (error) { (error as Error).message += `\n--- last events\n${world.log.slice(-8).join('\n')}`; throw error }

@@ -22,34 +22,41 @@ export function clockText(ms: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 }
 
-/** A seat's clock. It writes to the page directly, so a running clock never re-renders anything. Under it is a line in ink that gets shorter with the time. */
-export function Clock({ session, seat }: { session: Session; seat: Seat }) {
-  const element = useRef<HTMLSpanElement>(null), line = useRef<SVGSVGElement>(null)
+/**
+ * A seat's clock. It writes to the page directly, so a running clock never re-renders anything. A card shows its text twice, dark on the
+ * row and light on the block of time that is left; `over` is the clock on that block, which it also cuts to size.
+ */
+export function Clock({ session, seat, over }: { session: Session; seat: Seat; over?: boolean }) {
+  const element = useRef<HTMLSpanElement>(null)
   useEffect(() => {
-    let shown = '', drawn = -1, previous = Infinity
+    let shown = '', cut = -1, previous = Infinity
     const update = () => {
       const { match } = session, node = element.current, config = session.room.value?.config
       if (!node) return
+      const card = node.closest('.card')
+      const block = (share: number) => {
+        if (!over || share === cut) return
+        cut = share
+        node.closest<HTMLElement>('.over')!.style.clipPath = `inset(0 0 0 ${100 - share}%)`
+      }
       if (!match) {
         const text = config ? clockText(startingClock(config, seat)) : ''
         if (text !== shown) node.textContent = shown = text
-        node.removeAttribute('data-running'); node.removeAttribute('data-low')
-        return
+        card?.removeAttribute('data-running'); card?.removeAttribute('data-low')
+        return block(0)
       }
       const now = session.now(), left = match.clock(seat, now), board = boardOf(seat)
-      const running = now >= match.state.startsAt && match.isRunning(board) && match.boards[board].turn === colorOf(seat)
-      const text = clockText(left)
+      const running = now >= match.state.startsAt && match.isRunning(board) && match.boards[board].turn === colorOf(seat), text = clockText(left)
       if (text !== shown) node.textContent = shown = text
-      node.toggleAttribute('data-running', running)
-      node.toggleAttribute('data-low', left < WARN)
+      block(Math.round(Math.min(1, left / startingClock(match.config, seat)) * 400) / 4)
+      if (over) return
+      node.toggleAttribute('data-running', running); node.toggleAttribute('data-low', left < WARN)
+      card?.toggleAttribute('data-running', running); card?.toggleAttribute('data-low', left < WARN)
       if (seat === session.seat.value && running && settings.value.lowTime && match.config.time * 1000 > WARN * 1.5 && previous >= WARN && left < WARN && previous !== Infinity) play('lowTime')
       previous = left
-      // The share of their time that is left, for the line under it.
-      const share = Math.round(Math.min(1, left / startingClock(match.config, seat)) * 250) / 2.5
-      if (share !== drawn && line.current) { line.current.style.clipPath = `inset(-9px ${100 - share}% -9px 0)`; drawn = share }
     }
     update()
     return every(update)
   }, [session, seat])
-  return <><span class="clock" ref={element} role="timer" aria-live="off" /><svg class="time-left" ref={line} viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><path d="M1 3.6C14 1.8 27 2 42 3.1S74 4.6 99 2.4" /></svg></>
+  return <span class={over ? 'time' : 'time clock'} ref={element} role={over ? undefined : 'timer'} aria-live="off" />
 }

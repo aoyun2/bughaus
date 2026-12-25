@@ -106,7 +106,7 @@ function useActing(session: Session, seat: Seat): Look | undefined {
   return look ?? (session.at(seat)?.online === false ? LOOKS.calm : worried ? LOOKS.scared : undefined)
 }
 
-/** One player: a row in their team's colour that continues the board. It has the pieces they hold and their character, who holds up a sign with their name and time. */
+/** One player: a row in their team's colour that continues the board. It has the pieces they hold, a card with their name and time, and their character on the last square. */
 export function Strip({ session, stage, seat, panel, table, leans, chatting, onPerson }: { session: Session; stage: Stage | null; seat: Seat; panel: Panel; table: Table; leans: boolean; /** Whether the chat is in view, so that text is not shown twice. */ chatting: boolean; /** Opens what the host can do with a player. */ onPerson?: (person: Person) => void }) {
   void session.version.value
   const room = session.room.value, seated = room?.phase !== 'lobby', person = session.at(seat), said = useSaid(session, seat), mine = session.seat.value, me = mine === seat, partner = mine !== null && session.boards === 2 && !me && teamOf(seat) === teamOf(mine), look = useActing(session, seat), winner = room?.phase === 'over' ? session.match?.outcome?.winner ?? null : null, at = place(panel.endsWith('top') ? table.top : table.bottom, leans || panel.startsWith('back'))
@@ -114,12 +114,15 @@ export function Strip({ session, stage, seat, panel, table, leans, chatting, onP
   return <div class="strip" {...at} style={{ ...at.style, fontSize: `${table.text}px`, '--column': `${table.board.size / 8}px`, '--beside': `${table.side?.width ?? 0}px` }} data-panel={panel} data-solid data-mine={me} data-stacked={table.stacked} data-side={teamOf(seat) === (mine === null ? 0 : teamOf(mine)) ? 'us' : 'them'}>
     <Reserve session={session} stage={stage} seat={seat} own={me} front={panel.startsWith('front')} />
     {!person && room?.phase === 'lobby' ? <button type="button" class="plate sit" onClick={() => session.send({ t: 'seat', seat })}><Icon name="plus" />Play {colorOf(seat)}</button>
-      : (person || !room || room.phase !== 'lobby') && <div class="plate"><div class="sign"><div class="who">
-        <bdi data-offline={person ? !person.online : undefined}>{person?.name}</bdi>
-        {room?.phase === 'lobby' && person?.id === room.host && <Icon name="crown" />}
-        {person?.away ? <Away session={session} since={person.away} /> : partner && <small>Partner</small>}
-      </div>{!options && <Clock session={session} seat={seat} />}</div>{options ? <button type="button" class="options" aria-label={`Options for ${person!.name}`} onClick={() => onPerson!(person!)}><Icon name="more" /></button> : null}
-        {/* At the far end from the pieces they hold, so that it is not taken for one of them. */}
+      : (person || !room || room.phase !== 'lobby') && <div class="plate">
+        <div class="card">{[false, true].map(over => <div key={over} class={over ? 'face over' : 'face'} aria-hidden={over}>
+          <div class="who"><bdi data-offline={person ? !person.online : undefined}>{person?.name}</bdi>
+            {room?.phase === 'lobby' && person?.id === room.host && <Icon name="crown" />}
+            {person?.away ? <Away session={session} since={person.away} /> : partner && <small>Partner</small>}</div>
+          {!options && <Clock session={session} seat={seat} over={over} />}
+        </div>)}</div>
+        {options ? <button type="button" class="options" aria-label={`Options for ${person!.name}`} onClick={() => onPerson!(person!)}><Icon name="more" /></button> : null}
+        {/* The last square of the row, at the far end from the pieces they hold, so that it is not taken for one of them. */}
         {person && seated && <span class="tile"><Portrait face={person.face} look={look} mood={winner === null ? undefined : winner === teamOf(seat) ? 'won' : 'lost'} />{emote && <Bubble session={session} said={said!} seat={seat} />}</span>}
       </div>}
     {said && !emote && (!me || said.line?.emote) && !(chatting && said.line && !said.line.emote) && <Bubble session={session} said={said} seat={seat} />}

@@ -85,6 +85,8 @@ export class Stage {
     )
     this.resize()
     this.syncBoards()
+    // Quick pairing shows the boards only once the game has started, so its start has already been announced.
+    this.deal()
   }
 
   dispose() {

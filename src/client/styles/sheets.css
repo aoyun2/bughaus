@@ -11,7 +11,7 @@
 .sheet-body{overflow-y:auto;overscroll-behavior:contain;padding:10px 22px 22px}
 .sheet>footer{flex:none;padding:12px 22px 20px;border-top:1px solid var(--line)}.sheet>footer .button,.sheet-body>.button{width:100%}
 .sheet-body>.button{margin-top:8px}
-.sheet-settings .sheet{height:min(700px,100dvh - 48px)}.sheet-settings .sheet-body{flex:1}
+.sheet-settings .sheet{max-height:calc(100dvh - 16px)}.sheet-settings .sheet-body{height:min(498px,100dvh - 146px);padding-block:4px 10px}.sheet-settings .tabs{grid-template-columns:repeat(4,auto)}.sheet-settings .rule{min-height:54px;padding:5px 0}
 .sheet-chat .talk{height:auto}.sheet-chat .chat-lines{min-height:56px;max-height:34dvh}
 .elsewhere{display:grid;gap:10px;padding:24px 22px 22px}.elsewhere p{margin-bottom:10px}
 
@@ -43,12 +43,18 @@ input[type=range]:disabled{opacity:.7;cursor:default}
 .presets button{min-height:48px;font-weight:750;font-variant-numeric:tabular-nums}
 .tabs{flex:none;display:grid;grid-template-columns:repeat(3,auto);gap:4px;padding:0 14px 10px}
 .tabs button{min-height:44px;border-radius:var(--r);font-weight:650}
-.preview{display:grid;grid-template-columns:repeat(6,1fr);margin:10px 0 4px;border-radius:var(--r);overflow:hidden}.preview img{display:block;width:100%;aspect-ratio:1}
-.samples{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;padding:10px 0 6px}.samples.wide{grid-template-columns:repeat(4,minmax(0,1fr))}
-.samples button{padding:5px 5px 7px;border-radius:var(--r);font-size:14px;font-weight:600;color:var(--dim)}
-.samples i{display:flex;align-items:center;justify-content:center;aspect-ratio:1.5;margin-bottom:5px;border-radius:calc(var(--r) - 5px)}.samples i img{width:50%}.samples.wide i{aspect-ratio:2}
+.preview{width:min(100%,330px);display:grid;grid-template-columns:repeat(6,1fr);margin:8px auto 4px;border-radius:var(--r);overflow:hidden}.preview img{display:block;width:100%;aspect-ratio:1}
+.samples{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;padding:10px 0 6px}.samples.wide{grid-template-columns:repeat(3,minmax(0,1fr))}
+.samples button{min-width:0;padding:5px 5px 7px;border-radius:var(--r);font-size:clamp(12.5px,3.6vw,14px);font-weight:600;color:var(--dim)}
+.samples i{display:flex;align-items:center;justify-content:center;aspect-ratio:1.5;margin-bottom:5px;border-radius:calc(var(--r) - 5px)}.samples i img{width:50%}.samples.wide i{aspect-ratio:2}.samples.wide i img{width:auto;height:100%;max-width:50%}
 @media(hover:hover){.samples button:hover:not([aria-checked=true]){background:var(--inset);color:var(--ink)}}
 .credits{padding-top:8px;text-align:center}.credits a{display:inline-block;padding:12px;font-weight:650;color:var(--dim)}
+
+/* As high as the tab with the most in it, so that nothing jumps. */
+.sheet-rules .sheet{max-height:calc(100dvh - 16px)}.sheet-rules .tabs{grid-template-columns:repeat(5,auto);gap:2px}.sheet-rules .tabs button{padding:0 4px;font-size:clamp(13.5px,3.9vw,16px)}
+.sheet-rules .sheet-body{height:410px;padding-block:4px 10px}.sheet-rules .rule{min-height:54px;padding:6px 0}.sheet-rules .hint{padding:0 22px 8px}
+@media(max-height:640px){.sheet-settings .sheet-body{height:calc(100dvh - 134px)}.sheet-settings .rule{min-height:46px;padding:0;gap:0 10px}.sheet-settings .rule small{display:none}.preview{width:min(100%,216px);margin:4px auto 0}.samples{gap:4px;padding:6px 0 2px}.samples i{height:30px;aspect-ratio:auto}.samples.wide i{aspect-ratio:auto}.credits a{padding:8px}}
+@media(max-height:640px){.sheet-rules .sheet-body{height:calc(100dvh - 206px)}.sheet-rules .rule small{display:none}.sheet-rules .rule{min-height:48px;padding:3px 0}.sheet-rules .sheet>header,.sheet-rules .sheet>footer{padding-block:4px}.sheet-rules .clock-picker .presets{padding:4px 0}}
 
 /* The player's character and name. */
 .player{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;container-type:inline-size}
@@ -57,4 +63,17 @@ input[type=range]:disabled{opacity:.7;cursor:default}
 .player .tabs{display:flex;justify-content:space-between;gap:2px;padding:0}.player .tabs button{padding:0 min(11px,1.9vw);font-size:clamp(13.5px,4vw,15px)}
 /* Three rows, as in the longest list of parts, so that nothing jumps. */
 .looks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-content:start;gap:8px;min-height:calc((100cqw - 32px)*.6 + 16px)}
+@media(max-height:600px) and (orientation:portrait){.looks{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;min-height:calc((100cqw - 20px)/2 + 8px)}.player{gap:7px;padding:6px 16px 12px}}
 .looks button{padding:6px;aspect-ratio:1}.feature{display:block;width:100%;height:100%;overflow:visible}
+
+/* A sideways phone has room for two columns. */
+@media(max-height:520px) and (orientation:landscape){
+  .sheet-backdrop{padding-bottom:4px}.sheet{max-height:calc(100dvh - 8px)}.sheet>header{padding-block:2px}.sheet-body{padding-bottom:12px}
+  :is(.sheet-rules,.sheet-settings) .sheet{position:relative;width:min(800px,100%);max-height:calc(100dvh - 8px)}
+  :is(.sheet-rules,.sheet-settings) .sheet>header{padding-block:2px}:is(.sheet-rules,.sheet-settings) .tabs{position:absolute;top:8px;left:190px;right:58px;padding:0}
+  :is(.sheet-rules,.sheet-settings) .sheet-body{columns:2;column-gap:30px;column-fill:auto;height:calc(100dvh - 72px)}.sheet-rules .sheet:has(footer) .sheet-body{height:calc(100dvh - 146px)}.sheet-rules .sheet>footer{padding-block:6px}
+  :is(.sheet-rules,.sheet-settings) :is(.rule,.slider,.presets,.samples,.preview,.credits){break-inside:avoid}:is(.sheet-rules,.sheet-settings) .rule+.rule{border:0}.sheet-rules .clock-picker{display:contents}
+  .sheet-rules .sheet-body{padding-block:0 4px}.sheet-rules .slider{padding-top:0}.sheet-rules .clock-picker .presets{padding:0}.sheet-rules .choices button{padding:0 9px}.sheet-rules .rule>div:first-child{min-width:8em}
+  .sheet-player .sheet{width:min(740px,100%)}.player{grid-template:44px minmax(0,1fr)/300px minmax(0,1fr);gap:10px 24px;container-type:normal;padding-top:4px}
+  .player-top{grid-area:1/1/3/2;align-self:start;grid-template-columns:110px minmax(0,1fr)}.player .tabs{grid-area:1/2}.player .looks{grid-area:2/2/4/3;grid-template-columns:repeat(6,minmax(0,1fr));min-height:178px}.player>.button{grid-area:3/1;margin:0}
+}

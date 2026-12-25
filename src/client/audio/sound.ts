@@ -1,4 +1,5 @@
 import { effect } from '@preact/signals'
+import type { Emote } from '../../shared/protocol'
 import { settings } from '../settings'
 import index from './sprite.json'
 
@@ -7,7 +8,7 @@ import index from './sprite.json'
  * marimba. The notes all belong to one major chord, so two that overlap are in tune.
  */
 type Sample = keyof typeof index
-interface Layer { gain: number; rate?: number; lowpass?: number; space?: number; delay?: number; /** A short low tone under a knock, as from the table below the board. */ body?: number; /** Plays at exactly this pitch, as notes must. */ exact?: boolean }
+interface Layer { gain: number; rate?: number; lowpass?: number; space?: number; delay?: number; /** A short low tone under a knock, as from the table below the board. */ body?: number; /** Plays at exactly this pitch, as notes must. */ exact?: boolean; /** How many semitones it slides, up or down, while it sounds. */ glide?: number }
 type Recipe = [Sample, Layer][]
 
 /** The recorded notes, in semitones from C5. */
@@ -16,9 +17,16 @@ const NOTES: [Sample, number][] = [['B3', -13], ['C5', 0], ['G5', 7], ['B5', 11]
 /** A note some semitones from C5, played from the nearest recording. */
 function note(semitones: number, gain: number, delay = 0): Recipe[number] {
   const [sample, pitch] = NOTES.reduce((best, other) => (Math.abs(other[1] - semitones) < Math.abs(best[1] - semitones) ? other : best))
-  return [sample, { gain, delay, rate: 2 ** ((semitones - pitch) / 12), space: .22, lowpass: 2600, exact: true }]
+  return [sample, { gain, delay, rate: 2 ** ((semitones - pitch) / 12), space: .22, lowpass: 3000, exact: true }]
 }
 
+/** A note that slides. */
+const slide = (semitones: number, glide: number, gain: number, delay = 0): Recipe[number] => { const [sample, layer] = note(semitones, gain, delay); return [sample, { ...layer, glide }] }
+
+/*
+ * A phone's speaker plays little below about 400 Hz. So every sound that has to be heard has part of itself above that, and the low
+ * parts only add weight where there is a speaker for them.
+ */
 const RECIPES = {
   lift: [['knock', { gain: .12, rate: 1.15, lowpass: 1500 }]],
   move: [['knock', { gain: .95, rate: .8, lowpass: 2600, space: .05, body: .5 }]],
@@ -29,23 +37,47 @@ const RECIPES = {
   mate: [['take', { gain: .9, rate: .72, lowpass: 2600, space: .12, body: 1 }], note(-12, .55), note(-5, .4, .03)],
   /** The king hits the board, and bounces twice. */
   topple: [['take', { gain: 1, rate: .66, lowpass: 2400, space: .16, body: 1 }], ['knock', { gain: .5, rate: .72, lowpass: 1800, delay: .26, body: .35 }], ['knock', { gain: .25, rate: .8, lowpass: 1600, delay: .41 }]],
-  win: [note(-12, .34), note(-5, .34, .1), note(0, .34, .2), note(7, .4, .3), note(-12, .3, .3)],
-  lose: [note(4, .3), note(0, .3, .17), note(-5, .36, .34), note(-12, .3, .34)],
-  draw: [note(4, .3), note(-3, .3, .17)],
+  win: [note(0, .4), note(4, .4, .1), note(7, .42, .2), note(12, .5, .3), note(0, .3, .3)],
+  lose: [note(7, .36), note(4, .36, .17), note(0, .42, .34), note(-12, .3, .34)],
+  draw: [note(4, .38), note(0, .38, .17)],
   great: [['knock', { gain: .5, rate: .8, lowpass: 2400, body: .4 }]],
   brilliant: [['take', { gain: .95, rate: .76, lowpass: 2700, space: .1, body: 1 }], note(-12, .45)],
-  tick: [note(-12, .34)],
-  start: [note(0, .36), note(-12, .32)],
+  /** The countdown climbs a chord, and the start completes it. */
+  three: [note(0, .5), ['knock', { gain: .5, rate: .8, lowpass: 2200, body: .4 }]],
+  two: [note(4, .5), ['knock', { gain: .5, rate: .84, lowpass: 2200, body: .4 }]],
+  one: [note(7, .52), ['knock', { gain: .55, rate: .88, lowpass: 2200, body: .45 }]],
+  start: [note(12, .6), note(7, .42, .015), note(0, .4, .03), ['take', { gain: .8, rate: .78, lowpass: 2700, space: .1, body: .9 }]],
   lowTime: [note(4, .32), note(4, .32, .15)],
   premove: [['knock', { gain: .13, rate: 1.25, lowpass: 1500 }]],
   refuse: [['knock', { gain: .4, rate: .55, lowpass: 700, body: .25 }], ['knock', { gain: .32, rate: .5, lowpass: 700, delay: .1 }]],
-  message: [note(7, .17)],
-  emote: [note(0, .17), note(7, .17, .07)],
-  call: [note(0, .28), note(7, .3, .1)],
+  message: [note(7, .26)],
+  sent: [['knock', { gain: .2, rate: 1.1, lowpass: 2000 }]],
+  call: [note(0, .34), note(7, .38, .1)],
   press: [['knock', { gain: .11, rate: .98, lowpass: 1500, body: .1 }]],
   confirm: [['knock', { gain: .27, rate: .82, lowpass: 1900, body: .25 }]],
   seat: [['knock', { gain: .6, rate: .75, lowpass: 2000, space: .05, body: .4 }]],
 } satisfies Record<string, Recipe>
+
+/** What each emote sounds like, for everyone at the table. */
+const EMOTES: Record<Emote, Recipe> = {
+  // Down a step at a time, and then it gives up.
+  son: [note(4, .42), note(3, .42, .17), note(2, .42, .34), slide(1, -3, .52, .51)],
+  // A question.
+  who: [note(0, .4), slide(4, 4, .5, .17)],
+  sixseven: [note(9, .4), note(11, .4, .17), note(9, .4, .34), note(11, .42, .51)],
+  sideeye: [slide(7, -6, .5)],
+  // He, he, he, haw.
+  haw: [note(12, .36), note(12, .36, .12), note(12, .36, .24), slide(5, -4, .56, .4)],
+  // It shakes faster and faster, and a little gets out.
+  holding: [...[0, .1, .19, .27, .34, .4].map((delay, i): Recipe[number] => ['knock', { gain: .3 + i * .05, rate: 1.05 + i * .05, lowpass: 1500, delay }]), slide(12, 3, .36, .48)],
+  happy: [0, 4, 7, 12, 16].map((semitones, i) => note(semitones, .36, i * .06)),
+  // Bubbles.
+  cooked: [0, .1, .17, .29, .36, .47].map((delay, i): Recipe[number] => ['knock', { gain: .62, rate: .62 + i % 3 * .13, lowpass: 1700, glide: 11, delay, space: .1 }]),
+  // The sunglasses fall, land, and that is that.
+  ez: [slide(16, -12, .34), ['take', { gain: .5, rate: 1, lowpass: 2600, delay: .3 }], note(7, .34, .42), note(12, .42, .52)],
+  // Two taps, and the game is over.
+  gg: [['knock', { gain: .7, rate: .85, lowpass: 2400, body: .4 }], ['knock', { gain: .75, rate: .95, lowpass: 2400, body: .4, delay: .13 }], note(0, .36, .28), note(7, .4, .28)],
+}
 
 export type Sound = keyof typeof RECIPES
 
@@ -87,6 +119,7 @@ async function loadSprite(ctx: AudioContext) {
 interface Playing { level?: number; pan?: number; delay?: number }
 
 export const play = (sound: Sound, playing?: Playing) => perform(RECIPES[sound], playing)
+export const playEmote = (emote: Emote, playing?: Playing) => perform(EMOTES[emote] ?? RECIPES.message, playing)
 
 function perform(recipe: Recipe, { level = 1, pan = 0, delay = 0 }: Playing = {}) {
   if (!context || !bus || !sprite || context.state !== 'running' || !settings.value.volume) return
@@ -96,8 +129,10 @@ function perform(recipe: Recipe, { level = 1, pan = 0, delay = 0 }: Playing = {}
     source.buffer = sprite
     // A small change of pitch and volume keeps repeated moves from sounding identical.
     const vary = layer.exact ? 0 : Math.random() - .5
-    source.playbackRate.value = (layer.rate ?? 1) * (1 + vary * .08)
-    const at = now + delay + (layer.delay ?? 0), loud = layer.gain * level * (1 + vary * .2)
+    const at = now + delay + (layer.delay ?? 0), rate = (layer.rate ?? 1) * (1 + vary * .08)
+    source.playbackRate.setValueAtTime(rate, at)
+    if (layer.glide) source.playbackRate.exponentialRampToValueAtTime(rate * 2 ** (layer.glide / 12), at + (layer.exact ? .32 : .09))
+    const loud = layer.gain * level * (1 + vary * .2)
     // It swells for a few milliseconds, which takes the click off its start.
     gain.gain.setValueAtTime(0, at); gain.gain.linearRampToValueAtTime(loud, at + ATTACK)
     panner.pan.value = pan
@@ -131,7 +166,7 @@ function thump(ctx: AudioContext, at: number, level: number, to: AudioNode) {
 }
 
 /** Steps up a major chord. */
-const CHORD = [-12, -5, 0, 4, 7]
+const CHORD = [0, 4, 7, 12, 16]
 
 /** The sound of a highly rated move: the piece landing, then a higher note as the light gets to each target. */
 export function playGrade(brilliant: boolean, arrivals: number[], { level = 1, pan = 0 }: Playing = {}) {

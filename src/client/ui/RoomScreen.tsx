@@ -4,7 +4,7 @@ import type { ErrorCode, Person } from '../../shared/protocol'
 import { boardOf, colorOf, sharerOf, suppliersOf, teammatesOf, teamOf, type BoardIndex, type Seat } from '../../shared/seats'
 import { makeSquare } from '../../shared/board'
 import { ready } from '../art/ready'
-import { play } from '../audio/sound'
+import { play, playEmote } from '../audio/sound'
 import { Hand } from '../hand'
 import { beInRoom, face, keepGame, playerKey, shownName } from '../identity'
 import { Link } from '../net/link'
@@ -82,7 +82,7 @@ function useSessionSounds(session: Session) {
   useEffect(() => {
     let people = 0
     const off = [
-      session.on('chat', line => { if (line.from !== session.me.value) play(line.emote ? 'emote' : 'message') }),
+      session.on('chat', line => { const own = line.from === session.me.value; if (line.emote) playEmote(line.emote, { level: own ? .8 : 1 }); else play(own ? 'sent' : 'message') }),
       session.on('call', ({ from }) => play('call', { level: from === session.seat.value ? .4 : 1 })),
       session.on('reset', () => {
         const count = session.room.value?.people.filter(p => p.online).length ?? 0
@@ -121,7 +121,7 @@ function Play({ session, hand, stage, layout }: { session: Session; hand: Hand; 
   return <>
     <Players session={session} stage={stage} layout={layout} onPerson={lobby && host ? setOpen : undefined} />
     {layout.talk && <div class="docked box" {...place(layout.talk, layout.leans)}><Talk session={session} onCrowd={() => setOpen('crowd')} /></div>}
-    {layout.side && <div class="docked" {...place(layout.side, true)}><SideTalk session={session} onOpen={() => setOpen('talk')} onCrowd={() => setOpen('crowd')} /></div>}
+    {layout.side && <div class="docked" {...place(layout.side, true)} style={{ ...place(layout.side, true).style, '--over': `${Math.max(0, layout.side.x - layout.others[0].board.x)}px` }}><SideTalk session={session} onOpen={() => setOpen('talk')} onCrowd={() => setOpen('crowd')} /></div>}
     {lobby && <Setup session={session} onRules={() => setOpen('rules')} onThrees={() => setOpen('threes')} />}
     <Countdown session={session} />
     <Waiting session={session} />
@@ -203,7 +203,7 @@ function Countdown({ session }: { session: Session }) {
       if (next === shown) return
       shown = next
       setLeft(next)
-      if (next > 0) play('tick')
+      if (next > 0) play((['one', 'two', 'three'] as const)[next - 1])
       else clearInterval(timer)
     }
     const timer = setInterval(update, 60)

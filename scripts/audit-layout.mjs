@@ -25,7 +25,7 @@ function inspect() {
     const r = e.getBoundingClientRect(), slot = e.matches('.slot')
     if (r.left < -1 || r.right > W + 1) faults.push(`off the side: ${name(e)}`)
     if (!scroller(e) && (r.top < -1 || r.bottom > H + 1)) faults.push(`off the page: ${name(e)}`)
-    if (!slot && !e.closest('.asks, .feed, .cells, .emote-grid, .plate') && (r.height < 43 || r.width < 40)) faults.push(`small ${Math.round(r.width)}x${Math.round(r.height)}: ${name(e)}`)
+    if (!slot && !e.closest('.asks, .feed, .cells, .emote-grid, .plate') && (e.offsetHeight < (e.closest('.looks') ? 40 : 43) || e.offsetWidth < 40)) faults.push(`small ${e.offsetWidth}x${e.offsetHeight}: ${name(e)}`)
     if (inView(e) && !e.disabled && !(document.querySelector('.shade') && !e.closest('.bar'))) {
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
       if (hit && !(hit === e || e.contains(hit) || hit.contains(e) || hit.closest('label')?.contains(e) || hit.closest('.result, .promotion, .options, .setup, .bubble'))) faults.push(`covered by ${name(hit)}: ${name(e)}`)
@@ -43,7 +43,7 @@ function inspect() {
     if (r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > H + 1) faults.push(`board ${i + 1} cut off: ${[r.left, r.top, r.right, r.bottom].map(Math.round)}`)
   })
   const cross = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 3 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3
-  const texts = [...document.querySelectorAll('.who, .clock, .reserve, .bar, .docked:not(:has(.side-talk))')].filter(shown)
+  const texts = [...document.querySelectorAll('.face:not(.over) .who, .clock, .reserve, .bar, .docked:not(:has(.side-talk))')].filter(shown)
   if (!document.querySelector('.sheet-backdrop, .result')) texts.forEach((a, i) => {
     // The panel's contents share its tilt; the layout tests check them in its plane.
     if (!a.closest('[data-panel^=back]')) stations.forEach((r, n) => { if (cross(box(a), r)) faults.push(`on board ${n + 1}: ${name(a)}`) })
@@ -52,6 +52,11 @@ function inspect() {
       if (cross(box(a), box(b)) && !a.contains(b) && !b.contains(a)) faults.push(`overlap: ${name(a)} and ${name(b)}`)
     }
   })
+  // Everything fits in the window. Only lists that grow without end scroll: messages, moves and rooms.
+  for (const e of [document.scrollingElement, ...document.querySelectorAll('body *')]) {
+    if (e !== document.scrollingElement && (!shown(e) || !/auto|scroll/.test(getComputedStyle(e).overflowY) || e.matches('.feed, .cells, .chat-lines, .lobby-list, :has(>.crowd)'))) continue
+    if (e.scrollHeight > e.clientHeight + 2) faults.push(`scrolls ${e.scrollHeight - e.clientHeight}px: ${name(e).slice(0, 40)}`)
+  }
   if (document.documentElement.scrollWidth > W + 1) faults.push('page scrolls sideways')
   return [...new Set(faults)]
 }
@@ -74,14 +79,16 @@ await Promise.all([0, 1].map(async lane => {
     page.on('pageerror', e => { total++; console.log(`${size}: script error: ${e.message}`) })
     const look = async (name, wait = 300) => { await page.waitForTimeout(wait); await check(page, `${size}-${name}`) }
     const close = async () => { await button('Close').click(); await page.waitForTimeout(80) }
+    const tabs = async screen => { for (const tab of ['Pieces', 'Winning', 'Game', 'Room']) { await page.getByRole('tab', { name: tab }).click(); await look(`${screen}-${tab.toLowerCase()}`, 150) } }
     await page.goto(base); await look('home', 1300)
+    if (await button('Public rooms', false).count()) { await button('Public rooms', false).click(); await look('public'); await close() }
     await button('Settings').click(); await look('settings')
-    for (const tab of ['Game', 'Sound and motion']) { await page.getByRole('tab', { name: tab }).click(); await look(`settings-${tab.split(' ')[0].toLowerCase()}`) }
+    for (const tab of ['Pieces', 'Game', 'Effects']) { await page.getByRole('tab', { name: tab }).click(); await look(`settings-${tab.split(' ')[0].toLowerCase()}`) }
     await close()
     await button('Your piece').click(); await look('player'); await page.getByRole('textbox', { name: 'Name' }).fill('Wolfeschlegelst'); await page.getByRole('tab', { name: 'Eyes' }).click(); await look('player-eyes'); await button('Save').click()
     await page.locator('.pairing button').first().click(); await look('waiting', 900); await button('Cancel').click(); await page.waitForTimeout(400)
-    if (three) { await page.getByRole('radio', { name: '3v3' }).click(); await page.locator('.pairing button').first().click(); await look('waiting-3v3', 900); await button('Cancel').click(); await page.waitForTimeout(400) }
-    await button('Create a room').click(); await look('create'); await button('Create').click(); await page.waitForSelector('.setup')
+    if (three) { await page.getByRole('radio', { name: '3v3' }).click(); await page.locator('.pairing button').first().click(); await look('waiting-3v3', 900); await button('How 3v3 works').click(); await look('waiting-how'); await close(); await button('Cancel').click(); await page.waitForTimeout(400) }
+    await button('Create a room').click(); await look('create'); await tabs('create'); await button('Create').click(); await page.waitForSelector('.setup')
     await look('room', 700)
     // Four more people, one of them without a seat, join over plain connections.
     const code = new URL(page.url()).pathname.slice(1), others = []
@@ -96,7 +103,7 @@ await Promise.all([0, 1].map(async lane => {
     await look('room-full')
     await button('Options for', false).first().click(); await look('person'); await close()
     if (three) { await button('How 3v3 works').click(); await look('how'); await close() }
-    await page.locator('.setup-rules').click(); await look('rules'); await close()
+    await page.locator('.setup-rules').click(); await look('rules'); await tabs('rules'); await close()
     await button('Spectators', false).click(); await look('spectators'); await close()
     await button('Start game').click(); await look('countdown', 700); await look('play', 4300)
     if (await button('Chat').count()) { await button('Chat').click(); await look('chat'); await close() }

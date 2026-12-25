@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { clockLabel, DEFAULT_CONFIG, speedName, type MatchConfig } from '../../shared/config'
 import { Match, type MatchState } from '../../shared/match'
-import { CODE_LENGTH, CODE_LETTERS, isCode, randomFace, type Emote, type LobbyMessage, type ListedRoom, type RoomState } from '../../shared/protocol'
+import { CODE_LENGTH, CODE_LETTERS, isCode, randomFace, type Emote, type LobbyMessage, type Guest, type ListedRoom, type RoomState } from '../../shared/protocol'
 import { boardOf, opponentOf, seatsFor, type BoardCount, type Seat } from '../../shared/seats'
 import type { Grade } from '../engine/grade'
 import { face, keepTeams, keptGame, keptTeams, playerKey, shownName } from '../identity'
@@ -12,12 +12,12 @@ import type { Layout, Rect } from '../scene/layout'
 import { Session } from '../session'
 import { tell } from './App'
 import recorded from './games.json'
-import { LOOKS, Part, Poke, Portrait, type Look } from './Critter'
+import { LOOKS, Part, Portrait, type Look } from './Critter'
 import { Crowd } from './Crowd'
 import { EmoteIcon } from './Emote'
 import { PlayerSheet } from './Player'
-import { Brilliant, Choices, Icon, Sheet, Switch } from './parts'
-import { ClockPicker, Row, RuleList, Teams } from './Rules'
+import { Brilliant, Choices, Icon, Sheet } from './parts'
+import { RoomRules } from './Rules'
 import { SettingsButton } from './Settings'
 import { StageHost } from './StageHost'
 import { Players } from './Strip'
@@ -132,8 +132,11 @@ const Splash = ({ session, children }: { session: Session; children?: ComponentC
   {children}
 </section>
 
+/** The player stands in front of everyone else. */
+const ownFirst = (people: Guest[]) => { const mine = people.findIndex(p => p.name === shownName.value && p.face === face.value); return mine < 0 ? people : [people[mine], ...people.filter((_, i) => i !== mine)] }
+
 export function Home() {
-  const { session, rooms, live, here } = useLobby(), [busy, setBusy] = useState<string | null>(null), [creating, create] = useState(false), [boards, setBoards] = useState(keptTeams), [editing, edit] = useState(false)
+  const { session, rooms, live, here } = useLobby(), [busy, setBusy] = useState<string | null>(null), [creating, create] = useState(false), [boards, setBoards] = useState(keptTeams), [editing, edit] = useState(false), [browsing, browse] = useState(false)
   const enter = async (key: string, find: () => Promise<string>) => {
     if (busy) return
     setBusy(key)
@@ -157,9 +160,11 @@ export function Home() {
         <button type="button" class="button main" onClick={() => create(true)}>Create a room</button>
         <CodeField onEnter={code => visit(code)} />
       </div>
-      {rooms && rooms.length > 0 && <OpenRooms rooms={rooms} onEnter={code => visit(code)} />}
-      {here && <Online here={here} />}
+      <div class="now"><p role="status">{here && <><b>{here.total} online</b>{here.inRooms > 0 && ` ${here.inRooms} in ${here.inRooms === 1 ? 'a room' : 'rooms'}`}</>}</p>
+        {rooms && rooms.length > 0 && <button type="button" onClick={() => browse(true)}>Public rooms <b>{rooms.length}</b></button>}</div>
     </section>
+    {here && <Crowd people={ownFirst(here.people)} more={here.more} />}
+    {browsing && rooms && <OpenRooms rooms={rooms} onEnter={code => visit(code)} onClose={() => browse(false)} />}
     {creating && <Create boards={boards} busy={busy !== null} onClose={() => create(false)} onCreate={options => { create(false); void enter('create', () => hostRoom(options)) }} />}
     {editing && <PlayerSheet onClose={() => edit(false)} />}
   </main>
@@ -167,13 +172,8 @@ export function Home() {
 
 function Create({ boards, busy, onClose, onCreate }: { boards: BoardCount; busy: boolean; onClose: () => void; onCreate: (options: { listed: boolean; config: MatchConfig }) => void }) {
   const [listed, setListed] = useState(false), [config, setConfig] = useState<MatchConfig>({ ...DEFAULT_CONFIG, boards, time: 300 }), change = (patch: Partial<MatchConfig>) => setConfig(now => ({ ...now, ...patch }))
-  return <Sheet title="Create a room" onClose={onClose}>
-    <div class="sheet-body">
-      <Teams boards={config.boards} onChange={change} />
-      <ClockPicker clock={config} onChange={change} />
-      <Row name="Public" note="Anyone can join from the home page"><Switch label="Public" value={listed} onChange={setListed} /></Row>
-      <RuleList config={config} onChange={change} />
-    </div>
+  return <Sheet title="Create a room" kind="sheet-rules" onClose={onClose}>
+    <RoomRules config={config} listed={listed} onListed={setListed} onChange={change} />
     <footer><button type="button" class="button main" disabled={busy} onClick={() => onCreate({ listed, config })}>Create</button></footer>
   </Sheet>
 }
@@ -200,26 +200,13 @@ function CodeField({ onEnter }: { onEnter: (code: string) => void }) {
 }
 
 /** The public rooms, each with its players and the seats that are free. */
-function OpenRooms({ rooms, onEnter }: { rooms: ListedRoom[]; onEnter: (code: string) => void }) {
-  return <section class="lobby-list">
-    <h2>Public rooms</h2>
+function OpenRooms({ rooms, onEnter, onClose }: { rooms: ListedRoom[]; onEnter: (code: string) => void; onClose: () => void }) {
+  return <Sheet title="Public rooms" onClose={onClose}><div class="sheet-body lobby-list">
     <ul>{rooms.map(room => <li key={room.code}><button type="button" onClick={() => onEnter(room.code)}>
-      <span class="seats" aria-label={`${room.seated} of ${room.boards * 2} players`}>{seatsFor(room.boards).map(i => <Portrait key={i} face={room.faces[i] ?? i} shadow={i >= room.faces.length} />)}</span>
+      <span class="seats" data-many={room.boards * 2} aria-label={`${room.seated} of ${room.boards * 2} players`}>{seatsFor(room.boards).map(i => <Portrait key={i} face={room.faces[i] ?? i} shadow={i >= room.faces.length} />)}</span>
       <span class="about"><bdi>{room.host}</bdi><small>{room.boards === 3 && '3v3, '}{clockLabel(room)} {room.custom ? 'Custom rules' : speedName(room)}</small></span>
       {room.watching > 0 && <span class="watching" aria-label={`Spectators: ${room.watching}`}><Icon name="eye" />{room.watching}</span>}
       <b>{room.open && room.seated < room.boards * 2 ? 'Join' : 'Watch'}</b>
     </button></li>)}</ul>
-  </section>
-}
-
-/** Up to this many people stand side by side with their names. More of them stand in a crowd. */
-const FEW = 12
-/** Everyone on the site: the people on this page with their characters, the player first, and how many are in rooms. */
-function Online({ here: { total, inRooms, people, more } }: { here: Here }) {
-  const mine = people.findIndex(p => p.name === shownName.value && p.face === face.value), list = mine < 0 ? people : [people[mine], ...people.filter((_, i) => i !== mine)]
-  return <section class="online">
-    <h2>{total} online</h2>
-    {people.length > FEW ? <Crowd people={list} more={more} /> : <ul>{list.map((person, i) => <li key={`${person.name}${person.face}${i}`}><Poke face={person.face} name={person.name} /><bdi>{person.name}</bdi></li>)}</ul>}
-    {inRooms > 0 && <p>{inRooms} in {inRooms === 1 ? 'a room' : 'rooms'}</p>}
-  </section>
+  </div></Sheet>
 }
