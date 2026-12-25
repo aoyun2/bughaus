@@ -28,7 +28,7 @@ function inspect() {
     if (!slot && !e.closest('.asks, .feed, .cells, .emote-grid, .plate') && (e.offsetHeight < 43 || e.offsetWidth < 40)) faults.push(`small ${e.offsetWidth}x${e.offsetHeight}: ${name(e)}`)
     if (inView(e) && !e.disabled && !(document.querySelector('.shade') && !e.closest('.bar'))) {
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
-      if (hit && !(hit === e || e.contains(hit) || hit.contains(e) || hit.closest('label')?.contains(e) || hit.closest('.result, .promotion, .options, .setup, .bubble'))) faults.push(`covered by ${name(hit)}: ${name(e)}`)
+      if (hit && !(hit === e || e.contains(hit) || hit.contains(e) || hit.closest('label')?.contains(e) || hit.closest('.result, .promotion, .options, .setup, .bubble, .table-talk .emote-grid'))) faults.push(`covered by ${name(hit)}: ${name(e)}`)
     }
   }
   for (const e of front.querySelectorAll('button, h1, h2, h3, b, small, span, p, output, bdi, strong')) {
@@ -102,6 +102,7 @@ await Promise.all([0, 1].map(async lane => {
       await page.waitForTimeout(120)
     }
     await look('room-full')
+    await button('Emotes').click(); await look('room-emotes'); await button('Emotes').click()
     await button('Options for', false).first().click(); await look('person'); await close()
     await button('Change your piece').click(); await look('player-sheet'); await close()
     await page.locator('.setup-rules').click(); await look('rules'); await tabs('rules'); await close()

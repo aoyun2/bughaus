@@ -12,7 +12,7 @@ import { EmoteIcon } from './Emote'
 import { Choices, Icon, Sheet } from './parts'
 import { Row, ruleSummary } from './Rules'
 import { SettingsButton } from './Settings'
-import { EmotePicker, Talk } from './Talk'
+import { Talk } from './Talk'
 
 async function copyLink(code: string) {
   try { await navigator.clipboard.writeText(roomLink(code)); tell('Link copied') } catch { tell(roomLink(code)) }
@@ -87,19 +87,18 @@ function Watchers({ session, said, onPerson }: { session: Session; said: Record<
 }
 
 /** Before a game: who is on which team, who watches, the rules, and the button that starts it. */
-export function Lobby({ session, onChat, onRules, onThrees, onPerson, onSelf, onCrowd }: { session: Session; /** Opens the chat, where it is not in view already. */ onChat?: () => void; onRules: () => void; onThrees: () => void; onPerson?: (person: Person) => void; onSelf: () => void; onCrowd: () => void }) {
+export function Lobby({ session, side, onRules, onThrees, onPerson, onSelf, onCrowd }: { session: Session; /** Whether there is room for the chat beside the page. */ side: boolean; onRules: () => void; onThrees: () => void; onPerson?: (person: Person) => void; onSelf: () => void; onCrowd: () => void }) {
   const room = session.room.value!, { config, code, listed } = room, host = session.isHost.value, pairing = isPairing(room), missing = seatsFor(config.boards).filter(s => !session.at(s)?.online).length, said = useSaying(session)
   const speed = speedName(config).toLowerCase(), seat = session.seat.value, first: TeamNumber = seat === null ? 0 : teamOf(seat), more = `${missing} ${missing === 1 ? 'player' : 'players'}`
   return <section class="lobby" data-way={way.last} data-boards={config.boards} aria-label="Lobby">
     <div class="lobby-main">
-      <nav><button type="button" class="round leave" onClick={() => go({ page: 'home' })}><Icon name="leave" />Leave</button>
-        {onChat && <button type="button" class="icon-button round" aria-label="Chat" data-unread={session.unread.value > 0} onClick={onChat}><Icon name="chat" /></button>}<SettingsButton /></nav>
+      <nav><button type="button" class="round leave" onClick={() => go({ page: 'home' })}><Icon name="leave" />Leave</button><SettingsButton /></nav>
       <header>{pairing ? <div><small>{speed !== 'classical' && <svg viewBox="0 0 40 40" aria-hidden="true"><Part name={`mode-${speed}`} /></svg>}{clockLabel(config)} {speedName(config)}</small><h1>Finding {more}</h1></div>
         : <div><strong aria-label={`Room code ${[...code].join(' ')}`}>{code}</strong></div>}<Invite code={code} /></header>
       <div class="teams">{([first, 1 - first] as TeamNumber[]).map((team, i) => <Fragment key={team}>
         {i > 0 && <div class="versus"><span aria-hidden="true">vs</span>{host && !pairing && <button type="button" class="icon-button round" aria-label="Shuffle teams" title="Shuffle teams" onClick={() => session.send({ t: 'shuffle' })}><Icon name="shuffle" /></button>}</div>}
         <Team session={session} team={team} said={said} onPerson={onPerson} onSelf={onSelf} /></Fragment>)}</div>
-      {onChat && <EmotePicker session={session} scope="all" />}
+      {!side && <div class="box table-talk"><Talk session={session} onCrowd={onCrowd} /></div>}
       {!pairing && <button type="button" class="setup-rules" onClick={onRules}><b>{clockLabel(config)}</b><small>{ruleSummary(config)}</small><em>{host ? 'Edit' : 'View'}</em></button>}
       {pairing && config.boards === 3 && <button type="button" class="how" onClick={onThrees}>How 3v3 works</button>}
       {pairing ? null : !host ? <p class="waiting">{missing ? `Waiting for ${more}` : `${session.person(room.host)?.name ?? 'The host'} starts the game`}</p>
@@ -109,7 +108,7 @@ export function Lobby({ session, onChat, onRules, onThrees, onPerson, onSelf, on
         : <button type="button" class="button main" onClick={() => session.send({ t: 'listed', listed: true })}>Find {more}</button>}
       {!pairing && <Watchers session={session} said={said} onPerson={onPerson} />}
     </div>
-    {!onChat && <div class="docked box"><Talk session={session} onCrowd={onCrowd} /></div>}
+    {side && <div class="docked box"><Talk session={session} onCrowd={onCrowd} /></div>}
   </section>
 }
 

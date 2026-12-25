@@ -27,12 +27,13 @@
 .team .bubble{right:auto;left:50%;translate:-50%;bottom:calc(100% - 14px);max-width:170px;font-size:15px;padding:7px 12px}
 .team .bubble-emote{width:clamp(84px,24vw,124px);max-width:none;padding:5px}
 .team:first-child li:first-child .bubble:not(.bubble-emote){left:0;translate:none}.team:last-child li:last-child .bubble:not(.bubble-emote){left:auto;right:0;translate:none}
-.lobby .emote-grid{padding:0;gap:8px}.lobby .emote-grid .emote{background:var(--card)}
+/* On a phone the chat has the height that everything else leaves over. Its emotes open over the page. */
+.lobby:not(:has(>.docked)){align-content:stretch}.lobby:not(:has(>.docked)){grid-template-rows:minmax(0,1fr)}.table-talk{position:relative;z-index:3;contain:size}.lobby-main>.table-talk{flex:1 1 0;min-height:112px;max-height:360px}
+.table-talk .chat-lines{padding:8px 14px 2px;font-size:16px}.table-talk form{margin:4px 8px 8px}.table-talk .emote-grid{position:absolute;inset:auto 0 62px;padding:8px;background:var(--card);border:2.5px solid var(--ink);border-radius:var(--r)}
 .lobby .button.main,.lobby-main>.button{min-height:54px}.lobby .watchers{display:none}
 .lobby .waiting{min-height:54px;display:grid;place-items:center;font-weight:700;text-align:center}
 /* Always in the same place: leaving on the left, the chat and settings on the right. */
 .lobby nav{display:flex;gap:8px}.lobby nav .leave{display:flex;min-height:44px;align-items:center;gap:6px;width:auto;margin-right:auto;padding:0 14px 0 11px;font-size:15px;font-weight:700}
-.lobby nav [data-unread=true]{position:relative}.lobby nav [data-unread=true]::after{content:'';position:absolute;right:7px;top:7px;width:10px;height:10px;border-radius:50%;background:var(--red)}
 .versus{display:grid;justify-items:center;gap:6px}.versus .round{width:44px;height:44px}
 .link{flex:none;min-height:44px;padding:0 4px;font-size:15px;font-weight:750;text-decoration:underline;text-underline-offset:3px}
 .watchers-row ul{display:flex;align-items:flex-end;height:46px;padding-right:32px}.watchers-row li{position:relative;flex:0 1 48px;min-width:0}.watchers-row .poke{display:grid;align-items:end;width:50px;min-height:44px}
@@ -42,17 +43,16 @@
 .lobby>.docked{position:relative;height:0;min-height:100%}
 .team{display:grid;grid-template-rows:auto 1fr}.team ul{align-self:center}
 /* Three on a team need the whole width of a phone, so the shuffle button goes up to the others. */
-@media(max-width:560px) and (orientation:portrait){.lobby[data-boards="3"] .lobby-main{position:relative}.lobby[data-boards="3"] .versus .round{position:absolute;top:0;right:104px}.lobby[data-boards="3"] .teams{gap:4px}.lobby[data-boards="3"] .team{padding-inline:7px}.lobby[data-boards="3"] .team .poke{min-height:44px;display:grid;align-items:end}.lobby[data-boards="3"] :is(.name,.free b){font-size:12px;letter-spacing:-.01em;padding:0}}
+@media(max-width:560px) and (orientation:portrait){.lobby[data-boards="3"] .lobby-main{position:relative}.lobby[data-boards="3"] .versus .round{position:absolute;top:0;right:52px}.lobby[data-boards="3"] .teams{gap:4px}.lobby[data-boards="3"] .team{padding-inline:7px}.lobby[data-boards="3"] .team .poke{min-height:44px;display:grid;align-items:end}.lobby[data-boards="3"] :is(.name,.free b){font-size:12px;letter-spacing:-.01em;padding:0}}
 @media(max-width:350px){.lobby[data-boards="3"] .team{padding-inline:2px}.lobby[data-boards="3"] .team ul{gap:0}.lobby[data-boards="3"] .teams{gap:0}.lobby[data-boards="3"] .team .name{padding:0 5px;font-size:11.5px}}
-@media(max-height:600px) and (orientation:portrait){.lobby[data-boards="3"] .emote-grid{display:none}}
 @keyframes land{from{transform:translateY(-38%) scale(1.1,.94)}}
 @media(min-width:1000px) and (min-height:560px){.lobby:has(>.docked){grid-template-columns:minmax(0,720px) minmax(0,400px)}.lobby:has(>.docked) :is(.team .poke,.free .critter){width:min(100%,24dvh,190px)}.lobby:has(>.docked) .team{padding:18px 14px 14px}}
-@media(max-height:600px) and (orientation:portrait){.lobby{padding-block:8px 6px}.watchers-row ul{height:36px}.watchers-row li{flex-basis:40px}.watchers-row .poke{width:40px}.watchers-row>div{height:22px}.lobby-main{gap:7px}.lobby .emote-grid{gap:4px}.lobby .emote-grid button{justify-self:center;width:44px;min-height:44px}.lobby-main>.button,.lobby .button.main,.lobby .waiting{min-height:46px}}
+@media(max-height:600px) and (orientation:portrait){.lobby{padding-block:8px 13px}.watchers-row ul{height:36px}.watchers-row li{flex-basis:40px}.watchers-row .poke{width:40px}.watchers-row>div{height:22px}.lobby-main{gap:6px}.lobby-main>.table-talk{min-height:90px}.lobby-main>.button,.lobby .button.main,.lobby .waiting{min-height:46px}}
 @media(max-height:520px) and (orientation:landscape){
-  .lobby{padding-block:8px;grid-template-columns:minmax(0,900px)}.lobby-main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-content:center;gap:8px 22px}
+  .lobby{padding-block:8px;grid-template-columns:minmax(0,900px)}.lobby-main{display:grid;grid-template:repeat(4,auto) minmax(0,1fr)/minmax(0,1.35fr) minmax(0,1fr);gap:8px 22px}
   .lobby header{grid-column:2}.lobby header strong,.lobby h1{font-size:28px}.lobby header .button{min-height:44px;height:44px}
-  .teams{grid-column:1;grid-row:1/5;align-self:center}.team .poke,.free .critter{width:min(100%,32dvh)}
-  .lobby .emote-grid{grid-column:1;grid-row:5/8;gap:4px;align-self:end}.lobby .emote-grid button{justify-self:center;width:44px}.team{padding:10px 8px 6px}
+  .teams{grid-column:1;grid-row:1/4;align-self:start}.team .poke,.free .critter{width:min(100%,32dvh)}
+  .lobby-main>.table-talk{grid-column:1;grid-row:4/6;min-height:0;max-height:none}.lobby .watchers-row{align-self:end}.team{padding:10px 8px 6px}
   .lobby nav,.lobby .watchers-row,.lobby .setup-rules,.lobby .how,.lobby-main>.button,.lobby .waiting{grid-column:2}.lobby .how{margin:-8px 0}.lobby-main>.button,.lobby .button.main,.lobby .waiting{min-height:44px;height:44px}
 }
 .setup-rules{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;min-height:52px;padding:4px 16px;text-align:left}

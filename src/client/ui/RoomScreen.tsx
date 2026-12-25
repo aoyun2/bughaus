@@ -152,7 +152,7 @@ const leave = () => go({ page: 'home' })
 function Before({ session }: { session: Session }) {
   const [open, setOpen] = useState<Open>(null), docked = useMedia('(min-width:1000px) and (min-height:560px)')
   return <>
-    <Lobby session={session} onChat={docked ? undefined : () => setOpen('talk')} onRules={() => setOpen('rules')} onThrees={() => setOpen('threes')} onPerson={session.isHost.value ? setOpen : undefined} onSelf={() => setOpen('name')} onCrowd={() => setOpen('crowd')} />
+    <Lobby session={session} side={docked} onRules={() => setOpen('rules')} onThrees={() => setOpen('threes')} onPerson={session.isHost.value ? setOpen : undefined} onSelf={() => setOpen('name')} onCrowd={() => setOpen('crowd')} />
     <Sheets session={session} open={open} setOpen={setOpen} docked={docked} />
   </>
 }
