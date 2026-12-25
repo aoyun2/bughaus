@@ -13,10 +13,6 @@ export interface Table {
   bottom: Rect
   /** The space between the rows beside the board, when the rows are longer than the board is wide. */
   side: Rect | null
-  /** Text size for names, in px. */
-  text: number
-  /** Whether the name stands above the clock instead of beside it. */
-  stacked: boolean
   /** How far it is turned on the plane around the middle of its board, in radians. */
   turn?: number
 }
@@ -53,8 +49,8 @@ export type Scene = 'menu' | 'play'
 const TILT = .17
 /** A row's height, as a share of the board's side. */
 const ROW = .13
-/** The least height that holds a name above a clock. */
-const LEAST = 37
+/** The least height of a row, which holds a nameplate and pieces. */
+const LEAST = 36
 /** The largest board that fits with its two rows in this height, and the height of a row. */
 const fit = (width: number, height: number): [size: number, row: number] => {
   const size = Math.floor(Math.min(width, height / (1 + 2 * ROW), height - 2 * LEAST))
@@ -63,7 +59,7 @@ const fit = (width: number, height: number): [size: number, row: number] => {
 
 export function arrange(scene: Scene, width: number, height: number, insets: Insets, boards: BoardCount = 2): Layout {
   if (scene === 'menu') return menu(width, height)
-  return width > height * 1.2 && width >= 560 ? wide(width, height, insets, boards) : tall(width, height, insets, boards)
+  return width > height * 1.2 && width >= 560 ? (height < 560 ? low : wide)(width, height, insets, boards) : tall(width, height, insets, boards)
 }
 
 /**
@@ -74,7 +70,7 @@ function menu(width: number, height: number): Layout {
   const flat = width > height * 1.5, eye = { x: width / 2, y: height / 2 }, camera = new Camera(), back = .34, gap = 1.03
   camera.resize(width, height, eye)
   const pose: Pose = { x: 0, y: 0, z: 0, yaw: 0, pitch: flat ? .66 : .6, roll: 0 }, plane = (size: number) => ({ pose, width: size * (1 + gap), height: size * (1 + 2 * ROW + back) })
-  const tables = (size: number): [Table, Table] => [{ ...table(0, size * back, size, size, size * ROW, true), turn: -.1 }, { ...table(size * gap, 0, size, size, size * ROW, true), turn: .13 }]
+  const tables = (size: number): [Table, Table] => [{ ...table(0, size * back, size, size, size * ROW), turn: -.1 }, { ...table(size * gap, 0, size, size, size * ROW), turn: .13 }]
   let size = Math.min(width, height)
   for (let i = 0; i < 12; i++) {
     const { width: w, height: h } = plane(size), base = camera.project(pose, w, h), box = around(tables(size).flatMap(t => corners(base, t)))
@@ -101,12 +97,11 @@ export function around(points: Point[]): Rect {
 }
 
 /** Places a board of `size` px between two rows, `width` px long and `row` px high. */
-function table(x: number, y: number, size: number, width: number, row: number, stacked: boolean): Table {
+function table(x: number, y: number, size: number, width: number, row: number): Table {
   const side = width - size
   return {
     board: { x, y: y + row, size }, top: { x, y, width, height: row }, bottom: { x, y: y + row + size, width, height: row },
     side: side > 1 ? { x: x + size, y: y + row, width: side, height: size } : null,
-    text: Math.max(11.5, stacked ? Math.min(row * .31, (width - size * 5 / 8) / 6.6, 19) : Math.min(row * .38, width / 13, 19)), stacked,
   }
 }
 
@@ -146,8 +141,11 @@ function build(width: number, height: number, own: Table, room: Rect, turn: { ya
 /** Two tables next to each other in the middle of a space, as large as they fit. Every table in it is the same size. */
 function pair(width: number, height: number, gap: number, y = 0): [tables: Table[], high: number] {
   const [size, row] = fit((width - gap) / 2, height), x = (width - size * 2 - gap) / 2
-  return [[0, 1].map(i => table(x + i * (size + gap), y, size, size, row, false)), size + row * 2]
+  return [[0, 1].map(i => table(x + i * (size + gap), y, size, size, row)), size + row * 2]
 }
+
+/** Where something goes that is as wide as two tables. */
+const under = ([one, two]: Table[]) => ({ x: one.top.x, width: two.top.x + two.top.width - one.top.x })
 
 /** The least height for the buttons that ask a teammate for a piece. */
 const ASKS = 54
@@ -165,34 +163,52 @@ function tall(width: number, height: number, insets: Insets, boards: BoardCount)
   // What the chat gets beside the partner's board.
   const beside = Math.min(146, Math.max(126, across * .385))
   const most = boards === 2 ? (across - beside) * (1 + 2 * ROW) + 10 : (across - 10) / 2 + Math.max(LEAST, (across - 10) / 2 * ROW) * 2 + 150, high = Math.min(room - gap - size - row * 2, most), spare = room - gap - size - row * 2 - high
-  const own = table(x, top + spare * .7 + high + gap, size, across, row, row >= 50 || row >= 33 && across - size * 5 / 8 - row < 165)
+  const own = table(x, top + spare * .7 + high + gap, size, across, row)
   return build(width, height, own, { x, y: top + spare * .3, width: across, height: high }, { yaw: 0, pitch: -TILT }, (w, h) => {
     if (boards === 3) {
       const [others, high] = pair(w, h, 10), left = h - high - 10, roomy = left >= ASKS
-      return { others: roomy ? others : pair(w, h, 10, (h - high) / 2)[0], side: roomy ? { x: 0, y: high + 10, width: w, height: left } : null, talk: null, bar: null }
+      return { others: roomy ? others : pair(w, h, 10, (h - high) / 2)[0], side: roomy ? { ...under(others), y: high + 10, height: left } : null, talk: null, bar: null }
     }
-    const size = Math.min(w - beside, h - 56, h / (1 + 2 * ROW)), row = Math.min(44, (h - size) / 2)
-    const partner = table(0, (h - size) / 2 - row, size, w, row, false)
+    const size = Math.min(w - beside, h - Math.min(LEAST * 2, h * .29), h / (1 + 2 * ROW)), row = Math.min(44, (h - size) / 2)
+    const partner = table(0, (h - size) / 2 - row, size, w, row)
     return { others: [partner], side: partner.side, talk: null, bar: null }
   }, own.side!)
 }
 
-/** Landscape and desktop: the player's table at the left, and at the right a tilted plane with the other tables, talk and the bar. */
+/** The largest a partner's board may be beside the player's own. */
+const MATE = .86
+
+/** A phone on its side: the same two panels as upright, next to each other. The buttons are beside the player's board, and the chat is beside the partner's or below two of them. */
+function low(width: number, height: number, insets: Insets, boards: BoardCount): Layout {
+  const edge = 10, gap = 18, rail = 62, left = insets.left + edge, space = width - insets.right - edge - left, y = insets.top + edge, room = height - insets.bottom - edge - y
+  const size = Math.min(fit(Infinity, room)[0], space - rail - gap - 270), row = Math.min(46, (room - size) / 2), back = Math.min(space - size - rail - gap, boards === 2 ? size * MATE + 146 : size * 2)
+  const x = left + (space - size - rail - gap - back) / 2, own = table(x, y + (room - size) / 2 - row, size, size + rail, row)
+  return build(width, height, own, { x: x + size + rail + gap, y, width: back, height: room }, { yaw: -TILT, pitch: 0 }, (w, h) => {
+    if (boards === 3) {
+      const [others, high] = pair(w, h - ASKS - 10, 10)
+      return { others, side: { ...under(others), y: high + 10, height: h - high - 10 }, talk: null, bar: null }
+    }
+    const [size, row] = fit(Math.min(own.board.size * MATE, w - Math.min(146, Math.max(110, w * .36))), h), partner = table(0, (h - size) / 2 - row, size, w, row)
+    return { others: [partner], side: partner.side, talk: null, bar: null }
+  }, own.side!)
+}
+
+/** Desktop: the player's table at the left, and at the right a tilted plane with the other tables, talk and the bar. */
 function wide(width: number, height: number, insets: Insets, boards: BoardCount): Layout {
-  const compact = height < 560, edge = compact ? 10 : 30, gap = compact ? 10 : 18
+  const edge = 30, gap = 18
   const left = insets.left + edge, right = width - insets.right - edge, y = insets.top + edge, room = height - insets.bottom - edge - y
-  const barHeight = compact ? 46 : 54, talk = compact ? 0 : Math.max(216, Math.min(400, room * .39)) + gap, between = compact ? 18 : 40
+  const barHeight = 54, talk = Math.max(216, Math.min(400, room * .39)) + gap, between = 40
   // The right side is as wide as the partner's board can be.
   const partner = fit(Infinity, room - barHeight - gap - talk)[0]
-  const side = boards === 2 ? Math.max(compact ? 226 : 272, Math.min(480, (right - left) * .36, Math.max(partner, 390)))
+  const side = boards === 2 ? Math.max(272, Math.min(480, (right - left) * .36, Math.max(partner, 390)))
     : Math.min(partner * 2 + gap, Math.max((right - left) * .45, right - left - between - fit(Infinity, room)[0]))
   const [size, row] = fit(right - left - side - between, room), across = size + between + side
-  const x = Math.max(left, (width + insets.left - insets.right - across) / 2), own = table(x, y + (room - size) / 2 - row, size, size, row, true)
+  const x = Math.max(left, (width + insets.left - insets.right - across) / 2), own = table(x, y + (room - size) / 2 - row, size, size, row)
   return build(width, height, own, { x: x + across - side, y, width: side, height: room }, { yaw: -TILT, pitch: 0 }, (w, h) => {
-    const [size, row] = fit(w, h - barHeight - gap - talk), [others, high] = boards === 3 ? pair(w, h - barHeight - gap - talk, gap) : [[table((w - size) / 2, 0, size, size, row, false)], size + row * 2], talkTop = high + gap
+    const [size, row] = fit(w, h - barHeight - gap - talk), [others, high] = boards === 3 ? pair(w, h - barHeight - gap - talk, gap) : [[table((w - size) / 2, 0, size, size, row)], size + row * 2], talkTop = high + gap
     return {
       others, side: null, bar: { x: 0, y: h - barHeight, width: w, height: barHeight },
-      talk: compact ? null : { x: 0, y: talkTop, width: w, height: h - barHeight - gap - talkTop },
+      talk: { x: 0, y: talkTop, width: w, height: h - barHeight - gap - talkTop },
     }
   })
 }

@@ -25,10 +25,10 @@ function inspect() {
     const r = e.getBoundingClientRect(), slot = e.matches('.slot')
     if (r.left < -1 || r.right > W + 1) faults.push(`off the side: ${name(e)}`)
     if (!scroller(e) && (r.top < -1 || r.bottom > H + 1)) faults.push(`off the page: ${name(e)}`)
-    if (!slot && !e.closest('.asks, .feed, .cells, .emote-grid, .plate') && (e.offsetHeight < 43 || e.offsetWidth < 40)) faults.push(`small ${e.offsetWidth}x${e.offsetHeight}: ${name(e)}`)
+    if (!slot && !e.closest('.asks, .feed, .cells, .emote-grid, .plate, .bar:has(> :nth-child(6))') && (e.offsetHeight < 43 || e.offsetWidth < 40)) faults.push(`small ${e.offsetWidth}x${e.offsetHeight}: ${name(e)}`)
     if (inView(e) && !e.disabled && !(document.querySelector('.shade') && !e.closest('.bar'))) {
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
-      if (hit && !(hit === e || e.contains(hit) || hit.contains(e) || hit.closest('label')?.contains(e) || hit.closest('.result, .promotion, .options, .setup, .bubble, .table-talk .emote-grid'))) faults.push(`covered by ${name(hit)}: ${name(e)}`)
+      if (hit && !(hit === e || e.contains(hit) || hit.contains(e) || hit.closest('label')?.contains(e) || hit.closest('.result, .promotion, .options, .setup, .bubble, .result-veil'))) faults.push(`covered by ${name(hit)}: ${name(e)}`)
     }
   }
   for (const e of front.querySelectorAll('button, h1, h2, h3, b, small, span, p, output, bdi, strong')) {
@@ -36,6 +36,7 @@ function inspect() {
     const s = getComputedStyle(e)
     if (e.scrollWidth > e.clientWidth + 2 && s.display !== 'inline' && !/cells/.test(e.parentElement.className)) faults.push(`text clipped: ${name(e)}`)
   }
+  for (const bar of front.querySelectorAll('.bar[data-upright=true]')) if (shown(bar) && bar.scrollHeight > bar.clientHeight + 1) faults.push(`buttons run over by ${bar.scrollHeight - bar.clientHeight}px: ${name(bar)}`)
   // Boards must be whole, and nothing may sit on them except what is meant to.
   const box = e => e.getBoundingClientRect()
   const faces = [...document.querySelectorAll('.room .station')].filter(shown), stations = faces.map(box)

@@ -48,16 +48,16 @@ export function parts(number: number) {
 export interface Look { eyes?: [left: Eye, right: Eye]; mouth?: Mouth }
 export const LOOKS = {
   bawling: { eyes: ['sad_left', 'sad_right'], mouth: 'frown' }, laughing: { eyes: ['happy', 'happy'], mouth: 'open' }, kind: { eyes: ['happy', 'happy'], mouth: 'smile' }, out: { eyes: ['cross', 'cross'], mouth: 'long' },
-  hurt: { eyes: ['held_left', 'held_right'], mouth: 'pressed' }, blank: { eyes: ['spot', 'spot'], mouth: 'long' }, amazed: { eyes: ['wide', 'wide'], mouth: 'small' }, smug: { eyes: ['lid', 'lid'], mouth: 'wince' }, calm: { eyes: ['shut', 'shut'], mouth: 'wince' }, scared: { eyes: ['wide', 'wide'], mouth: 'zigzag' },
-  judging: { eyes: ['side', 'side'], mouth: 'long' }, haw: { eyes: ['happy', 'happy'], mouth: 'haw' }, holding: { eyes: ['squeeze_left', 'squeeze_right'], mouth: 'purse' }, fine: { eyes: ['wide', 'wide'], mouth: 'grin' },
+  hurt: { eyes: ['held_left', 'held_right'], mouth: 'pressed' }, amazed: { eyes: ['wide', 'wide'], mouth: 'small' }, smug: { eyes: ['lid', 'lid'], mouth: 'wince' }, calm: { eyes: ['shut', 'shut'], mouth: 'wince' }, scared: { eyes: ['wide', 'wide'], mouth: 'zigzag' },
+  judging: { eyes: ['side', 'side'] }, haw: { eyes: ['happy', 'happy'], mouth: 'haw' }, holding: { eyes: ['squeeze_left', 'squeeze_right'], mouth: 'purse' }, fine: { eyes: ['wide', 'wide'], mouth: 'grin' },
 } satisfies Record<string, Look>
 
-function Features({ it, look, tone, plain }: { it: ReturnType<typeof parts>; look: Look; tone: string; plain?: boolean }) {
-  const [left, right] = look.eyes ?? it.eyes, mouth = look.mouth ?? it.mouth, { x, y } = it.drawn, size = plain && !it.side ? plainSize(it) : it.drawn.size
-  if (it.side) return <g transform={`translate(${x} ${y}) scale(${size})`}><Part name={`eye-${left}${tone}`} x={plain ? .6 : -.6} y={-2.6} size={plain ? 1.95 : 1.35} /><Part name={`mouth-${mouth}${tone}`} x={plain ? -9.4 : -10.4} y={10.4} size={plain ? 1.45 : .95} /></g>
+function Features({ it, look, tone, large }: { it: ReturnType<typeof parts>; look: Look; tone: string; large?: boolean }) {
+  const [left, right] = look.eyes ?? it.eyes, mouth = look.mouth ?? it.mouth, { x, y } = it.drawn, size = large && !it.side ? largeSize(it) : it.drawn.size
+  if (it.side) return <g transform={`translate(${x} ${y}) scale(${size})`}><Part name={`eye-${left}${tone}`} x={large ? .6 : -.6} y={-2.6} size={large ? 1.95 : 1.35} /><Part name={`mouth-${mouth}${tone}`} x={large ? -9.4 : -10.4} y={10.4} size={large ? 1.45 : .95} /></g>
   const [[lx, ly], [rx, ry]] = it.place
   return <g transform={`translate(${x} ${y}) scale(${size})`}>
-    <Part name={`nose-${plain ? 'hook' : it.nose}${tone}`} x={.2} y={.6} /><Part name={`eye-${left}${tone}`} x={lx} y={ly} size={1.02} /><Part name={`eye-${right}${tone}`} x={rx} y={ry} size={.94} /><Part name={`mouth-${mouth}${tone}`} x={.5} y={7.4} size={.95} />
+    <Part name={`nose-${it.nose}${tone}`} x={.2} y={.6} /><Part name={`eye-${left}${tone}`} x={lx} y={ly} size={1.02} /><Part name={`eye-${right}${tone}`} x={rx} y={ry} size={.94} /><Part name={`mouth-${mouth}${tone}`} x={.5} y={7.4} size={.95} />
   </g>
 }
 
@@ -98,12 +98,12 @@ export function paint(ctx: CanvasRenderingContext2D, sheet: CanvasImageSource, f
 
 const MIRROR = 'translate(45 0) scale(-1 1)'
 /** In a small picture the face takes up more of the piece. A horse already has large features there. */
-const plainSize = ({ side, at: { size } }: ReturnType<typeof parts>) => (side ? size : size * 1.22)
+const largeSize = ({ side, at: { size } }: ReturnType<typeof parts>) => (side ? size : size * 1.22)
 let clips = 0
-export interface Pose { face: number; look?: Look; /** One colour and a small nose, so that the expression can be read in a small picture. */ plain?: boolean; /** Drawn in the space of the face, whose middle is (0, 0) and which goes about nine units to each side. */ children?: ComponentChildren }
+export interface Pose { face: number; look?: Look; /** With a larger face, so that the expression can be read in a small picture. */ large?: boolean; /** Drawn in the space of the face, whose middle is (0, 0) and which goes about nine units to each side. */ children?: ComponentChildren }
 /** A player's character: a chess piece as a child would draw it. The number says which, so that everyone sees the same one. */
-export function Critter({ face, look = {}, plain, children }: Pose) {
-  const it = parts(face), clip = `piece-${++clips}`, { x, y } = it.at, size = plain ? plainSize(it) : it.at.size, [one, two] = it.paint, strong = one === BLACK || one === WHITE ? two : one, only = strong === BLACK ? WHITE : strong, [left, right] = plain ? [only, only] : it.paint, dark = left === BLACK || right === BLACK
+export function Critter({ face, look = {}, large, children }: Pose) {
+  const it = parts(face), clip = `piece-${++clips}`, { x, y } = it.at, size = large ? largeSize(it) : it.at.size, [left, right] = it.paint, dark = left === BLACK || right === BLACK
   return <><g transform={it.flip ? MIRROR : undefined}>
     <clipPath id={clip}><path d={it.shape} /></clipPath>
     {/* The colour is a little off the line, with paper under all of it. */}
@@ -111,9 +111,9 @@ export function Critter({ face, look = {}, plain, children }: Pose) {
     <g transform="translate(.7 .5)"><path d={it.shape} fill={left} />{left !== right && <g clip-path={`url(#${clip})`}><path d={it.split} fill={right} /></g>}</g>
     <Part name={`${it.letter}-wax`} />
     <Part name={`${it.letter}-line`} />
-    {left !== BLACK || right !== BLACK ? <Features it={it} look={look} tone="" plain={plain} /> : null}
+    {left !== BLACK || right !== BLACK ? <Features it={it} look={look} tone="" large={large} /> : null}
     {/* On black the face is white. */}
-    {dark && <g clip-path={`url(#${clip})`}><Half split={it.split} right={right === BLACK} left={left === BLACK} id={`${clip}-half`}><Features it={it} look={look} tone="-w" plain={plain} /></Half></g>}
+    {dark && <g clip-path={`url(#${clip})`}><Half split={it.split} right={right === BLACK} left={left === BLACK} id={`${clip}-half`}><Features it={it} look={look} tone="-w" large={large} /></Half></g>}
     </g>{children && <g transform={`translate(${x} ${y}) scale(${size})`}>{children}</g>}</>
 }
 

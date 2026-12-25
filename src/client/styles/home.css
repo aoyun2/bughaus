@@ -2,7 +2,8 @@
 .home{--crowd:clamp(52px,11.5dvh,124px);--foot:calc(40px + env(safe-area-inset-bottom));position:fixed;inset:0;height:min(100dvh,var(--visible,100dvh));display:flex;flex-direction:column;overflow:hidden;background:var(--table)}
 /* It all fits on the screen. The boards have what the rest leaves over, and everyone who is here looks up over the bottom edge. */
 .fans{position:absolute;z-index:3;inset:auto 0 var(--foot);height:var(--crowd)}.fans canvas{position:absolute;bottom:0;left:0;width:100%}
-.fans .bubble{right:auto;bottom:auto;translate:-50% -108%;transform-origin:50% 100%;padding:6px 12px;font-size:14px;white-space:nowrap}
+.fans .bubble{right:auto;bottom:auto;translate:-50% -72%}
+.bubble.name-tag{padding:3px 10px;font-size:13.5px;white-space:nowrap;transform-origin:50% 100%}
 /* Small, below the crowd. */
 .now{position:absolute;left:14px;right:14px;bottom:calc(var(--foot) - 27px);display:flex;align-items:center;justify-content:space-between;gap:12px;height:24px;margin:0 auto}.play>.now.now{width:auto}.now b{font-weight:700}.now p{font-size:13px;font-weight:500}
 .now button{min-height:44px;margin-block:-10px;font-size:13px;font-weight:700;text-decoration:underline;text-underline-offset:3px}.now button b{display:inline-block;min-width:1.6em;margin-left:3px;padding:1px 6px;border-radius:8px;background:var(--ink);color:var(--table);text-align:center}
@@ -43,7 +44,7 @@
 .play{pointer-events:none}.play>*{pointer-events:auto}
 @media(max-height:510px) and (orientation:portrait){.splash .stage{visibility:hidden}}
 /* On a phone the boards need the room more than the second sentence. */
-@media(max-width:560px) and (orientation:portrait){.splash p span{display:none}.splash .stage{top:calc(env(safe-area-inset-top) + 88px)}}
+@media(max-width:560px) and (orientation:portrait){.splash p span{display:none}.splash .stage{top:calc(env(safe-area-inset-top) + 100px)}.corner{top:calc(env(safe-area-inset-top) + 10px)}.corner .round{height:44px}}
 @media(max-height:610px) and (orientation:portrait){.splash p{display:none}.splash .stage{inset:calc(env(safe-area-inset-top) + 66px) 0 0}.corner{top:calc(env(safe-area-inset-top) + 8px)}}
 @media(min-width:760px) and (orientation:landscape),(orientation:landscape) and (max-height:520px){
   .home{display:grid;grid-template-columns:minmax(0,1.42fr) minmax(400px,1fr)}

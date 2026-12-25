@@ -1,5 +1,5 @@
-import { Fragment } from 'preact'
-import { useEffect, useState } from 'preact/hooks'
+import { Fragment, type RefObject } from 'preact'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { clockLabel, ODDS_STEPS, speedName, startingClock } from '../../shared/config'
 import type { ChatLine, Person, RoomState } from '../../shared/protocol'
 import { seatsFor, seatsOf, teamOf, type Seat, type Team as TeamNumber } from '../../shared/seats'
@@ -50,12 +50,12 @@ const Said = ({ line, at, face }: Saying & { face: number }) => line.emote ? <sp
 /** One team: everyone on it stands side by side, and the places that are left can be taken. */
 function Team({ session, team, said, onPerson, onSelf }: { session: Session; team: TeamNumber; said: Record<string, Saying | undefined>; /** Opens what the host can do with a player. */ onPerson?: (person: Person) => void; onSelf: () => void }) {
   const room = session.room.value!, me = session.me.value, seat = session.seat.value, own = seat !== null && teamOf(seat) === team, seats = seatsOf(team, room.config.boards)
-  return <section class="team" data-side={own ? 'us' : 'them'} aria-label={seat === null ? `Team ${team + 1}` : own ? 'Your team' : 'Other team'}>
+  return <section class="team" aria-label={seat === null ? `Team ${team + 1}` : own ? 'Your team' : 'Other team'}>
     <ul>{seats.map(at => {
       const person = session.at(at)
       if (!person) return <li key={`free${at}`}><button type="button" class="free" aria-label={own ? 'Free place on your team' : 'Join this team'} disabled={own} onClick={() => session.send({ t: 'seat', seat: at })}><Portrait face={at * 7 + 1} shadow />{!own && <b>Join</b>}</button></li>
       const now = said[person.id], self = person.id === me, open = self ? onSelf : onPerson && (() => onPerson(person))
-      return <li key={person.id} data-here>
+      return <li key={person.id} data-here data-person={person.id} data-spot={at}>
         <Poke face={person.face} name={self ? 'Change your piece' : open ? `Options for ${person.name}` : person.name} onOpen={open} away={!person.online} />
         <span class="name">{person.id === room.host && !isPairing(room) && <Icon name="crown" />}<bdi>{person.name}</bdi></span>
         {now && <Said {...now} face={person.face} />}
@@ -74,11 +74,12 @@ function Watchers({ session, said, onPerson }: { session: Session; said: Record<
     return () => clearTimeout(timer)
   }, [named])
   return <section class="watchers-row" aria-label="Watching">
-    {people.length > 0 && <ul>{people.map(person => {
+    {/* The space stays when nobody watches, so that nothing jumps when somebody does. */}
+    <ul>{people.map(person => {
       const now = said[person.id], open = person.id === me ? undefined : onPerson && (() => onPerson(person))
-      return <li key={person.id}><Poke face={person.face} name={open ? `Options for ${person.name}` : person.name} onOpen={open ?? (() => call(person.id))} away={!person.online} />
-        {now ? <Said {...now} face={person.face} /> : named === person.id && <span class="bubble">{person.name}</span>}</li>
-    })}</ul>}
+      return <li key={person.id} data-person={person.id} data-spot="watching"><Poke face={person.face} name={open ? `Options for ${person.name}` : person.name} onOpen={open ?? (() => call(person.id))} away={!person.online} />
+        {now?.line.emote ? <Said {...now} face={person.face} /> : named === person.id && <span class="bubble name-tag">{person.name}</span>}</li>
+    })}</ul>
     <div>{people.length > 0 && <p>{people.length} watching</p>}
       {seat !== null ? <button type="button" class="link" onClick={() => session.send({ t: 'seat', seat: null })}>Watch</button>
         : waiting ? <button type="button" class="link" onClick={() => line(false)}>Just watch</button>
@@ -86,17 +87,40 @@ function Watchers({ session, said, onPerson }: { session: Session; said: Record<
   </section>
 }
 
+/** Has everyone who changes places hop from the old one to the new one, whichever team or crowd they are in. */
+function useHops(page: RefObject<HTMLElement | null>) {
+  const before = useRef(new Map<string, { spot: string; x: number; y: number; size: number }>())
+  useLayoutEffect(() => {
+    const now: typeof before.current = new Map()
+    for (const item of page.current!.querySelectorAll<HTMLElement>('[data-person]')) {
+      const poke = item.querySelector<HTMLElement>('.poke')!, size = poke.offsetWidth, { person, spot } = item.dataset as { person: string; spot: string }
+      // Where the feet are on the page, without what an animation adds.
+      let x = size / 2, y = poke.offsetHeight
+      for (let at: HTMLElement | null = poke; at && at !== page.current; at = at.offsetParent as HTMLElement | null) { x += at.offsetLeft; y += at.offsetTop }
+      now.set(person, { spot, x, y, size })
+      const old = before.current.get(person)
+      if (!old || old.spot === spot || matchMedia('(prefers-reduced-motion: reduce)').matches) continue
+      const [dx, dy, scale] = [old.x - x, old.y - y, old.size / size], step = (rest: number, up: number, wide = 1, high = 1) => `translate(${dx * rest}px,${dy * rest - up}px) scale(${(1 + (scale - 1) * rest) * wide},${(1 + (scale - 1) * rest) * high})`
+      item.dataset.moving = item.dataset.moved = ''
+      poke.animate([{ transform: step(1, 0, 1.12, .84), easing: 'ease-out' }, { transform: step(.5, 44, .95, 1.07), easing: 'ease-in' }, { transform: step(0, 0), offset: .76 }, { transform: step(0, 0, 1.16, .82), offset: .86 }, { transform: 'none' }], 460).finished.finally(() => { delete item.dataset.moving }).catch(() => {})
+    }
+    before.current = now
+  })
+}
+
 /** Before a game: who is on which team, who watches, the rules, and the button that starts it. */
 export function Lobby({ session, side, onRules, onThrees, onPerson, onSelf, onCrowd }: { session: Session; /** Whether there is room for the chat beside the page. */ side: boolean; onRules: () => void; onThrees: () => void; onPerson?: (person: Person) => void; onSelf: () => void; onCrowd: () => void }) {
   const room = session.room.value!, { config, code, listed } = room, host = session.isHost.value, pairing = isPairing(room), missing = seatsFor(config.boards).filter(s => !session.at(s)?.online).length, said = useSaying(session)
-  const speed = speedName(config).toLowerCase(), seat = session.seat.value, first: TeamNumber = seat === null ? 0 : teamOf(seat), more = `${missing} ${missing === 1 ? 'player' : 'players'}`
+  const speed = speedName(config).toLowerCase(), more = `${missing} ${missing === 1 ? 'player' : 'players'}`
+  const page = useRef<HTMLDivElement>(null)
+  useHops(page)
   return <section class="lobby" data-way={way.last} data-boards={config.boards} aria-label="Lobby">
-    <div class="lobby-main">
+    <div class="lobby-main" ref={page}>
       <nav><button type="button" class="round leave" onClick={() => go({ page: 'home' })}><Icon name="leave" />Leave</button><SettingsButton /></nav>
       <header>{pairing ? <div><small>{speed !== 'classical' && <svg viewBox="0 0 40 40" aria-hidden="true"><Part name={`mode-${speed}`} /></svg>}{clockLabel(config)} {speedName(config)}</small><h1>Finding {more}</h1></div>
         : <div><strong aria-label={`Room code ${[...code].join(' ')}`}>{code}</strong></div>}<Invite code={code} /></header>
-      <div class="teams">{([first, 1 - first] as TeamNumber[]).map((team, i) => <Fragment key={team}>
-        {i > 0 && <div class="versus"><span aria-hidden="true">vs</span>{host && !pairing && <button type="button" class="icon-button round" aria-label="Shuffle teams" title="Shuffle teams" onClick={() => session.send({ t: 'shuffle' })}><Icon name="shuffle" /></button>}</div>}
+      <div class="teams">{([0, 1] as TeamNumber[]).map(team => <Fragment key={team}>
+        {team > 0 && <div class="versus"><span aria-hidden="true">vs</span>{host && !pairing && <button type="button" class="icon-button round" aria-label="Shuffle teams" title="Shuffle teams" onClick={() => session.send({ t: 'shuffle' })}><Icon name="shuffle" /></button>}</div>}
         <Team session={session} team={team} said={said} onPerson={onPerson} onSelf={onSelf} /></Fragment>)}</div>
       {!side && <div class="box table-talk"><Talk session={session} onCrowd={onCrowd} /></div>}
       {!pairing && <button type="button" class="setup-rules" onClick={onRules}><b>{clockLabel(config)}</b><small>{ruleSummary(config)}</small><em>{host ? 'Edit' : 'View'}</em></button>}

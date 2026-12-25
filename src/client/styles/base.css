@@ -8,7 +8,7 @@
 @font-face{font-family:'Bughaus Ink';src:url(../art/ink.woff2) format('woff2');font-display:block}
 :root{
   --table:#ffcb2e;--ink:#17140f;--red:#e23b2a;--card:#fffdf6;--inset:#efeeeb;--dim:#595650;--line:#16140f1a;
-  --us:#fcbf1a;--them:#fffdf6;
+  --us:#fcbf1a;
   --r:14px;
   /* The corners of the boards. */
   --corner:5px;

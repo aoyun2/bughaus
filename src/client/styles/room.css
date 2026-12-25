@@ -17,7 +17,8 @@
 .team{min-width:0;padding:12px 6px 10px}.team h2{font-family:inherit;font-size:14.5px;font-weight:750;letter-spacing:0;text-align:center}
 .team ul{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px}
 .team li{position:relative;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:end;min-width:0;padding-top:8px}
-.team li[data-here]{animation:land .3s cubic-bezier(.6,0,1,.6)}
+:is(.team,.watchers-row):has([data-moving]){position:relative;z-index:5}[data-moving]{z-index:6}[data-moving]>:not(.poke){visibility:hidden}
+.team li[data-here]:not([data-moved]){animation:land .3s cubic-bezier(.6,0,1,.6)}
 .team .poke,.free .critter{width:min(100%,14.5dvh,128px)}.poke[data-away=true]{opacity:.45}
 .team .name,.free b{display:flex;align-items:center;justify-content:center;gap:3px;max-width:100%;min-height:24px;padding:0 3px;font-size:14px;font-weight:700}
 .team .name bdi{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.team .name .icon{position:absolute;left:4px;top:6px;width:18px;height:18px}
@@ -27,9 +28,10 @@
 .team .bubble{right:auto;left:50%;translate:-50%;bottom:calc(100% - 14px);max-width:170px;font-size:15px;padding:7px 12px}
 .team .bubble-emote{width:clamp(84px,24vw,124px);max-width:none;padding:5px}
 .team:first-child li:first-child .bubble:not(.bubble-emote){left:0;translate:none}.team:last-child li:last-child .bubble:not(.bubble-emote){left:auto;right:0;translate:none}
-/* On a phone the chat has the height that everything else leaves over. Its emotes open over the page. */
+/* On a phone the chat has the height that everything else leaves over. Its emotes take the place of the messages and the line to type. */
 .lobby:not(:has(>.docked)){align-content:stretch}.lobby:not(:has(>.docked)){grid-template-rows:minmax(0,1fr)}.table-talk{position:relative;z-index:3;contain:size}.lobby-main>.table-talk{flex:1 1 0;min-height:112px;max-height:360px}
-.table-talk .chat-lines{padding:8px 14px 2px;font-size:16px}.table-talk form{margin:4px 8px 8px}.table-talk .emote-grid{position:absolute;inset:auto 0 62px;padding:8px;background:var(--card);border:2.5px solid var(--ink);border-radius:var(--r)}
+.table-talk .chat-lines{padding:8px 14px 2px;font-size:16px}.table-talk form{margin:4px 8px 8px}.table-talk .talk:has(.emote-grid){display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr) auto;align-items:center}.table-talk .talk:has(.emote-grid)>:not(.emote-grid,form),.table-talk .emote-grid+form>:not(.pick){display:none}
+.table-talk .emote-grid{height:100%;grid-template-rows:repeat(2,minmax(0,1fr));gap:6px;padding:9px 0 9px 10px}.table-talk .emote-grid button{justify-self:center;height:100%;max-width:100%;aspect-ratio:1}.table-talk .emote-grid+form{margin:0 5px 0 2px}.table-talk .emote-grid+form::before{display:none}
 .lobby .button.main,.lobby-main>.button{min-height:54px}.lobby .watchers{display:none}
 .lobby .waiting{min-height:54px;display:grid;place-items:center;font-weight:700;text-align:center}
 /* Always in the same place: leaving on the left, the chat and settings on the right. */
@@ -38,7 +40,7 @@
 .link{flex:none;min-height:44px;padding:0 4px;font-size:15px;font-weight:750;text-decoration:underline;text-underline-offset:3px}
 .watchers-row ul{display:flex;align-items:flex-end;height:46px;padding-right:32px}.watchers-row li{position:relative;flex:0 1 48px;min-width:0}.watchers-row .poke{display:grid;align-items:end;width:50px;min-height:44px}
 .watchers-row>div{display:flex;align-items:center;justify-content:space-between;height:26px}.watchers-row p{font-size:13px;font-weight:700}.watchers-row .link{margin:-9px 0 -9px auto;font-size:14px}
-.watchers-row .bubble{right:auto;left:0;bottom:calc(100% + 2px);max-width:170px;padding:6px 12px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.watchers-row .bubble-emote{left:50%;translate:-50%;width:76px;padding:4px;overflow:visible}.watchers-row li:first-child .bubble-emote{left:0;translate:none}
+.watchers-row .bubble{right:auto;left:50%;translate:-50%;bottom:-8px}.watchers-row li:first-child .bubble{left:0;translate:none}.watchers-row li:last-child:not(:nth-child(-n+5)) .bubble{left:auto;right:-32px;translate:none}.watchers-row .bubble-emote{bottom:calc(100% + 2px);width:76px;padding:4px;overflow:visible}
 .looking{justify-content:center;gap:14px}.looking em{font-style:normal;font-size:.85em;text-decoration:underline;text-underline-offset:3px}
 .lobby>.docked{position:relative;height:0;min-height:100%}
 .team{display:grid;grid-template-rows:auto 1fr}.team ul{align-self:center}
@@ -81,11 +83,12 @@
 @media(hover:hover){.bar button:hover:not(:disabled,[data-asked=true],[data-strong=true],.home-board){color:var(--red)}}
 /* Beside the player's own board on a phone. */
 .bar[data-upright=true]{flex-direction:column;padding:4px 0;background:var(--card)}
-.bar[data-upright=true]>:is(button,span){flex:1 1 0;min-height:44px;flex-direction:column;gap:5px;font-size:13px;line-height:1.15;white-space:normal;text-align:center}
+.bar[data-upright=true]>:is(button,span){flex:1 1 0;min-height:44px;flex-direction:column;gap:5px;font-size:12.5px;line-height:1.15;white-space:normal;text-align:center}
+@media(max-width:350px){.bar[data-upright=true]>:is(button,span){font-size:11.5px;letter-spacing:-.01em}}
+.bar[data-upright=true]:has(>:nth-child(6))>button{min-height:0;gap:1px}
 .bar[data-upright=true]>span{display:grid;place-items:center}
 .bar[data-upright=true]>:is([data-asked=true],[data-strong=true],.home-board){margin:4px}
 /* A sideways phone has no room for icons as well as words. */
-@media(max-height:480px) and (orientation:landscape){.bar>button:not([aria-label])>.icon,.bar>button>.half{display:none}.bar{padding:0 4px}.bar>button{min-width:42px;font-size:13.5px}.bar>.home-board{margin:1px 0}.bar>.gear{min-width:44px;flex:none}.bar>.gear>.icon{display:block}.bar>.gear>span{display:none}}
 
 /* Chat. */
 .docked{position:absolute;z-index:4;overflow:hidden}.docked:not(.box){background:var(--card);box-shadow:inset 2px 0 var(--line)}
@@ -124,9 +127,13 @@
 .asks{position:relative;flex:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:0 10px;padding:0 4px}
 .asks::before{content:'';position:absolute;inset:auto 0 3px;height:42px}.asks h3{grid-column:1/-1;padding:2px 0 3px;font-size:14px;font-weight:650}
 .asks button{position:relative;height:44px;padding:0 1px}
-/* The emotes need more room than there is here, so they open out over the partner's board. */
-.docked:has(.side-talk>.emote-grid){overflow:visible;z-index:5}.side-talk:has(>.emote-grid)>.say{margin-top:auto}
-.side-talk>.emote-grid{position:absolute;right:6px;bottom:60px;width:calc(100% + var(--over,0px) - 12px);gap:6px;padding:8px;background:var(--card);border:2.5px solid var(--ink);border-radius:var(--r)}
+/* The emotes need the whole panel, so they take the place of the partner's board too for as long as they are open. */
+@container (max-aspect-ratio:2/1){
+  .side-talk:has(>.emote-grid){position:relative;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr) auto;align-items:center;margin-left:calc(-2px - var(--over,0px));background:var(--card)}
+  .side-talk>.emote-grid{height:100%;grid-template-rows:repeat(2,minmax(0,1fr));gap:8px;padding:12px 0 12px 12px}.side-talk>.emote-grid button{justify-self:center;height:100%;max-width:100%;aspect-ratio:1}
+  .side-talk>.emote-grid+.say{margin:0 8px 0 4px}.side-talk>.emote-grid+.say>:not(.pick){display:none}
+}
+.docked:has(.side-talk>.emote-grid){overflow:visible;z-index:5}.side-talk>.emote-grid~.say>:not(.pick){display:none}.side-talk>.emote-grid~.say>.pick{margin-left:auto}
 /* The buttons matter most beside a small board. */
 @container (max-height:215px){.side-talk:has(.asks) .watchers{display:none}}
 @container (max-height:170px){.asks h3{display:none}}
@@ -141,7 +148,7 @@
   .side-talk>.watchers{display:none}.side-talk>.feed{grid-column:1/-1;padding:4px 12px}
   .side-talk>.say{grid-area:2/1;margin:2px 0 2px 6px}.side-talk>.asks{grid-area:2/2;align-self:center;margin:0 6px 0 10px}.side-talk>.asks h3{display:none}
   .side-talk:not(:has(.asks))>.say{grid-column:1/-1;margin-right:6px}
-  .side-talk>.emote-grid{position:static;width:auto;border:0;background:none;grid-area:1/1/2/-1;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;padding:4px 6px 0;overflow:hidden}
+  .side-talk>.emote-grid{grid-area:1/1/2/-1;grid-template:none/repeat(10,minmax(0,1fr));gap:4px;padding:4px 6px 0;overflow:hidden}
 }
 @container (min-aspect-ratio:2/1) and (min-height:128px){.side-talk>.emote-grid{grid-template:repeat(2,minmax(0,1fr))/repeat(5,minmax(0,1fr))}.side-talk>.emote-grid button{justify-self:center;height:100%;aspect-ratio:1}}
 @container (min-aspect-ratio:2/1) and (max-height:92px){.side-talk>.feed{display:none}.side-talk>.emote-grid{grid-area:2/1/3/-1;z-index:1;margin-right:56px;align-content:center;background:var(--card)}}
@@ -151,6 +158,9 @@
 @keyframes slam{from{transform:translateY(-50%) scale(1.5);opacity:0}}
 /* After a checkmate, the board first shows how it works. */
 .result[data-mate=true]{animation-delay:2.1s}
+/* What is under the result goes away: the player's own board, or everything on a phone. */
+.result-veil{position:absolute;z-index:25;background:var(--table);animation:fade .12s .7s backwards}.result-veil[data-mate=true]{animation-delay:2.1s}
+@container (max-width:759px) or (max-height:480px){.result-veil{inset:0!important;width:auto!important;height:auto!important}}
 .result h1{font-size:50px;letter-spacing:-.03em;word-spacing:.05em;line-height:1;text-wrap:balance}
 .result-head p{margin-top:6px}
 .score{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:18px 0}

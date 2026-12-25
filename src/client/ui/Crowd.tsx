@@ -131,11 +131,12 @@ export function Crowd({ people, more }: { people: Guest[]; more: string }) {
     const i = fans.current.findIndex((_, i) => { const at = placeOf(i, rows, width, spots); return Math.abs(at.x - x) < rows.size * .34 && y < at.y && y > at.y - rows.size }), fan = fans.current[i]
     if (!fan) return
     hop.current(i)
-    const at = placeOf(i, rows, width, spots)
-    call(fan.name ? { name: fan.name, x: Math.min(width - 64, Math.max(64, at.x)), y: at.y - rows.size * .98 } : null)
+    // The name goes over its feet, where it covers neither a face nor the buttons above. It stays on the screen.
+    const at = placeOf(i, rows, width, spots), half = (fan.name?.length ?? 0) * 4.6 + 20
+    call(fan.name ? { name: fan.name, x: Math.min(width - half, Math.max(half, at.x)), y: at.y } : null)
   }
   return <div class="fans">
     <canvas ref={canvas} style={{ height: `${rows.height + rows.size * ABOVE}px` }} role="img" aria-label={people.flatMap(p => p.name || []).slice(0, 20).join(', ')} onPointerDown={touch} />
-    {named && <span class="bubble" key={`${named.name}${named.x}`} style={{ left: `${named.x}px`, top: `${named.y}px` }}>{named.name}</span>}
+    {named && <span class="bubble name-tag" key={`${named.name}${named.x}`} style={{ left: `${named.x}px`, top: `${named.y}px` }}>{named.name}</span>}
   </div>
 }

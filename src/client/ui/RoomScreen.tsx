@@ -180,6 +180,7 @@ function Play({ session, hand, stage, layout }: { session: Session; hand: Hand; 
     <Bar session={session} at={place(layout.bar!, layout.leans)} upright={!layout.leans} talk={!layout.talk && !layout.side} eye={!layout.talk && (!layout.side || session.boards === 3)} onTalk={() => setOpen('talk')} onCrowd={() => setOpen('crowd')} onResult={over && dismissed ? () => dismiss(false) : null} />
     <Cover session={session} />
     <Sheets session={session} open={open} setOpen={setOpen} docked={Boolean(layout.talk)} />
+    {over && !dismissed && <div class="result-veil" data-mate={session.match!.state.outcome?.reason === 'mate'} {...place(around(layout.own!), false)} />}
     {over && !dismissed && <Result session={session} onLeave={leave} onClose={() => dismiss(true)} />}
   </>
 }
@@ -196,6 +197,9 @@ function Sure({ label, confirm, strong, disabled, children, onDo }: { label: str
 }
 
 type Place = Partial<ReturnType<typeof place>>
+
+/** The board and both rows of players, and a little more, so that no edge shows. */
+const around = ({ board, top, bottom }: NonNullable<Layout['own']>) => ({ x: Math.min(board.x, top.x) - 3, y: top.y - 3, width: Math.max(board.size, top.width) + 6, height: bottom.y + bottom.height - top.y + 6 })
 
 function Bar({ session, at, upright, talk, eye, onTalk, onCrowd, onResult }: {
   session: Session; at: Place; upright: boolean; talk: boolean; /** Whether the spectators are listed here rather than by the chat. */ eye: boolean; onTalk: () => void; onCrowd: () => void; onResult: (() => void) | null

@@ -11,41 +11,30 @@
 .effects-canvas{position:absolute;inset:0;width:100%;height:100%;z-index:20;pointer-events:none}
 .drag-piece{position:absolute;left:0;top:0;z-index:30;pointer-events:none;will-change:transform;filter:drop-shadow(0 9px 6px #0006);-webkit-user-drag:none}
 
-.frame{position:absolute;z-index:0;/* The fill stops short of the edge, so that it does not show around the rows on top of it. */padding:1.5px;border-radius:var(--corner);background:var(--card) content-box;transition:opacity .15s}
-/* A player: a row in their team's colour that continues the board's grid. Pieces have five of the eight columns. */
-.strip{position:absolute;z-index:3;display:flex;background:var(--us);color:var(--ink);transition:opacity .15s}
-.strip[data-side=them]{background:var(--them)}
+.frame{position:absolute;z-index:0;/* It has no colour behind the rows, where it would show around their edges. */border-radius:var(--corner);background:linear-gradient(var(--card) 0 0) 0 50%/100% calc(100% - 2*var(--row)) no-repeat;transition:opacity .15s}
+/* A player: a row that continues the board's grid. Pieces have five of the eight columns. */
+.strip{position:absolute;z-index:3;display:flex;background:var(--card);color:var(--ink);transition:opacity .15s}
 .strip[data-panel$=top],.strip[data-panel$=top] .plate{border-top-right-radius:var(--corner)}.strip[data-panel$=top]{border-top-left-radius:var(--corner)}
 .strip[data-panel$=bottom],.strip[data-panel$=bottom] .plate{border-bottom-right-radius:var(--corner)}.strip[data-panel$=bottom]{border-bottom-left-radius:var(--corner)}
 .strip:has(.bubble){z-index:23}
 .stage[data-swapping] :is(.strip,.frame,.docked:has(.side-talk),.bar[data-upright=true]){opacity:0}
-.plate{flex:1;min-width:0;container-type:inline-size;display:flex;align-items:stretch;justify-content:flex-end}
-/* A player's card: an outlined plate with their name, their time and their character. It fills with black while their clock runs, and the black shrinks as the time does. */
-.plate{padding:2px 3px 2px 2px}
-.card{--a:var(--paper-1);--b:var(--paper-2);--line:var(--a);position:relative;flex:1;min-width:0;border:0 solid;border-image:var(--line) 45 fill/11px;background:linear-gradient(var(--card) 0 0) center/calc(100% - 14px) calc(100% - 14px) no-repeat}
-.strip[data-side=them] .card{--a:var(--yellow-1);--b:var(--yellow-2);background-image:linear-gradient(var(--table) 0 0)}
-.strip[data-panel^=back] .card{flex:0 1 auto;min-width:calc(var(--column)*3.1)}
+/* A player's nameplate, the same on every board: their name, their time and their character on an outlined plate. It fills with black while their clock
+   runs, and the black shrinks as the time does. The character stands in front of the plate and is half as tall again, so its head is well above the outline. Nothing else comes near the outline. */
+.plate{--tall:min(var(--high)*.68,46px,var(--plate)*.21);--tile:min(var(--high) - 2px,var(--tall)*1.5);flex:0 1 var(--plate);min-width:calc(var(--plate)*.7);margin-left:auto;display:flex;align-items:flex-end;padding:0 4px 3px 0}
+.card{--a:var(--paper-1);--b:var(--paper-2);--line:var(--a);position:relative;flex:1;min-width:0;height:var(--tall);border:0 solid;border-image:var(--line) 45 fill/11px;background:linear-gradient(var(--card) 0 0) center/calc(100% - 14px) calc(100% - 14px) no-repeat}
+.strip[data-side=us] .card{--a:var(--yellow-1);--b:var(--yellow-2);background-image:linear-gradient(var(--table) 0 0)}
 .card[data-running]{animation:tick 1s step-end infinite}@keyframes tick{50%{--line:var(--b)}}
-.tile{position:absolute;z-index:2;right:.35em;top:0;bottom:0;display:grid;align-items:end;aspect-ratio:1;pointer-events:none}
-.tile .critter{height:100%;margin-bottom:.5%}
-.face{--room:calc(var(--high) + .3em);display:flex;align-items:center;justify-content:space-between;gap:.5em;height:100%;padding:0 var(--room) 0 .75em}
-[data-stacked=true] .face{flex-direction:column;align-items:flex-start;justify-content:center;gap:0}[data-stacked=true] .who{font-size:.95em;line-height:1.1}
-/* The checks a player has given, in three-check. */
-.checks{display:flex;gap:3px}.face .checks+.time{margin-left:0}.checks i{width:7px;height:7px;border:1.5px solid;border-radius:50%}.checks i[data-on=true]{background:var(--red);border-color:var(--red)}.card[data-running][data-low] .over .checks i[data-on=true]{background:#fff;border-color:#fff}
-[data-stacked=true] .checks{position:absolute;right:8px;bottom:22%;flex-direction:column}[data-stacked=false] .checks{flex-direction:column}
-.over{position:absolute;inset:0 calc(var(--high) + .1em) 0 0;height:auto;padding-right:.2em;visibility:hidden}
+.tile{position:absolute;z-index:2;right:7px;bottom:1px;width:var(--tile);height:var(--tile);display:grid;align-items:end;pointer-events:none}
+.tile .critter{height:100%}
+.face{display:flex;align-items:center;gap:7px;height:100%;padding:0 calc(var(--tile) + 13px) 0 11px}
+.who{flex:1;min-width:0;display:flex;font-size:max(11.5px,var(--tall)*.4);font-weight:700;font-stretch:84%;line-height:1.15;white-space:nowrap}
+.who bdi{min-width:0;overflow:hidden;text-overflow:ellipsis}.who:has(.away) bdi{display:none}.who .away{color:var(--red)}:is(.strip[data-side=us],.card[data-running]) .away{color:inherit}
+.time{flex:none;font-size:max(15px,var(--tall)*.56);font-family:var(--head);font-variant-numeric:tabular-nums;letter-spacing:-.03em;line-height:1}
+.over{position:absolute;inset:0 calc(var(--tile) + 4px) 0 0;height:auto;padding-right:10px;visibility:hidden}
 .card[data-running] .over{visibility:visible;border:0 solid;border-image:var(--black-1) 45 fill/11px;background:linear-gradient(#25211b 0 0) center/calc(100% - 14px) calc(100% - 14px) no-repeat;color:#fff}.card[data-running] .over .time{color:var(--table)}
 .card[data-running][data-low] .over{border-image-source:var(--red-1);background-image:linear-gradient(var(--red) 0 0)}.card[data-running][data-low] .over .time{color:#fff}
-.who{display:flex;align-items:baseline;gap:.45em;min-width:0;max-width:100%;font-weight:700;line-height:1.15}
-.who bdi{min-width:1.6em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.who bdi[data-offline=true]{opacity:.65}
-.who small{flex:none;font-size:.85em;font-weight:600;white-space:nowrap}
-.who .away{color:var(--red)}
-:is(.strip[data-side=us],.card[data-running]) .away{color:inherit}
-/* The label goes where it would leave no room for the name. */
-@container (max-width:150px){[data-stacked=true] .who small:not(.away){display:none}}
-@container (max-width:170px){[data-stacked=false] .who small:not(.away){display:none}}
-.time{flex:none;font-size:min(1.62em,26cqw);font-family:var(--head);font-variant-numeric:tabular-nums;letter-spacing:-.03em;line-height:1}
-[data-stacked=true] .time{font-size:min(1.45em,26cqw)}
+/* The checks a player has given, in three-check. */
+.checks{flex:none;display:flex;flex-direction:column;gap:2px}.checks i{width:6px;height:6px;border:1.5px solid;border-radius:50%}.checks i[data-on=true]{background:var(--red);border-color:var(--red)}.card[data-running][data-low] .over .checks i[data-on=true]{background:#fff;border-color:#fff}
 .card[data-low][data-running] .time{animation:low 1s ease-in-out infinite;transform-origin:0 50%}
 @keyframes low{50%{transform:scale(1.06)}}
 .reserve{flex:none;display:grid;grid-template-columns:repeat(5,var(--column))}
@@ -60,9 +49,8 @@
 [data-scene=play] .strip[data-panel^=back] .slot[data-count="0"]{width:0}[data-scene=play] .strip[data-panel^=back] .slot[data-count="0"] .piece-icon{opacity:0}
 /* A teammate who plays from the same hand is about to drop it. */
 .slot[data-reached=true] .piece-icon{opacity:.3}
-.slot b{position:absolute;right:3%;bottom:4%;font:400 calc(var(--column)*.54)/.75 var(--head);color:var(--ink);-webkit-text-stroke:.3em var(--them);paint-order:stroke fill}
+.slot b{position:absolute;right:3%;bottom:4%;font:400 calc(var(--column)*.54)/.75 var(--head);color:var(--ink);-webkit-text-stroke:.3em var(--card);paint-order:stroke fill}
 .slot:has(b) .piece-icon{translate:-9% 0}
-.strip[data-side=us] .slot b{-webkit-text-stroke-color:var(--us)}
 .strip[data-mine=true][data-panel^=front] .slot:not([data-count="0"]){cursor:grab;touch-action:none}
 .stage[data-dragging=pawn] [data-mine=true] [data-reserve$=pawn],.stage[data-dragging=knight] [data-mine=true] [data-reserve$=knight],.stage[data-dragging=bishop] [data-mine=true] [data-reserve$=bishop],.stage[data-dragging=rook] [data-mine=true] [data-reserve$=rook],.stage[data-dragging=queen] [data-mine=true] [data-reserve$=queen]{opacity:.35}
 
@@ -89,13 +77,6 @@
 .countdown b{color:var(--red);font-size:calc(var(--front)*.27);line-height:.95;font-weight:900;letter-spacing:-.05em;font-variant-numeric:tabular-nums;animation:count .2s cubic-bezier(.6,0,1,.6)}
 .countdown p{font-size:max(15px,calc(var(--front)*.042));font-weight:700}.countdown small{display:block;font-size:max(14px,.8em);font-weight:600;line-height:1.3;text-wrap:balance}.countdown p{max-width:calc(var(--front)*.86);margin-inline:auto}
 @keyframes count{from{transform:scale(2.2)}}
-.plate.sit{justify-content:center;gap:.4em;flex-direction:row;align-items:center;white-space:nowrap;font-size:max(13px,1em);font-weight:800;background:none}.plate.sit .icon{width:1.25em;height:1.25em;stroke-width:3.4}
-.plate.sit:active{background:var(--red);color:#fff}
-@media(hover:hover){.plate.sit:hover{background:var(--red);color:#fff}}:is(.plate.sit:hover,.plate.sit:active) .icon{color:inherit}
-.who .icon{align-self:center;width:1.1em;height:1.1em;stroke-width:2.4}
-.options{position:absolute;inset:0;display:flex;align-items:center;justify-content:flex-end;padding:0 .7em}.options .icon{width:22px;height:22px}
-.plate:has(.options){position:relative;padding-right:44px}
-[data-stacked=false] .who bdi{font-stretch:80%}
 .over-board{position:absolute;z-index:12;left:calc(var(--front-x) - var(--front)/2);width:var(--front);top:calc(var(--front-y) + var(--front)/2 - 62px);display:flex;justify-content:center;pointer-events:none}
 /* A checkmate plays out on the board first. */
 .over-board[data-late=true]{animation:fade .25s 2.1s ease-out backwards}

@@ -118,17 +118,17 @@ function useActing(session: Session, seat: Seat): Look | undefined {
   return look ?? (session.at(seat)?.online === false ? LOOKS.calm : worried ? LOOKS.scared : undefined)
 }
 
-/** One player: a row in their team's colour that continues the board. It has the pieces they hold, a card with their name and time, and their character on the last square. */
-export function Strip({ session, stage, seat, panel, table, leans, chatting }: { session: Session; stage: Stage | null; seat: Seat; panel: Panel; table: Table; leans: boolean; /** Whether the chat is in view, so that text is not shown twice. */ chatting: boolean; }) {
+/** One player: a row that continues the board. It has the pieces they hold, a card with their name and time, and their character on the last square. */
+export function Strip({ session, stage, seat, panel, table, plate, leans, chatting }: { session: Session; stage: Stage | null; seat: Seat; panel: Panel; table: Table; /** How wide a nameplate is. */ plate: number; leans: boolean; /** Whether the chat is in view, so that text is not shown twice. */ chatting: boolean; }) {
   void session.version.value
-  const room = session.room.value, seated = room?.phase !== 'lobby', person = session.at(seat), said = useSaid(session, seat), mine = session.seat.value, me = mine === seat, partner = mine !== null && session.boards === 2 && !me && teamOf(seat) === teamOf(mine), look = useActing(session, seat), winner = room?.phase === 'over' ? session.match?.outcome?.winner ?? null : null, at = place(panel.endsWith('top') ? table.top : table.bottom, leans || panel.startsWith('back'))
+  const room = session.room.value, seated = room?.phase !== 'lobby', person = session.at(seat), said = useSaid(session, seat), mine = session.seat.value, me = mine === seat, look = useActing(session, seat), winner = room?.phase === 'over' ? session.match?.outcome?.winner ?? null : null, at = place(panel.endsWith('top') ? table.top : table.bottom, leans || panel.startsWith('back'))
   const emote = Boolean(said?.line?.emote && person && seated)
-  return <div class="strip" {...at} style={{ ...at.style, fontSize: `${table.text}px`, '--high': `${table.top.height}px`, '--column': `${table.board.size / 8}px`, '--beside': `${table.side?.width ?? 0}px` }} data-panel={panel} data-solid data-mine={me} data-stacked={table.stacked} data-side={teamOf(seat) === (mine === null ? 0 : teamOf(mine)) ? 'us' : 'them'}>
+  return <div class="strip" {...at} style={{ ...at.style, '--plate': `${plate}px`, '--high': `${table.top.height}px`, '--column': `${table.board.size / 8}px`, '--beside': `${table.side?.width ?? 0}px` }} data-panel={panel} data-solid data-mine={me} data-side={teamOf(seat) === (mine === null ? 0 : teamOf(mine)) ? 'us' : 'them'}>
     <Reserve session={session} stage={stage} seat={seat} own={me} front={panel.startsWith('front')} />
     {(person || !room || seated) && <div class="plate">
         <div class="card">{[false, true].map(over => <div key={over} class={over ? 'face over' : 'face'} aria-hidden={over}>
           <div class="who"><bdi data-offline={person ? !person.online : undefined}>{person?.name}</bdi>
-            {person?.away ? <Away session={session} since={person.away} left={person.left === true} /> : partner && <small>Partner</small>}</div>
+            {person?.away ? <Away session={session} since={person.away} left={person.left === true} /> : null}</div>
           {room?.config.variant === 'checks' && session.match && <span class="checks" role={over ? undefined : 'img'} aria-label={over ? undefined : `Checks given: ${session.match.state.boards[boardOf(seat)].checks[colorOf(seat) === 'white' ? 0 : 1]}`}>{[1, 2, 3].map(n => <i key={n} data-on={session.match!.state.boards[boardOf(seat)].checks[colorOf(seat) === 'white' ? 0 : 1] >= n} />)}</span>}
           <Clock session={session} seat={seat} over={over} />
         </div>)}</div>
@@ -142,16 +142,17 @@ export function Strip({ session, stage, seat, panel, table, leans, chatting }: {
 /** Behind a board, its rows and what is beside it, so that they are one shape. */
 function Frame({ table, leans, panel }: { table: Table; leans: boolean; panel: 'front' | 'back' }) {
   const { x, y, width } = table.top
-  return <div class="frame" data-panel={panel} {...place({ x, y, width, height: table.bottom.y + table.bottom.height - y }, leans)} />
+  return <div class="frame" data-panel={panel} {...place({ x, y, width, height: table.bottom.y + table.bottom.height - y }, leans)} style={{ ...place({ x, y, width, height: table.bottom.y + table.bottom.height - y }, leans).style, '--row': `${table.top.height - 1}px` }} />
 }
 
 /** Every player, each at their own edge of their board. */
 export function Players({ session, stage, layout }: { session: Session; stage: Stage | null; layout: Layout }) {
-  const front = session.focus.value, own = layout.own!
+  // Every nameplate is the same: as wide as what the player's own pieces leave over, or most of a board that has nothing beside it. There it gets narrower when the hand fills up.
+  const front = session.focus.value, own = layout.own!, room = own.top.width - own.board.size * 5 / 8
   const tables: ['front' | 'back', Seat, Table][] = [['front', session.bottomSeat(front), own], ...boardsFor(session.boards).filter(board => board !== front).map((board, i): ['back', Seat, Table] => ['back', session.bottomSeat(board), layout.others[i]])]
   const strips = tables.flatMap(([place, bottom, table]): [Panel, Seat, Table][] => [[`${place}-top`, opponentOf(bottom), table], [`${place}-bottom`, bottom, table]])
   return <>
     {tables.map(([place, seat, table]) => <Frame key={boardOf(seat)} table={table} panel={place} leans={layout.joined || place === 'back'} />)}
-    {strips.map(([panel, seat, table]) => <Strip key={`${panel}${seat}`} session={session} stage={stage} seat={seat} panel={panel} table={table} leans={layout.joined} chatting={Boolean(layout.talk)} />)}
+    {strips.map(([panel, seat, table]) => <Strip key={`${panel}${seat}`} session={session} stage={stage} seat={seat} panel={panel} table={table} plate={Math.min(room, table.top.width * .78)} leans={layout.joined} chatting={Boolean(layout.talk)} />)}
   </>
 }

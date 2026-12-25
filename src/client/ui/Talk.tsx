@@ -72,7 +72,7 @@ export function Talk({ session, focus, onSent, onCrowd }: { session: Session; fo
     <form onSubmit={submit}>
       <input ref={input} value={text} onInput={event => setText(event.currentTarget.value)} maxLength={CHAT_MAX} disabled={silent} enterkeyhint="send" autocomplete="off"
         placeholder={silent ? 'Chat is off during play' : choose ? 'Message' : scope === 'team' ? session.boards === 2 ? 'Message your partner' : 'Message your team' : 'Message everyone'} aria-label="Message" />
-      {!silent && <button type="button" class="pick" aria-label="Emotes" aria-expanded={picking} onClick={() => pick(!picking)}><Icon name="smile" /></button>}
+      {!silent && <button type="button" class="pick" aria-label="Emotes" aria-expanded={picking} onClick={() => pick(!picking)}><Icon name={picking ? 'close' : 'smile'} /></button>}
       {choose && <button type="button" onClick={() => choose(scope === 'team' ? 'all' : 'team')}>{scope !== 'team' ? 'To all' : session.boards === 2 ? 'To partner' : 'To team'}</button>}
     </form>
   </div>
