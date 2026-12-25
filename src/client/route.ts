@@ -12,12 +12,15 @@ function read(): Route {
 }
 
 export const route = signal<Route>(read())
-addEventListener('popstate', () => { route.value = read() })
+/** Which way the last change of screen went: on from your piece to the home page to a room, or back. It is empty until something changes. */
+export const way: { last?: 'on' | 'back' } = {}
+addEventListener('popstate', () => { const to = read(); way.last = to.page === 'room' ? 'on' : 'back'; route.value = to })
 
 const pathOf = (to: Route) => base + (to.page === 'room' ? to.code : '')
 
 export function go(to: Route, replace = false) {
   history[replace ? 'replaceState' : 'pushState'](null, '', pathOf(to))
+  way.last = to.page === 'room' ? 'on' : 'back'
   route.value = to
 }
 

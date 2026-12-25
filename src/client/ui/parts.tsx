@@ -21,7 +21,7 @@ export const place = (rect: Rect, leans: boolean) => (leans ? { style: px({ ...r
 const px = ({ x, y, width, height }: Rect) => ({ left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px` })
 
 /** Icons from Lucide in ink, in their order on the sheet, eight to a row. */
-const ICONS = ['chat', 'flag', 'menu', 'settings', 'close', 'plus', 'copy', 'more', 'user', 'eye', 'smile', 'crown', 'shuffle', 'volume', 'mute', 'flip', 'leave'] as const
+const ICONS = ['chat', 'flag', 'menu', 'settings', 'close', 'plus', 'copy', 'more', 'user', 'eye', 'smile', 'crown', 'shuffle', 'volume', 'mute', 'flip', 'leave', 'back', 'next'] as const
 type IconName = (typeof ICONS)[number]
 export const Icon = ({ name }: { name: IconName }) => { const at = ICONS.indexOf(name); return <i class="icon" aria-hidden="true" style={{ '--x': at % 8, '--y': Math.floor(at / 8) }} /> }
 

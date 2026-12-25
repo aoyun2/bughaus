@@ -407,13 +407,7 @@ export class BoardView {
     if (marks.selected !== null) this.fill(marks.selected, colors.selected, cell)
     for (const square of marks.premove) this.fill(square, colors.premove, cell)
     for (const square of marks.offered) this.fill(square, colors.offered, cell)
-    if (marks.check !== null) {
-      const [x, y] = this.place(marks.check), cx = (x + .5) * cell, cy = (y + .5) * cell
-      const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, cell * .7)
-      glow.addColorStop(0, 'rgb(255,0,0)'); glow.addColorStop(.25, 'rgb(231,0,0)'); glow.addColorStop(.89, 'rgba(169,0,0,0)')
-      ctx.fillStyle = glow
-      ctx.fillRect(x * cell, y * cell, cell, cell)
-    }
+    if (marks.check !== null) this.fill(marks.check, '#e23b2a', cell)
     if (dests) for (const square of marks.dests) {
       const [x, y] = this.place(square)
       ctx.fillStyle = colors.dest

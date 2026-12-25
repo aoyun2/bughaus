@@ -1,52 +1,72 @@
 /* What is around and on the boards in a room. The boards and the players' rows are in stage.css. */
 .joining{position:absolute;inset:0;display:grid;place-items:center;font-weight:650;animation:fade .2s .7s backwards}
 
-/* Before a game: the code, the rules and the button that starts it, on the empty board. */
-.setup{position:absolute;z-index:12;left:calc(var(--front-x) - var(--front)/2);top:calc(var(--front-y) - var(--front)/2);width:var(--front);height:var(--front);display:grid;place-items:center;container-type:size}
-.setup>div{width:min(94cqw,440px);height:min(97cqh,350px);display:flex;flex-direction:column;justify-content:space-between;padding:min(24px,6cqw)}
-.setup .button{min-height:max(44px,min(54px,17cqh));padding:0 16px;font-size:16px}
-.setup-head{text-align:center}.setup-head h1{font-size:min(32px,9cqw);letter-spacing:-.025em;word-spacing:.06em;line-height:1.15}.setup-head p{font-weight:550}
-/* Quick pairing, before the game: a page of its own. */
-.pairing-page{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:clamp(10px,3vh,34px);padding:calc(env(safe-area-inset-top) + 18px) 18px calc(env(safe-area-inset-bottom) + 18px);overflow:hidden;background:var(--table)}
-.pairing-page>*{flex:none;width:100%;max-width:640px;margin-inline:auto}
-.pairing-page header{text-align:center}.pairing-page h1{font-size:clamp(33px,8.4vw,58px);letter-spacing:-.035em;line-height:1.05}
-.pairing-page header p{display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:6px;font-size:18px;font-weight:700}.pairing-page header svg{width:34px}
-.pairing-page>ul{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 12px}
-.pairing-page>ul li{position:relative;display:grid;justify-items:center;align-content:end;min-width:0}
-.pairing-page>ul li[data-here=true]{animation:land .3s cubic-bezier(.6,0,1,.6)}
-.pairing-page bdi{max-width:100%;min-height:1.4em;font-size:17px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pairing-page>ul .bubble{right:auto;left:50%;bottom:calc(100% - 22px);width:clamp(76px,22vw,112px);animation:sticker .22s cubic-bezier(.6,0,1,.7),boil .3s step-end infinite,away .3s 2.6s ease-in forwards}
-.pairing-page .emote-grid{padding:0;gap:8px}.pairing-page .emote{background:var(--card)}
-@keyframes away{to{transform:scale(0)}}
-@media(max-height:520px) and (orientation:landscape){.pairing-page{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-content:center;align-items:center;gap:10px 26px}.pairing-page h1{font-size:26px}.pairing-page>ul{gap:4px}.pairing-page>ul,.pairing-page>.emote-grid{grid-row:2/4}.pairing-page>.emote-grid{grid-row:1/4;grid-column:2}.pairing-page>.pair{grid-row:4;grid-column:1/-1}.pairing-page>.how{grid-row:3;grid-column:1;justify-self:center;width:auto}.pairing-page:has(.how)>ul{grid-row:2}}
-@media(max-width:560px) and (min-height:600px){.pairing-page>ul{grid-template-columns:repeat(2,minmax(0,1fr));justify-items:center}.pairing-page>ul li{width:clamp(96px,19vh,150px)}}
-/* The six players of a game on three boards. */
-.pairing-page[data-boards="3"]>ul{grid-template-columns:repeat(6,minmax(0,1fr))}
-@media(max-width:560px) and (min-height:520px){.pairing-page[data-boards="3"]>ul{justify-items:center;grid-template-columns:repeat(3,minmax(0,1fr))}.pairing-page[data-boards="3"]>ul li{width:clamp(84px,14vh,120px)}}
-@media(max-width:560px) and (max-height:600px){.pairing-page{gap:7px;padding-block:8px}.pairing-page h1{font-size:28px}.pairing-page[data-boards="3"]>ul li{width:62px}.pairing-page>.emote-grid button{justify-self:center;width:52px}.pairing-page>.how{margin:-4px 0}}
-/* Where pieces go with teams of three. */
-.threes{display:grid;gap:clamp(8px,2dvh,22px);margin:0;padding:0;list-style:none}.threes img{display:block;width:auto;max-width:100%;height:auto;max-height:17dvh;margin:auto}.threes p{margin-top:5px;font-size:15px;font-weight:600;line-height:1.3}
-@media(max-height:600px){.threes img{max-height:13dvh}.threes p{font-size:14px;margin-top:2px}}@media(max-height:520px) and (orientation:landscape){.sheet:has(.threes){width:min(720px,100%)}.threes{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}.threes img{max-height:none}}
-.how{align-self:center;min-height:44px;margin:-6px 0;padding:0 14px;font-size:15px;font-weight:750;text-decoration:underline;text-underline-offset:3px}
-/* The players, side by side. A new one drops in. */
-.cast{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
-.cast li{display:grid;justify-items:center;min-width:0;text-align:center}
-.cast .critter{width:min(100%,96px,25cqh)}
-.cast [data-here=true] .critter{animation:land .3s cubic-bezier(.6,0,1,.6)}
-.cast bdi{width:100%;min-height:1.3em;font-size:13px;font-weight:700;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@keyframes land{from{transform:translateY(-120%) scale(1.3,.9)}}
-.cast[data-many="6"]{grid-template-columns:repeat(6,minmax(0,1fr))}.cast[data-many="6"] bdi{font-size:12px}
-@container (max-height:236px){.setup .cast bdi{display:none}}
-@container (max-height:270px){.setup .cast[data-many="6"] bdi{display:none}.how{margin:-10px 0}}
-.setup-code{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.setup-code small{display:block;font-size:14px;font-weight:600}
-.setup-code strong{display:block;font-size:min(46px,13cqw);letter-spacing:.02em;line-height:1;-webkit-user-select:text;user-select:text}
-@container (max-width:300px){.setup-code strong{font-size:34px}.setup-code .button{padding:0 16px}.setup-code .button .icon{display:none}}
+/* Before a game: a page with both teams on it. */
+.lobby{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,620px);place-content:center;gap:34px;padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 12px);overflow:hidden;background:var(--table)}
+.lobby:has(>.docked){grid-template-columns:minmax(0,620px) minmax(0,380px)}
+.lobby-main{min-width:0;display:flex;flex-direction:column;justify-content:center;gap:clamp(8px,2.1dvh,22px)}
+.lobby-main>*{flex:none}
+.lobby header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.lobby header small{display:flex;align-items:center;gap:6px;font-size:15px;font-weight:650}.lobby header svg{width:24px}
+.lobby header strong,.lobby h1{display:block;font-family:var(--head);font-weight:400;font-size:clamp(32px,10vw,52px);letter-spacing:.02em;line-height:1.05;-webkit-user-select:text;user-select:text}
+.lobby h1{font-size:clamp(26px,7.6vw,44px);letter-spacing:-.035em}
+.lobby header .button{flex:none;padding:0 18px}
+.lobby .icon{width:20px;height:20px}
+.teams{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px}
+.versus{align-self:center;font-family:var(--head);font-size:19px}
+.team{min-width:0;padding:12px 6px 10px}.team h2{font-family:inherit;font-size:14.5px;font-weight:750;letter-spacing:0;text-align:center}
+.team ul{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px}
+.team li{position:relative;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:end;min-width:0;padding-top:8px}
+.team li[data-here]{animation:land .3s cubic-bezier(.6,0,1,.6)}
+.team .poke,.free .critter{width:min(100%,14.5dvh,128px)}.poke[data-away=true]{opacity:.45}
+.team .name,.free b{display:flex;align-items:center;justify-content:center;gap:3px;max-width:100%;min-height:24px;padding:0 3px;font-size:14px;font-weight:700}
+.team .name bdi{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.team .name .icon{position:absolute;left:4px;top:6px;width:18px;height:18px}
+.free{display:grid;justify-items:center;width:100%;border-radius:var(--r)}.free:not(:disabled) b{text-decoration:underline;text-underline-offset:3px}.free:disabled b{font-weight:600;color:var(--dim)}
+.free:not(:disabled) .critter{opacity:.3}
+@media(hover:hover){.free:not(:disabled):hover .critter{opacity:.5}}
+.team .bubble{right:auto;left:50%;translate:-50%;bottom:calc(100% - 14px);max-width:170px;font-size:15px;padding:7px 12px}
+.team .bubble-emote{width:clamp(84px,24vw,124px);max-width:none;padding:5px}
+.team:first-child li:first-child .bubble:not(.bubble-emote){left:0;translate:none}.team:last-child li:last-child .bubble:not(.bubble-emote){left:auto;right:0;translate:none}
+.lobby .emote-grid{padding:0;gap:8px}.lobby .emote-grid .emote{background:var(--card)}
+.lobby .button.main,.lobby-main>.button{min-height:54px}.lobby .watchers{display:none}
+.lobby .waiting{min-height:54px;display:grid;place-items:center;font-weight:700;text-align:center}
+/* Always in the same place: leaving on the left, the chat and settings on the right. */
+.lobby nav{display:flex;gap:8px}.lobby nav .leave{display:flex;min-height:44px;align-items:center;gap:6px;width:auto;margin-right:auto;padding:0 14px 0 11px;font-size:15px;font-weight:700}
+.lobby nav [data-unread=true]{position:relative}.lobby nav [data-unread=true]::after{content:'';position:absolute;right:7px;top:7px;width:10px;height:10px;border-radius:50%;background:var(--red)}
+.versus{display:grid;justify-items:center;gap:6px}.versus .round{width:44px;height:44px}
+.link{flex:none;min-height:44px;padding:0 4px;font-size:15px;font-weight:750;text-decoration:underline;text-underline-offset:3px}
+.watchers-row ul{display:flex;align-items:flex-end;height:46px;padding-right:32px}.watchers-row li{position:relative;flex:0 1 48px;min-width:0}.watchers-row .poke{display:grid;align-items:end;width:50px;min-height:44px}
+.watchers-row>div{display:flex;align-items:center;justify-content:space-between;height:26px}.watchers-row p{font-size:13px;font-weight:700}.watchers-row .link{margin:-9px 0 -9px auto;font-size:14px}
+.watchers-row .bubble{right:auto;left:0;bottom:calc(100% + 2px);max-width:170px;padding:6px 12px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.watchers-row .bubble-emote{left:50%;translate:-50%;width:76px;padding:4px;overflow:visible}.watchers-row li:first-child .bubble-emote{left:0;translate:none}
+.looking{justify-content:center;gap:14px}.looking em{font-style:normal;font-size:.85em;text-decoration:underline;text-underline-offset:3px}
+.lobby>.docked{position:relative;height:0;min-height:100%}
+.team{display:grid;grid-template-rows:auto 1fr}.team ul{align-self:center}
+/* Three on a team need the whole width of a phone, so the shuffle button goes up to the others. */
+@media(max-width:560px) and (orientation:portrait){.lobby[data-boards="3"] .lobby-main{position:relative}.lobby[data-boards="3"] .versus .round{position:absolute;top:0;right:104px}.lobby[data-boards="3"] .teams{gap:4px}.lobby[data-boards="3"] .team{padding-inline:7px}.lobby[data-boards="3"] .team .poke{min-height:44px;display:grid;align-items:end}.lobby[data-boards="3"] :is(.name,.free b){font-size:12px;letter-spacing:-.01em;padding:0}}
+@media(max-width:350px){.lobby[data-boards="3"] .team{padding-inline:2px}.lobby[data-boards="3"] .team ul{gap:0}.lobby[data-boards="3"] .teams{gap:0}.lobby[data-boards="3"] .team .name{padding:0 5px;font-size:11.5px}}
+@media(max-height:600px) and (orientation:portrait){.lobby[data-boards="3"] .emote-grid{display:none}}
+@keyframes land{from{transform:translateY(-38%) scale(1.1,.94)}}
+@media(min-width:1000px) and (min-height:560px){.lobby:has(>.docked){grid-template-columns:minmax(0,720px) minmax(0,400px)}.lobby:has(>.docked) :is(.team .poke,.free .critter){width:min(100%,24dvh,190px)}.lobby:has(>.docked) .team{padding:18px 14px 14px}}
+@media(max-height:600px) and (orientation:portrait){.lobby{padding-block:8px 6px}.watchers-row ul{height:36px}.watchers-row li{flex-basis:40px}.watchers-row .poke{width:40px}.watchers-row>div{height:22px}.lobby-main{gap:7px}.lobby .emote-grid{gap:4px}.lobby .emote-grid button{justify-self:center;width:44px;min-height:44px}.lobby-main>.button,.lobby .button.main,.lobby .waiting{min-height:46px}}
+@media(max-height:520px) and (orientation:landscape){
+  .lobby{padding-block:8px;grid-template-columns:minmax(0,900px)}.lobby-main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-content:center;gap:8px 22px}
+  .lobby header{grid-column:2}.lobby header strong,.lobby h1{font-size:28px}.lobby header .button{min-height:44px;height:44px}
+  .teams{grid-column:1;grid-row:1/5;align-self:center}.team .poke,.free .critter{width:min(100%,32dvh)}
+  .lobby .emote-grid{grid-column:1;grid-row:5/8;gap:4px;align-self:end}.lobby .emote-grid button{justify-self:center;width:44px}.team{padding:10px 8px 6px}
+  .lobby nav,.lobby .watchers-row,.lobby .setup-rules,.lobby .how,.lobby-main>.button,.lobby .waiting{grid-column:2}.lobby .how{margin:-8px 0}.lobby-main>.button,.lobby .button.main,.lobby .waiting{min-height:44px;height:44px}
+}
 .setup-rules{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;min-height:52px;padding:4px 16px;text-align:left}
 .setup-rules b{font-size:22px;font-weight:850;letter-spacing:-.04em}
 .setup-rules small{font-size:14.5px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .setup-rules em{text-decoration:underline;text-underline-offset:3px;font-style:normal;font-weight:750}
-.setup .waiting{min-height:44px}
+/* Where pieces go with teams of three. */
+.threes{display:grid;gap:clamp(8px,2dvh,22px);margin:0;padding:0;list-style:none}.threes img{display:block;width:auto;max-width:100%;height:auto;max-height:17dvh;margin:auto}.threes p{margin-top:5px;font-size:15px;font-weight:600;line-height:1.3}
+@media(max-height:600px){.threes img{max-height:13dvh}.threes p{font-size:14px;margin-top:2px}}@media(max-height:520px) and (orientation:landscape){.sheet:has(.threes){width:min(720px,100%)}.threes{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}.threes img{max-height:none}}
+.how{align-self:center;min-height:44px;margin:-6px 0;padding:0 14px;font-size:15px;font-weight:750;text-decoration:underline;text-underline-offset:3px}
+
+/* Offers someone who watches the seat of a player who is gone. */
+.cover{position:absolute;z-index:25;left:calc(var(--front-x) - min(var(--front)*.46,210px));width:min(var(--front)*.92,420px);top:var(--front-y);translate:0 -50%;display:flex;align-items:center;gap:10px;padding:12px 16px 12px 10px;animation:sheet .16s ease-out}
+.cover .critter{flex:none;width:52px}.cover p{flex:1;min-width:0;font-size:15.5px;line-height:1.25;overflow-wrap:anywhere}.cover b{display:block}.cover .button{flex:none;min-height:48px;padding:0 14px;font-size:16px}
 
 /* The buttons. */
 .bar{position:absolute;z-index:22;display:flex;padding:0 10px}
@@ -64,14 +84,8 @@
 .bar[data-upright=true]>:is(button,span){flex:1 1 0;min-height:44px;flex-direction:column;gap:5px;font-size:13px;line-height:1.15;white-space:normal;text-align:center}
 .bar[data-upright=true]>span{display:grid;place-items:center}
 .bar[data-upright=true]>:is([data-asked=true],[data-strong=true],.home-board){margin:4px}
-.bar[data-upright=true] .menu{left:auto;right:calc(100% + 8px);bottom:4px;width:216px}
-.shade{position:absolute;inset:0;z-index:21}
-.menu{position:absolute;left:0;right:0;bottom:calc(100% + 8px);padding:10px;animation:sheet .14s ease-out,boil .24s step-end 2}
-.bar .menu button{display:flex;flex-direction:row;justify-content:flex-start;gap:12px;width:100%;font-size:16px;min-height:50px;padding:0 16px;border-radius:var(--r);text-align:left}
-.menu button:active{background:var(--inset)}
-@media(hover:hover){.menu button:hover:not([data-asked=true]){background:var(--inset)}}
 /* A sideways phone has no room for icons as well as words. */
-@media(max-height:480px) and (orientation:landscape){.bar>button:not([aria-label])>.icon,.bar>button>.half{display:none}.bar{padding:0 4px}.bar>button{min-width:42px;font-size:13.5px}.bar>.home-board{margin:1px 0}}
+@media(max-height:480px) and (orientation:landscape){.bar>button:not([aria-label])>.icon,.bar>button>.half{display:none}.bar{padding:0 4px}.bar>button{min-width:42px;font-size:13.5px}.bar>.home-board{margin:1px 0}.bar>.gear{min-width:44px;flex:none}.bar>.gear>.icon{display:block}.bar>.gear>span{display:none}}
 
 /* Chat. */
 .docked{position:absolute;z-index:4;overflow:hidden}.docked:not(.box){background:var(--card);box-shadow:inset 2px 0 var(--line)}
@@ -79,7 +93,7 @@
 .talk{display:flex;flex-direction:column;flex:1;height:100%;min-height:0}
 .moves{display:flex;flex:none;align-items:center;gap:12px;height:46px;padding:0 18px 0 34px;overflow-x:auto;overscroll-behavior:contain;touch-action:pan-x;-webkit-mask:linear-gradient(90deg,#0000 6px,#000 34px);mask:linear-gradient(90deg,#0000 6px,#000 34px);white-space:nowrap}
 .moves li{display:flex;gap:6px;font-weight:600;opacity:.75}.moves li:last-child{font-weight:750;opacity:1}.moves i{font-style:normal;font-weight:450}
-.chat-lines{font-size:17px;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 18px 6px;display:flex;flex-direction:column;gap:4px;touch-action:pan-y;-webkit-user-select:text;user-select:text}
+.chat-lines{-webkit-mask:linear-gradient(#0000,#000 18px);mask:linear-gradient(#0000,#000 18px);font-size:17px;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 18px 6px;display:flex;flex-direction:column;gap:4px;touch-action:pan-y;-webkit-user-select:text;user-select:text}
 .chat-lines::before{content:'';margin-top:auto}
 :is(.talk,.feed) p{flex:none;line-height:1.35;overflow-wrap:anywhere}
 :is(.talk,.feed) p b{margin-right:6px;font-weight:750}
@@ -105,7 +119,7 @@
 :is(.talk,.feed) p.note{display:flex;align-items:center;gap:4px;white-space:nowrap;min-width:0;color:var(--dim)}.note .critter{flex:none;width:28px}.note b{min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
 /* Beside the partner's board on a phone. */
 .side-talk{display:flex;flex-direction:column;height:100%}
-.feed{flex:1;min-height:0;display:flex;flex-direction:column;width:100%;justify-content:flex-end;gap:3px;padding:8px 12px 4px;overflow:hidden;text-align:left;font-size:15px;-webkit-mask:linear-gradient(#0000,#000 16px);mask:linear-gradient(#0000,#000 16px)}
+.feed{flex:1;min-height:0;display:flex;flex-flow:column-reverse wrap;align-content:flex-start;column-gap:24px;width:100%;padding:6px 12px 6px;overflow:hidden;text-align:left;font-size:15px}.feed p{width:100%;padding-top:4px}
 .feed p>small,.feed .note .critter{display:none}
 .asks{position:relative;flex:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:0 10px;padding:0 4px}
 .asks::before{content:'';position:absolute;inset:auto 0 3px;height:42px}.asks h3{grid-column:1/-1;padding:2px 0 3px;font-size:14px;font-weight:650}
@@ -160,3 +174,4 @@
 @container (max-height:480px) and (min-width:560px){.result .button{font-size:15px;padding:0 4px}.result .pair{gap:6px}.result{width:min(560px,100cqw - 24px);left:calc(50cqw - min(280px,50cqw - 12px));display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 20px;align-items:center}.score{margin:4px 0;grid-row:2/4}.score li{padding:5px 12px}.score strong{position:absolute;top:4px;right:12px}.result:not(:has(.swaps)) .result-actions{grid-row:2/4}.result-head{grid-column:1/-1}.score{grid-template-columns:minmax(0,1fr)}.swaps{margin:0}}
 @container (max-width:759px) and (min-height:481px){.result{margin-block:auto 0}}
 @container (max-height:700px) and (min-height:481px){.result{padding:20px 20px 18px}.result h1{font-size:42px}.score{margin:8px 0}.score li{padding:7px 14px}.score strong{margin-bottom:2px;font-size:30px}}
+.free{min-height:44px}

@@ -158,7 +158,7 @@ export class Session {
   }
 
   private adopt({ room, you, now, chat, refused }: Extract<ServerMessage, { t: 'room' }>) {
-    const before = this.room.value, was = this.match?.state
+    const before = this.room.value, was = this.match?.state, had = this.seat.value
     if (this.bestTrip === Infinity) this.offset = now - Date.now()
     this.match = room.match ? new Match(room.match) : null
     if (this.pending) {
@@ -185,7 +185,7 @@ export class Session {
       }
       if (this.focus.value >= room.config.boards) this.focus.value = 0
       // Before a game and at its start, a player has their own board in front.
-      if ((started || room.phase === 'lobby') && this.seat.value !== null) this.focus.value = boardOf(this.seat.value)
+      if ((started || room.phase === 'lobby' || this.seat.value !== had) && this.seat.value !== null) this.focus.value = boardOf(this.seat.value)
       this.version.value++
     })
     this.emit('reset', undefined)

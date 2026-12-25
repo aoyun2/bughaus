@@ -20,22 +20,22 @@
 .strip:has(.bubble){z-index:23}
 .stage[data-swapping] :is(.strip,.frame,.docked:has(.side-talk),.bar[data-upright=true]){opacity:0}
 .plate{flex:1;min-width:0;container-type:inline-size;display:flex;align-items:stretch;justify-content:flex-end}
-/* The row ends in a square like those of the board, on which the player's character stands. */
-.tile{position:relative;z-index:1;flex:none;display:grid;align-items:end;height:100%;aspect-ratio:1;background:var(--square,var(--them));pointer-events:none}.strip[data-side=them] .tile{--square:var(--us)}
-.tile .critter{height:100%;margin-bottom:-2%}
-.strip[data-panel$=top] .tile{border-top-right-radius:var(--corner)}.strip[data-panel$=bottom] .tile{border-bottom-right-radius:var(--corner)}
-/* Between it and the pieces is the card. The block behind the name and time is the time that is left. It shrinks towards the character, and what is written changes colour where it ends. */
-.card{position:relative;flex:1;min-width:0}
-.strip[data-panel^=back] .card{flex:0 1 auto;min-width:calc(var(--column)*2.4)}
-.face{display:flex;align-items:center;justify-content:space-between;gap:.6em;height:100%;padding:0 .7em}
-[data-stacked=true] .face{flex-direction:column;align-items:flex-start;justify-content:center;gap:.08em}
+/* A player's card: an outlined plate with their name, their time and their character. It fills with black while their clock runs, and the black shrinks as the time does. */
+.plate{padding:2px 3px 2px 2px}
+.card{--a:var(--paper-1);--b:var(--paper-2);--line:var(--a);position:relative;flex:1;min-width:0;border:0 solid;border-image:var(--line) 45 fill/11px;background:linear-gradient(var(--card) 0 0) center/calc(100% - 14px) calc(100% - 14px) no-repeat}
+.strip[data-side=them] .card{--a:var(--yellow-1);--b:var(--yellow-2);background-image:linear-gradient(var(--table) 0 0)}
+.strip[data-panel^=back] .card{flex:0 1 auto;min-width:calc(var(--column)*3.1)}
+.card[data-running]{animation:tick 1s step-end infinite}@keyframes tick{50%{--line:var(--b)}}
+.tile{position:absolute;z-index:2;right:.35em;top:0;bottom:0;display:grid;align-items:end;aspect-ratio:1;pointer-events:none}
+.tile .critter{height:100%;margin-bottom:.5%}
+.face{--room:calc(var(--high) + .3em);display:flex;align-items:center;justify-content:space-between;gap:.5em;height:100%;padding:0 var(--room) 0 .75em}
+[data-stacked=true] .face{flex-direction:column;align-items:flex-start;justify-content:center;gap:0}[data-stacked=true] .who{font-size:.95em;line-height:1.1}
 /* The checks a player has given, in three-check. */
 .checks{display:flex;gap:3px}.face .checks+.time{margin-left:0}.checks i{width:7px;height:7px;border:1.5px solid;border-radius:50%}.checks i[data-on=true]{background:var(--red);border-color:var(--red)}.card[data-running][data-low] .over .checks i[data-on=true]{background:#fff;border-color:#fff}
 [data-stacked=true] .checks{position:absolute;right:8px;bottom:22%;flex-direction:column}[data-stacked=false] .checks{flex-direction:column}
-.over{position:absolute;inset:0;background:#ff920047;transition:background-color .12s}
-.strip[data-side=them] .over{background:#17140f17}
-.card[data-running] .over{background:var(--ink);color:#fff}
-.card[data-running][data-low] .over{background:var(--red)}
+.over{position:absolute;inset:0 calc(var(--high) + .1em) 0 0;height:auto;padding-right:.2em;visibility:hidden}
+.card[data-running] .over{visibility:visible;border:0 solid;border-image:var(--black-1) 45 fill/11px;background:linear-gradient(#25211b 0 0) center/calc(100% - 14px) calc(100% - 14px) no-repeat;color:#fff}.card[data-running] .over .time{color:var(--table)}
+.card[data-running][data-low] .over{border-image-source:var(--red-1);background-image:linear-gradient(var(--red) 0 0)}.card[data-running][data-low] .over .time{color:#fff}
 .who{display:flex;align-items:baseline;gap:.45em;min-width:0;max-width:100%;font-weight:700;line-height:1.15}
 .who bdi{min-width:1.6em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.who bdi[data-offline=true]{opacity:.65}
 .who small{flex:none;font-size:.85em;font-weight:600;white-space:nowrap}
@@ -45,6 +45,7 @@
 @container (max-width:150px){[data-stacked=true] .who small:not(.away){display:none}}
 @container (max-width:170px){[data-stacked=false] .who small:not(.away){display:none}}
 .time{flex:none;font-size:min(1.62em,26cqw);font-family:var(--head);font-variant-numeric:tabular-nums;letter-spacing:-.03em;line-height:1}
+[data-stacked=true] .time{font-size:min(1.45em,26cqw)}
 .card[data-low][data-running] .time{animation:low 1s ease-in-out infinite;transform-origin:0 50%}
 @keyframes low{50%{transform:scale(1.06)}}
 .reserve{flex:none;display:grid;grid-template-columns:repeat(5,var(--column))}
@@ -57,8 +58,6 @@
 [data-scene=play] .strip[data-panel^=back] .slot{flex:0 1 auto;width:calc(var(--column)*.94);transition:width .16s ease-out}
 [data-scene=play] .strip[data-panel^=back] .slot .piece-icon{inset:0 auto 0 0;width:calc(var(--column)*.94);height:100%;object-fit:contain}
 [data-scene=play] .strip[data-panel^=back] .slot[data-count="0"]{width:0}[data-scene=play] .strip[data-panel^=back] .slot[data-count="0"] .piece-icon{opacity:0}
-/* Nobody holds pieces before a game. */
-.room[data-phase=lobby] .reserve{visibility:hidden}.room[data-phase=lobby] .strip[data-panel^=back] .reserve{display:none}
 /* A teammate who plays from the same hand is about to drop it. */
 .slot[data-reached=true] .piece-icon{opacity:.3}
 .slot b{position:absolute;right:3%;bottom:4%;font:400 calc(var(--column)*.54)/.75 var(--head);color:var(--ink);-webkit-text-stroke:.3em var(--them);paint-order:stroke fill}
@@ -77,10 +76,9 @@
 .bubble{position:absolute;z-index:6;right:calc(var(--beside) + 6px);bottom:calc(100% + 6px);width:max-content;max-width:min(300px,var(--column,40px)*8 - 14px);max-height:4.2em;padding:9px 15px;color:var(--ink);font-size:17px;line-height:1.25;font-weight:600;overflow-wrap:anywhere;pointer-events:none;transform-origin:100% 100%;overflow:hidden;animation:pop .2s cubic-bezier(.3,1.5,.5,1),boil .3s step-end infinite}
 .strip[data-panel$=top] .bubble{bottom:auto;top:calc(100% + 6px);transform-origin:100% 0}
 /* An emote goes over the character of whoever sent it. */
-/* Centred over the character's head. At the top of the screen there is no room above it, so there the emote covers the character. */
+/* Centred over the character's head. At the top of the screen there is no room above it, so there the emote is below. */
 .bubble.bubble-emote{left:50%;right:auto;translate:-50%;transform-origin:50% 100%;max-height:none;max-width:none;padding:5px;overflow:visible;width:min(clamp(92px,calc(var(--front)*.28),132px),var(--most,100vw));animation:sticker .22s cubic-bezier(.6,0,1,.7),boil .3s step-end infinite}
-.strip .bubble.bubble-emote{top:auto;bottom:calc(100% - 2px)}.strip .bubble.bubble-emote[data-over]{top:0;bottom:auto;transform-origin:50% 0}
-.tile:has([data-over])>.critter{visibility:hidden}
+.strip .bubble.bubble-emote{top:auto;bottom:calc(100% - 2px)}.strip .bubble.bubble-emote[data-under]{top:calc(100% + 2px);bottom:auto;transform-origin:50% 0}
 @keyframes sticker{from{transform:scale(2.4) rotate(14deg)}}
 .bubble.bubble-call{display:flex;align-items:center;gap:4px}
 .bubble-call .piece-icon{width:30px;height:30px;margin:-4px 0}

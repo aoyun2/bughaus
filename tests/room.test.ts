@@ -249,6 +249,50 @@ describe('after the review', () => {
   })
 })
 
+describe('playing on for someone', () => {
+  const five = () => { const r = full(), id = r.room.join(key(4), 'P4', 0)!; r.say(0, { t: 'start' }); now = r.room.state.match!.startsAt; return { ...r, id, fifth: (message: ClientMessage) => r.room.receive(id, message) } }
+  it('keeps the game going when a player leaves and someone who watches takes over', () => {
+    const { room, ids, say, id, fifth } = five()
+    say(0, { t: 'move', seat: 0, ply: 0, lag: 0, move: { uci: 'e2e4' } })
+    say(1, { t: 'leave' })
+    expect(room.state.phase).toBe('playing')
+    now += 3000; fifth({ t: 'cover', seat: 1 })
+    expect(room.state.people.find(p => p.id === id)!.seat).toBe(1)
+    expect(room.state.people.some(p => p.id === ids[1])).toBe(false)
+    fifth({ t: 'move', seat: 1, ply: 1, lag: 0, move: { uci: 'e7e5' } })
+    expect(room.state.match!.boards[0].moves).toHaveLength(2)
+    expect(room.state.match!.boards[0].moves[1].clock).toBe(177_000)
+  })
+  it('counts it as leaving when nobody takes over in time, or nobody is watching', () => {
+    const { room, say } = five()
+    say(1, { t: 'leave' }); now += 19_000; room.tick()
+    expect(room.state.phase).toBe('playing')
+    now += 1500; room.tick()
+    expect(room.state.match!.outcome).toMatchObject({ winner: 0, reason: 'left' })
+    const four = started(); four.say(1, { t: 'leave' })
+    expect(four.room.state.match!.outcome).toMatchObject({ winner: 0, reason: 'left' })
+  })
+  it('waits a little for a lost connection, and then lets someone in and the player back in line', () => {
+    const { room, ids, id, fifth } = five()
+    room.leave(ids[1]); fifth({ t: 'cover', seat: 1 })
+    expect(room.state.people.find(p => p.id === id)!.seat).toBe(null)
+    now += 10_000; fifth({ t: 'cover', seat: 0 }); fifth({ t: 'cover', seat: 1 })
+    expect(room.state.people.find(p => p.id === id)!.seat).toBe(1)
+    room.join(key(1), 'P1', 0)
+    expect(room.state.people.find(p => p.id === ids[1])).toMatchObject({ seat: null, online: true })
+    expect(room.state.line).toEqual([ids[1]])
+  })
+  it('gives the seat back to a player who returns first, and passes on a host who left', () => {
+    const { room, ids, say } = five()
+    say(0, { t: 'leave' })
+    expect(room.state.host).toBe(ids[1])
+    room.join(key(0), 'P0', 0)
+    expect(room.state.people.find(p => p.id === ids[0])).toMatchObject({ seat: 0, online: true })
+    now += 30_000; room.tick()
+    expect(room.state.phase).toBe('playing')
+  })
+})
+
 describe('more than four people', () => {
   const crowd = (size: number, turns: 'even' | 'winners' | 'off' = 'even') => {
     const { room, ids, say } = full()

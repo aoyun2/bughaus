@@ -25,7 +25,7 @@ function inspect() {
     const r = e.getBoundingClientRect(), slot = e.matches('.slot')
     if (r.left < -1 || r.right > W + 1) faults.push(`off the side: ${name(e)}`)
     if (!scroller(e) && (r.top < -1 || r.bottom > H + 1)) faults.push(`off the page: ${name(e)}`)
-    if (!slot && !e.closest('.asks, .feed, .cells, .emote-grid, .plate') && (e.offsetHeight < (e.closest('.looks') ? 40 : 43) || e.offsetWidth < 40)) faults.push(`small ${e.offsetWidth}x${e.offsetHeight}: ${name(e)}`)
+    if (!slot && !e.closest('.asks, .feed, .cells, .emote-grid, .plate') && (e.offsetHeight < 43 || e.offsetWidth < 40)) faults.push(`small ${e.offsetWidth}x${e.offsetHeight}: ${name(e)}`)
     if (inView(e) && !e.disabled && !(document.querySelector('.shade') && !e.closest('.bar'))) {
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
       if (hit && !(hit === e || e.contains(hit) || hit.contains(e) || hit.closest('label')?.contains(e) || hit.closest('.result, .promotion, .options, .setup, .bubble'))) faults.push(`covered by ${name(hit)}: ${name(e)}`)
@@ -81,15 +81,15 @@ await Promise.all([0, 1].map(async lane => {
     const look = async (name, wait = 300) => { await page.waitForTimeout(wait); await check(page, `${size}-${name}`) }
     const close = async () => { await button('Close').click(); await page.waitForTimeout(80) }
     const tabs = async screen => { for (const tab of ['Variant', 'Pieces', 'Winning', 'Room']) { await page.getByRole('tab', { name: tab }).click(); await look(`${screen}-${tab.toLowerCase()}`, 150) } }
-    await page.goto(base); await look('home', 1300)
+    await page.goto(base); await look('player', 1300); await page.getByRole('textbox', { name: 'Your name' }).fill('Wolfeschlegelst'); await button('Next eyes').click(); await button('Next').click(); await look('home', 700)
+    await button('Your piece').click(); await look('player-again'); await button('Save').click()
     if (await button('Public rooms', false).count()) { await button('Public rooms', false).click(); await look('public'); await close() }
     await button('Settings').click(); await look('settings')
     for (const tab of ['Pieces', 'Game', 'Effects']) { await page.getByRole('tab', { name: tab }).click(); await look(`settings-${tab.split(' ')[0].toLowerCase()}`) }
     await close()
-    await button('Your piece').click(); await look('player'); await page.getByRole('textbox', { name: 'Name' }).fill('Wolfeschlegelst'); await page.getByRole('tab', { name: 'Eyes' }).click(); await look('player-eyes'); await button('Save').click()
-    await page.locator('.pairing button').first().click(); await look('waiting', 900); await button('Cancel').click(); await page.waitForTimeout(400)
-    if (three) { await page.getByRole('radio', { name: '3v3' }).click(); await page.locator('.pairing button').first().click(); await look('waiting-3v3', 900); await button('How 3v3 works').click(); await look('waiting-how'); await close(); await button('Cancel').click(); await page.waitForTimeout(400) }
-    await button('Create a room').click(); await look('create'); await tabs('create'); await button('Create').click(); await page.waitForSelector('.setup')
+    await page.locator('.pairing button').first().click(); await look('waiting', 900); await button('Leave').click(); await page.waitForTimeout(400)
+    if (three) { await page.getByRole('radio', { name: '3v3' }).click(); await page.locator('.pairing button').first().click(); await look('waiting-3v3', 900); await button('How 3v3 works').click(); await look('waiting-how'); await close(); await button('Leave').click(); await page.waitForTimeout(400) }
+    await button('Create a room').click(); await page.waitForSelector('.lobby')
     await look('room', 700)
     // Four more people, one of them without a seat, join over plain connections.
     const code = new URL(page.url()).pathname.slice(1), others = []
@@ -103,16 +103,17 @@ await Promise.all([0, 1].map(async lane => {
     }
     await look('room-full')
     await button('Options for', false).first().click(); await look('person'); await close()
-    if (three) { await button('How 3v3 works').click(); await look('how'); await close() }
+    await button('Change your piece').click(); await look('player-sheet'); await close()
     await page.locator('.setup-rules').click(); await look('rules'); await tabs('rules'); await close()
-    await button('Spectators', false).click(); await look('spectators'); await close()
     await button('Start game').click(); await look('countdown', 700); await look('play', 4300)
+    if (await button('Spectators', false).count()) { await button('Spectators', false).first().click(); await look('spectators'); await close() }
     if (await button('Chat').count()) { await button('Chat').click(); await look('chat'); await close() }
     if (await button('Emotes').count()) { await button('Emotes').first().click(); await look('emotes'); await button('Emotes').first().click() }
-    await button('Menu').click(); await look('menu', 220); await page.locator('.shade').click({ position: { x: 5, y: 5 } })
     const swap = () => page.locator('.station:not([data-front])').first().click(); await swap(); await look('swapped', 900); await swap(); await page.waitForTimeout(900)
     await button('Resign').click(); await button('Resign?').click(); await look('result', 3600)
     for (const socket of others) socket.close()
+    const visitor = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: touch, isMobile: touch }), link = await visitor.newPage()
+    await link.goto(`${base}/${code}`); await link.waitForSelector('.arrive'); await link.waitForTimeout(500); await check(link, `${size}-arrive`); await visitor.close()
     await context.close()
   }
 }))

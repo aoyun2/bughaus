@@ -110,7 +110,7 @@ class World {
     const people = this.room.state.people.map(p => p.id), { pick, random } = this, scope = random() < .5 ? 'all' : 'team', of = pick.bind(this)
     const message = of<Record<string, unknown>>([
       { t: 'name', name: of(['Cy', 'Ann', ' ', 'x'.repeat(50)]), face: of([0, 5, -1, 1e9]) }, { t: 'seat', seat: of([0, 1, 2, 3, 4, 5, null]) }, { t: 'seat', seat: of([0, 1, 2, 3, 4, 5]) },
-      { t: 'config', patch: random() < .2 ? { promotion: 'partner', time: 180 } : configs(random) }, { t: 'listed', listed: random() < .5 }, { t: 'line', join: random() < .5 }, { t: 'shuffle' }, { t: 'trade', a: of(people), b: of(people) }, { t: 'host', id: of(people) },
+      { t: 'config', patch: random() < .2 ? { promotion: 'partner', time: 180 } : configs(random) }, { t: 'listed', listed: random() < .5 }, { t: 'line', join: random() < .5 }, { t: 'shuffle' }, { t: 'cover', seat: of([0, 1, 2, 3, 4, 5]) }, { t: 'trade', a: of(people), b: of(people) }, { t: 'host', id: of(people) },
       { t: 'kick', id: of(people) }, { t: 'start' }, { t: 'lobby' }, { t: 'resign' }, { t: 'draw' }, { t: 'chat', scope, text: 'hello' }, { t: 'emote', scope, emote: of(EMOTES) }, { t: 'call', call: of([...CALLS, 'pawn']) },
       { t: 'reach', role: of(['pawn', 'king', null]) }, { t: 'sync' }, { t: 'leave' }, { t: 'ping', at: 1 }, { t: 'move', seat: of([0, 1, 2, 3]), ply: 0, lag: 0, move: { uci: 'e2e4' } },
     ])

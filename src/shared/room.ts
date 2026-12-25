@@ -2,7 +2,7 @@ import { POCKET_ROLES } from './board'
 import { DEFAULT_CONFIG, isCustom, mixes, patchConfig, upgradeConfig, type MatchConfig } from './config'
 import { Match, MAX_LAG_CREDIT, type MatchState } from './match'
 import {
-  CALLS, cleanName, cleanText, EMOTES, MAX_PEOPLE, RETURN_TIME,
+  CALLS, COVER_TIME, isCoverable, cleanName, cleanText, EMOTES, MAX_PEOPLE, RETURN_TIME,
   type ChatLine, type ClientMessage, type ListedRoom, type Person, type RoomState, type ServerMessage, type WatchMessage, isFace, nickname, randomFace } from './protocol'
 import { swaps } from './line'
 import { boardOf, colorOf, opponentOf, seatOf, seatsFor, seatsOf, sharerOf, teamOf, type BoardIndex, type Seat, type Team } from './seats'
@@ -106,6 +106,7 @@ export class Room {
     if (back) {
       back.online = true
       back.away = null
+      delete back.left
       if (clean) back.name = this.uniqueName(clean, back.id)
       if (isFace(face)) back.face = face
     } else {
@@ -131,7 +132,9 @@ export class Room {
     person.away ??= this.host.now()
     const playing = this.state.phase === 'playing' && person.seat !== null
     // A seat is kept for a while so that a dropped connection can return. Whoever chooses to go gives it up at once.
-    if (forGood && playing) { if (this.match?.resign(person.seat!, this.host.now(), 'left')) this.record() }
+    const board = playing ? boardOf(person.seat!) : null
+    if (forGood && board !== null && this.match?.isRunning(board) && this.state.people.some(p => p.seat === null && p.online)) { person.left = true; person.away = this.host.now() }
+    else if (forGood && playing) { if (this.match?.resign(person.seat!, this.host.now(), 'left')) this.record() }
     else if (forGood || (person.seat === null && !this.state.line.includes(id))) this.remove(id)
     this.settle()
     this.publish()
@@ -146,7 +149,7 @@ export class Room {
       const late = away.filter(p => p.seat === null && now - p.away! >= HOLD)
       late.forEach(p => this.remove(p.id))
       if (late.length) { this.settle(); this.publish() }
-      for (const p of away) if (p.seat !== null && now - p.away! >= RETURN_TIME && !this.isEmpty && this.match?.resign(p.seat, now, 'left')) { this.afterChange(); break }
+      for (const p of away) if (p.seat !== null && now - p.away! >= (p.left ? COVER_TIME : RETURN_TIME) && !this.isEmpty && this.match?.resign(p.seat, now, 'left')) { this.afterChange(); break }
     } else {
       const late = away.filter(p => now - p.away! >= HOLD), { host, line } = this.state
       late.forEach(p => this.remove(p.id))
@@ -180,6 +183,7 @@ export class Room {
       case 'listed':
         if (lead && typeof message.listed === 'boolean') { this.state.listed = message.listed; this.publish() }
         return
+      case 'cover': return this.cover(person, message.seat)
       case 'line': return this.queue(person, message.join === true)
       case 'host': {
         const next = this.person(message.id)
@@ -278,6 +282,20 @@ export class Room {
     if (!this.startWhenFull()) this.publish()
   }
 
+  /** Someone who watches takes over the seat of a player who is gone, with their clock and their pieces. */
+  private cover(person: Person, seat: Seat) {
+    if (this.state.phase !== 'playing' || person.seat !== null || !this.isSeat(seat) || !this.match?.isRunning(boardOf(seat))) return
+    const holder = this.at(seat)
+    if (!holder || !isCoverable(holder, this.host.now())) return
+    this.state.line = this.state.line.filter(id => id !== person.id)
+    if (holder.left) this.remove(holder.id)
+    // Whoever lost the connection is first in line once they are back.
+    else { holder.seat = null; delete this.state.streaks[holder.id]; this.state.line.unshift(holder.id) }
+    person.seat = seat
+    this.settle()
+    this.publish()
+  }
+
   private shuffle() {
     const seated = this.state.people.filter(p => p.seat !== null)
     const seats = [...this.seats].sort(() => Math.random() - .5)
@@ -312,7 +330,7 @@ export class Room {
   /** Keeps a host, and in the lobby gives free seats to the line. A host who dropped out stays host for a moment. */
   private settle() {
     const online = this.state.people.filter(p => p.online)
-    const host = this.person(this.state.host), held = host && host.away !== null && (this.state.phase === 'playing' || this.host.now() - host.away < HOST_HOLD)
+    const host = this.person(this.state.host), held = host && host.away !== null && !host.left && (this.state.phase === 'playing' || this.host.now() - host.away < HOST_HOLD)
     if (!held && !online.some(p => p.id === this.state.host)) this.state.host = online[0]?.id ?? ''
     while (this.state.phase === 'lobby') {
       const next = this.state.line.find(id => this.person(id)?.online), seat = this.openSeat()
@@ -505,7 +523,7 @@ export class Room {
     const flag = this.state.phase === 'playing' ? this.match?.nextFlag() ?? null : null
     const close = this.saved.emptySince === null ? null : this.saved.emptySince + EMPTY_LIFE
     const now = this.host.now(), playing = this.state.phase === 'playing'
-    const holds = this.state.people.flatMap(p => (p.away === null ? [] : playing ? [p.away + (p.seat === null ? HOLD : RETURN_TIME)] : [p.away + HOLD, p.away + HOST_HOLD])).filter(at => at > now)
+    const holds = this.state.people.flatMap(p => (p.away === null ? [] : playing ? [p.away + (p.seat === null ? HOLD : p.left ? COVER_TIME : RETURN_TIME)] : [p.away + HOLD, p.away + HOST_HOLD])).filter(at => at > now)
     const times = [flag === null ? null : flag + MAX_LAG_CREDIT, close, ...holds].filter(t => t !== null)
     this.host.wake(times.length ? Math.min(...times) : null)
   }

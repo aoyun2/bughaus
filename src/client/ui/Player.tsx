@@ -1,44 +1,49 @@
 import { useRef, useState } from 'preact/hooks'
 import { cleanName, FACE_PARTS, faceOf, NAME_MAX, partsOf, randomFace } from '../../shared/protocol'
 import { face, name, rename, setFace } from '../identity'
-import { Feature, Portrait } from './Critter'
+import { go, way } from '../route'
+import { Portrait } from './Critter'
 import { act, type Act } from './moves'
 import { Icon, Sheet } from './parts'
 
-/** What can be chosen about a character, and where it is in its number. A horse has no nose to choose. */
-const PARTS = [['Piece', 0], ['Colours', 1], ['Eyes', 2], ['Nose', 3], ['Mouth', 4]] as const
-const HORSE = 5
-/** What the character does when one of its parts changes, in the order of `PARTS`. */
-const REACTIONS: Act[][] = [['land', 'flatten'], ['twirl', 'wobble'], ['peer', 'hop'], ['sneeze', 'wobble'], ['chomp', 'hop']]
+/** What can be chosen about a character, where it is in its number, and what the character does when it changes. */
+const PARTS: [label: string, at: number, ...acts: Act[]][] = [['Piece', 0, 'land', 'flatten'], ['Colours', 1, 'twirl', 'wobble'], ['Eyes', 2, 'peer', 'hop'], ['Mouth', 4, 'chomp', 'sneeze']]
 
-/** Where a player puts together their character and chooses their name. They need a name to go on. */
-export function PlayerSheet({ action = 'Save', onDone, onClose }: { /** What the button says. */ action?: string; onDone?: () => void; onClose: () => void }) {
-  const [draft, setDraft] = useState(face.value), [part, setPart] = useState(0), [text, setText] = useState(name.value), chosen = partsOf(draft), now = useRef<HTMLSpanElement>(null)
-  const put = (next: number, ...acts: Act[]) => { if (next === draft) return; setDraft(next); act(now.current!, ...acts) }
+/** Where a player chooses their name and puts together their character. They need a name to go on. */
+export function Maker({ action, onDone }: { /** What the button says. */ action: string; onDone: () => void }) {
+  const [draft, setDraft] = useState(face.value), [text, setText] = useState(name.value), now = useRef<HTMLSpanElement>(null)
+  const put = (next: number, ...acts: Act[]) => { setDraft(next); act(now.current!, ...acts) }
+  /** The next or the previous choice for a part. After the last comes the first. */
+  const step = (at: number, by: number) => faceOf(...partsOf(draft).map((own, k) => (k === at ? (own + by + FACE_PARTS[at]) % FACE_PARTS[at] : own)))
   const save = (event: Event) => {
     event.preventDefault()
     if (!cleanName(text)) return
     setFace(draft)
     rename(text)
-    onDone?.()
-    onClose()
+    onDone()
   }
-  const open = PARTS.filter(([, at]) => at !== 3 || chosen[0] !== HORSE), at = (open.find(([, at]) => at === part) ?? open[0])[1]
-  return <Sheet title="Your piece" kind="sheet-player" onClose={onClose}>
-    <form class="sheet-body player" onSubmit={save}>
-      <div class="player-top">
-        <span class="player-now" ref={now}><Portrait face={draft} /></span>
-        <div>
-          <input class="text" value={text} onInput={event => setText(event.currentTarget.value)} maxLength={NAME_MAX} placeholder="Your name" autofocus={matchMedia('(hover: hover)').matches} aria-label="Your name" autocomplete="nickname" autocapitalize="words" spellcheck={false} enterkeyhint="done" />
-          <button type="button" class="button second" onClick={() => put(randomFace(), 'tumble', 'land', 'flatten', 'jump')}><Icon name="shuffle" />Reroll</button>
-        </div>
-      </div>
-      <div class="tabs" role="tablist" aria-label="Parts">{open.map(([label, value]) => <button key={label} type="button" role="tab" aria-selected={value === at} onClick={() => setPart(value)}>{label}</button>)}</div>
-      <div class="looks" data-many={FACE_PARTS[at]} role="radiogroup" aria-label={PARTS[at][0]}>{Array.from({ length: FACE_PARTS[at] }, (_, i) => {
-        const option = faceOf(...chosen.map((own, k) => (k === at ? i : own)))
-        return <button key={i} type="button" role="radio" aria-checked={chosen[at] === i} aria-label={`${PARTS[at][0]} ${i + 1}`} onClick={() => put(option, ...REACTIONS[at])}><Feature part={at} choice={i} face={draft} lit={chosen[at] === i} /></button>
-      })}</div>
-      <button type="submit" class="button main" disabled={!cleanName(text)}>{action}</button>
-    </form>
-  </Sheet>
+  return <form class="player" onSubmit={save}>
+    <input class="text" value={text} onInput={event => setText(event.currentTarget.value)} maxLength={NAME_MAX} placeholder="Your name" autofocus={matchMedia('(hover: hover)').matches} aria-label="Your name" autocomplete="nickname" autocapitalize="words" spellcheck={false} enterkeyhint="done" />
+    <div class="player-now"><span ref={now}><Portrait face={draft} /></span></div>
+    <button type="button" class="button second" onClick={() => put(randomFace(), 'tumble', 'land', 'flatten', 'jump')}><Icon name="shuffle" />Random</button>
+    <div class="steps">{PARTS.map(([label, at, ...acts]) => <div key={label} role="group" aria-label={label}>
+      <button type="button" class="icon-button" aria-label={`Previous ${label.toLowerCase()}`} onClick={() => put(step(at, -1), ...acts)}><Icon name="back" /></button>
+      <b>{label}</b>
+      <button type="button" class="icon-button" aria-label={`Next ${label.toLowerCase()}`} onClick={() => put(step(at, 1), ...acts)}><Icon name="next" /></button>
+    </div>)}</div>
+    <button type="submit" class="button main" disabled={!cleanName(text)}>{action}</button>
+  </form>
 }
+
+/** The same over a lobby, for someone who is already in the room. */
+export const PlayerSheet = ({ onDone, onClose }: { onDone: () => void; onClose: () => void }) =>
+  <Sheet title="Your piece" kind="sheet-player" onClose={onClose}><div class="sheet-body"><Maker action="Save" onDone={() => { onDone(); onClose() }} /></div></Sheet>
+
+/** What someone new sees when they follow a link to a room. It is laid out like the lobby, which comes next. */
+export const Arrive = ({ code }: { code: string }) => <section class="lobby arrive" aria-label="Join the room">
+  <div class="lobby-main">
+    <nav><button type="button" class="round leave" onClick={() => go({ page: 'home' }, true)}><Icon name="back" />Home</button></nav>
+    <header><div><strong aria-label={`Room code ${[...code].join(' ')}`}>{code}</strong></div></header>
+    <Maker action="Join" onDone={() => { way.last = 'on' }} />
+  </div>
+</section>

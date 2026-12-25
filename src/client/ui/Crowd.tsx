@@ -12,10 +12,10 @@ const ACROSS = .7, DEEP = .32
 /** The room above them for those who hop or drop in, as a share of their width. */
 const ABOVE = 1.2
 /** How long a hop takes and how long a name is shown, in ms. */
-const HOP = 460, NAMED = 1800
+const HOP = 560, NAMED = 1800
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
-interface Fan { face: number; name?: string; /** When it last jumped, and whether it is dropping in. */ since: number; fresh: boolean }
+interface Fan { face: number; name?: string; /** When it last jumped, and whether it is dropping in. */ since: number; fresh: boolean; /** Which of the moves it does. */ move: number }
 interface Rows { size: number; columns: number; apart: number; height: number; /** How many there is room for. */ room: number }
 
 /** The largest characters with which this many people fit at the bottom of the screen. Past the smallest, only some of them are shown. */
@@ -50,7 +50,7 @@ function settle(before: Fan[], now: Guest[], more: number[], at: number): Fan[] 
   const coming = [...now, ...more.map((face): Partial<Guest> & { face: number } => ({ face }))], waiting = new Map<number, { name?: string }[]>()
   for (const { face, name } of coming) waiting.set(face, [...waiting.get(face) ?? [], { name }])
   const kept: (Fan | null)[] = before.map(fan => { const same = waiting.get(fan.face), next = same?.shift(); return next ? { ...fan, name: next.name ?? fan.name } : null })
-  const fresh: Fan[] = [...waiting].flatMap(([face, all]) => all.map(({ name }) => ({ face, name, since: before.length ? at : -1e9, fresh: true })))
+  const fresh: Fan[] = [...waiting].flatMap(([face, all]) => all.map(({ name }) => ({ face, name, since: before.length ? at : -1e9, fresh: true, move: 0 })))
   const filled = kept.map(fan => fan ?? fresh.shift() ?? null)
   return [...filled.filter(fan => fan !== null), ...fresh]
 }
@@ -90,8 +90,18 @@ export function Crowd({ people, more }: { people: Guest[]; more: string }) {
       for (let i = all.length - 1; i >= 0; i--) {
         const { x, y } = places[i], fan = all[i], t = calm.matches ? 1 : (now - fan.since) / HOP
         if (x + size < left || x - size > right || y < top || y - size * 2.8 > bottom) continue
-        const up = t >= 1 ? 0 : fan.fresh ? (1 - Math.min(1, t * 1.7)) ** 2 * size * 1.6 : Math.sin(Math.PI * t) * size * .34, wide = t >= 1 ? 1 : 1 + Math.sin(Math.PI * Math.max(0, t * 2 - 1)) * .14
-        ctx.drawImage(sprite(fan.face), x - size * wide / 2, y - up - size / wide, size * wide, size / wide)
+        const still = t >= 1, wave = still ? 0 : Math.sin(Math.PI * t)
+        let up = 0, wide = 1, turn = 0
+        if (still) { /* It stands. */ }
+        else if (fan.fresh) up = (1 - Math.min(1, t * 1.7)) ** 2 * size * .4
+        else if (fan.move === 0) { up = wave * size * .34; wide = 1 + Math.sin(Math.PI * Math.max(0, t * 2 - 1)) * .14 }
+        else if (fan.move === 1) turn = Math.sin(Math.PI * 2 * t) * .2
+        else if (fan.move === 2) wide = 1 + wave * .22
+        else if (fan.move === 3) { up = Math.abs(Math.sin(Math.PI * 2 * t)) * size * .15; turn = Math.sin(Math.PI * 2 * t) * -.1 }
+        else { turn = wave * .26; wide = 1 - wave * .06 }
+        ctx.save(); ctx.translate(x, y - up); ctx.rotate(turn)
+        ctx.drawImage(sprite(fan.face), -size * wide / 2, -size / wide, size * wide, size / wide)
+        ctx.restore()
       }
       ctx.restore()
     }
@@ -107,10 +117,10 @@ export function Crowd({ people, more }: { people: Guest[]; more: string }) {
       return movers.current.size > 0
     }
     all.forEach((fan, i) => { if (performance.now() - fan.since < HOP) movers.current.add(i) })
-    hop.current = i => { all[i].since = performance.now(); all[i].fresh = false; movers.current.add(i); animate(frame) }
+    hop.current = i => { all[i].since = performance.now(); all[i].move = (all[i].move + 1 + Math.floor(Math.random() * 4)) % 5; all[i].fresh = false; movers.current.add(i); animate(frame) }
     void loadImage(sheetUrl).then(image => { sheet = image; animate(frame) })
-    // Now and then somebody hops.
-    const fidget = setInterval(() => { if (all.length && !document.hidden && !calm.matches) hop.current(Math.floor(Math.random() * all.length)) }, 700)
+    // Now and then somebody moves.
+    const fidget = setInterval(() => { if (all.length && !document.hidden && !calm.matches) hop.current(Math.floor(Math.random() * all.length)) }, 900)
     return () => { ended = true; clearInterval(fidget) }
   }, [people, more, width, high, start])
 

@@ -1,13 +1,13 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { clockLabel, DEFAULT_CONFIG, speedName, VARIANT_NAMES, type MatchConfig } from '../../shared/config'
+import { clockLabel, DEFAULT_CONFIG, speedName, VARIANT_NAMES } from '../../shared/config'
 import { Match, type MatchState } from '../../shared/match'
 import { CODE_LENGTH, CODE_LETTERS, isCode, randomFace, type Emote, type LobbyMessage, type Guest, type ListedRoom, type RoomState } from '../../shared/protocol'
-import { boardOf, opponentOf, seatsFor, type BoardCount, type Seat } from '../../shared/seats'
+import { boardOf, opponentOf, seatsFor, type Seat } from '../../shared/seats'
 import type { Grade } from '../engine/grade'
 import { face, keepTeams, keptGame, keptTeams, name, playerKey } from '../identity'
 import { Refused, hostRoom, watchLobby, quickRoom, roomExists } from '../net/link'
-import { go } from '../route'
+import { go, way } from '../route'
 import type { Layout, Rect } from '../scene/layout'
 import { Session } from '../session'
 import { tell } from './App'
@@ -15,9 +15,8 @@ import recorded from './games.json'
 import { LOOKS, Part, Portrait, type Look } from './Critter'
 import { Crowd } from './Crowd'
 import { EmoteIcon } from './Emote'
-import { PlayerSheet } from './Player'
+import { Maker } from './Player'
 import { Brilliant, Choices, Icon, Sheet } from './parts'
-import { RoomRules } from './Rules'
 import { SettingsButton } from './Settings'
 import { StageHost } from './StageHost'
 import { Players } from './Strip'
@@ -136,56 +135,52 @@ const Splash = ({ session, children }: { session: Session; children?: ComponentC
 const ownFirst = (people: Guest[]) => { const mine = people.findIndex(p => p.name === name.value && p.face === face.value); return mine < 0 ? people : [people[mine], ...people.filter((_, i) => i !== mine)] }
 
 export function Home() {
-  const { session, rooms, live, here } = useLobby(), [busy, setBusy] = useState<string | null>(null), [creating, create] = useState(false), [boards, setBoards] = useState(keptTeams), [editing, edit] = useState<{ action?: string; then?: () => void } | null>(null), [browsing, browse] = useState(false)
+  const { session, rooms, live, here } = useLobby(), [busy, setBusy] = useState<string | null>(null), [boards, setBoards] = useState(keptTeams), [making, setMaking] = useState(!name.value), [browsing, browse] = useState(false)
   const enter = async (key: string, find: () => Promise<string>) => {
     if (busy) return
     setBusy(key)
     try { go({ page: 'room', code: await find() }) } catch (error) { tell(error instanceof Refused ? error.message : 'Could not reach the server'); setBusy(null) }
   }
-  /** Goes on once the player has made their piece, which they do the first time. */
-  const asPlayer = (action: string, then: () => void) => { if (name.value) then(); else edit({ action, then }) }
+  /** Everyone makes their piece first. The play options are next to it, and their piece in the corner leads back. */
+  const make = (now: boolean) => { way.last = now ? 'back' : 'on'; setMaking(now) }
   const visit = (code: string) => go({ page: 'room', code }), game = keptGame()
   return <main class="home">
     <Splash session={session}>{live && <button type="button" class="button watch-live" onClick={() => visit(live)}><Icon name="eye" />Watch</button>}</Splash>
-    <div class="corner"><button type="button" class="round me" aria-label="Your piece" onClick={() => edit({})}><Portrait face={face.value} /><bdi>{name.value || 'Your piece'}</bdi></button><SettingsButton /></div>
-    <section class="play">
+    <div class="corner">{!making && <button type="button" class="round me" aria-label="Your piece" onClick={() => make(true)}><Portrait face={face.value} /><bdi>{name.value}</bdi></button>}<SettingsButton /></div>
+    <section class="play" key={String(making)} data-way={way.last}>
+      {making ? <>
+        <Maker action={name.value ? 'Save' : 'Next'} onDone={() => make(false)} />
+      </> : <>
       {game && <button type="button" class="button main return" onClick={() => visit(game)}>Return to your game</button>}
       <div class="quick-head"><h2>Quick pairing</h2><Choices label="Teams" value={boards} onChange={value => { setBoards(value); keepTeams(value) }} options={[{ value: 2, label: '2v2' }, { value: 3, label: '3v3' }]} /></div>
       <div class="pairing">{PAIRINGS.map(([speed, ...clocks]) => <div key={speed} role="group" aria-label={speed}>
         <h3><svg viewBox="0 0 40 40" aria-hidden="true"><Part name={`mode-${speed.toLowerCase()}`} /></svg>{speed}</h3>
         {clocks.map(([time, increment]) => {
           const label = clockLabel({ time, increment, delay: 0 })
-          return <button type="button" key={label} disabled={busy !== null} data-busy={busy === label} onClick={() => asPlayer('Play', () => void enter(label, () => quickRoom(time, increment, boards)))}>{label}</button>
+          return <button type="button" key={label} disabled={busy !== null} data-busy={busy === label} onClick={() => void enter(label, () => quickRoom(time, increment, boards))}>{label}</button>
         })}
       </div>)}</div>
       <div class="pair">
-        <button type="button" class="button main" onClick={() => asPlayer('Next', () => create(true))}>Create a room</button>
+        <button type="button" class="button main" disabled={busy !== null} onClick={() => void enter('create', () => hostRoom({ listed: false, config: { ...DEFAULT_CONFIG, boards, time: 300 } }))}>Create a room</button>
         <CodeField onEnter={code => visit(code)} />
       </div>
-      <div class="now"><p role="status">{here && <><b>{here.total} online</b>{here.inRooms > 0 && ` ${here.inRooms} in ${here.inRooms === 1 ? 'a room' : 'rooms'}`}</>}</p>
-        {rooms && rooms.length > 0 && <button type="button" onClick={() => browse(true)}>Public rooms <b>{rooms.length}</b></button>}</div>
+      </>}
+      <div class="now"><p role="status">{here && <b>{here.total} online</b>}</p>
+        {!making && rooms && rooms.length > 0 && <button type="button" onClick={() => browse(true)}>Public rooms <b>{rooms.length}</b></button>}</div>
     </section>
     {here && <Crowd people={ownFirst(here.people)} more={here.more} />}
     {browsing && rooms && <OpenRooms rooms={rooms} onEnter={code => visit(code)} onClose={() => browse(false)} />}
-    {creating && <Create boards={boards} busy={busy !== null} onClose={() => create(false)} onCreate={options => { create(false); void enter('create', () => hostRoom(options)) }} />}
-    {editing && <PlayerSheet action={editing.action} onDone={editing.then} onClose={() => edit(null)} />}
   </main>
-}
-
-function Create({ boards, busy, onClose, onCreate }: { boards: BoardCount; busy: boolean; onClose: () => void; onCreate: (options: { listed: boolean; config: MatchConfig }) => void }) {
-  const [listed, setListed] = useState(false), [config, setConfig] = useState<MatchConfig>({ ...DEFAULT_CONFIG, boards, time: 300 }), change = (patch: Partial<MatchConfig>) => setConfig(now => ({ ...now, ...patch }))
-  return <Sheet title="Create a room" kind="sheet-rules" onClose={onClose}>
-    <RoomRules config={config} listed={listed} onListed={setListed} onChange={change} />
-    <footer><button type="button" class="button main" disabled={busy} onClick={() => onCreate({ listed, config })}>Create</button></footer>
-  </Sheet>
 }
 
 /** Takes a room code, or a pasted link, and goes there once the room is known to exist. */
 function CodeField({ onEnter }: { onEnter: (code: string) => void }) {
   const [value, setValue] = useState(''), [wrong, setWrong] = useState(false)
-  const enter = async (text: string) => {
+  const enter = async (input: HTMLInputElement) => {
     // The last part of a link is its code.
-    const raw = text.toUpperCase().trim().split('/').at(-1) ?? '', code = [...raw].filter(c => CODE_LETTERS.includes(c)).join('').slice(0, CODE_LENGTH)
+    const raw = input.value.toUpperCase().trim().split('/').at(-1) ?? '', code = [...raw].filter(c => CODE_LETTERS.includes(c)).join('').slice(0, CODE_LENGTH)
+    input.value = code
+    if (code === value) return
     setValue(code)
     setWrong(false)
     if (!isCode(code)) return
@@ -195,8 +190,13 @@ function CodeField({ onEnter }: { onEnter: (code: string) => void }) {
       tell('No room has that code')
     } catch { tell('Could not reach the server') }
   }
-  return <form class="code" data-wrong={wrong} onSubmit={event => { event.preventDefault(); void enter(value) }}>
-    <input value={value} onInput={event => enter(event.currentTarget.value)} placeholder="Room code" aria-label="Room code" aria-invalid={wrong} autocomplete="off" autocapitalize="characters" spellcheck={false} enterkeyhint="go" />
+  /** A letter that has no place in a code never shows up. A whole link can still be pasted. */
+  const check = (event: InputEvent) => {
+    const { value: now, selectionStart, selectionEnd } = event.currentTarget as HTMLInputElement, typed = event.data
+    if (typed?.length === 1 && (!CODE_LETTERS.includes(typed.toUpperCase()) || (now.length >= CODE_LENGTH && selectionStart === selectionEnd))) event.preventDefault()
+  }
+  return <form class="code" data-wrong={wrong} onSubmit={event => event.preventDefault()}>
+    <input value={value} onBeforeInput={check} onInput={event => void enter(event.currentTarget)} placeholder="Room code" aria-label="Room code" aria-invalid={wrong} autocomplete="off" autocapitalize="characters" spellcheck={false} enterkeyhint="go" />
   </form>
 }
 

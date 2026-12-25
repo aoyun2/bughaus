@@ -9,6 +9,7 @@
 - **Quick pairing** puts you in a public room with the time control you choose. You can play 2v2 or 3v3. The game starts when every seat is taken.
 - **Create a room** gives you a four-letter code to send to friends. The room is private unless you list it on the home page.
 - The first person in a room is its host. The host sets the rules, starts the games, and can make someone else the host.
+- Anyone in a room can watch instead of playing. If a player leaves during a game or loses their connection, someone who is watching can take over their seat, clock and pieces.
 - When a room has more people than seats, the others wait in line. The host decides whether players take turns or the winners stay.
 
 Teams change after every game, unless the host turns that off. Before a game the host can have two players trade places.

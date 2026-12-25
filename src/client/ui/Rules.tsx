@@ -38,14 +38,14 @@ export function ruleSummary(config: MatchConfig): string {
     !config.repetition && 'No repetition draws', config.delay > 0 && `${config.delay} sec delay`,
     config.talk === 'team' && 'Team chat only', config.talk === 'off' && 'No chat', config.firstTo > 0 && `First to ${config.firstTo}`, config.turns === 'winners' && 'Winners stay', !config.mix && !config.firstTo && config.turns !== 'winners' && 'Same teams each game', config.odds.some(share => share !== 1) && 'Time odds',
   ].filter(rule => rule !== false)
-  const teams = config.boards === 3 ? '3v3, ' : ''
-  return !rules.length ? `${teams}${teams ? 's' : 'S'}tandard rules` : teams + rules.map((rule, i) => (i && !Object.values(VARIANT_NAMES).includes(rule) ? rule[0].toLowerCase() + rule.slice(1) : rule)).join(', ')
+  return rules.map((rule, i) => (i && !Object.values(VARIANT_NAMES).includes(rule) ? rule[0].toLowerCase() + rule.slice(1) : rule)).join(', ')
 }
 
 type Change = (patch: Partial<MatchConfig>) => void
 
 /** Two or three on a team, with two or three boards. */
-export const Teams = ({ boards, disabled, onChange }: { boards: MatchConfig['boards']; disabled?: boolean; onChange: Change }) => <Row name="Teams" note={boards === 2 ? 'Two boards' : 'Three boards'}>
+const Teams = ({ boards, disabled, onChange, onThrees }: { boards: MatchConfig['boards']; disabled?: boolean; onChange: Change; onThrees?: () => void }) => <Row name="Teams">
+  {boards === 3 && onThrees && <button type="button" class="link" onClick={onThrees}>How 3v3 works</button>}
   <Choices label="Teams" value={boards} disabled={disabled} onChange={value => onChange({ boards: value })} options={[{ value: 2, label: '2v2' }, { value: 3, label: '3v3' }]} />
 </Row>
 
@@ -59,13 +59,13 @@ export const Threes = () => <ol class="threes">{PICTURES.map(([text, alt], i) =>
 export const ThreesSheet = ({ onClose }: { onClose: () => void }) => <Sheet title="How 3v3 works" onClose={onClose}><div class="sheet-body"><Threes /></div></Sheet>
 
 const ABOUT: Record<Variant, string> = {
-  standard: 'The usual starting position and rules.', chess960: 'The back rank is shuffled, the same for both sides.', double960: 'The back rank is shuffled for each side on its own.',
+  standard: '', chess960: 'The back rank is shuffled, the same for both sides.', double960: 'The back rank is shuffled for each side on its own.',
   nocastle: 'Kings can’t castle.', hill: 'Get your king to one of the four middle squares to win. Checkmate wins too.', checks: 'Give check three times to win. Checkmate wins too.',
 }
 
 const TABS = ['Clock', 'Variant', 'Pieces', 'Winning', 'Room'] as const
 /** Everything the host can set, a tab at a time, so that each fits on the screen. `onListed` is left out for those who only read. */
-export function RoomRules({ config, listed, disabled: off, onListed, onChange }: { config: MatchConfig; listed: boolean; disabled?: boolean; onListed?: (listed: boolean) => void; onChange: Change }) {
+function RoomRules({ config, listed, disabled: off, onListed, onChange, onThrees }: { onThrees: () => void; config: MatchConfig; listed: boolean; disabled?: boolean; onListed?: (listed: boolean) => void; onChange: Change }) {
   const [tab, open] = useState<(typeof TABS)[number]>('Clock')
   const toggle = (key: 'demote' | 'dropCheck' | 'dropMate' | 'repetition' | 'grading' | 'rotate' | 'mix', name: string, note?: string, disabled = off) =>
     <Row name={name} note={note}><Switch label={name} value={config[key]} disabled={disabled} onChange={value => onChange({ [key]: value })} /></Row>
@@ -73,7 +73,7 @@ export function RoomRules({ config, listed, disabled: off, onListed, onChange }:
     <div class="tabs" role="tablist" aria-label="Rules">{TABS.map(name => <button type="button" key={name} role="tab" aria-selected={tab === name} onClick={() => open(name)}>{name}</button>)}</div>
     <div class="sheet-body rules" role="tabpanel" key={tab}>
       {tab === 'Clock' && <>
-        <Teams boards={config.boards} disabled={off} onChange={onChange} />
+        <Teams boards={config.boards} onThrees={onThrees} disabled={off} onChange={onChange} />
         <ClockPicker clock={config} disabled={off} onChange={onChange} />
       </>}
       {tab === 'Variant' && <>
@@ -106,7 +106,7 @@ export function RoomRules({ config, listed, disabled: off, onListed, onChange }:
       </>}
       {tab === 'Room' && <>
         {onListed && <Row name="Public" note="Anyone can join from the home page"><Switch label="Public" value={listed} onChange={onListed} /></Row>}
-        <Row name="Extra players" note={TURNS[config.turns]}>
+        <Row name="Extra players" note={config.turns === 'even' ? undefined : TURNS[config.turns]}>
           <Choices label="Extra players" value={config.turns} disabled={off} onChange={turns => onChange({ turns })} options={[{ value: 'even', label: 'Take turns' }, { value: 'winners', label: 'Winners stay' }, { value: 'off', label: 'Off' }]} />
         </Row>
         {toggle('mix', 'New teams each game', config.mix && !mixes(config) ? config.firstTo ? 'Teams stay the same in a series' : 'Winners stay on the same team' : undefined, off || config.firstTo > 0 || config.turns === 'winners')}
@@ -120,9 +120,9 @@ export function RoomRules({ config, listed, disabled: off, onListed, onChange }:
 }
 
 /** The room's clock and rules. Everyone can read them, and only the host can change them. `host` is the host's name, or null for the host. */
-export function Rules({ room: { config, listed }, host, onListed, onChange, onClose }: { room: RoomState; host: string | null; onListed: (listed: boolean) => void; onChange: Change; onClose: () => void }) {
+export function Rules({ room: { config, listed }, host, onListed, onChange, onClose, onThrees }: { onThrees: () => void; room: RoomState; host: string | null; onListed: (listed: boolean) => void; onChange: Change; onClose: () => void }) {
   return <Sheet title="Rules" kind="sheet-rules" onClose={onClose}>
     {host !== null && <p class="hint">{host} is the host and sets these.</p>}
-    <RoomRules config={config} listed={listed} disabled={host !== null} onListed={host === null ? onListed : undefined} onChange={onChange} />
+    <RoomRules config={config} listed={listed} disabled={host !== null} onListed={host === null ? onListed : undefined} onChange={onChange} onThrees={onThrees} />
   </Sheet>
 }

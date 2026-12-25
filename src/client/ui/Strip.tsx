@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
 import { POCKET_ROLES, type PocketRole } from '../../shared/board'
-import { RETURN_TIME, type Call, type ChatLine, type Person } from '../../shared/protocol'
+import { COVER_TIME, RETURN_TIME, type Call, type ChatLine } from '../../shared/protocol'
 import { boardOf, boardsFor, colorOf, opponentOf, sharerOf, teamOf, type Seat } from '../../shared/seats'
 import type { Layout, Table } from '../scene/layout'
 import type { Stage } from '../scene/Stage'
@@ -11,7 +11,7 @@ import { Clock, WARN } from './Clock'
 import { CALL_NAMES, PIECE_NAMES } from './copy'
 import { LOOKS, Portrait, type Look } from './Critter'
 import { EmoteIcon } from './Emote'
-import { Icon, PieceIcon, place } from './parts'
+import { PieceIcon, place } from './parts'
 
 /** A player's place: at the board in front, or on the tilted plane. */
 export type Panel = 'front-top' | 'front-bottom' | 'back-top' | 'back-bottom'
@@ -52,7 +52,7 @@ function Shown({ children }: { children: ComponentChildren }) {
   useLayoutEffect(() => {
     const node = element.current!, tile = node.parentElement!, { left, right, top, width } = tile.getBoundingClientRect(), scale = width / tile.offsetWidth
     node.style.setProperty('--most', `${Math.floor((width + 2 * Math.min(left, innerWidth - right)) / scale) + 4}px`)
-    node.toggleAttribute('data-over', top < node.offsetHeight * scale * .9)
+    node.toggleAttribute('data-under', top < node.offsetHeight * scale * .9)
   }, [])
   return <span class="bubble bubble-emote" ref={element}>{children}</span>
 }
@@ -88,10 +88,10 @@ function Slot({ seat, role, count, own, reached }: { seat: Seat; role: PocketRol
 }
 
 /** A player without a connection, and the seconds they have left to return. */
-function Away({ session, since }: { session: Session; since: number }) {
-  const left = () => Math.max(0, Math.ceil((since + RETURN_TIME - session.now()) / 1000)), [seconds, set] = useState(left)
-  useEffect(() => { const timer = setInterval(() => set(left()), 500); return () => clearInterval(timer) }, [since])
-  return <small class="away">{session.room.value?.phase === 'playing' ? `Offline ${seconds}s` : 'Offline'}</small>
+function Away({ session, since, left }: { session: Session; since: number; /** They went on purpose. */ left: boolean }) {
+  const rest = () => Math.max(0, Math.ceil((since + (left ? COVER_TIME : RETURN_TIME) - session.now()) / 1000)), [seconds, set] = useState(rest)
+  useEffect(() => { const timer = setInterval(() => set(rest()), 500); return () => clearInterval(timer) }, [since, left])
+  return <small class="away">{session.room.value?.phase === 'playing' ? `${left ? 'Left' : 'Offline'} ${seconds}s` : left ? 'Left' : 'Offline'}</small>
 }
 
 /** How long a character keeps a face, in ms. */
@@ -119,22 +119,19 @@ function useActing(session: Session, seat: Seat): Look | undefined {
 }
 
 /** One player: a row in their team's colour that continues the board. It has the pieces they hold, a card with their name and time, and their character on the last square. */
-export function Strip({ session, stage, seat, panel, table, leans, chatting, onPerson }: { session: Session; stage: Stage | null; seat: Seat; panel: Panel; table: Table; leans: boolean; /** Whether the chat is in view, so that text is not shown twice. */ chatting: boolean; /** Opens what the host can do with a player. */ onPerson?: (person: Person) => void }) {
+export function Strip({ session, stage, seat, panel, table, leans, chatting }: { session: Session; stage: Stage | null; seat: Seat; panel: Panel; table: Table; leans: boolean; /** Whether the chat is in view, so that text is not shown twice. */ chatting: boolean; }) {
   void session.version.value
   const room = session.room.value, seated = room?.phase !== 'lobby', person = session.at(seat), said = useSaid(session, seat), mine = session.seat.value, me = mine === seat, partner = mine !== null && session.boards === 2 && !me && teamOf(seat) === teamOf(mine), look = useActing(session, seat), winner = room?.phase === 'over' ? session.match?.outcome?.winner ?? null : null, at = place(panel.endsWith('top') ? table.top : table.bottom, leans || panel.startsWith('back'))
-  const emote = Boolean(said?.line?.emote && person && seated), options = Boolean(onPerson && person && !me)
-  return <div class="strip" {...at} style={{ ...at.style, fontSize: `${table.text}px`, '--column': `${table.board.size / 8}px`, '--beside': `${table.side?.width ?? 0}px` }} data-panel={panel} data-solid data-mine={me} data-stacked={table.stacked} data-side={teamOf(seat) === (mine === null ? 0 : teamOf(mine)) ? 'us' : 'them'}>
+  const emote = Boolean(said?.line?.emote && person && seated)
+  return <div class="strip" {...at} style={{ ...at.style, fontSize: `${table.text}px`, '--high': `${table.top.height}px`, '--column': `${table.board.size / 8}px`, '--beside': `${table.side?.width ?? 0}px` }} data-panel={panel} data-solid data-mine={me} data-stacked={table.stacked} data-side={teamOf(seat) === (mine === null ? 0 : teamOf(mine)) ? 'us' : 'them'}>
     <Reserve session={session} stage={stage} seat={seat} own={me} front={panel.startsWith('front')} />
-    {!person && room?.phase === 'lobby' ? <button type="button" class="plate sit" onClick={() => session.send({ t: 'seat', seat })}><Icon name="plus" />Play {colorOf(seat)}</button>
-      : (person || !room || room.phase !== 'lobby') && <div class="plate">
+    {(person || !room || seated) && <div class="plate">
         <div class="card">{[false, true].map(over => <div key={over} class={over ? 'face over' : 'face'} aria-hidden={over}>
           <div class="who"><bdi data-offline={person ? !person.online : undefined}>{person?.name}</bdi>
-            {room?.phase === 'lobby' && person?.id === room.host && <Icon name="crown" />}
-            {person?.away ? <Away session={session} since={person.away} /> : partner && <small>Partner</small>}</div>
+            {person?.away ? <Away session={session} since={person.away} left={person.left === true} /> : partner && <small>Partner</small>}</div>
           {room?.config.variant === 'checks' && session.match && <span class="checks" role={over ? undefined : 'img'} aria-label={over ? undefined : `Checks given: ${session.match.state.boards[boardOf(seat)].checks[colorOf(seat) === 'white' ? 0 : 1]}`}>{[1, 2, 3].map(n => <i key={n} data-on={session.match!.state.boards[boardOf(seat)].checks[colorOf(seat) === 'white' ? 0 : 1] >= n} />)}</span>}
-          {!options && <Clock session={session} seat={seat} over={over} />}
+          <Clock session={session} seat={seat} over={over} />
         </div>)}</div>
-        {options ? <button type="button" class="options" aria-label={`Options for ${person!.name}`} onClick={() => onPerson!(person!)}><Icon name="more" /></button> : null}
         {/* The last square of the row, at the far end from the pieces they hold, so that it is not taken for one of them. */}
         {person && seated && <span class="tile"><Portrait face={person.face} look={look} mood={winner === null ? undefined : winner === teamOf(seat) ? 'won' : 'lost'} />{emote && <Bubble session={session} said={said!} seat={seat} />}</span>}
       </div>}
@@ -149,12 +146,12 @@ function Frame({ table, leans, panel }: { table: Table; leans: boolean; panel: '
 }
 
 /** Every player, each at their own edge of their board. */
-export function Players({ session, stage, layout, onPerson }: { session: Session; stage: Stage | null; layout: Layout; onPerson?: (person: Person) => void }) {
+export function Players({ session, stage, layout }: { session: Session; stage: Stage | null; layout: Layout }) {
   const front = session.focus.value, own = layout.own!
   const tables: ['front' | 'back', Seat, Table][] = [['front', session.bottomSeat(front), own], ...boardsFor(session.boards).filter(board => board !== front).map((board, i): ['back', Seat, Table] => ['back', session.bottomSeat(board), layout.others[i]])]
   const strips = tables.flatMap(([place, bottom, table]): [Panel, Seat, Table][] => [[`${place}-top`, opponentOf(bottom), table], [`${place}-bottom`, bottom, table]])
   return <>
     {tables.map(([place, seat, table]) => <Frame key={boardOf(seat)} table={table} panel={place} leans={layout.joined || place === 'back'} />)}
-    {strips.map(([panel, seat, table]) => <Strip key={`${panel}${seat}`} session={session} stage={stage} seat={seat} panel={panel} table={table} leans={layout.joined} chatting={Boolean(layout.talk)} onPerson={onPerson} />)}
+    {strips.map(([panel, seat, table]) => <Strip key={`${panel}${seat}`} session={session} stage={stage} seat={seat} panel={panel} table={table} leans={layout.joined} chatting={Boolean(layout.talk)} />)}
   </>
 }

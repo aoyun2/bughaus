@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useMemo, useState } from 'preact/hooks'
-import type { ErrorCode, Person } from '../../shared/protocol'
-import { boardOf, colorOf, sharerOf, suppliersOf, teammatesOf, teamOf, type BoardIndex, type Seat } from '../../shared/seats'
+import { isCoverable, type ErrorCode, type Person } from '../../shared/protocol'
+import { boardOf, colorOf, sharerOf, suppliersOf, teammatesOf, teamOf, type Seat } from '../../shared/seats'
 import { makeSquare } from '../../shared/board'
 import { ready } from '../art/ready'
 import { play, playEmote } from '../audio/sound'
@@ -12,13 +12,14 @@ import { go } from '../route'
 import type { Layout } from '../scene/layout'
 import type { Stage } from '../scene/Stage'
 import { Session } from '../session'
-import { change, settings } from '../settings'
+import { settings } from '../settings'
 import { tell } from './App'
 import { PIECE_NAMES } from './copy'
-import { PlayerSheet } from './Player'
+import { Arrive, PlayerSheet } from './Player'
 import { Icon, PieceIcon, place, Sheet } from './parts'
+import { LOOKS, Portrait } from './Critter'
 import { Rules, ThreesSheet } from './Rules'
-import { CrowdSheet, isPairing, Pairing, PersonSheet, Setup } from './Table'
+import { CrowdSheet, Lobby, PersonSheet, useMedia } from './Table'
 import { Result } from './Result'
 import { settingsOpen } from './Settings'
 import { StageHost } from './StageHost'
@@ -30,7 +31,7 @@ const ERRORS: Record<ErrorCode, string> = { full: 'That room is full', kicked: '
 /** However someone comes to a room, they make their piece first. */
 export function RoomScreen({ code }: { code: string }) {
   if (name.value) return <Room code={code} />
-  return <main class="room"><PlayerSheet action="Join" onClose={() => { if (!name.value) go({ page: 'home' }, true) }} /></main>
+  return <main class="room"><Arrive code={code} /></main>
 }
 
 function Room({ code }: { code: string }) {
@@ -54,7 +55,7 @@ function Room({ code }: { code: string }) {
   const room = session.room.value, phase = room?.phase ?? 'lobby', playing = phase === 'playing' && session.seat.value !== null
   useEffect(() => { if (room) keepGame(playing ? code : null) }, [room === null, playing])
   return <main class="room" data-phase={phase}>
-    {!room || !ready.value ? <Joining lost={lost} /> : isPairing(room) ? <Pairing session={session} /> : <StageHost key={room.config.boards} session={session} hand={hand} scene="play">
+    {!room || !ready.value ? <Joining lost={lost} /> : phase === 'lobby' ? <Before session={session} /> : <StageHost key={room.config.boards} session={session} hand={hand} scene="play">
       {(stage, layout) => layout?.others.length === session.boards - 1 && layout.own && <Play session={session} hand={hand} stage={stage} layout={layout} />}
     </StageHost>}
     {lost && room && <div class="lost" role="status">Connection lost. Reconnecting</div>}
@@ -130,30 +131,55 @@ function useWakeLock(session: Session) {
   }, [playing])
 }
 
-type Open = 'talk' | 'threes' | 'name' | 'menu' | 'crowd' | 'rules' | Person | null
+type Open = 'talk' | 'threes' | 'name' | 'crowd' | 'rules' | Person | null
+
+/** What opens over the lobby and over a game. */
+function Sheets({ session, open, setOpen, docked }: { session: Session; open: Open; setOpen: (open: Open) => void; /** The chat is already in view. */ docked: boolean }) {
+  const room = session.room.value!, host = session.isHost.value, close = () => setOpen(null), person = typeof open === 'object' && open ? session.person(open.id) : undefined
+  return <>
+    {open === 'talk' && !docked && <Sheet title="Chat" kind="sheet-chat" onClose={close}><Talk session={session} onSent={close} onCrowd={() => setOpen('crowd')} /></Sheet>}
+    {open === 'crowd' && <CrowdSheet session={session} onPick={setOpen} onClose={close} />}
+    {open === 'threes' && <ThreesSheet onClose={close} />}
+    {open === 'rules' && <Rules room={room} host={host ? null : session.person(room.host)?.name ?? ''} onListed={listed => session.send({ t: 'listed', listed })} onChange={patch => session.send({ t: 'config', patch })} onThrees={() => setOpen('threes')} onClose={close} />}
+    {open === 'name' && <PlayerSheet onDone={() => session.send({ t: 'name', name: name.value, face: face.value })} onClose={close} />}
+    {person && <PersonSheet session={session} person={person} onClose={close} />}
+  </>
+}
+
+const leave = () => go({ page: 'home' })
+
+/** The lobby and what opens over it. */
+function Before({ session }: { session: Session }) {
+  const [open, setOpen] = useState<Open>(null), docked = useMedia('(min-width:1000px) and (min-height:560px)')
+  return <>
+    <Lobby session={session} onChat={docked ? undefined : () => setOpen('talk')} onRules={() => setOpen('rules')} onThrees={() => setOpen('threes')} onPerson={session.isHost.value ? setOpen : undefined} onSelf={() => setOpen('name')} onCrowd={() => setOpen('crowd')} />
+    <Sheets session={session} open={open} setOpen={setOpen} docked={docked} />
+  </>
+}
+
+/** For someone who watches: a player is gone, and they can play on in their place. */
+function Cover({ session }: { session: Session }) {
+  void session.version.value
+  const [, tick] = useState(0), room = session.room.value!, { match } = session, can = session.seat.value === null && room.phase === 'playing' && match
+  useEffect(() => { if (!can) return; const timer = setInterval(() => tick(n => n + 1), 1000); return () => clearInterval(timer) }, [Boolean(can)])
+  const gone = can ? room.people.find(p => isCoverable(p, session.now()) && match.isRunning(boardOf(p.seat!))) : undefined
+  return gone ? <div class="cover" role="alert"><Portrait face={gone.face} look={LOOKS.calm} /><p><b>{gone.name}</b> {gone.left ? 'left the game' : 'lost connection'}</p><button type="button" class="button main" onClick={() => session.send({ t: 'cover', seat: gone.seat! })}>Take over</button></div> : null
+}
 
 function Play({ session, hand, stage, layout }: { session: Session; hand: Hand; stage: Stage | null; layout: Layout }) {
-  const room = session.room.value!, { phase } = room, over = phase === 'over', lobby = phase === 'lobby', host = session.isHost.value, [open, setOpen] = useState<Open>(null), [dismissed, dismiss] = useState(false), close = () => setOpen(null)
+  const { phase } = session.room.value!, over = phase === 'over', [open, setOpen] = useState<Open>(null), [dismissed, dismiss] = useState(false), close = () => setOpen(null)
   useEffect(() => { if (!over) dismiss(false); close() }, [phase])
   useEffect(() => { if (stage) stage.onRefuse = tell }, [stage])
-  const leave = () => go({ page: 'home' }), person = typeof open === 'object' && open ? session.person(open.id) : undefined
   return <>
-    <Players session={session} stage={stage} layout={layout} onPerson={lobby && host ? setOpen : undefined} />
+    <Players session={session} stage={stage} layout={layout} />
     {layout.talk && <div class="docked box" {...place(layout.talk, layout.leans)}><Talk session={session} onCrowd={() => setOpen('crowd')} /></div>}
     {layout.side && <div class="docked" {...place(layout.side, true)} style={{ ...place(layout.side, true).style, '--over': `${Math.max(0, layout.side.x - layout.others[0].board.x)}px` }}><SideTalk session={session} onOpen={() => setOpen('talk')} onCrowd={() => setOpen('crowd')} /></div>}
-    {lobby && <Setup session={session} onRules={() => setOpen('rules')} onThrees={() => setOpen('threes')} />}
     <Countdown session={session} />
     <Waiting session={session} />
     {hand.choice.value && stage && <Promotion hand={hand} stage={stage} color={colorOf(session.seat.value!)} />}
-    {open === 'menu' && <div class="shade" data-solid onClick={close} />}
-    <Bar session={session} at={place(layout.bar!, layout.leans)} upright={!layout.leans} talk={!layout.talk && !layout.side} eye={!layout.talk && (!layout.side || session.boards === 3)} onTalk={() => setOpen('talk')} onCrowd={() => setOpen('crowd')} onResult={over && dismissed ? () => dismiss(false) : null}
-      menu={open === 'menu' ? <Menu session={session} onClose={close} onName={() => setOpen('name')} onLeave={leave} /> : null} onMenu={() => setOpen(open === 'menu' ? null : 'menu')} />
-    {open === 'talk' && !layout.talk && <Sheet title="Chat" kind="sheet-chat" onClose={close}><Talk session={session} onSent={close} onCrowd={() => setOpen('crowd')} /></Sheet>}
-    {open === 'crowd' && <CrowdSheet session={session} onPick={setOpen} onClose={close} />}
-    {open === 'threes' && <ThreesSheet onClose={close} />}
-    {open === 'rules' && <Rules room={room} host={host ? null : session.person(room.host)?.name ?? ''} onListed={listed => session.send({ t: 'listed', listed })} onChange={patch => session.send({ t: 'config', patch })} onClose={close} />}
-    {open === 'name' && <PlayerSheet onDone={() => session.send({ t: 'name', name: name.value, face: face.value })} onClose={close} />}
-    {person && <PersonSheet session={session} person={person} onClose={close} />}
+    <Bar session={session} at={place(layout.bar!, layout.leans)} upright={!layout.leans} talk={!layout.talk && !layout.side} eye={!layout.talk && (!layout.side || session.boards === 3)} onTalk={() => setOpen('talk')} onCrowd={() => setOpen('crowd')} onResult={over && dismissed ? () => dismiss(false) : null} />
+    <Cover session={session} />
+    <Sheets session={session} open={open} setOpen={setOpen} docked={Boolean(layout.talk)} />
     {over && !dismissed && <Result session={session} onLeave={leave} onClose={() => dismiss(true)} />}
   </>
 }
@@ -169,39 +195,26 @@ function Sure({ label, confirm, strong, disabled, children, onDo }: { label: str
   return <button type="button" disabled={disabled} data-asked={asked} data-strong={strong} onClick={() => { if (confirm && !asked) return ask(true); ask(false); onDo() }}>{children}{asked ? `${label}?` : label}</button>
 }
 
-type Place = ReturnType<typeof place>
+type Place = Partial<ReturnType<typeof place>>
 
-function Bar({ session, at, upright, talk, eye, menu, onTalk, onCrowd, onMenu, onResult }: {
-  session: Session; at: Place; upright: boolean; talk: boolean; /** Whether the spectators are listed here rather than by the chat. */ eye: boolean; menu: ComponentChildren; onTalk: () => void; onCrowd: () => void; onMenu: () => void; onResult: (() => void) | null
+function Bar({ session, at, upright, talk, eye, onTalk, onCrowd, onResult }: {
+  session: Session; at: Place; upright: boolean; talk: boolean; /** Whether the spectators are listed here rather than by the chat. */ eye: boolean; onTalk: () => void; onCrowd: () => void; onResult: (() => void) | null
 }) {
   void session.version.value
-  const room = session.room.value!, lobby = room.phase === 'lobby', crowd = room.people.filter(p => p.seat === null).length
+  const room = session.room.value!, crowd = room.people.filter(p => p.seat === null).length
   const seat = session.seat.value, { match } = session, running = seat !== null && room.phase === 'playing' && match!.isRunning(boardOf(seat))
   const ahead = room.line.indexOf(session.me.value)
   const draws = match?.state.draws ?? [], offered = seat !== null && draws.includes(seat), theirs = seat !== null && draws.some(s => teamOf(s) !== teamOf(seat)), away = running && session.focus.value !== boardOf(seat)
   return <div class="bar" data-solid data-upright={upright} {...at}>
-    {menu}
     {away && <button type="button" class="home-board" onClick={() => { session.focus.value = boardOf(seat) }}>Back to my board</button>}
     {talk && !away && <button type="button" data-unread={session.unread.value > 0} onClick={onTalk}><Icon name="chat" />Chat</button>}
     {running && !away && <Sure label={offered ? 'Offered' : theirs ? 'Accept draw' : 'Draw'} confirm={!theirs} strong={theirs && !offered} disabled={offered} onDo={() => session.send({ t: 'draw' })}><b class="half">½</b></Sure>}
     {running && !away && <Sure label="Resign" confirm={settings.value.confirmResign} onDo={() => session.send({ t: 'resign' })}><Icon name="flag" /></Sure>}
-    {seat === null && (ahead < 0 ? <button type="button" onClick={() => session.send({ t: 'line', join: true })}><Icon name="user" />Join queue</button> : <span>{ahead === 0 ? 'Next to play' : `Number ${ahead + 1} in the queue`}</span>)}
-    {lobby && session.isHost.value && <button type="button" onClick={() => session.send({ t: 'shuffle' })}><Icon name="shuffle" />Shuffle</button>}
+    {seat === null && <button type="button" onClick={() => session.send({ t: 'line', join: ahead < 0 })}><Icon name={ahead < 0 ? 'user' : 'eye'} />{ahead < 0 ? 'Play next' : 'Just watch'}</button>}
     {eye && crowd > 0 && <button type="button" aria-label={`Spectators: ${crowd}`} onClick={onCrowd}><Icon name="eye" />{crowd}</button>}
     {onResult && <button type="button" onClick={onResult}><Icon name="flag" />Result</button>}
-    <button type="button" aria-expanded={menu !== null} onClick={onMenu}><Icon name="menu" />Menu</button>
-  </div>
-}
-
-function Menu({ session, onClose, onName, onLeave }: { session: Session; onClose: () => void; onName: () => void; onLeave: () => void }) {
-  const seat = session.seat.value, muted = settings.value.volume === 0, { phase } = session.room.value!, playing = seat !== null && phase === 'playing'
-  return <div class="menu">
-    {phase !== 'lobby' && <button type="button" onClick={() => { session.focus.value = (session.focus.value + 1) % session.boards as BoardIndex; onClose() }}><Icon name="flip" />{seat === null || session.focus.value === boardOf(seat) ? (session.boards === 2 ? 'Swap boards' : 'Next board') : 'Back to my board'}</button>}
-    {phase === 'lobby' && seat !== null && <button type="button" onClick={() => { session.send({ t: 'seat', seat: null }); onClose() }}><Icon name="eye" />Give up my seat</button>}
-    {phase === 'lobby' && <button type="button" onClick={onName}><Icon name="user" />Your piece</button>}
-    <button type="button" onClick={() => change({ volume: muted ? .8 : 0 })}><Icon name={muted ? 'volume' : 'mute'} />{muted ? 'Turn sound on' : 'Turn sound off'}</button>
-    <button type="button" onClick={() => { settingsOpen.value = true; onClose() }}><Icon name="settings" />Settings</button>
-    <Sure label={playing ? 'Leave the game' : 'Leave the room'} confirm={playing} onDo={onLeave}><Icon name="leave" /></Sure>
+    <button type="button" class="gear" aria-label="Settings" onClick={() => { settingsOpen.value = true }}><Icon name="settings" /><span>Settings</span></button>
+    <Sure label="Leave" confirm={running} onDo={leave}><Icon name="leave" /></Sure>
   </div>
 }
 

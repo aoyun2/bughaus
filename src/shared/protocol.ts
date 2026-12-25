@@ -11,6 +11,10 @@ export const CODE_LETTERS = 'BCDFGHJKLMNPQRSTVWXZ'
 export const MAX_PEOPLE = 24
 /** A player who loses their connection in a game has this long to come back before it counts as leaving. */
 export const RETURN_TIME = 60_000
+/** Once a player has been gone this long, someone who watches can play on for them. For a player who left on purpose there is no wait. */
+export const COVER_AFTER = 10_000
+/** How long the seat of a player who left waits for someone to play on. */
+export const COVER_TIME = 20_000
 
 export const EMOTES = ['son', 'who', 'sixseven', 'sideeye', 'haw', 'holding', 'happy', 'cooked', 'ez', 'gg'] as const
 export type Emote = (typeof EMOTES)[number]
@@ -49,6 +53,8 @@ export interface Person {
   online: boolean
   /** When they lost their connection, or null while they are here. */
   away: number | null
+  /** They left a game on purpose. Their seat is free for someone who watches. */
+  left?: true
 }
 
 export type Phase = 'lobby' | 'playing' | 'over'
@@ -89,6 +95,8 @@ export type ClientMessage =
   | { t: 'listed'; listed: boolean }
   /** Joins the end of the line for a seat, or leaves it. */
   | { t: 'line'; join: boolean }
+  /** Plays on for someone who is gone. */
+  | { t: 'cover'; seat: Seat }
   | { t: 'shuffle' }
   /** Has two people change places. */
   | { t: 'trade'; a: string; b: string }
@@ -185,3 +193,6 @@ export const makeCode = (hall: number, random: () => number = Math.random) => {
   const letters = Array.from({ length: CODE_LENGTH - 1 }, () => CODE_LETTERS[Math.floor(random() * CODE_LETTERS.length)]).join('')
   return letters + CODE_LETTERS[(hall + HALLS * CODE_LENGTH - sum(letters)) % HALLS]
 }
+
+/** Whether someone who watches can play on for this person now. */
+export const isCoverable = (p: Person, now: number) => p.seat !== null && !p.online && (p.left === true || (p.away !== null && now - p.away >= COVER_AFTER))

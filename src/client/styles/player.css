@@ -1,0 +1,24 @@
+/* Where a player chooses their name and character: a panel of the home page, the page before a room, or a sheet over a lobby.
+   The character is as tall as the arrows that change it. */
+.player{display:grid;grid-template:auto minmax(0,1fr) auto auto/minmax(0,1fr) minmax(0,1.12fr);gap:12px 18px}
+.player>.text,.player>.main{grid-column:1/3}.player>.main{margin-top:6px}
+.player-now{display:grid;place-items:center;min-height:0}.player-now>span{display:block;width:min(100%,190px);transform-origin:50% 92%}
+.player>.second{grid-area:3/1;min-height:46px;padding:0 10px;font-size:16px}
+.steps{grid-area:2/2/4/3;display:grid;gap:8px}.steps>div{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;text-align:center}.steps b{font-size:16px;font-weight:700}.steps .icon-button{height:46px;color:var(--ink)}
+@media(max-width:370px){.player{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);column-gap:8px}.player>.second{padding:0 4px;gap:6px}.steps b{font-size:14px;letter-spacing:-.02em}.steps>div{grid-template-columns:40px minmax(0,1fr) 40px}.steps .icon-button{width:40px}}
+@media(max-height:610px) and (orientation:portrait){.player{row-gap:8px}.steps{gap:2px}}
+/* The boards would be tiny. */
+@media(max-height:760px) and (orientation:portrait){.home:has(.player) .splash .stage{visibility:hidden}}
+@media(min-width:1000px) and (min-height:800px){.play .player{gap:18px 26px}.play .player-now>span{width:min(100%,240px)}.play .steps{gap:16px}.play .steps b{font-size:18px}}
+.lobby.arrive{grid-template-columns:minmax(0,460px)}
+/* On a sideways phone the button goes beside the name. */
+@media(max-height:520px) and (orientation:landscape){
+  .player{grid-template:44px minmax(0,1fr) auto/minmax(0,1fr) minmax(0,1.12fr);gap:6px 14px}.player>.text{grid-area:1/1;min-width:0;min-height:44px;height:44px}.player>.main{grid-area:1/2;margin:0;min-height:44px;height:44px}
+  .player-now>span{width:min(100%,116px)}.player>.second{min-height:44px;height:44px}.steps{gap:0}.steps .icon-button{height:44px}
+  .lobby.arrive{grid-template-columns:minmax(0,640px)}.arrive .lobby-main{grid-template:auto minmax(0,1fr)/auto minmax(0,1fr);gap:16px 48px}.arrive .player{grid-column:2;grid-row:1/3}.lobby.arrive :is(nav,header){grid-column:1;align-self:start}
+}
+
+/* Screens follow each other from left to right: the piece, the home page, the room. */
+.play[data-way=on]>:not(.now),.lobby[data-way=on]>*{animation:slide .22s cubic-bezier(.2,.8,.3,1)}
+.play[data-way=back]>:not(.now),.lobby[data-way=back]>*{--from:-64px;animation:slide .22s cubic-bezier(.2,.8,.3,1)}
+@keyframes slide{from{transform:translateX(var(--from,64px));opacity:0}}

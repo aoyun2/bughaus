@@ -53,8 +53,9 @@
   .splash p{margin-top:clamp(10px,2vh,20px);font-size:clamp(15px,1.35vw,19px);max-width:27em}
   .splash .stage{inset:26% 0 0}
   .watch-live{right:auto;left:clamp(24px,4vw,64px);bottom:clamp(20px,4vh,40px)}
-  .play{display:flex;flex-direction:column;justify-content:center;padding:84px clamp(40px,4.4vw,90px) calc(var(--crowd) + var(--foot) + 10px) clamp(8px,2vw,40px)}
+  .play{display:flex;flex-direction:column;justify-content:flex-end;padding:84px clamp(40px,4.4vw,90px) calc(var(--crowd) + var(--foot) + 10px) clamp(8px,2vw,40px)}
   .play>*{width:100%;flex:none}
+  .play>.now{left:clamp(8px,2vw,40px);right:clamp(40px,4.4vw,90px)}
   .pairing{gap:clamp(6px,1.5vh,14px)}.pairing button{height:clamp(44px,11.6vh,136px);font-size:clamp(20px,2vw,36px)}.pairing h3{font-size:clamp(15px,1.35vw,21px)}.pairing h3 svg{width:clamp(28px,6vh,56px)}
 }
 /* A sideways phone. */

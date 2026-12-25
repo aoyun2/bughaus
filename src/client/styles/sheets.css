@@ -1,7 +1,7 @@
 /* Panels over the page, with settings and rules.  */
-.sheet-backdrop{position:fixed;inset:0;z-index:40;display:grid;grid-template-columns:minmax(0,1fr);place-items:end center;padding:0 8px calc(env(safe-area-inset-bottom) + 8px);background:#ffcb2ed9;animation:fade .12s}
+.sheet-backdrop{position:fixed;inset:var(--view-top,0) 0 auto;height:var(--view,100dvh);z-index:40;display:grid;grid-template-columns:minmax(0,1fr);place-items:end center;padding:0 8px calc(env(safe-area-inset-bottom) + 8px);background:#ffcb2ed9;animation:fade .12s}
 @keyframes fade{from{opacity:0}}
-.sheet{display:flex;flex-direction:column;width:min(460px,100%);max-height:calc(100dvh - 48px);padding:4px;overflow:hidden;animation:sheet .16s cubic-bezier(.3,0,.2,1),boil .24s step-end 3}
+.sheet{display:flex;flex-direction:column;width:min(460px,100%);max-height:calc(var(--view,100dvh) - 48px);padding:4px;overflow:hidden;animation:sheet .16s cubic-bezier(.3,0,.2,1),boil .24s step-end 3}
 .sheet:focus-visible{outline:none}
 @keyframes sheet{from{transform:translateY(40px);opacity:0}}
 @media(min-width:640px){.sheet-backdrop{place-items:center;padding:12px}}
@@ -9,7 +9,7 @@
 .sheet>header .icon-button{color:inherit}
 .sheet h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sheet-body{overflow-y:auto;overscroll-behavior:contain;padding:10px 22px 22px}
-.sheet>footer{flex:none;padding:12px 22px 20px;border-top:1px solid var(--line)}.sheet>footer .button,.sheet-body>.button{width:100%}
+.sheet-body>.button{width:100%}
 .sheet-body>.button{margin-top:8px}
 .sheet-settings .sheet{max-height:calc(100dvh - 16px)}.sheet-settings .sheet-body{height:min(498px,100dvh - 146px);padding-block:4px 10px}.sheet-settings .tabs{grid-template-columns:repeat(4,auto)}.sheet-settings .rule{min-height:54px;padding:5px 0}
 .sheet-chat .talk{height:auto}.sheet-chat .chat-lines{height:44dvh;min-height:56px;flex:0 1 auto}
@@ -59,31 +59,20 @@ input[type=range]:disabled{opacity:.7;cursor:default}
 .sheet-rules .sheet{max-height:calc(100dvh - 16px)}.sheet-rules .tabs{grid-template-columns:repeat(5,auto);gap:2px}.sheet-rules .tabs button{padding:0 4px;font-size:clamp(13.5px,3.9vw,16px)}
 .sheet-rules .sheet-body{height:410px;padding-block:4px 10px}.sheet-rules .rule{min-height:54px;padding:6px 0}.sheet-rules .hint{padding:0 22px 8px}
 @media(max-height:640px){.sheet-settings .sheet-body{height:calc(100dvh - 134px)}.sheet-settings .rule{min-height:46px;padding:0;gap:0 10px}.sheet-settings .rule small{display:none}.preview{width:min(100%,216px);margin:4px auto 0}.samples{gap:4px;padding:6px 0 2px}.samples i{height:30px;aspect-ratio:auto}.samples.wide i{aspect-ratio:auto}.credits a{padding:8px}}
-@media(max-height:640px){.sheet-rules .sheet-body{height:calc(100dvh - 206px)}.sheet-rules .rule small{display:none}.sheet-rules .rule{min-height:48px;padding:3px 0}.sheet-rules .sheet>header,.sheet-rules .sheet>footer{padding-block:4px}.sheet-rules .clock-picker .presets{padding:4px 0}.variants{gap:5px;padding:2px 0 0}.variants button{min-height:46px;padding:2px 6px}.variants svg{width:30px;height:30px}.about-variant{font-size:13.5px;padding:3px 2px}}
-
-/* The player's character and name. */
-.player{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;container-type:inline-size}
-.player-top{display:grid;grid-template-columns:min(132px,34%) minmax(0,1fr);align-items:center;gap:16px}.player-top>div{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
-.player-now{display:block;transform-origin:50% 92%}
-.player .tabs{display:flex;justify-content:space-between;gap:2px;padding:0}.player .tabs button{padding:0 min(11px,1.9vw);font-size:clamp(13.5px,4vw,15px)}
-/* Three rows, as in the longest list of parts, so that nothing jumps. */
-.looks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:8px;height:calc((100cqw - 32px)*.6 + 16px)}
-.looks:is([data-many="8"],[data-many="12"],[data-many="4"]){grid-template-columns:repeat(4,minmax(0,1fr))}.looks[data-many="6"]{grid-template-columns:repeat(3,minmax(0,1fr))}
-@media(max-height:600px) and (orientation:portrait){.looks{gap:4px;height:calc((100cqw - 20px)/2 + 8px)}.player{gap:7px;padding:6px 16px 12px}}
-.looks button{min-width:0;min-height:0;padding:6px}.feature{display:block;width:100%;height:100%;overflow:visible}
+@media(max-height:640px){.sheet-rules .sheet-body{height:calc(100dvh - 134px)}.sheet-rules .rule small{display:none}.sheet-rules .rule{min-height:48px;padding:3px 0}.sheet-rules .sheet>header{padding-block:4px}.sheet-rules .clock-picker .presets{padding:4px 0}.variants{gap:5px;padding:2px 0 0}.variants button{min-height:46px;padding:2px 6px}.variants svg{width:30px;height:30px}.about-variant{font-size:13.5px;padding:3px 2px}}
 
 /* A sideways phone has room for two columns. */
 @media(max-height:520px) and (orientation:landscape){
   .sheet-backdrop{padding-bottom:4px}.sheet{max-height:calc(100dvh - 8px)}.sheet>header{padding-block:2px}.sheet-body{padding-bottom:12px}
   :is(.sheet-rules,.sheet-settings) .sheet{position:relative;width:min(800px,100%);max-height:calc(100dvh - 8px)}
   :is(.sheet-rules,.sheet-settings) .sheet>header{padding-block:2px}:is(.sheet-rules,.sheet-settings) .tabs{position:absolute;top:8px;left:190px;right:58px;padding:0}
-  :is(.sheet-rules,.sheet-settings) .sheet-body{columns:2;column-gap:30px;column-fill:auto;height:calc(100dvh - 72px)}.sheet-rules .sheet:has(footer) .sheet-body{height:calc(100dvh - 146px)}.sheet-rules .sheet>footer{padding-block:6px}
+  :is(.sheet-rules,.sheet-settings) .sheet-body{columns:2;column-gap:30px;column-fill:auto;height:calc(100dvh - 72px)}
   :is(.sheet-rules,.sheet-settings) :is(.rule,.slider,.presets,.variants,.about-variant,.samples,.preview,.credits){break-inside:avoid}:is(.sheet-rules,.sheet-settings) .rule+.rule{border:0}.sheet-rules .clock-picker{display:contents}
   .sheet-rules .sheet-body{padding-block:0 4px}.sheet-rules .slider{padding-top:0}.sheet-rules .clock-picker .presets{padding:0}.sheet-rules .choices button{padding:0 9px}.sheet-rules .rule>div:first-child{min-width:8em}
-  .sheet-player .sheet{width:min(740px,100%)}.player{grid-template:44px minmax(0,1fr)/300px minmax(0,1fr);gap:10px 24px;container-type:normal;padding-top:4px}
-  .player-top{grid-area:1/1/3/2;align-self:start;grid-template-columns:110px minmax(0,1fr)}.player .tabs{grid-area:1/2}.player .looks{grid-area:2/2/4/3;height:178px}.player .looks[data-many="14"]{grid-template-columns:repeat(7,minmax(0,1fr))}.player .looks[data-many="12"]{grid-template-columns:repeat(6,minmax(0,1fr))}.player>.button{grid-area:3/1;margin:0}
+  .sheet-player .sheet{width:min(460px,100%)}
 }
 @media(max-height:640px){.sheet-person .trades{grid-template-columns:repeat(auto-fit,minmax(48px,1fr));gap:5px;margin-bottom:10px}.sheet-person .trades button{padding:4px 5px 6px;font-size:12px;line-height:1.2}.sheet-person .trades .critter{width:38px}.sheet-person .stack{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sheet-person .stack .button{padding:0 6px;font-size:15px}.sheet-person .rule{padding-top:0}}
 @media(max-height:520px) and (orientation:landscape){.sheet-person .sheet{width:min(640px,100%)}}
 @media(max-width:350px){.sheet .choices button{padding:0 9px}}
 @media(max-width:350px){.samples:not(.wide) button{padding-inline:4px;font-size:11px}.samples:not(.wide) i{margin-inline:5px}}
+@media(min-height:700px){.sheet-person .trades:has(>:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}}

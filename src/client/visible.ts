@@ -5,11 +5,15 @@
 export function trackVisibleHeight() {
   const view = window.visualViewport
   if (!view) return
+  const root = document.documentElement.style
   const update = () => {
+    // What opens over the page stays inside the visible part even with the keyboard up.
+    root.setProperty('--view-top', `${Math.max(0, Math.floor(view.offsetTop))}px`); root.setProperty('--view', `${Math.floor(view.height)}px`)
     if (view.scale > 1.01 || document.activeElement?.matches('input, textarea')) return
-    document.documentElement.style.setProperty('--visible', `${Math.floor(view.height)}px`)
+    root.setProperty('--visible', `${Math.floor(view.height)}px`)
   }
   view.addEventListener('resize', update)
+  view.addEventListener('scroll', update)
   document.addEventListener('focusout', () => setTimeout(update, 300))
   update()
 }

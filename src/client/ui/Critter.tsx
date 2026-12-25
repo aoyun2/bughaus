@@ -124,37 +124,26 @@ const Half = ({ split, left, right, id, children }: { split: string; left: boole
 /** Tears that run down from the eyes, in the space of a face. */
 export const Tears = () => <g class="tears"><Part name="tear" x={-5.6} y={2.8} size={1} /><Part name="tear" x={5.8} y={3.2} size={1} /></g>
 
+/** Deals out the ways to stand about, so that characters next to each other never do the same thing at the same time. */
+let dealt = Math.floor(Math.random() * 7)
+function nextIdle() {
+  dealt = (dealt + 3) % 7
+  const pace = 3.2 + Math.random() * 3.4
+  return { kind: dealt, style: { '--pace': `${pace.toFixed(2)}s`, '--late': `${(-Math.random() * pace).toFixed(2)}s` } }
+}
+
 /** A character on its own. `mood` is how it takes the result of a game. */
 export function Portrait({ face, look, mood, shadow }: { face: number; /** An expression instead of their own. */ look?: Look; mood?: 'won' | 'lost'; /** Only its shape, for a player who is not here yet. */ shadow?: boolean }) {
-  const { shape, letter, flip, tilt, wide } = parts(face), piece = shadow ? <g transform={flip ? MIRROR : undefined}><path d={shape} fill={INK} /><Part name={`${letter}-line`} /></g>
+  const { shape, letter, flip, tilt, wide } = parts(face), [idle] = useState(nextIdle), piece = shadow ? <g transform={flip ? MIRROR : undefined}><path d={shape} fill={INK} /><Part name={`${letter}-line`} /></g>
     : mood === 'lost' ? <Critter face={face} look={LOOKS.bawling}><Tears /></Critter> : <Critter face={face} look={look ?? (mood && LOOKS.laughing)} />
-  return <svg class="critter" data-mood={mood} data-shadow={shadow} viewBox="-1 -3 47 46" aria-hidden="true">
+  return <svg class="critter" data-mood={mood} data-shadow={shadow} data-idle={idle.kind} style={idle.style} viewBox="-1 -3 47 46" aria-hidden="true">
     <Move at={[22.5, FLOOR]} as="stand"><g transform={`translate(22.5 ${FLOOR}) rotate(${tilt.toFixed(1)}) scale(${wide.toFixed(3)} ${(2 - wide).toFixed(3)}) translate(-22.5 ${-FLOOR})`}>{piece}</g></Move>
   </svg>
 }
 
-/** One choice for one part of a character, alone and as large as its tile: a bare piece, a pair of colours, eyes, a nose or a mouth. `lit` is for a dark background. */
-export function Feature({ part, choice, face, lit }: { part: number; choice: number; /** The character it is for, which may face the other way. */ face: number; lit: boolean }) {
-  const { side, flip } = parts(face), tone = lit ? '-w' : ''
-  const draw = (box: string, children: ComponentChildren) => <svg class="feature" viewBox={box} style={flip ? { transform: 'scaleX(-1)' } : undefined} aria-hidden="true">{children}</svg>
-  /** Marks from the sheet, on a square that just holds them. `least` keeps a dot from filling the tile. */
-  const fit = (least: number, ...marks: { name: string; x?: number }[]) => {
-    const boxes = marks.map(({ name, x = 0 }) => { const [, , , , x0, y0, x1, y1] = (art.parts as Record<string, number[]>)[name + tone]; return [x + x0, y0, x + x1, y1] })
-    const [x0, y0, x1, y1] = [0, 1, 2, 3].map(i => Math[i < 2 ? 'min' : 'max'](...boxes.map(box => box[i]))), size = Math.max(least, x1 - x0, y1 - y0) * .84
-    return draw([(x0 + x1 - size) / 2, (y0 + y1 - size) / 2, size, size].join(' '), marks.map(({ name, x }) => <Part key={`${name}${x}`} name={name + tone} x={x} />))
-  }
-  if (part === 0) return draw('-1 -3 47 46', <><path d={art.pieces[choice].shape} fill={PAPER} /><Part name={`${PIECES[choice]}-line`} /></>)
-  if (part === 1) {
-    const [left, right] = PAINTS[choice], blot = 'M20.4 3.2C31 2.3 37.8 9.4 37.3 19.6 36.9 30.4 30.6 37.2 19.8 37 9.2 36.8 2.9 30.2 3.1 19.8 3.3 9.6 9.9 4 20.4 3.2Z'
-    return draw('0 0 40 40', <><clipPath id={`paint-${choice}`}><path d={blot} /></clipPath><g clip-path={`url(#paint-${choice})`}><path d="M0 0H40V40H0Z" fill={left} /><path d="M20.6 0C19.4 13 21.4 26 19.6 40H40V0Z" fill={right} /></g><path d={blot} fill="none" stroke={lit ? PAPER : INK} stroke-width="2.6" /></>)
-  }
-  if (part === 2) return side ? fit(7.5, { name: `eye-${EYES[choice][0]}` }) : fit(15, { name: `eye-${EYES[choice][0]}`, x: -4.6 }, { name: `eye-${EYES[choice][1]}`, x: 4.6 })
-  return part === 3 ? fit(7, { name: `nose-${NOSES[choice]}` }) : fit(8, { name: `mouth-${MOUTHS[choice]}` })
-}
-
 const POKED: Look[] = [LOOKS.amazed, LOOKS.haw, LOOKS.judging, LOOKS.fine, LOOKS.holding, LOOKS.scared, LOOKS.smug]
 /** A character that jumps and pulls a face when it is touched. */
-export function Poke({ face, name }: { face: number; name: string }) {
+export function Poke({ face, name, away, onOpen }: { face: number; name: string; /** They have lost their connection. */ away?: boolean; /** What a tap opens, once the character has jumped. */ onOpen?: () => void }) {
   const [look, pull] = useState<Look>(), button = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (!look) return
@@ -166,5 +155,5 @@ export function Poke({ face, name }: { face: number; name: string }) {
     pull(others[Math.floor(Math.random() * others.length)])
     act(button.current!, 'jump', 'twirl', 'tumble', 'wobble', 'flatten', 'hop', 'sneeze', 'peer')
   }
-  return <button type="button" class="poke" ref={button} aria-label={name} onPointerDown={touch}><Portrait face={face} look={look} /></button>
+  return <button type="button" class="poke" ref={button} aria-label={name} data-away={away} onPointerDown={touch} onClick={onOpen}><Portrait face={face} look={look ?? (away ? LOOKS.calm : undefined)} /></button>
 }

@@ -29,7 +29,7 @@ const rival = (session: Session, id: string) => { const seat = session.person(id
 function Crowd({ session, onCrowd }: { session: Session; onCrowd: () => void }) {
   const people = session.room.value!.people.filter(p => p.seat === null && p.online), shown = people.slice(0, 5)
   if (!people.length) return null
-  return <button type="button" class="watchers" aria-label={`Spectators: ${people.length}`} onClick={onCrowd}><Icon name="eye" /><span>{shown.map(p => <Portrait key={p.id} face={p.face} />)}</span><b>{people.length === 1 ? people[0].name : people.length}</b></button>
+  return <button type="button" class="watchers" aria-label={`Spectators: ${people.length}`} onClick={onCrowd}><span>{shown.map(p => <Portrait key={p.id} face={p.face} />)}</span>{people.length > shown.length && <b>{people.length}</b>}</button>
 }
 
 /** The moves on the board in front, on one line that keeps the latest in view. */
@@ -83,7 +83,7 @@ export function SideTalk({ session, onOpen, onCrowd }: { session: Session; onOpe
   const { silent, table } = useScope(session), [picking, pick] = useState(false), seat = session.seat.value, calling = seat !== null && session.room.value?.phase === 'playing' && !silent
   return <div class="side-talk" data-solid>
     {!picking && <Crowd session={session} onCrowd={onCrowd} />}
-    {picking ? <EmotePicker session={session} scope={table} onSent={() => pick(false)} /> : <button type="button" class="feed" aria-label="Open chat" onClick={onOpen}>{session.chat.value.filter(line => !line.note || session.room.value?.phase !== 'playing').slice(-6).map(line => <Line key={line.id} session={session} line={line} />)}</button>}
+    {picking ? <EmotePicker session={session} scope={table} onSent={() => pick(false)} /> : <button type="button" class="feed" aria-label="Open chat" onClick={onOpen}>{session.chat.value.filter(line => !line.note || session.room.value?.phase !== 'playing').slice(-6).reverse().map(line => <Line key={line.id} session={session} line={line} />)}</button>}
     {calling && !picking && <div class="asks" role="group" aria-label="Tell your partner">
       <h3>Ask for</h3>
       {(Object.keys(PIECE_NAMES) as PocketRole[]).map(role => <button type="button" key={role} aria-label={`Ask for a ${PIECE_NAMES[role]}`} onClick={() => session.send({ t: 'call', call: role })}><PieceIcon color={colorOf(seat)} role={role} /></button>)}
