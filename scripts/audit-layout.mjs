@@ -89,8 +89,8 @@ await Promise.all([0, 1].map(async lane => {
     await button('Settings').click(); await look('settings')
     for (const tab of ['Pieces', 'Game', 'Effects']) { await page.getByRole('tab', { name: tab }).click(); await look(`settings-${tab.split(' ')[0].toLowerCase()}`) }
     await close()
-    await page.locator('.pairing button').first().click(); await look('waiting', 900); await button('Leave').click(); await page.waitForTimeout(400)
-    if (three) { await page.getByRole('radio', { name: '3v3' }).click(); await page.locator('.pairing button').first().click(); await look('waiting-3v3', 900); await button('How 3v3 works').click(); await look('waiting-how'); await close(); await button('Leave').click(); await page.waitForTimeout(400) }
+    await page.locator('.pairing button:visible').first().click(); await look('waiting', 900); await button('Leave').click(); await page.waitForTimeout(400)
+    if (three) { await page.getByRole('radio', { name: '3v3' }).click(); await page.locator('.pairing button:visible').first().click(); await look('waiting-3v3', 900); await button('How 3v3 works').click(); await look('waiting-how'); await close(); await button('Leave').click(); await page.waitForTimeout(400) }
     await button('Create a room').click(); await page.waitForSelector('.lobby')
     await look('room', 700)
     // Four more people, one of them without a seat, join over plain connections.

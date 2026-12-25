@@ -1,4 +1,3 @@
-import type { ComponentChildren } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { PocketRole } from '../../shared/board'
 import { CALLS, CHAT_MAX, EMOTES, type Call, type ChatLine, type Scope } from '../../shared/protocol'
@@ -52,8 +51,7 @@ function EmotePicker({ session, scope, onSent }: { session: Session; scope: Scop
 }
 
 /** Asks the partner for a piece. */
-const Asks = ({ session, seat, children, onSent }: { session: Session; seat: Seat; children?: ComponentChildren; onSent?: () => void }) => <div class="asks" role="group" aria-label="Ask for a piece">
-  {children}
+const Asks = ({ session, seat, onSent }: { session: Session; seat: Seat; onSent?: () => void }) => <div class="asks" role="group" aria-label="Ask for a piece">
   {(Object.keys(PIECE_NAMES) as PocketRole[]).map(role => <button type="button" key={role} aria-label={`Ask for a ${PIECE_NAMES[role]}`} onClick={() => { session.send({ t: 'call', call: role }); onSent?.() }}><PieceIcon color={colorOf(seat)} role={role} /></button>)}
 </div>
 
@@ -93,7 +91,7 @@ export function SideTalk({ session, onOpen, onCrowd }: { session: Session; onOpe
   return <div class="side-talk" data-solid>
     {!picking && <Crowd session={session} onCrowd={onCrowd} />}
     {picking ? <EmotePicker session={session} scope={table} onSent={() => pick(false)} /> : <button type="button" class="feed" aria-label="Open chat" onClick={onOpen}>{session.chat.value.filter(line => !line.note || session.room.value?.phase !== 'playing').slice(-6).reverse().map(line => <Line key={line.id} session={session} line={line} />)}</button>}
-    {calling && !picking && <Asks session={session} seat={seat}><h3>Ask for</h3></Asks>}
+    {calling && !picking && <Asks session={session} seat={seat} />}
     <div class="say"><button type="button" aria-label="Chat" onClick={onOpen}>Chat</button>
       {!silent && <button type="button" class="pick" aria-label="Emotes" aria-expanded={picking} onClick={() => pick(!picking)}><Icon name={picking ? 'close' : 'smile'} /></button>}</div>
   </div>

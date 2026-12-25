@@ -77,9 +77,9 @@ function menu(width: number, height: number): Layout {
   let size = Math.min(width, height)
   for (let i = 0; i < 12; i++) {
     const { width: w, height: h } = plane(size), base = camera.project(pose, w, h), box = around(tables(size).flatMap(t => corners(base, t)))
-    size *= Math.min(width * .95 / box.width, height * .88 / box.height)
+    size *= Math.min(width * .95 / box.width, height * .93 / box.height)
     // There is room above and below for the characters, who stand at the ends of the boards.
-    pose.x += width / 2 - box.x - box.width / 2; pose.y += height * .55 - box.y - box.height / 2
+    pose.x += width / 2 - box.x - box.width / 2; pose.y += height * .53 - box.y - box.height / 2
   }
   const [own, partner] = tables(size), { width: w, height: h } = plane(size), on = ({ board, turn }: Table) => ({ ...camera.onPlane(pose, w, h, board), roll: turn })
   return { eye, own, plane: plane(size), others: [partner], joined: true, leans: true, side: null, talk: null, bar: null, front: on(own), backs: [on(partner)] }
@@ -182,7 +182,7 @@ function tall(width: number, height: number, insets: Insets, boards: BoardCount)
   const own = column ? beside(x, y, size, across, THEIRS, MINE, 'narrow') : table(x, y, size, across, MINE)
   return build(width, height, own, { x, y: top + spare * .3, width: across, height: high }, (w, h) => {
     if (boards === 3) {
-      const [others, high] = pair(w, h, 10), left = h - high - 10, roomy = left >= ASKS
+      const [others, high] = pair(w, room > 600 ? h - ASKS - 10 : h, 10), left = h - high - 10, roomy = left >= ASKS
       return { others: roomy ? others : pair(w, h, 10, (h - high) / 2)[0], side: roomy ? { ...below(others), y: high + 10, height: left } : null, talk: null, bar: null }
     }
     const partner = beside(0, 0, mate, w, SMALL, SMALL, 'wide')

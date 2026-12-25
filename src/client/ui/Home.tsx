@@ -138,8 +138,10 @@ const Splash = ({ session, children }: { session: Session; children?: ComponentC
 /** The player stands in front of everyone else. */
 const ownFirst = (people: Guest[]) => { const mine = people.findIndex(p => p.name === name.value && p.face === face.value); return mine < 0 ? people : [people[mine], ...people.filter((_, i) => i !== mine)] }
 
+const Mode = ({ speed }: { speed: string }) => <svg viewBox="0 0 40 40" aria-hidden="true"><Part name={`mode-${speed.toLowerCase()}`} /></svg>
+
 export function Home() {
-  const { session, rooms, live, here } = useLobby(), [busy, setBusy] = useState<string | null>(null), [boards, setBoards] = useState(keptTeams), [making, setMaking] = useState(!name.value), [browsing, browse] = useState(false)
+  const { session, rooms, live, here } = useLobby(), [busy, setBusy] = useState<string | null>(null), [boards, setBoards] = useState(keptTeams), [making, setMaking] = useState(!name.value), [browsing, browse] = useState(false), [chosen, choose] = useState('Blitz')
   const enter = async (key: string, find: () => Promise<string>) => {
     if (busy) return
     setBusy(key)
@@ -157,8 +159,10 @@ export function Home() {
       </> : <>
       {game && <button type="button" class="button main return" onClick={() => visit(game)}>Return to your game</button>}
       <div class="quick-head"><h2>Quick join</h2><Choices label="Teams" value={boards} onChange={value => { setBoards(value); keepTeams(value) }} options={[{ value: 2, label: '2v2' }, { value: 3, label: '3v3' }]} /></div>
-      <div class="pairing">{PAIRINGS.map(([speed, ...clocks]) => <div key={speed} role="group" aria-label={speed}>
-        <h3><svg viewBox="0 0 40 40" aria-hidden="true"><Part name={`mode-${speed.toLowerCase()}`} /></svg>{speed}</h3>
+      {/* A phone shows the clocks of one speed at a time, and leaves the height to the boards. */}
+      <div class="speeds"><Choices label="Speed" value={chosen} onChange={choose} options={PAIRINGS.map(([speed]) => ({ value: speed as string, label: <><Mode speed={speed} />{speed}</> }))} /></div>
+      <div class="pairing">{PAIRINGS.map(([speed, ...clocks]) => <div key={speed} role="group" aria-label={speed} data-chosen={speed === chosen}>
+        <h3><Mode speed={speed} />{speed}</h3>
         {clocks.map(([time, increment]) => {
           const label = clockLabel({ time, increment, delay: 0 })
           return <button type="button" key={label} disabled={busy !== null} data-busy={busy === label} onClick={() => void enter(label, () => quickRoom(time, increment, boards))}>{label}</button>

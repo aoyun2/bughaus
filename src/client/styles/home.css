@@ -25,6 +25,7 @@
 /* One speed to a row, and a button for each clock. */
 .pairing{display:grid;gap:clamp(6px,1.2dvh,10px);margin-bottom:clamp(10px,2dvh,20px)}
 .pairing>div{display:grid;grid-template-columns:minmax(62px,.75fr) repeat(3,minmax(0,1fr));align-items:center;gap:8px}
+.speeds{display:none}
 .pairing h3{display:grid;justify-items:center;font-family:var(--head);font-size:16px;font-weight:400;line-height:1;letter-spacing:-.02em}.pairing h3 svg{width:36px;margin-bottom:3px}
 .pairing button{height:clamp(44px,7.2dvh,66px);font-size:clamp(17px,5.2vw,22px);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .code{display:flex;min-width:0;border-radius:var(--r)}
@@ -45,7 +46,11 @@
 .play{pointer-events:none}.play>*{pointer-events:auto}
 @media(max-height:510px) and (orientation:portrait){.splash .stage{visibility:hidden}}
 /* On a phone the boards need the room more than the second sentence. */
-@media(max-width:560px) and (orientation:portrait){.splash p span{display:none}.splash .stage{top:calc(env(safe-area-inset-top) + 100px)}.corner{top:calc(env(safe-area-inset-top) + 10px)}.corner .round{height:44px}}
+@media(max-width:560px) and (orientation:portrait){
+  .home{--crowd:clamp(48px,9.5dvh,92px)}.quick-head{margin-bottom:8px}.friends{display:none}
+  .speeds{display:block;margin-bottom:8px}.speeds .choices button{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 4px}.speeds svg{width:24px;height:24px}
+  .pairing>div{grid-template-columns:repeat(3,minmax(0,1fr))}.pairing>div:not([data-chosen=true]),.pairing h3{display:none}.pairing{margin-bottom:14px}
+  .splash p span{display:none}.splash .stage{top:calc(env(safe-area-inset-top) + 100px)}.corner{top:calc(env(safe-area-inset-top) + 10px)}.corner .round{height:44px}}
 @media(max-height:610px) and (orientation:portrait){.splash p{display:none}.splash .stage{inset:calc(env(safe-area-inset-top) + 66px) 0 0}.corner{top:calc(env(safe-area-inset-top) + 8px)}}
 @media(min-width:760px) and (orientation:landscape),(orientation:landscape) and (max-height:520px){
   .home{display:grid;grid-template-columns:minmax(0,1.42fr) minmax(400px,1fr)}

@@ -17,12 +17,12 @@
 .strip{position:absolute;z-index:3;display:flex;color:var(--ink);transition:opacity .15s}
 .strip:has(.bubble){z-index:23}
 .stage[data-swapping] :is(.strip,.frame,.docked:has(.side-talk),.bar[data-upright=true]){opacity:0}
-/* A player's nameplate, the same on every board: their name, their time and their character on an outlined plate. A red ring around it means the player's own team.
+/* A player's nameplate, the same on every board: their name, their time and their character on an outlined plate. The names of the player's own team are red.
    The time they have left is a bar behind the text, white or black like their pieces, which gets shorter from the left. Text on the bar is a second copy that is cut together
    with it. The time is faint while it does not run. The character is half as tall again as the plate, so its head is well above the outline. */
 .plate{--tall:clamp(26px,var(--high)*.74,46px);--tile:min(var(--high)*1.08,var(--tall)*1.8);position:relative;flex:1;min-width:0;max-width:330px;margin-left:auto;display:flex;align-items:flex-end;padding:0 4px 3px 0}
 .card{position:relative;flex:1;min-width:0;height:var(--tall);border:0 solid;border-image:var(--yellow-1) 45 fill/calc(var(--tall)*.44);background:linear-gradient(var(--table) 0 0) center/calc(100% - 14px) calc(100% - 14px) no-repeat}
-.strip[data-side=us] .card::before{content:'';position:absolute;z-index:-1;inset:-3.5px;border-radius:calc(var(--tall)*.42);background:var(--red)}.plate{isolation:isolate}
+.strip[data-side=us] .who{color:var(--red)}
 .tile{position:absolute;z-index:2;right:7px;bottom:1px;width:var(--tile);height:var(--tile);display:grid;align-items:end;pointer-events:none}
 .tile .critter{height:100%}
 .face{display:flex;align-items:center;gap:5px;height:100%;padding:0 calc(var(--tile) + 6px) 0 clamp(8px,var(--tall)*.3,12px)}
@@ -34,7 +34,7 @@
 /* With little width the name is over the time. */
 .strip[data-stack=true] .plate{--tall:44px;--tile:54px;padding:0 3px 2px}
 .strip[data-stack=true] .face{display:grid;grid-template:auto auto/minmax(0,1fr);align-content:center;justify-items:start;gap:1px 0;padding:0 calc(var(--tile) - 4px) 0 13px}.strip[data-stack=true] .time-bar{padding:0 calc(var(--tile) - 10px) 0 7px}
-.strip[data-stack=true] .who{width:100%;font-size:14px}.strip[data-stack=true] .time{font-size:19px}.strip[data-stack=true] .tile{right:5px;bottom:4px}
+.strip[data-stack=true] .who{width:100%;font-size:13px}.strip[data-stack=true] .time{font-size:18px}.strip[data-stack=true] .tile{right:5px;bottom:4px}
 .strip[data-stack=true] .checks{position:absolute;right:calc(var(--tile) - 6px);bottom:8px;flex-direction:row}
 /* In a column the character stands beside them, or on the plate where that is too narrow. */
 .strip[data-column]{align-items:flex-end}.strip[data-column] .plate{max-width:none}
@@ -105,5 +105,14 @@
 .watching-sign{top:calc(var(--front-y) - 28px);animation:sign 1.7s both}.watching-sign>p{font-size:min(17px,var(--front)*.053);max-width:94%;padding:3px 18px 3px 14px;gap:9px;white-space:nowrap}.watching-sign .icon{width:22px;height:22px}
 @keyframes sign{0%{transform:translateY(-60px) scale(1.25);opacity:0}9%{transform:scale(1.08,.86);opacity:1}15%,86%{transform:none;opacity:1}100%{transform:scale(.9);opacity:0}}
 .station{transition:opacity .2s}[data-watching] .station[data-front]{opacity:.62}
-.strip[data-column] .bubble.bubble-emote{width:84px}
 @media(max-width:350px){.strip[data-column=narrow] .time{font-size:17px}.strip[data-column=narrow] .who{font-size:11.5px}}
+/* A phone has no bar: the whole plate is white or black, like their pieces. */
+@media(max-width:760px),(max-height:520px){
+  .time-bar{display:none}.card{border-image-source:var(--paper-1);background-image:linear-gradient(var(--card) 0 0)}
+  [data-color=black] .card{border-image-source:var(--black-1);background-image:linear-gradient(#25211b 0 0);color:#fff}
+  .card[data-low] .time{color:var(--red);opacity:1}
+  /* An emote stands in for the character there, so that it covers no buttons and no board. */
+  .tile:has(.bubble-emote)>.critter{opacity:0}
+  .strip .bubble.bubble-emote,.strip .bubble.bubble-emote[data-under]{top:auto;bottom:0;width:max(calc(var(--tile)*1.12),52px);padding:0;border:0;border-image:none;background:none;transform-origin:50% 100%;animation:pop .2s cubic-bezier(.3,1.5,.5,1)}
+  .strip[data-column=narrow] .bubble.bubble-emote.bubble-emote{bottom:5px}
+}

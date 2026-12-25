@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers'
-import { makeCode, type ClientMessage, type ListedRoom, type ServerMessage, type WatchMessage } from '../shared/protocol'
+import { makeCode, packFaces, type ClientMessage, type ListedRoom, type ServerMessage, type WatchMessage } from '../shared/protocol'
 import type { RoomCard } from './page'
 import { Room, type RoomHost, type RoomOptions, type SavedRoom } from '../shared/room'
 import type { BoardCount } from '../shared/seats'
@@ -42,8 +42,8 @@ export interface HallReport {
   waiting: string[]
   /** The public game on two boards with the most people in it, for the home page. */
   game: { code: string; seated: number } | null
-  /** People in any room here, private ones included. */
-  online: number
+  /** The characters of everyone in a room here, private ones included, packed. */
+  faces: string
   full: boolean
   empty: boolean
 }
@@ -66,7 +66,7 @@ class Table implements RoomHost {
   /** When each seat promised by quick join lapses. */
   promised: number[] = []
   /** How many people the lobby knows of. */
-  private told = 0
+  private told = ''
   private timer: ReturnType<typeof setTimeout> | null = null
 
   constructor(readonly code: string, readonly saved: SavedRoom, private hall: Hall) { this.room = new Room(saved, this) }
@@ -75,10 +75,10 @@ class Table implements RoomHost {
   send(person: string, message: ServerMessage) { this.hall.deliver(this.code, person, message) }
   save() { this.hall.changed(this.code) }
   list(row: ListedRoom | null) {
-    const { online } = this
-    if (JSON.stringify(row) === JSON.stringify(this.row) && online === this.told) return
+    const { faces } = this
+    if (JSON.stringify(row) === JSON.stringify(this.row) && faces === this.told) return
     this.row = row
-    this.told = online
+    this.told = faces
     this.hall.reportSoon()
   }
   show(message: WatchMessage) { this.hall.show(this, message) }
@@ -90,7 +90,8 @@ class Table implements RoomHost {
 
   private get places() { return this.room.state.config.boards * 2 }
 
-  get online() { return this.room ? this.room.state.people.filter(p => p.online).length : 0 }
+  /** The characters of everyone here. */
+  get faces() { return this.room ? packFaces(this.room.state.people.filter(p => p.online).map(p => p.face)) : '' }
 
   /** People here, or a full table while they are expected. */
   get people() {
@@ -195,7 +196,7 @@ export class Hall extends DurableObject<Env> {
       rows: inOrder(tables.flatMap(({ row }) => row ?? [])),
       waiting: [...new Set(tables.filter(table => table.isWaiting).map(({ room: { state: { config } } }) => clockKey(config.time, config.increment, config.boards)))],
       game: game ? { code: game.code, seated: game.row!.seated } : null,
-      online: tables.reduce((sum, table) => sum + table.online, 0),
+      faces: tables.map(table => table.faces).join(''),
       full: this.isFull,
       empty: !tables.length,
     }

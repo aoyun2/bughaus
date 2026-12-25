@@ -13,12 +13,12 @@ const SHOWN_AFTER = 6000
 const NEWS_AFTER = 1200, NEWS_EACH = 4
 /** A page that has not been heard from for this long is gone, in ms. */
 const SILENT = BEAT_EVERY * 2.25
-/** How many of the people on the home page are sent with their names, and how many after them as characters only. */
+/** How many of the people on the home page are sent with their names, and how many others as characters only. */
 const NAMED = 100, FACES = 900
 /** A name and a character take less than this many characters, and nobody changes theirs this often in one visit. */
 const HELLO_MAX = 300, HELLOS = 60
 
-const NOTHING: HallReport = { rows: [], waiting: [], game: null, online: 0, full: false, empty: false }
+const NOTHING: HallReport = { rows: [], waiting: [], game: null, faces: '', full: false, empty: false }
 
 /** What is kept with the connection of someone on the home page. */
 interface Visitor extends Guest { key: string; said: number; since: number }
@@ -154,9 +154,10 @@ export class Lobby extends DurableObject<Env> {
       const visitor = socket.readyState === WebSocket.OPEN ? socket.deserializeAttachment() as Visitor | null : null
       if (visitor && visitor.since >= (visitors.get(visitor.key)?.since ?? 0)) visitors.set(visitor.key, visitor)
     }
-    const inRooms = [...this.halls.values()].reduce((sum, { online }) => sum + online, 0)
+    // Those who are playing or watching somewhere follow, without their names.
     const newest = [...visitors.values()].sort((a, b) => b.since - a.since), people = newest.slice(0, NAMED).map(({ name, face }): Guest => ({ name, face }))
-    return JSON.stringify({ t: 'here', total: visitors.size + inRooms, inRooms, people, more: packFaces(newest.slice(NAMED, NAMED + FACES).map(({ face }) => face)) } satisfies LobbyMessage)
+    const others = packFaces(newest.slice(NAMED).map(({ face }) => face)) + [...this.halls.values()].map(({ faces }) => faces ?? '').join('')
+    return JSON.stringify({ t: 'here', total: people.length + others.length / 3, people, more: others.slice(0, FACES * 3) } satisfies LobbyMessage)
   }
 
   /** Lets go of pages that have gone silent, such as those on a phone that went to sleep. */

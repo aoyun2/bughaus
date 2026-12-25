@@ -143,8 +143,8 @@ export type LobbyMessage =
   | { t: 'rooms'; rooms: ListedRoom[] }
   /** The public game shown on the home page, as it is played; null when there is none. */
   | { t: 'live'; message: WatchMessage | null }
-  /** Who is on the site: how many, how many of them are in rooms, and those on the home page, the newest first. `more` is the characters of those after the first hundred. */
-  | { t: 'here'; total: number; inRooms: number; people: Guest[]; more: string }
+  /** Who is on the site: how many, and those on the home page, the newest first. `more` is the characters of everyone else: those after the first hundred, and those in rooms. */
+  | { t: 'here'; total: number; people: Guest[]; more: string }
 
 export type ErrorCode = 'full' | 'kicked' | 'missing' | 'slow-down'
 
