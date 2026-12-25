@@ -23,5 +23,7 @@
     { "name": "OPENS", "namespace_id": "1", "simple": { "limit": 60, "period": 60 } },
     { "name": "JOINS", "namespace_id": "2", "simple": { "limit": 180, "period": 60 } }
   ],
+  // Says when the running code was deployed, so that a server that still has older code can tell and restart.
+  "version_metadata": { "binding": "VERSION" },
   "observability": { "enabled": true }
 }

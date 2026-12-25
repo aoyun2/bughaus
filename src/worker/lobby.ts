@@ -4,7 +4,7 @@ import { BEAT, BEAT_EVERY, cleanName, HALLS, hallOf, isFace, nickname, packFaces
 import type { RoomOptions } from '../shared/room'
 import type { BoardCount } from '../shared/seats'
 import type { Env } from './env'
-import { clockKey, inOrder, type HallReport } from './hall'
+import { clockKey, deployed, inOrder, type HallReport } from './hall'
 
 /** A finished game stays on the home page this long before the next one takes its place. */
 const SHOWN_AFTER = 6000
@@ -62,7 +62,7 @@ export class Lobby extends DurableObject<Env> {
     for (let hall = 0; hall < HALLS; hall++) {
       if (this.halls.get(hall)?.full) continue
       if (!this.halls.has(hall)) this.know(hall, NOTHING)
-      const code = await this.hall(hall).open(options).catch(() => null)
+      const ask = () => this.hall(hall).open(options, deployed(this.env)), code = await ask().catch(ask).catch(() => null)
       if (code) return code
       this.halls.set(hall, { ...this.halls.get(hall) ?? NOTHING, full: true })
     }
@@ -91,10 +91,13 @@ export class Lobby extends DurableObject<Env> {
 
   // What halls report
 
-  hear(hall: number, report: HallReport) {
+  /** Takes a hall's report, and answers with when this lobby was deployed. Whichever of the two is older restarts. */
+  hear(hall: number, report: HallReport, version = 0) {
+    if (version > deployed(this.env)) setTimeout(() => this.ctx.abort('A newer version was deployed'), 50)
     this.know(hall, report)
     this.newsSoon()
     void this.showNext()
+    return deployed(this.env)
   }
 
   /** Halls with rooms are remembered, so that the lobby can ask them for reports after a restart. */

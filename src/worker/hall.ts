@@ -48,6 +48,9 @@ export interface HallReport {
   empty: boolean
 }
 
+/** When the code that is running was deployed. */
+export const deployed = (env: Env) => Date.parse(env.VERSION?.timestamp ?? '') || 0
+
 export const ROWS_MAX = 40
 export const clockKey = (time: number, increment: number, boards: BoardCount) => `${time}+${increment} on ${boards}`
 /** Whether someone can still join this room and play. */
@@ -152,8 +155,9 @@ export class Hall extends DurableObject<Env> {
 
   // Opening and finding rooms
 
-  /** Opens a room, or returns null when the hall is full. */
-  open(options: RoomOptions): string | null {
+  /** Opens a room, or returns null when the hall is full. `version` is when the lobby was deployed. If that is later, this hall restarts instead, and the lobby asks again. */
+  async open(options: RoomOptions, version = 0): Promise<string | null> {
+    if (version > deployed(this.env)) await this.renew()
     if (this.isFull) return null
     let code = makeCode(this.number)
     while (this.tables.has(code)) code = makeCode(this.number)
@@ -206,13 +210,24 @@ export class Hall extends DurableObject<Env> {
       const report = this.report(), text = JSON.stringify(report)
       let reached = true
       if (text !== this.reported) {
-        try { await this.env.LOBBY.getByName('lobby').hear(this.number, report); this.reported = text } catch { reached = false }
+        try { const version = await this.env.LOBBY.getByName('lobby').hear(this.number, report, deployed(this.env)); this.reported = text; if (version > deployed(this.env)) await this.renew() } catch { reached = false }
       }
       this.reporting = false
       // Something may have changed while the lobby was answering. A full hall has to notice when people have gone.
       if (!reached || report.full) this.reportSoon(REPORT_AGAIN)
       else if (this.stale) this.reportSoon()
     }, after)
+  }
+
+  /**
+   * Starts again with the code that was deployed last. A hall is rarely without a timer, so it could otherwise go on with old
+   * code for hours. Games in progress finish first, and everyone else reconnects to the same rooms.
+   */
+  private async renew() {
+    if ([...this.tables.values()].some(({ room }) => room.state.phase === 'playing' && !room.isEmpty)) return void (this.reported = '')
+    for (const [code, { saved }] of this.tables) void this.ctx.storage.put(`room:${code}`, saved)
+    await this.ctx.storage.sync()
+    this.ctx.abort('A newer version was deployed')
   }
 
   private get isFull() {
