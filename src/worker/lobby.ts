@@ -30,6 +30,8 @@ const parse = (text: string): Partial<Hello> | null => { try { return JSON.parse
  */
 export class Lobby extends DurableObject<Env> {
   private halls = new Map<number, HallReport>()
+  /** When the code of each hall was deployed, as far as they have said. */
+  private versions = new Map<number, number>()
   /** The game on the home page, and the connection its moves arrive on. */
   private live: { feed: WebSocket; room: RoomState | null; match: Match | null } | null = null
   /** The code of the room whose game is on the home page, for as long as it is there. */
@@ -58,9 +60,10 @@ export class Lobby extends DurableObject<Env> {
 
   // Finding rooms. Each returns null when every hall is full or out of reach.
 
-  /** Opens a room in the first hall with space. */
+  /** Opens a room in the first hall with space. Halls that keep older code until their games are over come last. */
   async open(options: RoomOptions): Promise<string | null> {
-    for (let hall = 0; hall < HALLS; hall++) {
+    const behind = (hall: number) => (this.versions.get(hall) ?? Infinity) < deployed(this.env)
+    for (const hall of Array.from({ length: HALLS }, (_, i) => i).sort((a, b) => Number(behind(a)) - Number(behind(b)))) {
       if (this.halls.get(hall)?.full) continue
       if (!this.halls.has(hall)) this.know(hall, NOTHING)
       const ask = () => this.hall(hall).open(options, deployed(this.env)), code = await ask().catch(ask).catch(() => null)
@@ -95,6 +98,7 @@ export class Lobby extends DurableObject<Env> {
   /** Takes a hall's report, and answers with when this lobby was deployed. Whichever of the two is older restarts. */
   hear(hall: number, report: HallReport, version = 0) {
     if (version > deployed(this.env)) setTimeout(() => this.ctx.abort('A newer version was deployed'), 50)
+    this.versions.set(hall, version)
     this.know(hall, report)
     this.newsSoon()
     void this.showNext()
