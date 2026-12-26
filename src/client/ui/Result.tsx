@@ -4,7 +4,7 @@ import { boardOf, opponentOf, seatsFor, seatsOf, teamOf, type Team } from '../..
 import type { Session } from '../session'
 import { END_NAMES } from './copy'
 import { LOOKS, Portrait } from './Critter'
-import { Icon, Name } from './parts'
+import { Name, Tick } from './parts'
 import { Invite, Ready, SetupRules } from './Table'
 
 /** The titles without names, which are set larger. */
@@ -38,7 +38,7 @@ export function Result({ session, onLeave, onClose, onRules }: { session: Sessio
       {!mixed && <strong class="wins">{room.series[team]}</strong>}
       {seatsOf(team, boards).map(s => {
         const { great, brilliant } = grades[s]
-        return <div class="member" key={s}><span class="stand"><Portrait face={session.player(s)?.face ?? 0} mood={outcome.winner === null ? undefined : outcome.winner === team ? 'won' : 'lost'} />{room.ready.includes(session.player(s)?.id ?? '') && <Icon name="check" />}</span><span class="name"><Name>{session.player(s)?.name}</Name></span>{mixed && <strong title="Games won">{room.played.find(p => p.seat === s)?.wins ?? 0}</strong>}{brilliant > 0 && <em title="Brilliant moves">{brilliant}!!</em>}{great > 0 && <em title="Great moves">{great}!</em>}</div>
+        return <div class="member" key={s}><span class="stand"><Portrait face={session.player(s)?.face ?? 0} mood={outcome.winner === null ? undefined : outcome.winner === team ? 'won' : 'lost'} />{room.ready.includes(session.player(s)?.id ?? '') && <Tick />}</span><span class="name"><Name>{session.player(s)?.name}</Name></span>{mixed && <strong title="Games won">{room.played.find(p => p.seat === s)?.wins ?? 0}</strong>}{brilliant > 0 && <em title="Brilliant moves">{brilliant}!!</em>}{great > 0 && <em title="Great moves">{great}!</em>}</div>
       })}
     </li>)}</ul>
     {coming.length > 0 && <div class="swaps" role="group" aria-label={`Next game: ${listed(coming.map(c => c.in.name))} in${leaving.length ? `, ${listed(leaving)} out` : ''}`}>

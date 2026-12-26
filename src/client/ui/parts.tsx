@@ -62,6 +62,9 @@ const ICONS = ['chat', 'flag', 'menu', 'settings', 'close', 'plus', 'copy', 'mor
 type IconName = (typeof ICONS)[number]
 export const Icon = ({ name }: { name: IconName }) => { const at = ICONS.indexOf(name); return <i class={`icon icon-${name}`} aria-hidden="true" style={{ '--x': at % 8, '--y': Math.floor(at / 8) }} /> }
 
+/** At the foot of whoever is ready. */
+export const Tick = () => { const line = 'M3.6 12.4C6.3 14.4 8.4 16.9 9.8 20 12.3 13.4 15.8 8 21 3.8'; return <svg class="tick" viewBox="0 0 24 24" role="img" aria-label="Ready"><path d={line} /><path d={line} /></svg> }
+
 /** Hangs by the head of whoever is on this player's team. Nobody needs telling about themselves. */
 export const Mate = ({ session, seat }: { session: Session; seat: Seat }) => {
   const own = session.seat.value
