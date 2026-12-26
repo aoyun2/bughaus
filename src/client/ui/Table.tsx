@@ -45,7 +45,7 @@ function useSaying(session: Session) {
 }
 
 /** What someone just said, over their head. */
-const Said = ({ line, at, face }: Saying & { face: number }) => line.emote ? <span class="bubble bubble-emote" key={at}><EmoteIcon emote={line.emote} face={face} /></span> : <span class="bubble" key={at}>{line.text}</span>
+const Said = ({ line, at, face }: Saying & { face: number }) => line.emote ? <span class="bubble bubble-emote" key={at}><EmoteIcon emote={line.emote} face={face} /></span> : <span class="bubble" key={at}><span>{line.text}</span></span>
 
 /** A free place: the outlines of random pieces take turns there until somebody comes. */
 function Someone() {
@@ -79,8 +79,8 @@ function Team({ session, team, said, moves: { moving, stop, move }, onPerson, on
       // Pressing a colour swaps it with the partner on the next board, who has the other one.
       const swap = move(person, seats[i + 1] ?? seats[i - 1])
       return <li key={person.id} data-here data-person={person.id} data-spot={at} data-seat={at} data-chosen={person === chosen}>
-        <span class="stand"><Poke face={person.face} name={mine ? 'Change your piece' : open ? `Options for ${person.name}` : person.name} onOpen={chosen ? here && (() => { here(); stop() }) : open} away={!person.online} />{now && <Said {...now} face={person.face} />}</span>
-        <span class="about"><span class="name"><span><Name>{person.name}</Name></span>{person.id === room.host && !isPairing(room) && <Icon name="crown" />}{room.ready.includes(person.id) && <Icon name="check" />}</span>
+        <span class="stand"><Poke face={person.face} name={mine ? 'Change your piece' : open ? `Options for ${person.name}` : person.name} onOpen={chosen ? here && (() => { here(); stop() }) : open} away={!person.online} />{now && <Said {...now} face={person.face} />}{room.ready.includes(person.id) ? <Icon name="check" /> : person.id === room.host && !isPairing(room) && <Icon name="crown" />}</span>
+        <span class="about"><span class="name"><Name>{person.name}</Name></span>
           {person === chosen ? <button type="button" class="colour" onClick={stop}>Cancel</button>
             : chosen ? <button type="button" class="colour" onClick={() => { here?.(); stop() }}>Swap</button>
             : swap ? <button type="button" class="colour" aria-label={`${person.name} plays ${colorOf(at)}. Swap colours`} title="Swap colours" onClick={swap}><Colour seat={at} /></button>

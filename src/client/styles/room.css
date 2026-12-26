@@ -12,9 +12,9 @@
 .lobby h1{font-size:clamp(26px,7.6vw,44px);letter-spacing:-.035em}
 .lobby header .button{flex:none;padding:0 18px}
 .lobby .icon{width:20px;height:20px}
-.teams{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px}
+.teams{container-type:inline-size;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px}
 .versus{align-self:center;font-family:var(--head);font-size:19px}
-.team{min-width:0;padding:10px 8px 10px 6px;display:grid}.team+.team,.versus+.team{padding:10px 6px 10px 8px}
+.team{min-width:0;padding:10px 8px 10px 9px;display:grid}.versus+.team{padding:10px 9px 10px 8px}
 /* A row for each player: their piece, and beside it their name over their colour. Both teams have their pieces on the outside, so that those who play each other look across. */
 .team ul{align-self:center;display:grid;gap:clamp(2px,.7dvh,8px)}
 .team li,.free{display:flex;align-items:center;gap:6px;min-width:0;width:100%}.versus+.team :is(li,.free){flex-direction:row-reverse}
@@ -29,21 +29,24 @@ button.colour{min-height:32px;padding:0 11px 0 5px;font-weight:750;position:rela
 .teams .poke,.watchers-row .poke{touch-action:none}
 :is(.team,.watchers-row):has([data-moving]){position:relative;z-index:5}[data-moving]{z-index:6}[data-moving]>:not(.poke,.stand){visibility:hidden}
 .team li[data-here]:not([data-moved]){animation:land .3s cubic-bezier(.6,0,1,.6)}
-.team .poke,.free .critter{width:var(--piece)}.teams{--piece:clamp(44px,calc((22dvh - 20px)/var(--rows)),min(84px,16.5vw))}.lobby{--rows:2}.lobby[data-boards="3"]{--rows:2.9}.lobby[data-boards="3"] .colour{min-height:24px}.lobby[data-boards="3"] .lobby-main>.table-talk{min-height:88px}.lobby[data-boards="3"] button.colour{min-height:28px}.poke[data-away=true]{opacity:.45}
+.team .poke,.free .critter{width:var(--piece)}.teams{--piece:clamp(44px,calc((22dvh - 20px)/var(--rows)),min(84px,15.7vw))}.lobby{--rows:2}.lobby[data-boards="3"]{--rows:2.9}.lobby[data-boards="3"] .colour{min-height:24px}.lobby[data-boards="3"] .lobby-main>.table-talk{min-height:88px}.lobby[data-boards="3"] button.colour{min-height:28px}.poke[data-away=true]{opacity:.45}
 .team .name,.free b{display:flex;align-items:center;gap:4px;max-width:100%;font-size:15px;font-weight:750;line-height:1.2}
-.name>span{min-width:0}.team .name{font-stretch:84%}.icon-check{color:var(--red)}.team .name .icon{flex:none;width:16px;height:16px}
+.team .name{display:block;width:100%;font-stretch:84%}.versus+.team .name{text-align:right}
+/* The tick of whoever is ready, and until then the host's crown, stands by the foot of the piece, so that the name has the whole line. */
+.stand .icon{position:absolute;right:-4px;bottom:0;width:clamp(15px,var(--piece)*.24,24px);height:auto;aspect-ratio:1}.stand .icon-check{color:var(--red)}.versus+.team .stand .icon{right:auto;left:-4px}
 .free{border-radius:var(--r);text-align:inherit}.free:not(:disabled) b{text-decoration:underline;text-underline-offset:3px}.free:disabled b{color:var(--dim)}
 .free .critter{flex:none;opacity:.12}.free:not(:disabled) .critter{opacity:.3}
 @media(hover:hover){.free:not(:disabled):hover .critter{opacity:.5}}
-.team .bubble{right:auto;left:0;bottom:calc(100% - 10px);max-width:170px;font-size:15px;padding:7px 12px}.versus+.team .bubble{left:auto;right:0}
 /* An emote is the player's own piece, so it stands in for their character and covers nobody else. What they type goes over their own name. */
-.team .stand:has(.bubble-emote) .poke{opacity:0}
-.team .stand .bubble-emote{left:50%;right:auto;bottom:0;translate:-50%;width:100%;max-width:none;padding:0;border:0;border-image:none;background:none;animation:pop .2s cubic-bezier(.3,1.5,.5,1)}
+.lobby [data-person]:has(.bubble-emote) .poke{opacity:0}
+.lobby .bubble-emote{left:50%;right:auto;bottom:0;translate:-50%;width:100%;max-width:none;padding:0;border:0;border-image:none;background:none;animation:pop .2s cubic-bezier(.3,1.5,.5,1)}
 .team .stand:has(.bubble:not(.bubble-emote))+.about{opacity:0}
-.team .stand .bubble:not(.bubble-emote){left:calc(100% + 2px);right:auto;bottom:auto;top:50%;translate:0 -50%;transform-origin:0 50%;max-width:min(230px,28vw)}.versus+.team .stand .bubble:not(.bubble-emote){left:auto;right:calc(100% + 2px);transform-origin:100% 50%}
+/* It is as high as two lines, and wide enough to reach over the "vs" but not to the other team. */
+.team .bubble:not(.bubble-emote){left:calc(100% + 2px);right:auto;bottom:auto;top:50%;translate:0 -50%;transform-origin:0 50%;max-width:min(230px,50cqw + 12px - var(--piece));max-height:none;padding:5px 11px;font-size:14px}.versus+.team .bubble:not(.bubble-emote){left:auto;right:calc(100% + 2px);transform-origin:100% 50%}
+.bubble>span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 /* On a phone the chat has the height that everything else leaves over. */
 .lobby:not(:has(>.docked)){align-content:stretch}.lobby:not(:has(>.docked)){grid-template-rows:minmax(0,1fr)}.table-talk{position:relative;z-index:3;contain:size}.lobby-main>.table-talk{flex:1 1 0;min-height:112px;max-height:360px}
-.table-talk .chat-lines{font-size:16px}.table-talk .chat-lines>div{padding:8px 14px 2px}.table-talk form{margin:4px 8px 8px}
+.table-talk .chat-lines{font-size:16px}.table-talk .chat-lines>div{padding-inline:14px}.table-talk form{margin:4px 8px 8px}
 /* While the emotes take up all the space beside the partner's board, only a cross in the corner is left of the row under it. */
 .side-talk .emote-grid+.say{position:absolute;z-index:1;top:2px;right:2px;margin:0;border:0}
 .lobby .button.main,.lobby-main>.button{min-height:54px}.lobby .watchers{display:none}
@@ -54,14 +57,14 @@ button.colour{min-height:32px;padding:0 11px 0 5px;font-weight:750;position:rela
 .link{flex:none;min-height:44px;padding:0 4px;font-size:15px;font-weight:750;text-decoration:underline;text-underline-offset:3px}
 .watchers-row ul{display:flex;align-items:flex-end;height:46px;padding-right:32px}.watchers-row ul:empty{height:0}.watchers-row li{position:relative;flex:0 1 48px;min-width:0}.watchers-row .poke{display:grid;align-items:end;width:50px;min-height:44px}
 .watchers-row>div{display:flex;align-items:center;justify-content:space-between;height:26px}.watchers-row p{font-size:13px;font-weight:700}.watchers-row .link{margin:-9px 0 -9px auto;font-size:14px}
-.watchers-row .bubble{right:auto;left:50%;translate:-50%;bottom:-8px}.watchers-row li:first-child .bubble{left:0;translate:none}.watchers-row li:last-child:not(:nth-child(-n+5)) .bubble{left:auto;right:-32px;translate:none}.watchers-row .bubble-emote{bottom:calc(100% + 2px);width:76px;padding:4px;overflow:visible}
+.watchers-row .name-tag{right:auto;left:50%;translate:-50%;bottom:-8px}.watchers-row li:first-child .name-tag{left:0;translate:none}.watchers-row li:last-child:not(:nth-child(-n+5)) .name-tag{left:auto;right:-32px;translate:none}
 .looking{justify-content:center;gap:14px}.looking em{font-style:normal;font-size:.85em;text-decoration:underline;text-underline-offset:3px}
 .lobby>.docked{position:relative;height:0;min-height:100%}
 /* On a phone the names need the width, so the shuffle button goes up to the others. */
 @media(max-width:560px) and (orientation:portrait){.lobby-main{position:relative}.versus .round{position:absolute;top:0;right:52px}.teams{gap:6px}.team li,.free{gap:4px}}
-@media(max-width:350px){.teams{gap:3px}.versus{font-size:16px}.team,.versus+.team{padding-inline:4px}.teams{--piece:44px}.colour{gap:1px;font-size:11.5px}.colour .piece-icon{width:18px;height:18px}button.colour{padding:0 8px 0 4px}}
+@media(max-width:350px){.teams{gap:3px}.versus{font-size:16px}.team{padding-inline:6px 7px}.versus+.team{padding-inline:7px 6px}.teams{--piece:44px}.colour{gap:1px;font-size:11.5px}.colour .piece-icon{width:18px;height:18px}button.colour{padding:0 8px 0 4px}}
 @keyframes land{from{transform:translateY(-38%) scale(1.1,.94)}}
-@media(min-width:1000px) and (min-height:560px){.lobby:has(>.docked){grid-template-columns:minmax(0,720px) minmax(0,400px)}.lobby:has(>.docked) .teams{--piece:clamp(60px,calc(30dvh/var(--rows)),140px)}.lobby:has(>.docked) .team{padding:16px}.lobby:has(>.docked) :is(.team li,.free){gap:14px}.lobby:has(>.docked) :is(.name,.free b){font-size:18px}.lobby:has(>.docked) .colour{font-size:15px}}
+@media(min-width:1000px) and (min-height:560px){.lobby:has(>.docked){grid-template-columns:minmax(0,720px) minmax(0,400px)}.lobby:has(>.docked) .teams{--piece:clamp(60px,calc(30dvh/var(--rows)),min(140px,10.5vw))}.lobby:has(>.docked) .team{padding:16px}.lobby:has(>.docked) :is(.team li,.free){gap:14px}.lobby:has(>.docked) :is(.name,.free b){font-size:18px}.lobby:has(>.docked) .colour{font-size:15px}}
 @media(max-height:600px) and (orientation:portrait){.lobby{padding-block:8px 13px}.watchers-row ul:not(:empty){height:36px}.watchers-row li{flex-basis:40px}.watchers-row .poke{width:40px}.watchers-row>div{height:22px}.lobby-main{gap:6px}.lobby-main>.table-talk{min-height:90px}.lobby-main>.button,.lobby .button.main,.lobby .waiting{min-height:46px}}
 @media(max-height:520px) and (orientation:landscape){
   .lobby{padding-block:8px;grid-template-columns:minmax(0,900px)}.lobby-main{display:grid;grid-template:repeat(4,auto) minmax(0,1fr)/minmax(0,1.35fr) minmax(0,1fr);gap:8px 22px}
@@ -111,9 +114,9 @@ button.colour{min-height:32px;padding:0 11px 0 5px;font-weight:750;position:rela
 .talk{container-type:size;display:flex;flex-direction:column;flex:1;height:100%;min-height:0}.talk-top{flex:none;display:flex;align-items:center}.talk-top:empty{display:none}
 .moves{display:flex;flex:1;min-width:0;align-items:center;gap:12px;height:46px;padding:0 18px 0 34px;overflow-x:auto;overscroll-behavior:contain;touch-action:pan-x;-webkit-mask:linear-gradient(90deg,#0000 6px,#000 34px);mask:linear-gradient(90deg,#0000 6px,#000 34px);white-space:nowrap}
 .moves li{display:flex;gap:6px;font-weight:600;opacity:.75}.moves li:last-child{font-weight:750;opacity:1}.moves i{font-style:normal;font-weight:450}
-.chat-lines{-webkit-mask:linear-gradient(#0000,#000 18px);mask:linear-gradient(#0000,#000 18px);font-size:17px;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-user-select:text;user-select:text}
+.chat-lines{-webkit-mask:linear-gradient(#0000 7px,#000 24px);mask:linear-gradient(#0000 7px,#000 24px);font-size:17px;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-user-select:text;user-select:text}
 /* Scrolling starts from the end, so the last line stays in view when lines are added or the list gets smaller. */
-.chat-lines{display:flex;flex-direction:column-reverse}.chat-lines>div{flex:none;display:flex;flex-direction:column;gap:4px;padding:12px 18px 6px;margin-bottom:auto}.docked .chat-lines>div{margin-bottom:0}
+.chat-lines{display:flex;flex-direction:column-reverse}.chat-lines>div{flex:none;display:flex;flex-direction:column;gap:4px;padding:22px 18px 4px;margin-bottom:auto}.docked .chat-lines>div{margin-bottom:0}
 :is(.talk,.feed) p{flex:none;line-height:1.35;overflow-wrap:break-word}
 :is(.talk,.feed) p b{margin-right:6px;font-weight:750}
 :is(.talk,.feed) p small{margin-right:6px;opacity:.75}
@@ -209,6 +212,6 @@ button.colour{min-height:32px;padding:0 11px 0 5px;font-weight:750;position:rela
 /* Red is the player's own team, here and in the names on the nameplates. */
 
 @media(max-height:680px) and (orientation:portrait){.lobby[data-boards="3"] .lobby-main{gap:7px}.lobby[data-boards="3"] .team ul{gap:1px}.lobby[data-boards="3"] .team{padding-block:7px}}
-@media(max-height:600px) and (orientation:portrait){.lobby[data-boards="3"] .lobby-main{gap:5px}.lobby[data-boards="3"] .lobby-main>.table-talk{min-height:64px}.lobby[data-boards="3"] .team{padding-block:4px}}
+@media(max-height:600px) and (orientation:portrait){.lobby[data-boards="3"] .lobby-main{gap:5px}.lobby[data-boards="3"] .lobby-main>.table-talk{min-height:64px}.lobby[data-boards="3"] .team{padding-block:8px}}
 /* The button that closes the emotes keeps its size, however low the card is. */
 .side-talk .emote-grid+.say{height:44px}
