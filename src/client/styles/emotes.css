@@ -17,7 +17,7 @@
 .critter[data-shadow=true] .stand{animation:none}
 @keyframes hop{0%,80%,100%{transform:none}83%{transform:scale(1.07,.9)}87%{transform:translateY(-5px) rotate(-5deg)}91%{transform:none}93%{transform:scale(1.08,.88)}96%{transform:none}}
 @keyframes sway{0%,100%{transform:rotate(-4.5deg)}50%{transform:rotate(4.5deg)}}
-@keyframes breathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.02,.97)}}
+@keyframes breathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.045,.945)}}
 @keyframes shuffle{0%,56%,100%{transform:none}62%{transform:translate(-1.5px,-2px) rotate(-5deg)}68%{transform:translateX(-3px)}76%{transform:translate(-1px,-2px) rotate(5deg)}82%{transform:translateX(1.5px)}90%{transform:translate(.5px,-1.5px) rotate(-3deg)}}
 @keyframes lean{0%,34%,100%{transform:none}42%,66%{transform:rotate(9deg) scale(.98,1.03)}72%{transform:rotate(-3deg)}78%{transform:none}}
 @keyframes nod{0%,60%,100%{transform:none}66%{transform:scale(1.05,.93)}72%{transform:none}78%{transform:scale(1.05,.93)}84%{transform:scale(.98,1.03)}}

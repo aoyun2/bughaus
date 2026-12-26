@@ -99,8 +99,12 @@ export function Acting({ sent, children }: { sent: Sent | null; children: Compon
   }, [shown?.key])
   useLayoutEffect(() => {
     const node = stage.current
-    if (sent?.key === shown?.key) return
-    if (!node || matchMedia('(prefers-reduced-motion: reduce)').matches) return show(sent)
+    if (sent?.key === shown?.key) {
+      // A page in the background holds its animations back but not the time. An emote can be over there before the character has ducked for it, which then stays up.
+      if (motion.current?.effect?.getTiming().fill === 'forwards') motion.current.cancel()
+      return
+    }
+    if (!node || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return show(sent)
     let latest = true
     const old = motion.current, down = motion.current = node.animate([{ transform: getComputedStyle(node).transform }, { transform: LOW }], { duration: 80, easing: 'ease-in', fill: 'forwards' })
     old?.cancel()
