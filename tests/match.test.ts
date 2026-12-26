@@ -257,6 +257,13 @@ describe('clocks', () => {
     expect(m.checkFlags(T0 + 60_000)).toBe(true)
     expect(m.outcome).toMatchObject({ winner: 1, reason: 'time' })
   })
+  it('counts the first flag to fall when both are down', () => {
+    const m = match()
+    m.play(2, { uci: 'e2e4' }, T0 + 1000)
+    m.play(0, { uci: 'e2e4' }, T0 + 2000)
+    m.checkFlags(T0 + 3600_000)
+    expect(m.outcome).toMatchObject({ reason: 'time', board: 1 })
+  })
   it('refuses moves before the start', () => expect(match().play(0, { uci: 'e2e4' }, T0 - 1)).toBeNull())
 })
 

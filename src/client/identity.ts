@@ -1,5 +1,5 @@
 import { signal } from '@preact/signals'
-import { cleanName, isFace, randomFace } from '../shared/protocol'
+import { cleanName, isFace, isKey, randomFace } from '../shared/protocol'
 import { readStored, writeStored } from './settings'
 
 /** The player's name. It is empty until they have made their piece, and nobody gets into a room before that. */
@@ -24,7 +24,7 @@ if (!isFace(kept)) setFace(face.value)
  */
 export function playerKey(): string {
   const kept = fallback ?? readStored<string>('bughaus.key')
-  if (typeof kept === 'string') return kept
+  if (typeof kept === 'string' && isKey(kept)) return kept
   writeStored('bughaus.key', fallback = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''))
   return fallback
 }
@@ -53,8 +53,10 @@ export const testing: number | null | undefined = (() => {
 
 const GAME = 'bughaus.game'
 /** The room of a game this person is still playing, so the front page can lead back to it. */
-export const keepGame = (code: string | null) => writeStored(GAME, code)
+export const keepGame = (code: string) => writeStored(GAME, code)
 export const keptGame = () => readStored<string>(GAME)
+/** The game in this room is over for them. One they still play in another room is kept. */
+export const forgetGame = (code: string) => { if (keptGame() === code) writeStored(GAME, null) }
 
 /** The size of team last chosen for quick join. */
 const TEAMS = 'bughaus.teams'

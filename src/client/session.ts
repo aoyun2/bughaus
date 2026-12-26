@@ -19,6 +19,8 @@ export interface SessionEvents {
   /** The countdown has ended and the clocks run. */
   begin: undefined
   over: undefined
+  /** Someone plays on for this player, who was gone for too long. */
+  covered: Person | undefined
   grade: { event: MoveEvent; grade: Grade }
   chat: ChatLine
   call: { from: Seat; call: Call }
@@ -31,7 +33,7 @@ const GRADE_NODES = 40_000
 const GRADE_QUEUE = 3
 
 /** What is still worth sending after a lost connection returns. */
-const KEPT: ClientMessage['t'][] = ['chat', 'emote', 'resign', 'name', 'seat', 'line', 'config', 'listed']
+const KEPT: ClientMessage['t'][] = ['chat', 'emote', 'resign', 'ready', 'name', 'seat', 'line', 'config', 'listed']
 
 type Handler<K extends keyof SessionEvents> = (detail: SessionEvents[K]) => void
 
@@ -77,10 +79,14 @@ export class Session {
     this.pinger = window.setInterval(() => this.ping(), 8000)
   }
 
+  /** Gives up the seat, too. */
+  leave() { this.send({ t: 'leave' }) }
+
+  /** Ends the visit. A player who goes back a page during a game keeps their seat for as long as after a lost connection. */
   close() {
+    if (this.room.value?.phase !== 'playing' || this.seat.value === null) this.leave()
     this.closed = true
     clearInterval(this.pinger)
-    this.send({ t: 'leave' })
     this.link?.close()
     this.judge.stop()
     this.handlers.clear()
@@ -104,8 +110,8 @@ export class Session {
   }
 
   private sendKept() {
-    // A resignation applies only to the game it was sent in.
-    for (const { message, game } of this.outbox.splice(0)) if (message.t !== 'resign' || game === this.match?.state.startsAt) this.send(message)
+    // A resignation applies only to the game it was sent in, and being ready only to the one that follows.
+    for (const { message, game } of this.outbox.splice(0)) if (!['resign', 'ready'].includes(message.t) || game === this.match?.state.startsAt) this.send(message)
   }
 
   /** The server's clock, as closely as the pings can tell. */
@@ -176,6 +182,8 @@ export class Session {
     // A room that has been playing since before an update does not say who played.
     room.played ??= []
     const before = this.room.value, was = this.match?.state, had = this.seat.value
+    // Chat comes with a fresh join. The device's clock may have changed since the last one, and the network with it.
+    if (chat) this.bestTrip = Infinity
     if (this.bestTrip === Infinity) this.offset = now - Date.now()
     this.match = room.match ? new Match(room.match) : null
     if (this.pending) {
@@ -184,7 +192,7 @@ export class Session {
       const waiting = refused !== seat && moves?.length === ply && room.phase === 'playing'
       if (waiting) {
         this.match!.play(seat, move, this.now())
-        // Chat comes with a fresh join, so the move may have been lost with the old connection. A repeat is ignored.
+        // After a fresh join, the move may have been lost with the old connection. A repeat is ignored.
         if (chat) this.send({ t: 'move', seat, ply, lag: 0, move })
       }
       else this.pending = null
@@ -216,7 +224,8 @@ export class Session {
       }, Math.max(0, game - this.now()) + 5)
     }
     if (over) this.emit('over', undefined)
-    if (chat) this.sendKept()
+    if (had !== null && this.seat.value === null && before?.phase === 'playing' && room.phase === 'playing') this.emit('covered', this.at(had))
+    if (chat) { this.sendKept(); this.ping() }
   }
 
   /** Puts it in the chat when someone comes or goes, or when the host changes the rules. */

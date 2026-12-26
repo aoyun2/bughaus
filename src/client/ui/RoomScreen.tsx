@@ -7,7 +7,7 @@ import { makeSquare } from '../../shared/board'
 import { ready } from '../art/ready'
 import { play, playEmote } from '../audio/sound'
 import { Hand } from '../hand'
-import { beInRoom, face, keepGame, name, playerKey, testing } from '../identity'
+import { beInRoom, face, forgetGame, keepGame, name, playerKey, testing } from '../identity'
 import { Link } from '../net/link'
 import { outdated } from '../net/version'
 import { go } from '../route'
@@ -28,7 +28,7 @@ import { StageHost } from './StageHost'
 import { Players } from './Strip'
 import { SideTalk, Talk } from './Talk'
 
-const ERRORS: Record<ErrorCode, string> = { full: 'That room is full', kicked: 'The host removed you', missing: 'No room has that code', 'slow-down': 'Wait a moment before sending more' }
+const ERRORS: Record<ErrorCode, string> = { full: 'That room is full', kicked: 'The host removed you', missing: 'No room has that code', 'slow-down': 'Wait a moment before sending more', late: 'You weren’t ready in time' }
 
 /** However someone comes to a room, they make their piece first. */
 export function RoomScreen({ code }: { code: string }) {
@@ -43,7 +43,9 @@ function Room({ code }: { code: string }) {
     session.connect(new Link(code, () => ({ t: 'hello', key: playerKey(), name: name.value, face: face.value }), events))
     const off = session.on('error', error => {
       tell(error === 'missing' && session.room.value ? 'That room has closed' : ERRORS[error])
-      if (error !== 'slow-down') go({ page: 'home' }, true)
+      if (error === 'slow-down' || error === 'late') return
+      forgetGame(code)
+      go({ page: 'home' }, true)
     })
     if (import.meta.env.DEV) Object.assign(window, { session })
     return () => { off(); session.close() }
@@ -57,14 +59,14 @@ function Room({ code }: { code: string }) {
     return () => { gone = true; leave() }
   }, [session])
   useSessionSounds(session)
-  usePartnerNotice(session)
+  useNotices(session)
   useWakeLock(session)
   // A page from before an update loads itself again, but not in the middle of a game.
   useSignalEffect(() => { if (outdated.value && session.room.value && session.room.value.phase !== 'playing') location.reload() })
   const lost = useLost(session)
 
   const room = session.room.value, phase = room?.phase ?? 'lobby', playing = phase === 'playing' && session.seat.value !== null
-  useEffect(() => { if (room) keepGame(playing ? code : null) }, [room === null, playing])
+  useEffect(() => { if (playing) keepGame(code); else if (room) forgetGame(code) }, [room === null, playing])
   return <main class="room" data-phase={phase}>
     {!room || !ready.value ? <Joining lost={lost} /> : phase === 'lobby' ? <Before session={session} /> : <StageHost key={room.config.boards} session={session} hand={hand} scene="play">
       {(stage, layout) => layout?.others.length === session.boards - 1 && layout.own && <Play session={session} hand={hand} stage={stage} layout={layout} />}
@@ -114,19 +116,23 @@ function useSessionSounds(session: Session) {
   }, [session])
 }
 
-/** Says who the player is with when a game starts. */
-function usePartnerNotice(session: Session) {
+/** Says who the player is with when a game starts, and who has their seat if someone took over while they were gone. */
+function useNotices(session: Session) {
   useEffect(() => {
-    return session.on('start', () => {
-      const seat = session.seat.value, mates = seat === null ? [] : teammatesOf(seat, session.boards).flatMap(s => session.at(s) ?? [])
-      if (mates.length) tell(`You’re with ${mates.map(p => p.name).join(' and ')}`)
-    })
+    const off = [
+      session.on('start', () => {
+        const seat = session.seat.value, mates = seat === null ? [] : teammatesOf(seat, session.boards).flatMap(s => session.at(s) ?? [])
+        if (mates.length) tell(`You’re with ${mates.map(p => p.name).join(' and ')}`)
+      }),
+      session.on('covered', by => { if (by) tell(`${by.name} took over your seat`) }),
+    ]
+    return () => { for (const stop of off) stop() }
   }, [session])
 }
 
-/** Keeps the screen on during a game. */
+/** Keeps the screen on during a game, and until one that starts by itself has found its players. */
 function useWakeLock(session: Session) {
-  const playing = session.room.value?.phase === 'playing'
+  const room = session.room.value, playing = room?.phase === 'playing' || Boolean(room?.auto && !room.games)
   useEffect(() => {
     if (!playing || !('wakeLock' in navigator)) return
     let lock: WakeLockSentinel | null = null, ended = false
@@ -155,7 +161,7 @@ function Sheets({ session, open, setOpen, docked, onMove }: { session: Session; 
   </>
 }
 
-const leave = () => go({ page: 'home' })
+const leave = (session: Session) => { session.leave(); forgetGame(session.room.value!.code); go({ page: 'home' }) }
 
 /** The lobby and what opens over it. */
 function Before({ session }: { session: Session }) {
@@ -190,7 +196,7 @@ function Play({ session, hand, stage, layout }: { session: Session; hand: Hand; 
     <Bar session={session} at={place(layout.bar!, layout.leans)} upright={layout.bar!.width < 140} short={layout.bar!.height < 146} talk={!layout.talk && !layout.side} eye={!layout.talk && (!layout.side || session.boards === 3)} onTalk={() => setOpen('talk')} onCrowd={() => setOpen('crowd')} onResult={over && dismissed ? () => dismiss(false) : null} />
     <Cover session={session} />
     <Sheets session={session} open={open} setOpen={setOpen} docked={Boolean(layout.talk)} />
-    {over && !dismissed && <Result session={session} onLeave={leave} onClose={() => dismiss(true)} />}
+    {over && !dismissed && <Result session={session} onLeave={() => leave(session)} onClose={() => dismiss(true)} />}
   </>
 }
 
@@ -211,7 +217,7 @@ function Bar({ session, at, upright, short, talk, eye, onTalk, onCrowd, onResult
   session: Session; at: Place; upright: boolean; /** Whether a column of buttons has no room for words. */ short: boolean; talk: boolean; /** Whether the spectators are listed here rather than by the chat. */ eye: boolean; onTalk: () => void; onCrowd: () => void; onResult: (() => void) | null
 }) {
   void session.version.value
-  const room = session.room.value!, crowd = room.people.filter(p => p.seat === null).length
+  const room = session.room.value!, crowd = room.people.filter(p => p.seat === null && p.online).length
   const seat = session.seat.value, { match } = session, running = seat !== null && room.phase === 'playing' && match!.isRunning(boardOf(seat))
   const ahead = room.line.indexOf(session.me.value)
   const draws = match?.state.draws ?? [], offered = seat !== null && draws.includes(seat), theirs = seat !== null && draws.some(s => teamOf(s) !== teamOf(seat)), away = running && session.focus.value !== boardOf(seat)
@@ -224,7 +230,7 @@ function Bar({ session, at, upright, short, talk, eye, onTalk, onCrowd, onResult
     {eye && crowd > 0 && <button type="button" aria-label={`Spectators: ${crowd}`} onClick={onCrowd}><Icon name="eye" />{crowd}</button>}
     {onResult && <button type="button" onClick={onResult}><Icon name="flag" />Result</button>}
     <button type="button" class="gear" aria-label="Settings" onClick={() => { settingsOpen.value = true }}><Icon name="settings" /><span>Settings</span></button>
-    <Sure label="Leave" confirm={running} onDo={leave}><Icon name="leave" /></Sure>
+    <Sure label="Leave" confirm={running} onDo={() => leave(session)}><Icon name="leave" /></Sure>
   </div>
 }
 

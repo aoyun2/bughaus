@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { packFaces, unpackFaces, type ClientMessage, type ServerMessage } from '../src/shared/protocol'
+import { cleanName, packFaces, unpackFaces, type ClientMessage, type ServerMessage } from '../src/shared/protocol'
 import { teamOf } from '../src/shared/seats'
 import { nextPlayers } from '../src/shared/line'
 import { Room, type RoomHost, type SavedRoom } from '../src/shared/room'
@@ -67,6 +67,42 @@ describe('lobby', () => {
     expect(room.state.phase).toBe('lobby')
     expect(room.state.people.find(p => p.id === ids[3])!.seat).toBeNull()
     expect(room.state.ready.length).toBe(3)
+  })
+  it('gives up on one in the lobby too, once every seat is taken, and gives a newcomer the full time', () => {
+    const room = new Room(Room.blank('BCDF', now, { listed: true, auto: true }), host), ids = [0, 1, 2, 3].map(n => room.join(key(n), `P${n}`, 0)!)
+    now = room.state.match!.startsAt; room.receive(ids[0], { t: 'resign' }); room.receive(room.state.host, { t: 'lobby' })
+    room.leave(ids[3], true)
+    for (const n of [0, 1, 2]) room.receive(ids[n], { t: 'ready', ready: true })
+    now += 60_000; room.tick()
+    expect(room.state.ready).toHaveLength(3)
+    const slow = room.join(key(4), 'Slow', 0)!
+    now += 29_000; room.tick()
+    expect(room.state.people.find(p => p.id === slow)!.seat).not.toBeNull()
+    const waiting = room.join(key(5), 'Next', 0)!
+    now += 1000; room.tick()
+    expect(last(slow, 'error')).toEqual({ t: 'error', code: 'late' })
+    expect(room.state.people.find(p => p.id === slow)!.seat).toBeNull()
+    expect(room.state.people.find(p => p.id === waiting)!.seat).not.toBeNull()
+    expect(room.state.ready).toHaveLength(3)
+    now += 29_000; room.tick()
+    expect(room.state.people.find(p => p.id === waiting)!.seat).not.toBeNull()
+    room.receive(waiting, { t: 'ready', ready: true })
+    expect(room.state.phase).toBe('playing')
+  })
+  it('keeps the place in line of someone who is not in the next game when the others are late', () => {
+    const room = new Room(Room.blank('BCDF', now, { listed: true, auto: true, config: { turns: 'off' } }), host), ids = [0, 1, 2, 3].map(n => room.join(key(n), `P${n}`, 0)!), fifth = room.join(key(4), 'P4', 0)!
+    room.receive(fifth, { t: 'line', join: true })
+    now = room.state.match!.startsAt; room.receive(ids[0], { t: 'resign' })
+    for (const n of [0, 1, 2]) room.receive(ids[n], { t: 'ready', ready: true })
+    now += 30_000; room.tick()
+    expect(room.state.people.find(p => p.id === fifth)!.seat).not.toBeNull()
+  })
+  it('does not keep strangers waiting for the seat of someone who has gone', () => {
+    const room = new Room(Room.blank('BCDF', now, { listed: true, auto: true }), host), ids = [0, 1, 2].map(n => room.join(key(n), `P${n}`, 0)!)
+    room.leave(ids[1]); now += 10_000; room.tick()
+    expect(room.state.people).toHaveLength(2)
+    room.join(key(3), 'P3', 0); room.join(key(4), 'P4', 0)
+    expect(room.state.phase).toBe('playing')
   })
   it('will not start with an empty seat', () => {
     const room = new Room(Room.blank('BCDF', now, { listed: true }), host), id = room.join(key(0), 'A', 0)!
@@ -409,6 +445,30 @@ describe('lost connections', () => {
     room.leave(ids[1], true)
     expect(room.state.match!.outcome).toMatchObject({ winner: 0, reason: 'left' })
   })
+  it('makes someone else the host at once when the host leaves a game, and lets go of their seat', () => {
+    const { room, ids, say } = started()
+    say(0, { t: 'leave' })
+    expect(room.state.phase).toBe('over')
+    expect(room.state.host).toBe(ids[1])
+    expect(room.state.people.map(p => p.id)).toEqual(ids.slice(1))
+    expect(room.state.played).toHaveLength(4)
+  })
+  it('ends every board whose player is gone for too long, when all boards count', () => {
+    const { room, ids, say } = full()
+    say(0, { t: 'config', patch: { ends: 'both', time: 3600 } }); begin(room); now = room.state.match!.startsAt
+    room.leave(ids[1]); room.leave(ids[3]); now += 60_000; room.tick()
+    expect(room.state.phase).toBe('over')
+  })
+  it('knows someone who watches after a short drop, and keeps the host who does', () => {
+    const { room, ids, say } = full()
+    say(0, { t: 'seat', seat: null }); const id = room.join(key(4), 'P4', 0)!
+    room.leave(ids[0]); room.join(key(0), 'P0', 0)
+    expect(room.state.host).toBe(ids[0])
+    expect(room.state.line).toEqual([])
+    expect(room.state.people.find(p => p.id === id)!.seat).toBe(0)
+    room.leave(ids[0]); now += 90_000; room.tick()
+    expect(room.state.people.some(p => p.id === ids[0])).toBe(false)
+  })
   it('decides nothing while everyone is gone, as when the server restarts', () => {
     const { room, ids } = started()
     ids.forEach(id => room.leave(id)); now += 70_000; room.tick()
@@ -468,6 +528,14 @@ describe('people in line who have dropped', () => {
     expect(room.state.people.find(p => p.id === sixth)?.seat).not.toBeNull()
     expect(ids).toContain(room.state.host)
   })
+})
+
+it('never cuts an emoji in half', () => {
+  expect(cleanName('abcdefghijk😀')).toBe('abcdefghijk')
+  expect(cleanName('abcdefghij😀')).toBe('abcdefghij😀')
+  const room = new Room(Room.blank('BCDF', now), host)
+  room.join(key(0), 'abcdefghi😀', 0); room.join(key(1), 'abcdefghi😀', 0)
+  expect(room.state.people[1].name).toBe('abcdefghi 2')
 })
 
 it('packs characters into three letters each', () => {

@@ -265,7 +265,7 @@ export function PersonSheet({ session, person, onMove, onClose }: { session: Ses
 
 /** Everyone without a seat: first the queue, in order, and then those who only watch. */
 export function CrowdSheet({ session, onPick, onClose }: { session: Session; onPick: (person: Person) => void; onClose: () => void }) {
-  const room = session.room.value!, me = session.me.value, queue = room.line.flatMap(id => session.person(id) ?? []), rest = room.people.filter(p => p.seat === null && !room.line.includes(p.id))
+  const room = session.room.value!, me = session.me.value, queue = room.line.flatMap(id => session.person(id) ?? []), rest = room.people.filter(p => p.seat === null && p.online && !room.line.includes(p.id))
   const list = (people: Person[], numbered: boolean) => <ol class="crowd">{people.map((person, i) => <li key={person.id}>
     {numbered && <i>{i + 1}</i>}<Portrait face={person.face} /><span><Name>{person.name}</Name></span>{person.id === me && <small>You</small>}{person.id === room.host && <Icon name="crown" />}
     {session.isHost.value && person.id !== me && <button type="button" class="icon-button" aria-label={`Options for ${person.name}`} onClick={() => onPick(person)}><Icon name="more" /></button>}

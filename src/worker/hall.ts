@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers'
-import { makeCode, packFaces, type ClientMessage, type ListedRoom, type ServerMessage, type WatchMessage } from '../shared/protocol'
+import { isKey, makeCode, packFaces, type ClientMessage, type ListedRoom, type ServerMessage, type WatchMessage } from '../shared/protocol'
 import type { RoomCard } from './page'
 import { Room, type RoomHost, type RoomOptions, type SavedRoom } from '../shared/room'
 import type { BoardCount } from '../shared/seats'
@@ -11,8 +11,6 @@ const UNHURRIED = { allowUnconfirmed: true }
 /** What a socket may send in ten seconds. A move costs one. A message that makes the server send the whole room to everyone costs more. */
 const RATE = 120, ROOM_COST = 3
 const CHEAP = ['move', 'ping', 'here', 'chat', 'emote', 'call', 'reach']
-/** What a player's key looks like. */
-const KEY = /^[\w-]{16,64}$/
 /** Changed rooms are stored together this long after the first change, so a busy game costs few writes. */
 const SAVE_AFTER = 15_000
 /** The lobby hears about changes at most this often. */
@@ -279,7 +277,7 @@ export class Hall extends DurableObject<Env> {
   webSocketError(socket: WebSocket) { this.gone(socket) }
 
   private hello(socket: WebSocket, { code, room, promised }: Table, message: Extract<ClientMessage, { t: 'hello' }>) {
-    if (typeof message.key !== 'string' || !KEY.test(message.key)) return socket.close(1008, 'refused')
+    if (typeof message.key !== 'string' || !isKey(message.key)) return socket.close(1008, 'refused')
     promised.shift()
     // The socket is attached before joining finishes, so the room's first message reaches it.
     const id = room.join(message.key, message.name, message.face, person => {

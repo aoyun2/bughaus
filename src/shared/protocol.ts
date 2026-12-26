@@ -154,7 +154,10 @@ export type LobbyMessage =
   /** Who is on the site: how many, and those on the home page, the newest first. `more` is the characters of everyone else: those after the first hundred, and those in rooms. */
   | { t: 'here'; total: number; people: Guest[]; more: string }
 
-export type ErrorCode = 'full' | 'kicked' | 'missing' | 'slow-down'
+export type ErrorCode = 'full' | 'kicked' | 'missing' | 'slow-down' | 'late'
+
+/** What the secret by which a player is known looks like. */
+export const isKey = (key: string) => /^[\w-]{16,64}$/.test(key)
 
 /** The home page sends this now and then, to show that it is still open. Cloudflare answers it without waking the lobby. */
 export const BEAT = '.', BEAT_EVERY = 20_000
@@ -186,11 +189,14 @@ export interface ListedRoom {
 
 export type { Outcome }
 
+/** Shortens a text without cutting an emoji in half. */
+export const cut = (text: string, length: number) => text.slice(0, length).replace(/\p{Cs}$/u, '').trimEnd()
+
 export const cleanName = (name: unknown) =>
-  typeof name === 'string' ? name.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX) : ''
+  typeof name === 'string' ? cut(name.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim(), NAME_MAX) : ''
 
 export const cleanText = (text: unknown) =>
-  typeof text === 'string' ? text.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX) : ''
+  typeof text === 'string' ? cut(text.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim(), CHAT_MAX) : ''
 
 export const isCode = (code: string) => code.length === CODE_LENGTH && [...code].every(c => CODE_LETTERS.includes(c))
 
