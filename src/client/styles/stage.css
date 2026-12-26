@@ -45,7 +45,7 @@
 .strip[data-column=narrow] .plate{--tile:56px}.strip[data-column=narrow] .face{justify-items:center;padding:calc(var(--tall)*.15) 7px 0}.strip[data-column=narrow] .who{font-size:12.5px;text-align:center}
 .strip[data-column=narrow] .tile{right:calc(50% - var(--tile)/2);bottom:calc(var(--tall) - 5px)}.strip[data-column=narrow] .checks{top:-6px;bottom:auto;right:0;flex-direction:column}
 /* Pieces along the edge of a board. The empty places are only shown to the player who picks from them. */
-.hand .reserve{height:100%}.hand:not([data-mine=true]){--piece:calc(var(--high) - 4px);--left:0px}.hand:not([data-mine=true]) .slot[data-count="0"] .piece-icon{opacity:0}
+.hand .reserve{height:100%}.hand:not([data-mine=true]){--piece:calc(var(--high) - 4px);--left:0px;--wide:min(var(--column)*1.5,var(--piece)*1.75)}.hand[data-panel^=front]:not([data-mine=true]){--piece:min(var(--column),var(--high) - 4px)}.hand:not([data-mine=true]) .slot[data-count="0"] .piece-icon{opacity:0}
 /* The checks a player has given, in three-check. */
 .checks{flex:none;display:flex;flex-direction:column;gap:2px}.checks i{width:6px;height:6px;border:1.5px solid;border-radius:50%}.checks i[data-on=true]{background:var(--red);border-color:var(--red)}
 .reserve{flex:none;display:grid;grid-template-columns:repeat(5,var(--column))}
@@ -57,15 +57,15 @@
 /* On the other boards a hand is only as wide as what is in it, which leaves room for the player. */
 [data-scene=play] .strip[data-panel^=back]:not(.hand){--piece:min(var(--column)*.94,var(--high));--left:0px}
 [data-scene=play] .strip[data-panel^=back] .reserve{flex:0 1 auto;display:flex;min-width:0;padding-left:calc(var(--column)*.12)}
-[data-scene=play] .strip[data-panel^=back] .slot{flex:0 1 auto;width:calc(var(--column)*.94);transition:width .16s ease-out}
+[data-scene=play] .strip[data-panel^=back] .slot{flex:0 1 auto;width:var(--wide,calc(var(--column)*.94));transition:width .16s ease-out}
 [data-scene=play] .strip[data-panel^=back] .slot[data-count="0"]{width:0}[data-scene=play] .strip[data-panel^=back] .slot[data-count="0"] .piece-icon{opacity:0}
 /* The one that is picked up is marked like a square. */
 .slot[data-held]::before{content:'';position:absolute;left:var(--left);top:calc((100% - var(--piece))/2);width:var(--piece);height:var(--piece);border-radius:var(--corner);background:#e23b2a80}
 /* A teammate who plays from the same hand is about to drop it. */
 .slot[data-reached=true] .piece-icon{opacity:.3}
 /* How many there are, at the lower right corner of the piece. */
-.slot b{position:absolute;right:max(0px,100% - var(--left) - var(--piece)*1.22);bottom:calc(50% - var(--piece)*.46);font:400 max(13px,var(--piece)*.5)/.75 var(--head);color:var(--ink);-webkit-text-stroke:.3em var(--table);paint-order:stroke fill}
-.slot b[data-long=true]{font-size:max(12px,var(--piece)*.42);letter-spacing:-.04em}
+.slot b{position:absolute;right:max(0px,100% - var(--left) - var(--piece)*var(--out,1.22));bottom:calc(50% - var(--piece)*.46);font:400 max(13px,var(--piece)*.5)/.75 var(--head);color:var(--ink);-webkit-text-stroke:.3em var(--table);paint-order:stroke fill}
+.slot b[data-long=true]{--out:1.5;font-size:max(12px,var(--piece)*.42);letter-spacing:-.04em}
 .strip[data-mine=true][data-panel^=front] .slot:not([data-count="0"]){cursor:grab;touch-action:none}
 .stage[data-dragging=pawn] [data-mine=true] [data-reserve$=pawn],.stage[data-dragging=knight] [data-mine=true] [data-reserve$=knight],.stage[data-dragging=bishop] [data-mine=true] [data-reserve$=bishop],.stage[data-dragging=rook] [data-mine=true] [data-reserve$=rook],.stage[data-dragging=queen] [data-mine=true] [data-reserve$=queen]{opacity:.35}
 
