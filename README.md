@@ -6,8 +6,8 @@
 
 ## Playing
 
-- **Quick join** puts you in a public room with the time control you choose. You can play 2v2 or 3v3. The game starts when every seat is taken.
-- **Create a room** gives you a four-letter code to send to friends. The room is private unless you list it on the home page.
+- **Play with strangers** puts you in a public room with the time control you choose. You can play 2v2 or 3v3. The game starts when every seat is taken.
+- **Play with friends** opens a room and gives you a four-letter code to send to friends. The room is private unless you list it on the home page.
 - The first person in a room is its host. The host sets the rules and can make someone else the host. A game starts when every player is ready.
 - Anyone in a room can watch instead of playing. If a player leaves during a game or loses their connection, someone who is watching can take over their seat, clock and pieces.
 - When a room has more people than seats, the others wait in line. The host decides whether players take turns or the winners stay.
@@ -29,7 +29,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. The game server runs on port 8787. To try a game alone, open the home page with `?test` at the end of its address and create a room. Test players take the free seats and play simple moves. They only join private rooms that you host. `?test=5` brings five of them. `npm test` runs the tests, one of which plays games with random events and checks after each event that the room is still valid. `node scripts/audit-layout.mjs` checks every screen for layout faults at 12 window sizes.
+Open http://localhost:5173. The game server runs on port 8787. To try a game alone, open the home page with `?test` at the end of its address and press Play with friends. Test players take the free seats and play simple moves. They only join private rooms that you host. `?test=5` brings five of them. `npm test` runs the tests, one of which plays games with random events and checks after each event that the room is still valid. `node scripts/audit-layout.mjs` checks every screen for layout faults at 12 window sizes.
 
 ## Hosting
 

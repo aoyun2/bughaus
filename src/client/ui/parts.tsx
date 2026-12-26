@@ -119,7 +119,13 @@ export function Sheet({ title, onClose, children, kind = '' }: { title: string; 
     const before = document.activeElement as HTMLElement | null
     // A field that asked for focus gets it; otherwise the panel does, so the keyboard starts inside it.
     if (!panel.current?.contains(before)) (panel.current?.querySelector<HTMLElement>('[autofocus]') ?? panel.current)?.focus()
-    const key = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.stopPropagation(); close() } }
+    const key = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { event.stopPropagation(); close() }
+      if (event.key !== 'Tab') return
+      // The page behind is out of reach, so after the last control comes the first.
+      const all = panel.current!.querySelectorAll<HTMLElement>('button:enabled, input:enabled, a'), end = event.shiftKey ? all[0] : all[all.length - 1], at = document.activeElement
+      if (at === end || !panel.current!.contains(at) || (event.shiftKey && at === panel.current)) { event.preventDefault(); all[event.shiftKey ? all.length - 1 : 0].focus() }
+    }
     addEventListener('keydown', key)
     return () => { removeEventListener('keydown', key); before?.focus?.() }
   }, [])
