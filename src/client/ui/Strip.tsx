@@ -86,11 +86,11 @@ function Slot({ seat, role, count, own, reached }: { seat: Seat; role: PocketRol
   </span>
 }
 
-/** A player without a connection, and the seconds they have left to return. */
-function Away({ session, since, left }: { session: Session; since: number; /** They went on purpose. */ left: boolean }) {
+/** A player without a connection, and while their board is played, the seconds they have left to return. */
+function Away({ session, seat, since, left }: { session: Session; seat: Seat; since: number; /** They went on purpose. */ left: boolean }) {
   const rest = () => Math.max(0, Math.ceil((since + (left ? COVER_TIME : RETURN_TIME) - session.now()) / 1000)), [seconds, set] = useState(rest)
   useEffect(() => { const timer = setInterval(() => set(rest()), 500); return () => clearInterval(timer) }, [since, left])
-  return <small class="away">{session.room.value?.phase === 'playing' ? `${left ? 'Left' : 'Offline'} ${seconds}s` : left ? 'Left' : 'Offline'}</small>
+  return <small class="away">{session.match?.isRunning(boardOf(seat)) ? `${left ? 'Left' : 'Offline'} ${seconds}s` : left ? 'Left' : 'Offline'}</small>
 }
 
 /** How long a character keeps a face, in ms. */
@@ -130,7 +130,7 @@ export function Strip({ session, stage, seat, panel, table, leans, chatting }: {
       <div class="card">
         <i class="time-bar" />
         <div class="face">
-          <div class="who">{person?.away ? <Away session={session} since={person.away} left={person.left === true} /> : <Name>{person?.name}</Name>}</div>
+          <div class="who">{person?.away ? <Away session={session} seat={seat} since={person.away} left={person.left === true} /> : <Name>{person?.name}</Name>}</div>
           {room?.config.variant === 'checks' && session.match && <span class="checks" role="img" aria-label={`Checks given: ${given}`}>{[1, 2, 3].map(n => <i key={n} data-on={given >= n} />)}</span>}
           <Clock session={session} seat={seat} />
         </div>
