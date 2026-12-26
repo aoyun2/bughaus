@@ -162,6 +162,7 @@ export class BoardView {
       if (piece && speed) this.leaving.push({ square, piece, until: now + contact })
     }
     this.pieces = new Map([...next].map(([square, piece]) => [square, { ...piece }]))
+    if (this.lifted !== null && change.taken.includes(this.lifted)) this.lifted = null
     for (const square of this.awaited) if (!this.pieces.has(square) || change.taken.includes(square)) this.awaited.delete(square)
     this.motions = this.motions.filter(m => this.pieces.get(m.square)?.role === m.piece.role && !change.taken.includes(m.square))
     for (const { from, to } of change.moves) {
@@ -315,7 +316,8 @@ export class BoardView {
     this.leaving = this.leaving.filter(({ until }) => now < until)
     for (const { square, piece } of this.leaving) this.stamp(piece.color, piece.role, ...this.place(square), 1)
     for (const m of this.motions) {
-      if (now < m.started) continue
+      // A piece that will be set down is not there yet. One that slides is: a frame's time can be from before the move.
+      if (m.drop && now < m.started) continue
       const t = clamp((now - m.started) / m.duration), e = strike(t), [x, y] = this.place(m.square)
       const lift = mix(m.scale, 1, e) + m.rise * Math.sin(Math.PI * e)
       const at = [mix(m.fromX, x, e), mix(m.fromY, y, e)] as const, height = lift - 1

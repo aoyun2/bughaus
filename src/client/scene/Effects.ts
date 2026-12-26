@@ -44,8 +44,10 @@ export class Effects {
     this.ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
   }
 
+  /** Ends everything at once, for when what it was drawn over moves. What the ends would show in turn is not drawn either. */
   clear() {
     for (const act of this.acts.splice(0)) act.done?.()
+    this.acts = []
   }
 
   /**
@@ -108,16 +110,17 @@ export class Effects {
     const at = centre(quad), size = across(quad), sprite = new Image()
     sprite.src = piece
     let struck = false
+    const strike = () => { if (!struck) { struck = true; slam() } }
     this.act(hit + 160, t => {
       const ms = t * (hit + 160), since = ms - hit, { ctx } = this
-      if (since >= 0 && !struck) { struck = true; slam() }
+      if (since >= 0) strike()
       const lift = since < 0 ? 1 + height * easeOut(clamp(ms / (hit * .6))) * (1 - clamp((ms - hit + 95) / 95) ** 3) : 1 + .12 * Math.exp(-since / 50) * Math.cos(since / 30)
       const s = size * lift, up = (lift - 1) * size * .45
       ctx.save()
       ctx.shadowColor = '#0007'; ctx.shadowBlur = up; ctx.shadowOffsetY = up * .9
       if (sprite.complete) ctx.drawImage(sprite, at.x - s / 2, at.y - s / 2 - up, s, s)
       ctx.restore()
-    })
+    }, strike)
   }
 
   /**

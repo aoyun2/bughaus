@@ -23,7 +23,7 @@
 .plate{--tall:clamp(26px,var(--high)*.74,46px);--tile:min(var(--high)*1.08,var(--tall)*1.8);position:relative;flex:1;min-width:0;max-width:330px;margin-left:auto;display:flex;align-items:flex-end;padding:0 4px 3px 0}
 .card{position:relative;flex:1;min-width:0;height:var(--tall)}
 .card::before{content:'';position:absolute;inset:0;filter:brightness(.8)}.strip[data-color=black] .card{color:#fff}.strip[data-color=black] .card::before{filter:brightness(.36)}
-.card::before,.time-bar{border:0 solid;border-image:var(--paper-1) 45 fill/calc(var(--tall)*.44);background:linear-gradient(var(--card) 0 0) center/calc(100% - max(14px,var(--tall)*.36)) calc(100% - max(14px,var(--tall)*.36)) no-repeat}
+.card::before,.time-bar{border:0 solid;border-image:var(--paper-1) 45 fill/calc(var(--tall)*.44);background:linear-gradient(var(--card) 0 0) center/calc(100% - max(14px,var(--tall)*.52)) calc(100% - max(14px,var(--tall)*.52)) no-repeat}
 .strip[data-color=black] .time-bar{border-image-source:var(--black-1);background-image:linear-gradient(#25211b 0 0)}
 .tile{position:absolute;z-index:2;right:7px;bottom:1px;width:var(--tile);height:var(--tile);display:grid;align-items:end;pointer-events:none}
 .tile .critter{height:100%}
@@ -36,32 +36,34 @@
 .who .fits{flex:1}
 .time{flex:none;font-size:clamp(15px,var(--tall)*.56,26px);font-family:var(--head);font-variant-numeric:tabular-nums;letter-spacing:-.03em;line-height:1}
 /* With little width the name is over the time. */
-.strip[data-stack=true] .plate{--tall:clamp(46px,var(--high)*.84,62px);--tile:calc(var(--tall)*1.23);padding:0 3px 2px}
+.strip[data-stack=true] .plate{--tall:min(max(46px,var(--high)*.84),var(--high) - 2px,62px);--tile:calc(var(--tall)*1.23);padding:0 3px 2px}
 .strip[data-stack=true] .face{display:grid;grid-template:calc(var(--tall)*.37) calc(var(--tall)*.36)/minmax(0,1fr);align-content:start;align-items:center;justify-items:start;gap:0;padding:calc(var(--tall)*.1) calc(var(--tile) - 4px) 0 calc(var(--tall)*.33)}
 .strip[data-stack=true] .who{width:100%;font-size:calc(var(--tall)*.285)}.strip[data-stack=true] .time{font-size:calc(var(--tall)*.35)}.strip[data-stack=true] .tile{right:5px;bottom:4px}
 .strip[data-stack=true] .checks{position:absolute;right:calc(var(--tile) - 6px);bottom:8px;flex-direction:row}
 /* In a column the character stands beside them, or on the plate where that is too narrow. */
 .strip[data-column]{align-items:flex-end}.strip[data-column] .plate{--tall:48px;max-width:none}
-.strip[data-column=narrow] .plate{--tile:56px}.strip[data-column=narrow] .face{justify-items:center;padding-inline:7px}.strip[data-column=narrow] .who{font-size:12.5px;text-align:center}
+.strip[data-column=narrow] .plate{--tile:56px}.strip[data-column=narrow] .face{justify-items:center;padding:calc(var(--tall)*.15) 7px 0}.strip[data-column=narrow] .who{font-size:12.5px;text-align:center}
 .strip[data-column=narrow] .tile{right:calc(50% - var(--tile)/2);bottom:calc(var(--tall) - 5px)}.strip[data-column=narrow] .checks{top:-6px;bottom:auto;right:0;flex-direction:column}
 /* Pieces along the edge of a board. The empty places are only shown to the player who picks from them. */
-.hand .reserve{height:100%}.hand:not([data-mine=true]) .slot[data-count="0"] .piece-icon{opacity:0}.hand:not([data-mine=true]) .slot .piece-icon{padding:2px 0;object-fit:contain;object-position:0 50%}
+.hand .reserve{height:100%}.hand:not([data-mine=true]){--piece:calc(var(--high) - 4px);--left:0px}.hand:not([data-mine=true]) .slot[data-count="0"] .piece-icon{opacity:0}
 /* The checks a player has given, in three-check. */
 .checks{flex:none;display:flex;flex-direction:column;gap:2px}.checks i{width:6px;height:6px;border:1.5px solid;border-radius:50%}.checks i[data-on=true]{background:var(--red);border-color:var(--red)}
 .reserve{flex:none;display:grid;grid-template-columns:repeat(5,var(--column))}
 .slot{position:relative;min-width:0;min-height:0}
-.slot .piece-icon{position:absolute;inset:0}
+.strip{--piece:min(var(--column),var(--high));--left:calc((100% - var(--piece))/2)}
+.slot .piece-icon{position:absolute;left:var(--left);top:calc((100% - var(--piece))/2);width:var(--piece);height:var(--piece)}
 /* An empty place is the flat shape of its piece. */
 .slot[data-count="0"] .piece-icon{filter:brightness(0);opacity:.09}
 /* On the other boards a hand is only as wide as what is in it, which leaves room for the player. */
+[data-scene=play] .strip[data-panel^=back]:not(.hand){--piece:min(var(--column)*.94,var(--high));--left:0px}
 [data-scene=play] .strip[data-panel^=back] .reserve{flex:0 1 auto;display:flex;min-width:0;padding-left:calc(var(--column)*.12)}
 [data-scene=play] .strip[data-panel^=back] .slot{flex:0 1 auto;width:calc(var(--column)*.94);transition:width .16s ease-out}
-[data-scene=play] .strip[data-panel^=back] .slot .piece-icon{inset:0 auto 0 0;width:calc(var(--column)*.94);height:100%;object-fit:contain}
 [data-scene=play] .strip[data-panel^=back] .slot[data-count="0"]{width:0}[data-scene=play] .strip[data-panel^=back] .slot[data-count="0"] .piece-icon{opacity:0}
 /* A teammate who plays from the same hand is about to drop it. */
 .slot[data-reached=true] .piece-icon{opacity:.3}
-.slot b{position:absolute;right:3%;bottom:4%;font:400 calc(var(--column)*.54)/.75 var(--head);color:var(--ink);-webkit-text-stroke:.3em var(--table);paint-order:stroke fill}
-.slot:has(b) .piece-icon{translate:-9% 0}
+/* How many there are, at the lower right corner of the piece. */
+.slot b{position:absolute;right:max(0px,100% - var(--left) - var(--piece)*1.22);bottom:calc(50% - var(--piece)*.46);font:400 max(13px,var(--piece)*.5)/.75 var(--head);color:var(--ink);-webkit-text-stroke:.3em var(--table);paint-order:stroke fill}
+.slot b[data-long=true]{font-size:max(12px,var(--piece)*.42);letter-spacing:-.04em}
 .strip[data-mine=true][data-panel^=front] .slot:not([data-count="0"]){cursor:grab;touch-action:none}
 .stage[data-dragging=pawn] [data-mine=true] [data-reserve$=pawn],.stage[data-dragging=knight] [data-mine=true] [data-reserve$=knight],.stage[data-dragging=bishop] [data-mine=true] [data-reserve$=bishop],.stage[data-dragging=rook] [data-mine=true] [data-reserve$=rook],.stage[data-dragging=queen] [data-mine=true] [data-reserve$=queen]{opacity:.35}
 

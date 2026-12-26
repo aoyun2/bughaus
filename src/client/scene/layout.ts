@@ -156,8 +156,8 @@ const MATE = .85
 /** The least height for the buttons that ask a teammate for a piece. */
 const ASKS = 54
 
-/** The strips of pieces on a small board, and on the player's own board for the opponent and the player, who picks pieces from theirs. */
-const SMALL = 22, THEIRS = 26, MINE = 48
+/** The heights of the strips of pieces on a phone: on a small board, and on the player's own board for the opponent and the player, who picks pieces from theirs. */
+const STRIPS = { small: 22, theirs: 26, mine: 48 }
 /** The height of the buttons when they are in a row. */
 const BUTTONS = 50
 
@@ -169,25 +169,29 @@ const BUTTONS = 50
  */
 function tall(width: number, height: number, insets: Insets, boards: BoardCount): Layout {
   const edge = Math.round(Math.min(24, width * .034)), gap = 12, top = insets.top + edge, room = height - Math.max(insets.bottom, edge) - top, most = width - edge * 2
-  const left = room - gap * 2 - most - MINE * 2 - BUTTONS, rail = Math.max(60, Math.min(96, most * .2)), widest = most - rail - BETWEEN
+  // On a tablet the pieces beside a board grow with it.
+  const grown = Math.max(1, Math.min(1.5, most / 460)), [small, theirs, ours] = [STRIPS.small, STRIPS.theirs, STRIPS.mine].map(high => Math.round(high * grown))
+  const left = room - gap * 2 - most - ours * 2 - BUTTONS, rail = Math.max(60, Math.min(96, most * .2)), widest = most - rail - BETWEEN
   // Two teammates' boards have rows for their players, and with enough height the buttons that ask for a piece are under them.
-  const under = LEAST * 2 + (room > 600 ? ASKS + 10 : 0), whole = boards === 3 ? left >= (most - 10) / 2 + under : left - SMALL * 2 >= most * .56
+  const under = LEAST * 2 + (room > 600 ? ASKS + 10 : 0), enough = boards === 3 ? (most - 10) / 2 + under : small * 2 + most * .56, whole = left >= enough
+  // Some of the height that is left over goes to the player's own rows, so that a character stands clear of the board.
+  const row = ours + (whole ? Math.min(10, (left - enough) / 2) : 0)
   // The size of the player's own board when the others are to have a share of it. In a column there has to be room for two players and the buttons between them.
-  const largest = (above: number, others: number, share: number) => Math.min(widest, (room - gap - above - MINE - others) / (1 + share))
-  const column = !whole && boards === 2 && largest(THEIRS, SMALL * 2, .68) + THEIRS + MINE >= CARD.narrow * 2 + 150
-  const size = Math.floor(whole ? most : column ? largest(THEIRS, SMALL * 2, .68) : boards === 2 ? largest(MINE, SMALL * 2, .68) : largest(MINE, under, .6))
+  const largest = (above: number, others: number, share: number) => Math.min(widest, (room - gap - above - ours - others) / (1 + share))
+  const column = !whole && boards === 2 && largest(theirs, small * 2, .68) + theirs + ours >= CARD.narrow * 2 + 150
+  const size = Math.floor(whole ? most : column ? largest(theirs, small * 2, .68) : boards === 2 ? largest(ours, small * 2, .68) : largest(ours, under, .6))
   const across = whole ? most : boards === 3 ? Math.min(most, size + 130) : size + rail + BETWEEN, x = (width - across) / 2
-  const mine = whole ? size + MINE * 2 + gap + BUTTONS : size + MINE + (column ? THEIRS : MINE), rest = room - gap - mine, mate = Math.floor(Math.min(size * MATE, rest - SMALL * 2, across - BETWEEN - 118))
-  const high = boards === 3 ? Math.min(rest, (across - 10) / 2 + under + 90) : mate + SMALL * 2, spare = rest - high, y = top + spare * .7 + high + gap
-  const own = column ? beside(x, y, size, across, THEIRS, MINE, 'narrow') : table(x, y, size, across, MINE)
+  const mine = whole ? size + row * 2 + gap + BUTTONS : size + ours + (column ? theirs : ours), rest = room - gap - mine, mate = Math.floor(Math.min(size * MATE, rest - small * 2, across - BETWEEN - 118))
+  const high = boards === 3 ? Math.min(rest, (across - 10) / 2 + under + 90) : mate + small * 2, spare = rest - high, y = top + spare * .7 + high + gap
+  const own = column ? beside(x, y, size, across, theirs, ours, 'narrow') : table(x, y, size, across, row)
   return build(width, height, own, { x, y: top + spare * .3, width: across, height: high }, (w, h) => {
     if (boards === 3) {
       const [others, high] = pair(w, room > 600 ? h - ASKS - 10 : h, 10), left = h - high - 10, roomy = left >= ASKS
       return { others: roomy ? others : pair(w, h, 10, (h - high) / 2)[0], side: roomy ? { ...below(others), y: high + 10, height: left } : null, talk: null, bar: null }
     }
-    const partner = beside(0, 0, mate, w, SMALL, SMALL, 'wide')
+    const partner = beside(0, 0, mate, w, small, small, 'wide')
     return { others: [partner], side: partner.side, talk: null, bar: null }
-  }, whole ? { x, y: y + size + MINE * 2 + gap, width: across, height: BUTTONS } : own.side!)
+  }, whole ? { x, y: y + size + row * 2 + gap, width: across, height: BUTTONS } : own.side!)
 }
 
 /** A phone on its side: the same two panels as upright, next to each other. The buttons are beside the player's board, and the chat is beside the partner's or below two of them. */

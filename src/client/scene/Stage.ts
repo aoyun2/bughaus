@@ -55,6 +55,8 @@ export class Stage {
   private leaning = new Set<HTMLElement>()
   /** Pieces still flying to a reserve; the reserve shows them on arrival. */
   private inFlight = new Map<string, number>()
+  /** Stops a dragged piece on its way back. */
+  private stopGlide = () => {}
 
   constructor(private host: HTMLElement, private session: Session, private hand: Hand | null, private scene: Scene, private quiet = false) {
     this.front = session.focus.value
@@ -81,7 +83,7 @@ export class Stage {
       effect(() => { void session.version.value; void hand?.held.value; void hand?.queued.value; void hand?.choice.value; this.updateMarks() }),
       effect(() => { void session.seat.value; void session.room.value?.phase; this.orient() }),
       // The held piece can be taken, or its board can end, in the middle of a drag.
-      effect(() => { if (!hand?.held.value) this.dropDrag() }),
+      effect(() => { if (!hand?.held.value && this.drag) this.dropDrag() }),
     )
     this.resize()
     this.syncBoards()
@@ -116,6 +118,7 @@ export class Stage {
   private resize() {
     const { clientWidth: width, clientHeight: height } = this.host
     if (!width || !height) return
+    this.dropDrag(); this.effects.clear()
     this.layout = arrange(this.scene, width, height, this.insets(), this.boards.length as 2 | 3)
     this.camera.resize(width, height, this.layout.eye)
     this.effects.resize(width, height)
@@ -145,7 +148,7 @@ export class Stage {
   /** Makes a change of places and carries the boards from where they were to where they now belong. */
   private travel(change: () => void) {
     const now = this.boards.map(board => this.slot(board))
-    this.dropDrag()
+    this.dropDrag(); this.effects.clear()
     change()
     this.swap = settings.value.effects === 'off' ? null : { started: performance.now(), from: now }
     this.host.toggleAttribute('data-swapping', Boolean(this.swap))
@@ -323,6 +326,8 @@ export class Stage {
     const { match } = this.session
     if (!match) return
     const { board, move } = event, view = this.stations[board].view
+    // A piece on its way back to its square may be the one that moves or is taken.
+    if (board === this.front && !this.drag && !this.letGo) this.endDrag()
     const from = 'from' in move ? move.from : null
     const moves = event.castle && from !== null
       ? [{ from, to: event.castle.kingTo }, { from: event.castle.rookFrom, to: event.castle.rookTo }]
@@ -364,12 +369,12 @@ export class Stage {
     if (event.to && event.captured) this.flyToReserves(event, event.to.seats, event.to.role, wait)
   }
 
-  /** Where a held piece stands on screen. On a small board, a place that is empty has no width. */
+  /** Where a held piece stands on screen, or will stand. */
   private slotOf(seat: Seat, role: PocketRole): { at: Point; size: number } | null {
-    const slot = this.host.querySelector(`[data-reserve="${seat}-${role}"]`)
-    if (!slot) return null
-    const box = slot.getBoundingClientRect(), stage = this.host.getBoundingClientRect()
-    return { at: { x: box.x - stage.x + box.width / 2, y: box.y - stage.y + box.height / 2 }, size: box.width < 4 ? box.height * .8 : Math.min(box.width, box.height) }
+    const piece = this.host.querySelector(`[data-reserve="${seat}-${role}"] .piece-icon`)
+    if (!piece) return null
+    const box = piece.getBoundingClientRect(), stage = this.host.getBoundingClientRect()
+    return { at: { x: box.x - stage.x + box.width / 2, y: box.y - stage.y + box.height / 2 }, size: Math.min(box.width, box.height) }
   }
 
   private sprites(color: Color, role: PocketRole, later = role): [HTMLImageElement, HTMLImageElement] {
@@ -548,6 +553,7 @@ export class Stage {
   private pick(held: Held, point: Point, event: PointerEvent, box: DOMRect) {
     const hand = this.hand!
     if (!hand.canHold(held)) return void hand.hold(null)
+    this.endDrag()
     const stage = this.host.getBoundingClientRect(), wasHeld = hand.isHeld(held)
     hand.hold(held)
     buzz(5)
@@ -639,6 +645,7 @@ export class Stage {
   }
 
   private endDrag() {
+    this.stopGlide()
     this.dragImage.hidden = true
     this.stations[this.front].view.hide(null)
     delete this.host.dataset.dragging
@@ -649,9 +656,7 @@ export class Stage {
   private glideHome(drag: Drag) {
     if (settings.value.effects === 'off') return this.endDrag()
     const from = { ...this.image }, started = performance.now()
-    animate(now => {
-      // A new drag has taken over the image.
-      if (this.drag) return false
+    this.stopGlide = animate(now => {
       const t = clamp((now - started) / 170), e = easeOut(t)
       this.image = { x: mix(from.x, drag.home.x, e), y: mix(from.y, drag.home.y, e), scale: mix(from.scale, 1, e), tilt: from.tilt * (1 - e) }
       this.drawDragImage()
@@ -662,9 +667,9 @@ export class Stage {
   }
 
   private dropDrag() {
-    if (!this.drag) return
+    const { drag } = this
     this.drag = this.over = null
-    this.hand?.hold(null)
+    if (drag) this.hand?.hold(null)
     this.endDrag()
   }
 }
