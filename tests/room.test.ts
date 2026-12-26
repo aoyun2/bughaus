@@ -122,10 +122,10 @@ describe('lobby', () => {
 describe('play', () => {
   it('relays moves and refuses the wrong player', () => {
     const { room, ids, say } = started()
-    say(1, { t: 'move', seat: 0, ply: 0, lag: 0, move: { uci: 'e2e4' } })
+    say(1, { t: 'move', seat: 0, ply: 0, move: { uci: 'e2e4' } })
     expect(room.state.match!.boards[0].moves).toHaveLength(0)
     expect(last(ids[1], 'room')).toBeDefined()
-    say(0, { t: 'move', seat: 0, ply: 0, lag: 0, move: { uci: 'e2e4' } })
+    say(0, { t: 'move', seat: 0, ply: 0, move: { uci: 'e2e4' } })
     expect(last(ids[2], 'move')).toMatchObject({ seat: 0, ply: 1, move: { uci: 'e2e4' } })
   })
   it('ends on time through the alarm', () => {
@@ -160,9 +160,9 @@ describe('play', () => {
   })
   it('restarts from what was saved', () => {
     const { say } = started()
-    say(0, { t: 'move', seat: 0, ply: 0, lag: 0, move: { uci: 'e2e4' } })
+    say(0, { t: 'move', seat: 0, ply: 0, move: { uci: 'e2e4' } })
     const again = new Room(saved!, host)
-    again.receive(saved!.keys[key(1)], { t: 'move', seat: 1, ply: 1, lag: 0, move: { uci: 'e7e5' } })
+    again.receive(saved!.keys[key(1)], { t: 'move', seat: 1, ply: 1, move: { uci: 'e7e5' } })
     expect(again.state.match!.boards[0].moves).toHaveLength(2)
   })
 })
@@ -323,7 +323,7 @@ describe('after the review', () => {
   })
   it('ignores a donor that nothing was taken for, and sends the mover’s clock', () => {
     const { room, ids, say } = started()
-    now += 2000; say(0, { t: 'move', seat: 0, ply: 0, lag: 0, move: { uci: 'e2e4', donor: 'x'.repeat(3000) } })
+    now += 2000; say(0, { t: 'move', seat: 0, ply: 0, move: { uci: 'e2e4', donor: 'x'.repeat(3000) } })
     expect(last(ids[1], 'move')).toMatchObject({ move: { uci: 'e2e4' }, clock: 178_000 })
     expect(room.state.match!.boards[0].moves[0].donor).toBeUndefined()
   })
@@ -333,13 +333,13 @@ describe('playing on for someone', () => {
   const five = () => { const r = full(), id = r.room.join(key(4), 'P4', 0)!; begin(r.room); now = r.room.state.match!.startsAt; return { ...r, id, fifth: (message: ClientMessage) => r.room.receive(id, message) } }
   it('keeps the game going when a player leaves and someone who watches takes over', () => {
     const { room, ids, say, id, fifth } = five()
-    say(0, { t: 'move', seat: 0, ply: 0, lag: 0, move: { uci: 'e2e4' } })
+    say(0, { t: 'move', seat: 0, ply: 0, move: { uci: 'e2e4' } })
     say(1, { t: 'leave' })
     expect(room.state.phase).toBe('playing')
     now += 3000; fifth({ t: 'cover', seat: 1 })
     expect(room.state.people.find(p => p.id === id)!.seat).toBe(1)
     expect(room.state.people.some(p => p.id === ids[1])).toBe(false)
-    fifth({ t: 'move', seat: 1, ply: 1, lag: 0, move: { uci: 'e7e5' } })
+    fifth({ t: 'move', seat: 1, ply: 1, move: { uci: 'e7e5' } })
     expect(room.state.match!.boards[0].moves).toHaveLength(2)
     expect(room.state.match!.boards[0].moves[1].clock).toBe(177_000)
   })

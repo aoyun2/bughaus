@@ -106,7 +106,7 @@ class World {
     const taking = moves.filter(m => m.uci.includes('@') || board.piece((m.uci.charCodeAt(2) - 97) + (Number(m.uci[3]) - 1) * 8)), move = taking.length && this.random() < .5 ? this.pick(taking) : this.pick(moves)
     const holder = state.people.find(p => p.seat === seat)!, before = state.match!.boards[boardOf(seat)].moves.length
     const left = match.clock(seat, this.now)
-    this.say(holder.id, { t: 'move', seat, ply: before, lag: this.random() * 300, move })
+    this.say(holder.id, { t: 'move', seat, ply: before, move })
     if (left > 0) expect(state.match === null || state.match.boards[boardOf(seat)].moves.length === before + 1, `a legal move was refused: ${JSON.stringify(move)}`).toBe(true)
   }
 
@@ -117,7 +117,7 @@ class World {
       { t: 'name', name: of(['Cy', 'Ann', ' ', 'x'.repeat(50)]), face: of([0, 5, -1, 1e9]) }, { t: 'seat', seat: of([0, 1, 2, 3, 4, 5, null]) }, { t: 'seat', seat: of([0, 1, 2, 3, 4, 5]) },
       { t: 'config', patch: random() < .2 ? { promotion: 'partner', time: 180 } : configs(random) }, { t: 'listed', listed: random() < .5 }, { t: 'line', join: random() < .5 }, { t: 'shuffle' }, { t: 'cover', seat: of([0, 1, 2, 3, 4, 5]) }, { t: 'place', id: of(people), seat: of([0, 1, 2, 3, 4, 5]) }, { t: 'host', id: of(people) },
       { t: 'kick', id: of(people) }, { t: 'ready', ready: true }, { t: 'ready', ready: true }, { t: 'ready', ready: true }, { t: 'ready', ready: random() < .8 }, { t: 'lobby' }, { t: 'resign' }, { t: 'draw' }, { t: 'chat', scope, text: 'hello' }, { t: 'emote', scope, emote: of(EMOTES) }, { t: 'call', call: of([...CALLS, 'pawn']) },
-      { t: 'reach', role: of(['pawn', 'king', null]) }, { t: 'sync' }, { t: 'leave' }, { t: 'ping', at: 1 }, { t: 'move', seat: of([0, 1, 2, 3]), ply: 0, lag: 0, move: { uci: 'e2e4' } },
+      { t: 'reach', role: of(['pawn', 'king', null]) }, { t: 'sync' }, { t: 'leave' }, { t: 'ping', at: 1 }, { t: 'move', seat: of([0, 1, 2, 3]), ply: 0, move: { uci: 'e2e4' } },
     ])
     if (random() < .25) message[of(Object.keys(message).filter(k => k !== 't').concat('extra'))] = of(JUNK)
     if (random() < .03) message.t = of(JUNK)

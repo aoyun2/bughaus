@@ -79,7 +79,7 @@ function useLost(session: Session) {
   const down = session.status.value === 'lost', [shown, show] = useState(false)
   useEffect(() => {
     if (!down) return show(false)
-    const timer = setTimeout(() => show(true), 800)
+    const timer = setTimeout(() => show(true), 2000)
     return () => clearTimeout(timer)
   }, [down])
   return shown

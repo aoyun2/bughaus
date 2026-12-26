@@ -28,7 +28,7 @@ async function table(number: number) {
     if (!player || ending) return
     const board = moves[at][0] >> 1, ply = moves.slice(0, at).filter(([seat]) => seat >> 1 === board).length
     sent = performance.now()
-    player.socket.send(JSON.stringify({ t: 'move', seat: player.seat, ply, lag: 0, move: { uci: moves[at][1] } }))
+    player.socket.send(JSON.stringify({ t: 'move', seat: player.seat, ply, move: { uci: moves[at][1] } }))
   }
   const later = () => { clearTimeout(timer); timer = setTimeout(next, (.5 + Math.random()) * 1000 / PACE) }
   const { code } = await (await fetch(`${site}/api/rooms`, { method: 'POST', headers: from(), body: JSON.stringify({ listed: number % 2 === 0, config: { time: 1800 } }) })).json() as { code?: string }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { BughouseBoard, parseSquare, type BoardRules } from '../src/shared/board'
 import { DEFAULT_CONFIG, patchConfig, VARIANTS, type MatchConfig } from '../src/shared/config'
-import { Match, MOVES_MAX } from '../src/shared/match'
+import { Match, MAX_LAG_CREDIT, STOP_BANK, MOVES_MAX } from '../src/shared/match'
 import { nextTo, seatsOf, sharerOf, suppliersOf, teammatesOf, teamOf, type Seat } from '../src/shared/seats'
 import { backRank, startFen } from '../src/shared/start'
 
@@ -248,8 +248,8 @@ describe('clocks', () => {
   })
   it('gives back limited lag', () => {
     const m = match({ time: 60 })
-    m.play(0, { uci: 'e2e4' }, T0 + 1000, 5000)
-    expect(m.clock(0, T0 + 1000)).toBe(59_150)
+    m.play(0, { uci: 'e2e4' }, T0 + 20_000, 50_000)
+    expect(m.clock(0, T0 + 20_000)).toBe(40_000 + MAX_LAG_CREDIT + STOP_BANK)
   })
   it('flags the right team', () => {
     const m = match({ time: 60 })

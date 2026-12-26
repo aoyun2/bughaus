@@ -10,7 +10,7 @@ export type LinkStatus = 'connecting' | 'open' | 'lost' | 'replaced'
 interface Events { message(message: ServerMessage): void; status(status: LinkStatus): void }
 
 /** Waits before each new attempt. Each is varied, so that everyone does not return at the same moment after a restart. */
-const RETRY = [300, 800, 1500, 3000, 5000]
+const RETRY = [200, 800, 1500, 3000, 5000]
 /** Close codes after which reconnecting would only fail again. */
 const REPLACED = 4001, FINAL = [REPLACED, 4002, 4003, 4004]
 /** A connection may take this long to open, stay silent this long, or this long to answer a ping. */

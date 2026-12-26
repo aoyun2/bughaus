@@ -3,7 +3,7 @@ import { canGrade } from '../shared/config'
 import { batch, computed, signal } from '@preact/signals'
 import type { PocketRole } from '../shared/board'
 import { boardOf, colorOf, seatOf, teamOf, type BoardCount, type BoardIndex, type Seat } from '../shared/seats'
-import { Match, type MoveEvent, type MoveRequest } from '../shared/match'
+import { Match, type BoardState, type MoveEvent, type MoveRequest } from '../shared/match'
 import type { Call, ChatLine, ClientMessage, ErrorCode, Person, RoomState, ServerMessage } from '../shared/protocol'
 import { Engine } from './engine/Engine'
 import { gradeMove, type Grade } from './engine/grade'
@@ -34,6 +34,8 @@ const GRADE_QUEUE = 3
 
 /** More than any message takes, in ms. */
 const STRAY = 20_000
+/** A clock that is wrong by less than this waits for the time to catch up. An increment adds at least as much. */
+const SLACK = 1000
 
 /** What is still worth sending after a lost connection returns. */
 const KEPT: ClientMessage['t'][] = ['chat', 'emote', 'resign', 'ready', 'name', 'seat', 'line', 'config', 'listed']
@@ -69,9 +71,18 @@ export class Session {
   private link: Link | null = null
   private handlers = new Map<string, Set<Handler<never>>>()
   private offset = -Infinity
-  private trip = 0
+  /** How long the last messages to the server and back took, in ms. */
+  private trips: number[] = []
+  /** What each clock last showed. */
+  private shown = new Map<Seat, number>()
+  /** The turn this player has or had last, and when it began on this screen. */
+  private turn = { of: '', at: 0 }
+  /** What the last few moves of each seat got back for their way to the server. */
+  private credits = new Map<Seat, number[]>()
   private pinger = 0
   private pending: { seat: Seat; ply: number; move: MoveRequest } | null = null
+  /** The moves on this player's board before the connection was lost, while some may have to be sent again. */
+  private lost: { game: number; moves: BoardState['moves'] } | null = null
   private judge = new Engine()
   private outbox: { message: ClientMessage; game: number | undefined }[] = []
   private closed = false
@@ -139,14 +150,14 @@ export class Session {
   // Playing
 
   /** Plays the user's own move at once and sends it. Returns false when it is not legal. */
-  play(move: MoveRequest): boolean {
+  play(move: MoveRequest, spent = this.spent()): boolean {
     const seat = this.seat.value
     if (seat === null || !this.match) return false
     const ply = this.match.state.boards[boardOf(seat)].moves.length
-    const event = this.match.play(seat, move, this.now())
+    const event = this.match.play(seat, move, this.now(), this.late(seat, spent))
     if (!event) return false
     this.pending = { seat, ply, move }
-    this.send({ t: 'move', seat, ply, lag: this.trip, move })
+    this.send({ t: 'move', seat, ply, spent, move })
     this.applied(event, true)
     return true
   }
@@ -186,14 +197,16 @@ export class Session {
     const before = this.room.value, was = this.match?.state, had = this.seat.value
     this.agree(now)
     this.match = room.match ? new Match(room.match) : null
+    this.begin()
     if (this.pending) {
       // Unless the server refused this move, the room was sent before the move reached it, so put the move back.
       const { seat, ply, move } = this.pending, moves = this.match?.state.boards[boardOf(seat)].moves
       const waiting = refused !== seat && moves?.length === ply && room.phase === 'playing'
       if (waiting) {
-        this.match!.play(seat, move, this.now())
+        const spent = this.spent()
+        this.match!.play(seat, move, this.now(), this.late(seat))
         // After a fresh join, the move may have been lost with the old connection. A repeat is ignored.
-        if (chat) this.send({ t: 'move', seat, ply, lag: 0, move })
+        if (chat) this.send({ t: 'move', seat, ply, spent, move })
       }
       else this.pending = null
     }
@@ -226,6 +239,29 @@ export class Session {
     if (over) this.emit('over', undefined)
     if (had !== null && this.seat.value === null && before?.phase === 'playing' && room.phase === 'playing') this.emit('covered', this.at(had))
     if (chat) { this.sendKept(); this.ping() }
+    if (refused !== undefined) this.lost = null
+    else if (was && room.match?.startsAt === was.startsAt && this.seat.value !== null) {
+      const board = boardOf(this.seat.value), { moves } = was.boards[board]
+      // A second loss can come before everything from the first has been sent again.
+      if (moves.length > room.match.boards[board].moves.length && moves.length > (this.lost?.game === was.startsAt ? this.lost.moves.length : 0)) this.lost = { game: was.startsAt, moves }
+    }
+    this.recall()
+  }
+
+  /**
+   * A server that stopped can have lost the last moves, but the players still have them. Each player sends their own again, one after the other as their
+   * turns come up, and the server treats them like new ones. Something else played in the meantime ends this.
+   */
+  private recall() {
+    const seat = this.seat.value, now = this.match?.state, { lost } = this
+    if (!lost || seat === null || !now || this.pending) return
+    const moves = now.boards[boardOf(seat)].moves, next = lost.moves[moves.length]
+    if (now.startsAt !== lost.game || !next || moves.some(({ uci }, i) => uci !== lost.moves[i].uci)) { this.lost = null; return }
+    if ((moves.length % 2 === 0) === (colorOf(seat) === 'white')) {
+      // What the clock showed after the move says how long it took the first time.
+      const { clocks } = now.boards[boardOf(seat)], { increment, delay } = now.config
+      this.play({ uci: next.uci, donor: next.donor }, Math.max(0, clocks[moves.length % 2] + (increment + delay) * 1000 - next.clock))
+    }
   }
 
   /** Puts it in the chat when someone comes or goes, or when the host changes the rules. */
@@ -245,6 +281,7 @@ export class Session {
 
   private arrive({ seat, ply, move, at, credit, clock }: Extract<ServerMessage, { t: 'move' }>) {
     if (!this.match) return
+    this.credits.set(seat, [credit, ...this.credits.get(seat) ?? []].slice(0, 4))
     const board = this.match.state.boards[boardOf(seat)]
     if (this.pending?.seat === seat && this.pending.ply === ply - 1) this.pending = null
     if (board.moves.length >= ply) {
@@ -259,16 +296,51 @@ export class Session {
     }
     const event = board.moves.length === ply - 1 ? this.match.play(seat, move, at, credit) : null
     if (!event) { this.send({ t: 'sync' }); return }
+    this.begin(performance.now())
     this.applied(event, false)
+    this.recall()
   }
 
   // Clock
 
+  /** How long a message takes in one direction, in ms. */
+  private get way() { return this.trips.length ? Math.min(...this.trips) / 2 : 0 }
+
+  /** Notes when a turn of this player began here: now if the move before it has just arrived, and otherwise when it began for the server. */
+  private begin(at?: number) {
+    const { match } = this, seat = this.seat.value
+    if (!match || seat === null) return
+    const { moves, since } = match.state.boards[boardOf(seat)], of = `${match.state.startsAt}/${moves.length}`
+    if (since !== null && of !== this.turn.of) this.turn = { of, at: at ?? performance.now() - (this.now() - since) }
+  }
+
+  /** How long this player has had the turn on their own screen, in ms. */
+  private spent() { return Math.max(0, performance.now() - this.turn.at) }
+
+  /** How much later than on this screen the turn ends for the server. */
+  private late(seat: Seat, spent = this.spent()) { return Math.max(0, this.now() - (this.match!.state.boards[boardOf(seat)].since ?? 0) - spent) }
+
+  /**
+   * The time to show for a seat. News of a move is always late, and the server gives each player back what their move spends on the network, so a clock
+   * that simply ran on would run too far during every move and then jump back. This one runs as far behind as the news. What is left of a jump, when
+   * the network is uneven, is waited out: a clock never goes up by a little.
+   */
+  clock(seat: Seat): number {
+    const { match } = this
+    if (!match) return 0
+    const left = match.clock(seat, this.now() - (seat === this.seat.value && match.canMove(seat, this.now()) ? this.late(seat) : this.way + Math.min(...this.credits.get(seat) ?? [0]))), before = this.shown.get(seat) ?? 0
+    const steady = left > before && left - before < SLACK ? before : left
+    this.shown.set(seat, steady)
+    return steady
+  }
+
   private ping() { this.send({ t: 'ping', at: performance.now() }) }
 
   private measure(sent: number, serverNow: number) {
-    this.trip = performance.now() - sent
-    this.agree(serverNow, this.trip)
+    const trip = performance.now() - sent
+    this.trips = [trip, ...this.trips].slice(0, 4)
+    this.agree(serverNow, trip)
+    this.send({ t: 'here', at: serverNow })
   }
 
   /**

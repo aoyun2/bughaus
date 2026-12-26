@@ -123,7 +123,8 @@ export type ClientMessage =
   /** Says that this person is ready for the next game, or takes it back. It starts when everyone who plays in it is ready. */
   | { t: 'ready'; ready: boolean }
   | { t: 'lobby' }
-  | { t: 'move'; seat: Seat; ply: number; lag: number; move: MoveRequest }
+  /** `spent` is how long the player had the turn on their own screen, in ms. */
+  | { t: 'move'; seat: Seat; ply: number; spent?: number; move: MoveRequest }
   | { t: 'resign' }
   | { t: 'draw' }
   | { t: 'chat'; scope: Scope; text: string }
@@ -135,7 +136,8 @@ export type ClientMessage =
   /** Leaves for good, rather than by losing the connection. */
   | { t: 'leave' }
   | { t: 'ping'; at: number }
-  | { t: 'here' }
+  /** The answer to `hey`, and to `pong` with its `now`, from which the server knows how long messages take. */
+  | { t: 'here'; at?: number }
 
 export type ServerMessage =
   /** `refused` names the seat whose move was not accepted. */
