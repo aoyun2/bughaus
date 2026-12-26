@@ -105,7 +105,7 @@ await Promise.all([0, 1].map(async lane => {
     }
     await look('room-full')
     await button('Emotes').click(); await look('room-emotes'); await button('Emotes').click()
-    await button('Options for', false).first().click(); await look('person'); await button('Move').click(); await look('move'); await button('Cancel').click()
+    await button('Options for', false).first().click(); await look('person'); await button('Move to another seat').click(); await look('move'); await button('Cancel').click()
     await button('Change your piece').click(); await look('player-sheet'); await close()
     await page.locator('.setup-rules').click(); await look('rules'); await tabs('rules'); await close()
     for (const socket of others) socket.send('{"t":"ready","ready":true}')
