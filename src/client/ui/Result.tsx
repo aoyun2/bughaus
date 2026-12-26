@@ -34,8 +34,8 @@ export function Result({ session, onLeave, onClose, onRules }: { session: Sessio
   const scored = session.match!.config.ends === 'both' ? `, ${order.map(team => points(session.match!.score()[team])).join('–')} on boards` : ''
   return <section class="result" data-mate={outcome.reason === 'mate'} data-solid aria-label="Result" data-won={outcome.winner !== null && outcome.winner === mine}>
     <div class="result-head"><h1 data-names={!TITLES.includes(title)}>{title}</h1><p>{ending}{scored}</p></div>
-    {/* Everyone who played stands on one floor, the winners before the others. How large they are says who won. */}
-    <div class="stood"><ul class="lineup" data-many={boards * 2}>{(outcome.winner === null ? order : [outcome.winner, (1 - outcome.winner) as Team]).map(team => <li key={team} data-lost={outcome.winner !== null && outcome.winner !== team}>
+    {/* Everyone who played stands on one floor, the winners before the others. */}
+    <div class="stood"><ul class="lineup" data-many={boards * 2}>{(outcome.winner === null ? order : [outcome.winner, (1 - outcome.winner) as Team]).map(team => <li key={team}>
       {seatsOf(team, boards).map(s => {
         const { great, brilliant } = grades[s], person = session.player(s)
         return <figure key={s}><span class="stand"><Portrait face={person?.face ?? 0} mood={outcome.winner === null ? undefined : outcome.winner === team ? 'won' : 'lost'} />{room.ready.includes(person?.id ?? '') && <Tick />}</span>
