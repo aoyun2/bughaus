@@ -84,7 +84,7 @@ button.colour{min-height:32px;padding:0 11px 0 5px;font-weight:750;position:rela
 .cover .critter{flex:none;width:52px}.cover p{flex:1;min-width:0;font-size:15.5px;line-height:1.25;overflow-wrap:anywhere}.cover b{display:block}.cover .button{flex:none;min-height:48px;padding:0 14px;font-size:16px}
 
 /* The buttons. */
-.bar{position:absolute;z-index:22;display:flex;padding:0 10px}
+.bar{position:absolute;z-index:22;container-type:inline-size;display:flex;padding:0 10px}
 .bar button{position:relative;flex:1 1 auto;min-width:44px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:15px;font-weight:650;white-space:nowrap}
 .bar>span{flex:1 1 auto;align-self:center;text-align:center;font-size:15px;font-weight:650;white-space:nowrap}
 .bar .icon{width:20px;height:20px}.half{font-size:19px;font-weight:700;line-height:1}
@@ -94,6 +94,8 @@ button.colour{min-height:32px;padding:0 11px 0 5px;font-weight:750;position:rela
 .bar :is([data-asked=true],[data-strong=true]) :is(.icon,.half){color:inherit}
 .bar button[data-unread=true]::before{content:'';width:9px;height:9px;border-radius:50%;background:var(--red)}
 @media(hover:hover){.bar button:hover:not(:disabled,[data-asked=true],[data-strong=true],.home-board){color:var(--red)}}
+/* Where a question would squeeze the others, the last two are only icons. */
+@container (max-width:430px){.bar:not([data-upright=true]):has(>:is([data-asked=true],[data-strong=true]))>:is(.gear,:last-child):not([data-asked=true]){font-size:0;gap:0}}
 /* Beside the player's own board on a phone. */
 .bar[data-upright=true]{flex-direction:column;padding:0}
 .bar[data-upright=true]>:is(button,span){flex:1 1 0;min-height:0;flex-direction:column;gap:2px;font-size:12.5px;line-height:1.1;white-space:normal;text-align:center}
@@ -102,7 +104,10 @@ button.colour{min-height:32px;padding:0 11px 0 5px;font-weight:750;position:rela
 :is(.bar[data-upright=true]:has(>:nth-child(5)),.bar[data-short=true])>button:not([data-asked=true],[data-strong=true],.home-board){font-size:0}
 .bar[data-short=true] .icon{width:22px;height:22px}
 .bar[data-upright=true]>span{display:grid;place-items:center}
-.bar[data-upright=true]>:is([data-asked=true],[data-strong=true],.home-board){margin:4px}
+.bar[data-upright=true]>:is([data-asked=true],[data-strong=true],.home-board){margin:4px 0}.bar[data-upright=true]>[data-strong=true]{padding:0 8px}.bar[data-upright=true]>[data-strong=true] .half{display:none}
+@container (max-width:70px){.bar[data-upright=true]>[data-asked=true]{font-size:11.5px;letter-spacing:-.02em}}
+/* With little height a question is only its words, and takes the height they need. */
+.bar[data-short=true]>:is([data-asked=true],[data-strong=true]){flex:none;min-height:34px;margin:2px 0}.bar[data-short=true]>[data-strong=true]{min-height:44px}.bar[data-short=true]>[data-asked=true]>:is(.icon,.half){display:none}
 /* A sideways phone has no room for icons as well as words. */
 
 /* Chat. */
