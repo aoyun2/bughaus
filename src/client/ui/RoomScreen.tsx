@@ -11,7 +11,7 @@ import { face, forgetGame, keepGame, name, playerKey, testing } from '../identit
 import { Link } from '../net/link'
 import { go } from '../route'
 import type { Slot } from '../scene/camera'
-import type { Layout, Rect } from '../scene/layout'
+import type { Layout } from '../scene/layout'
 import type { Stage } from '../scene/Stage'
 import { Session } from '../session'
 import { settings } from '../settings'
@@ -26,7 +26,7 @@ import { Result } from './Result'
 import { settingsOpen } from './Settings'
 import { StageHost } from './StageHost'
 import { Players } from './Strip'
-import { above, Spectators, watching } from './Spectators'
+import { above, Spectators, watching, type Places } from './Spectators'
 import { Moves, Talk, Tell, useCalling } from './Talk'
 
 const ERRORS: Record<ErrorCode, string> = { full: 'That room is full', kicked: 'The host removed you', missing: 'No room has that code', 'slow-down': 'Wait a moment before sending more', late: 'You weren’t ready in time' }
@@ -180,20 +180,23 @@ function Cover({ session }: { session: Session }) {
   return gone ? <div class="cover" role="alert"><Portrait face={gone.face} look={LOOKS.calm} /><p><b>{gone.name}</b> {gone.left ? 'left the game' : 'lost connection'}</p><button type="button" class="button main" onClick={() => session.send({ t: 'cover', seat: gone.seat! })}>Take over</button></div> : null
 }
 
+/** The height of the card of buttons under the chat of someone who watches. */
+const BUTTONS = 78
+
 function Play({ session, hand, stage, layout }: { session: Session; hand: Hand; stage: Stage | null; layout: Layout }) {
   const { phase } = session.room.value!, over = phase === 'over', [open, setOpen] = useState<Open>(null), [dismissed, dismiss] = useState(false), close = () => setOpen(null)
   useEffect(() => { if (!over) { dismiss(false); session.viewing.value = false } close() }, [phase])
   useEffect(() => { if (stage) stage.onRefuse = tell }, [stage])
-  const { talk, tell: asking, watch, leans } = layout, playing = useCalling(session), after = over && dismissed, anyone = watching(session).length > 0
-  const spectators = (row: Rect | null) => <Spectators session={session} row={row} leans={leans} foot={layout.foot!} onOpen={() => setOpen('crowd')} />
+  const { talk, tell: asking, watch, leans } = layout, playing = useCalling(session), after = over && dismissed, watchers = watching(session).length
+  const spectators = (places: Places) => <Spectators session={session} places={places} leans={leans} onOpen={() => setOpen('crowd')} />
   let around: ComponentChildren
   if (watch) {
-    const { chat, row } = above(watch.column, 8, anyone), fronts = [layout.front, ...layout.backs], order = [session.focus.value, ...boardsFor(session.boards).filter(board => board !== session.focus.value)]
+    const { chat, ...places } = above(watch.column, layout, watchers, BUTTONS), fronts = [layout.front, ...layout.backs], order = [session.focus.value, ...boardsFor(session.boards).filter(board => board !== session.focus.value)]
     around = <>
       {order.map((board, i) => <div key={board} class="moves-under" {...place(watch.moves[i], false)}><Moves session={session} board={board} /></div>)}
       <div class="column" {...place(chat, false)}><div class="docked box"><Talk session={session} /></div><Bar session={session} at={{}} high={0} after={after} /></div>
       {order.map((board, i) => <Waiting key={board} session={session} board={board} at={fronts[i]} />)}
-      {spectators(row)}
+      {spectators(places)}
     </>
   } else {
     // What could be asked stays where it was while the result is shown.
@@ -201,15 +204,14 @@ function Play({ session, hand, stage, layout }: { session: Session; hand: Hand; 
     // On a tablet the buttons are in the column beside the board, and are only as high as they need to be. Without a partner to ask, the chat or the buttons have that space.
     const whole = beside ? { ...asking, height: bar.y + bar.height - asking.y } : asking && !calling && asking.y !== talk!.y ? { ...bar, y: asking.y } : bar, column = beside && calling
     const buttons = <Bar session={session} at={column ? {} : place(whole, leans)} high={!column && whole.height > whole.width ? whole.height : 0} after={after} />
-    // On a wide screen the chat is at the upper edge, or under the other boards.
-    const { chat, row } = above(talk && asking && !calling && asking.y === talk.y ? { ...talk, width: asking.x + asking.width - talk.x } : talk ?? layout.side!, !talk ? 16 : talk.y === 0 ? 22 : 8, anyone)
+    const { chat, ...places } = above(talk && asking && !calling && asking.y === talk.y ? { ...talk, width: asking.x + asking.width - talk.x } : talk ?? layout.side!, layout, watchers)
     around = <>
       {talk && asking && calling && <div class="docked box" data-flat={asking.width > asking.height * 2.1 || undefined} {...place(asking, leans)}><Tell session={session} still={ended} /></div>}
       <div class={chat.width >= 180 && talk ? 'docked box' : 'docked side'} {...place(chat, leans)}><Talk moves={asking !== null} asks={!asking} session={session} /></div>
       <Watching session={session} />
       <Waiting session={session} board={session.focus.value} at={layout.front} />
       {column ? <div class="column" {...place(whole, leans)}><div class="docked box"><Tell session={session} still={ended} /></div>{buttons}</div> : buttons}
-      {spectators(row)}
+      {spectators(places)}
     </>
   }
   return <>

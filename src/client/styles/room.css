@@ -128,9 +128,9 @@
 .bar[data-upright=true]{flex-direction:column;padding:5px 4px}
 .bar[data-upright=true]>:is(button,span){flex:1 1 0;min-height:0;flex-direction:column;gap:2px;font-size:clamp(12.5px,14cqw,16px);line-height:1.1;white-space:normal;text-align:center}
 @media(max-width:350px){.bar[data-upright=true]>:is(button,span){font-size:11.5px;letter-spacing:-.01em}}
-/* The spectators stand on the upper edge of the chat. Where that needs its height, it only says how many they are. */
-.spectators{position:absolute;z-index:5;display:flex;align-items:flex-end;justify-content:flex-end}.spectators>span{flex:none;width:44px;height:44px}.spectators b{margin:0 8px 9px 0;font-size:14px;white-space:nowrap}
-.watching-count{position:absolute;z-index:1;padding:0 10px;font-size:12.5px;font-weight:700;line-height:1;text-align:right}@media(min-width:760px){.watching-count{font-size:14px}}
+/* How many are watching, at the top right, and the crowd, which stands on the upper edge of a tall chat. */
+.spectators{position:absolute;z-index:5;isolation:isolate}.spectators>span{position:absolute}
+.watching-count{position:absolute;z-index:1;padding:0 10px;font-size:12.5px;font-weight:700;line-height:1;text-align:right}.watching-count::before{content:'';position:absolute;right:0;top:-10px;width:120px;height:30px}@media(min-width:760px){.watching-count{font-size:14px}}
 /* On a tablet there is a column beside the player's own board, with what can be asked of a partner above the buttons, and beside or under boards that someone watches there is one with the chat. */
 .column{position:absolute;z-index:4;display:flex;flex-direction:column;gap:10px}.column>.docked{position:relative;flex:1;min-height:0}
 .column .bar{position:static;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:56px;padding:6px}.column .bar:not(:has(>:nth-child(3))),.column .bar:has(>:nth-child(4)){grid-template-columns:1fr 1fr}
