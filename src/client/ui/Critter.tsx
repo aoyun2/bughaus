@@ -39,8 +39,9 @@ const PLACES: [left: Point, right: Point][] = [[[-5, -2.6], [4.9, -2]], [[-5, -1
 export function parts(number: number) {
   const [piece, paint, eyes, nose, mouth, place] = partsOf(number)
   const { shape, split, face: [x, y, size] } = art.pieces[piece], letter = PIECES[piece]
+  // More than a little wider and lower than drawn looks squashed.
   // How a piece stands also follows from its number: which way it faces, how far it leans and how wide it is. Another face or colour does not change that.
-  const chance = (Math.imul(piece + place * 6 + 1, 0x9e3779b1) >>> 0) / 2 ** 32, flip = chance < .5, tilt = (chance * 16 % 1 - .5) * 17, wide = .92 + (chance * 256 % 1) * .18
+  const chance = (Math.imul(piece + place * 6 + 1, 0x9e3779b1) >>> 0) / 2 ** 32, flip = chance < .5, tilt = (chance * 16 % 1 - .5) * 17, wide = .97 + (chance * 256 % 1) * .05
   // A horse is drawn from the side, so it has one eye, and its mouth is on its muzzle.
   return { letter, shape, split, paint: PAINTS[paint], eyes: EYES[eyes], nose: NOSES[nose], mouth: MOUTHS[mouth], place: PLACES[place], side: letter === 'N', flip, tilt, wide, drawn: { x, y, size }, /** The middle of the face as it is seen. */ at: { x: flip ? 45 - x : x, y, size } }
 }

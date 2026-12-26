@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { isCoverable, type ErrorCode } from '../../shared/protocol'
+import { nextPlayers } from '../../shared/line'
 import { boardOf, boardsFor, seatAt, colorOf, teammatesOf, teamOf, type BoardIndex } from '../../shared/seats'
 import { makeSquare } from '../../shared/board'
 import { ready } from '../art/ready'
@@ -183,14 +184,14 @@ function Play({ session, hand, stage, layout }: { session: Session; hand: Hand; 
   const { phase } = session.room.value!, over = phase === 'over', [open, setOpen] = useState<Open>(null), [dismissed, dismiss] = useState(false), close = () => setOpen(null)
   useEffect(() => { if (!over) { dismiss(false); session.viewing.value = false } close() }, [phase])
   useEffect(() => { if (stage) stage.onRefuse = tell }, [stage])
-  const { talk, tell: asking, watch, leans } = layout, calling = useCalling(session), onResult = over && dismissed ? () => dismiss(false) : null, anyone = watching(session).length > 0
+  const { talk, tell: asking, watch, leans } = layout, calling = useCalling(session), after = over && dismissed, anyone = watching(session).length > 0
   const spectators = (row: Rect | null) => <Spectators session={session} row={row} leans={leans} foot={layout.foot!} onOpen={() => setOpen('crowd')} />
   let around: ComponentChildren
   if (watch) {
     const { chat, row } = above(watch.column, 8, anyone), fronts = [layout.front, ...layout.backs], order = [session.focus.value, ...boardsFor(session.boards).filter(board => board !== session.focus.value)]
     around = <>
       {order.map((board, i) => <div key={board} class="moves-under" {...place(watch.moves[i], false)}><Moves session={session} board={board} /></div>)}
-      <div class="column" {...place(chat, false)}><div class="docked box"><Talk session={session} /></div><Bar session={session} at={{}} high={0} onResult={onResult} /></div>
+      <div class="column" {...place(chat, false)}><div class="docked box"><Talk session={session} /></div><Bar session={session} at={{}} high={0} after={after} /></div>
       {order.map((board, i) => <Waiting key={board} session={session} board={board} at={fronts[i]} />)}
       {spectators(row)}
     </>
@@ -198,7 +199,7 @@ function Play({ session, hand, stage, layout }: { session: Session; hand: Hand; 
     const bar = layout.bar!, beside = asking !== null && !talk
     // On a tablet the buttons are in the column beside the board, and are only as high as they need to be. Without a partner to ask, the chat or the buttons have that space.
     const whole = beside ? { ...asking, height: bar.y + bar.height - asking.y } : asking && !calling && asking.y !== talk!.y ? { ...bar, y: asking.y } : bar, column = beside && calling
-    const buttons = <Bar session={session} at={column ? {} : place(whole, leans)} high={!column && whole.height > whole.width ? whole.height : 0} onResult={onResult} />
+    const buttons = <Bar session={session} at={column ? {} : place(whole, leans)} high={!column && whole.height > whole.width ? whole.height : 0} after={after} />
     // On a wide screen the chat is at the upper edge, or under the other boards.
     const { chat, row } = above(talk && asking && !calling && asking.y === talk.y ? { ...talk, width: asking.x + asking.width - talk.x } : talk ?? layout.side!, !talk ? 16 : talk.y === 0 ? 22 : 8, anyone)
     around = <>
@@ -239,23 +240,24 @@ function Sure({ label, confirm, strong, disabled, children, onDo }: { label: str
 
 type Place = Partial<ReturnType<typeof place>>
 
-function Bar({ session, at, high, onResult }: {
-  session: Session; at: Place; /** The height of the buttons where they are in a column, and otherwise 0. */ high: number; onResult: (() => void) | null
+function Bar({ session, at, high, after }: {
+  session: Session; at: Place; /** The height of the buttons where they are in a column, and otherwise 0. */ high: number; /** Whether the game is over and its result has been put away. */ after: boolean
 }) {
   void session.version.value
   const room = session.room.value!
   const seat = session.seat.value, { match } = session, running = seat !== null && room.phase === 'playing' && match!.isRunning(boardOf(seat))
-  const ahead = room.line.indexOf(session.me.value)
+  const me = session.me.value, ahead = room.line.indexOf(me), next = nextPlayers(room), again = after && !next.includes(null) && next.some(p => p?.id === me), ready = room.ready.includes(me), host = after && session.isHost.value
   const draws = match?.state.draws ?? [], offered = seat !== null && draws.includes(seat), theirs = seat !== null && draws.some(s => teamOf(s) !== teamOf(seat)), away = running && session.focus.value !== boardOf(seat)
   // A column that is too low for all its buttons has no words.
-  const buttons = (away ? 1 : running ? 2 : 0) + Number(seat === null) + Number(onResult !== null) + 2
+  const buttons = (away ? 1 : running ? 2 : 0) + Number(seat === null && !again) + Number(again) + Number(host) + 2 - Number(after)
   return <div class="bar" data-solid data-upright={high > 0} data-short={high > 0 && high < buttons * 42} {...at}>
     {away && <button type="button" class="home-board" onClick={() => { session.focus.value = boardOf(seat) }}>{match!.boards[boardOf(seat)].turn === colorOf(seat) ? 'Your turn' : 'Your board'}</button>}
     {running && !away && <Sure label={offered ? 'Offered' : theirs ? 'Accept draw' : 'Draw'} confirm={!theirs} strong={theirs && !offered} disabled={offered} onDo={() => session.send({ t: 'draw' })}><b class="half">½</b></Sure>}
     {running && !away && <Sure label="Resign" confirm={settings.value.confirmResign} onDo={() => session.send({ t: 'resign' })}><Icon name="flag" /></Sure>}
-    {seat === null && <button type="button" onClick={() => session.send({ t: 'line', join: ahead < 0 })}><Icon name={ahead < 0 ? 'user' : 'eye'} />{ahead < 0 ? 'Play' : 'Just watch'}</button>}
-    {onResult && <button type="button" onClick={onResult}><Icon name="flag" />Result</button>}
-    <button type="button" class="gear" aria-label="Settings" onClick={() => { settingsOpen.value = true }}><Icon name="settings" /><span>Settings</span></button>
+    {again && <button type="button" aria-pressed={ready} onClick={() => session.send({ t: 'ready', ready: !ready })}><Icon name={ready ? 'check' : 'next'} />{ready ? 'Ready' : room.played.some(p => p.id === me) ? 'Play again' : 'Play'}</button>}
+    {seat === null && !again && <button type="button" onClick={() => session.send({ t: 'line', join: ahead < 0 })}><Icon name={ahead < 0 ? 'user' : 'eye'} />{ahead < 0 ? 'Play' : 'Just watch'}</button>}
+    {host && <button type="button" onClick={() => session.send({ t: 'lobby' })}><Icon name="back" />Back to lobby</button>}
+    {!after && <button type="button" class="gear" aria-label="Settings" onClick={() => { settingsOpen.value = true }}><Icon name="settings" /><span>Settings</span></button>}
     <Sure label="Leave" confirm={running} onDo={() => leave(session)}><Icon name="leave" /></Sure>
   </div>
 }

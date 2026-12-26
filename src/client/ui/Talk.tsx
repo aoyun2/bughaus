@@ -48,9 +48,8 @@ function EmotePicker({ session, scope, onSent }: { session: Session; scope: Scop
 }
 
 /** Asks the partner for a piece. */
-const Asks = ({ session, seat, onSent, onClose }: { session: Session; seat: Seat; onSent?: () => void; onClose?: () => void }) => <div class="asks" role="group" aria-label="Ask for a piece">
+const Asks = ({ session, seat, onSent }: { session: Session; seat: Seat; onSent?: () => void }) => <div class="asks" role="group" aria-label="Ask for a piece">
   {(Object.keys(PIECE_NAMES) as PocketRole[]).map(role => <button type="button" key={role} aria-label={`Ask for a ${PIECE_NAMES[role]}`} onClick={() => { session.send({ t: 'call', call: role }); onSent?.() }}><PieceIcon color={colorOf(seat)} role={role} /></button>)}
-  {onClose && <button type="button" aria-label="Close" onClick={onClose}><Icon name="close" /></button>}
 </div>
 
 /** Ready-made messages for the partner. */
@@ -82,12 +81,12 @@ export function Talk({ session, moves, asks }: { session: Session; /** Whether t
     {moves && <div class="talk-top"><Moves session={session} board={session.focus.value} /></div>}
     <div class="chat-lines" ref={list} role="log" aria-label="Chat"><div>{lines.map(line => <Line key={line.id} session={session} line={line} />)}</div></div>
     {tray === 'emotes' && !silent ? <EmotePicker session={session} scope={table} onSent={sent} />
-      : calling && tray === 'asks' && <><Asks session={session} seat={seat!} onSent={sent} onClose={() => open(null)} /><Calls session={session} onSent={sent} /></>}
+      : calling && tray === 'asks' && <><Asks session={session} seat={seat!} onSent={sent} /><Calls session={session} onSent={sent} /></>}
     {/* A button here leaves the line to type as it is, so that nothing moves away from under a finger. */}
     <form data-worded={!asks || undefined} onSubmit={submit} onMouseDown={event => { if (event.target !== input.current) event.preventDefault() }}>
       <input ref={input} value={text} onInput={event => setText(event.currentTarget.value)} maxLength={CHAT_MAX} disabled={silent} enterkeyhint="send" autocomplete="off"
         placeholder={silent ? 'Chat is off during play' : asks && choose ? readers[0].toUpperCase() + readers.slice(1) : 'Chat'} aria-label="Message" />
-      {calling && <button type="button" class="pick" aria-label="Tell your partner" title="Tell your partner" aria-expanded={tray === 'asks'} onClick={() => toggle('asks')}><Icon name="chat" /></button>}
+      {calling && <button type="button" class="pick" aria-label="Tell your partner" title="Tell your partner" aria-expanded={tray === 'asks'} onClick={() => toggle('asks')}><Icon name={tray === 'asks' ? 'close' : 'chat'} /></button>}
       {!silent && <button type="button" class="pick" aria-label="Emotes" title="Emotes" aria-expanded={tray === 'emotes'} onClick={() => toggle('emotes')}><Icon name={tray === 'emotes' ? 'close' : 'smile'} /></button>}
       {choose && <button type="button" class="to" onClick={() => choose(scope === 'team' ? 'all' : 'team')} title={`To ${readers}`} aria-label={`To ${readers}`}>{!asks && <span>To {readers}</span>}<Readers team={scope === 'team'} /></button>}
     </form>

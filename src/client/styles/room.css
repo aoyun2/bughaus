@@ -189,18 +189,18 @@
 /* Who it goes to is at the end of the line to type. */
 .side .talk form .to{flex:none;order:1;width:42px}.side .pick{order:2}.readers{width:23px;height:23px;overflow:visible;fill:none;stroke:var(--ink);stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}.readers[data-team=true]{fill:var(--red);width:21px}
 .side .talk[data-open] :is(input,.to){display:none}.side .talk[data-open] .chat-lines{display:none}
-.side :is(.asks,.quick,.emote-grid){flex:1;min-height:0;height:auto;margin:0;padding:3px;gap:0}.side .asks{flex:0 1 84px;grid-template:repeat(2,minmax(0,1fr))/repeat(3,minmax(0,1fr))}.side .asks+.quick{border-top:1.5px solid var(--hair)}.side .asks button{display:grid;place-items:center;height:auto;min-height:0;padding:0}.side .asks .piece-icon{width:38px;height:38px}
+.side :is(.asks,.quick,.emote-grid){flex:1;min-height:0;height:auto;margin:0;padding:3px;gap:0}.side .asks{flex:0 1 84px;grid-template:repeat(2,minmax(0,1fr))/repeat(6,minmax(0,1fr))}.side .asks button{grid-column:span 2}.side .asks button:nth-child(4){grid-column:2/span 2}.side .asks+.quick{border-top:1.5px solid var(--hair)}.side .asks button{display:grid;place-items:center;height:auto;min-height:0;padding:0}.side .asks .piece-icon{width:38px;height:38px}
 .side .quick button{font-size:13.5px;letter-spacing:-.02em}
-.side .emote-grid{justify-content:center}.side .emote-grid button{width:25cqw;height:33cqh}@container side (max-width:145px){.side .emote-grid button{width:33cqw;height:25cqh}}@container side (min-width:160px) and (max-width:289px){.side .emote-grid button{width:33cqw;height:min(25cqh,33cqw)}}@container side (min-width:290px){.side .emote-grid button{height:min(33cqh,25cqw)}}
+.side .emote-grid{justify-content:center}.side .emote-grid button{width:33cqw;height:min(25cqh,33cqw)}@container side (min-width:290px){.side .emote-grid button{width:25cqw;height:min(33cqh,25cqw)}}
 /* On an upright tablet it is as large as on a computer. */
 @container side (min-width:150px) and (min-height:400px){.side .chat-lines{font-size:17px}.side .chat-lines>div{padding-inline:11px}.side input{height:50px;padding-left:12px}.side .talk form button{min-height:50px}}
 /* On a tablet who it goes to is in words: next to the line to type, or under it. */
 .side .talk form[data-worded=true] :is(.pick,.to){flex:1 1 auto;order:2;width:auto;border-top:1.5px solid var(--hair)}.side .talk form[data-worded=true] .pick{flex:none;width:52px;order:1}
 @container side (min-width:290px){.side .talk:not([data-open]) form[data-worded=true]{flex-wrap:nowrap}.side .talk:not([data-open]) form[data-worded=true] input{flex:1 1 0;min-width:0}.side .talk:not([data-open]) form[data-worded=true] :is(.pick,.to){flex:none;border-top:0}.side .talk form[data-worded=true] .to{padding:0 14px 0 1px}}
 /* The narrowest one has its quick messages under each other, and smaller letters so that a name stays on one line. */
-@container side (max-width:125px) and (min-height:200px){.side .chat-lines{font-size:13.5px}.side .chat-lines>div{padding-inline:5px}.side p b{font-stretch:82%}.side .asks .piece-icon{width:31px;height:31px}.side .talk .emote-grid button{width:48cqw;height:20cqh}.side .talk form .to{width:40px;min-width:40px;padding:0}.side input{flex-basis:calc(100% - 41px);padding-left:6px}}
+@container side (max-width:125px) and (min-height:200px){.side .chat-lines{font-size:13.5px}.side .chat-lines>div{padding-inline:5px}.side p b{font-stretch:82%}.side .asks .piece-icon{width:31px;height:31px}.side .talk .emote-grid button{width:48cqw;height:min(20cqh,48cqw)}.side .talk form .to{width:40px;min-width:40px;padding:0}.side input{flex-basis:calc(100% - 41px);padding-left:6px}}
 @container side (max-height:230px){.side .asks{flex-basis:70px}.side .asks .piece-icon{width:31px;height:31px}}
-@container side (max-height:150px){.side .talk .emote-grid button{width:20cqw;height:50cqh}}
+@container side (max-height:150px){.side .talk .emote-grid button{width:20cqw;height:min(50cqh,20cqw)}}
 
 /* The result: a small card in the middle of the player's own board, which stays in view around it. */
 .result{--wide:min(348px,100cqw - 24px);--pad:18px;--press:46px;
