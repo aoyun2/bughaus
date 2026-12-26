@@ -24,7 +24,7 @@ const px = ({ x, y, width, height }: Rect) => ({ left: `${x}px`, top: `${y}px`, 
 /** Letters get narrower first, and then smaller, down to this share of their size. */
 const NARROW = 62, SMALLEST = .54
 /** Someone's name, on one line and never cut off while it can be made to fit. The element around it says how much room there is. */
-export function Name({ children }: { children?: string }) {
+export function Name({ children, least = 0 }: { children?: string; /** The smallest its letters may be, in px, even if the end is cut off then. */ least?: number }) {
   const element = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
     const node = element.current!, around = [node.parentElement!, node.parentElement!.parentElement!], room = () => around.map(e => e.clientWidth).join()
@@ -39,7 +39,7 @@ export function Name({ children }: { children?: string }) {
       /** How wide the name is with letters this wide. */
       const at = (stretch: number) => { node.style.fontStretch = `${stretch}%`; return width() }
       const full = width(), narrow = full > space ? at(NARROW) : full
-      if (narrow > space) node.style.fontSize = `${Math.max(SMALLEST, Math.floor(space / narrow * 100) / 100 - .01)}em`
+      if (narrow > space) node.style.fontSize = `${Math.max(SMALLEST, least / parseFloat(getComputedStyle(node).fontSize), Math.floor(space / narrow * 100) / 100 - .01)}em`
       else if (full > space) {
         let stretch = Math.floor(NARROW + (most - NARROW) * (space - narrow) / (full - narrow))
         while (stretch > NARROW && at(stretch) > space) stretch--
@@ -61,6 +61,9 @@ export function Name({ children }: { children?: string }) {
 const ICONS = ['chat', 'flag', 'menu', 'settings', 'close', 'plus', 'copy', 'more', 'user', 'eye', 'smile', 'crown', 'shuffle', 'volume', 'mute', 'flip', 'leave', 'back', 'next', 'check'] as const
 type IconName = (typeof ICONS)[number]
 export const Icon = ({ name }: { name: IconName }) => { const at = ICONS.indexOf(name); return <i class={`icon icon-${name}`} aria-hidden="true" style={{ '--x': at % 8, '--y': Math.floor(at / 8) }} /> }
+
+/** At the foot of whoever is ready. */
+export const Tick = () => { const line = 'M3.6 12.4C6.3 14.4 8.4 16.9 9.8 20 12.3 13.4 15.8 8 21 3.8'; return <svg class="tick" viewBox="0 0 24 24" role="img" aria-label="Ready"><path d={line} /><path d={line} /></svg> }
 
 /** Hangs by the head of whoever is on this player's team. Nobody needs telling about themselves. */
 export const Mate = ({ session, seat }: { session: Session; seat: Seat }) => {

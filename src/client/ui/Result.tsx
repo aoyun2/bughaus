@@ -4,7 +4,7 @@ import { boardOf, opponentOf, seatsFor, seatsOf, teamOf, type Team } from '../..
 import type { Session } from '../session'
 import { END_NAMES } from './copy'
 import { LOOKS, Portrait } from './Critter'
-import { Icon, Name } from './parts'
+import { Name, Tick } from './parts'
 import { Invite, Ready, SetupRules } from './Table'
 
 /** The titles without names, which are set larger. */
@@ -34,21 +34,26 @@ export function Result({ session, onLeave, onClose, onRules }: { session: Sessio
   const scored = session.match!.config.ends === 'both' ? `, ${order.map(team => points(session.match!.score()[team])).join('–')} on boards` : ''
   return <section class="result" data-mate={outcome.reason === 'mate'} data-solid aria-label="Result" data-won={outcome.winner !== null && outcome.winner === mine}>
     <div class="result-head"><h1 data-names={!TITLES.includes(title)}>{title}</h1><p>{ending}{scored}</p></div>
-    <ul class="score">{order.map(team => <li key={team} data-side={team === order[0] ? 'us' : 'them'}>
-      {!mixed && <strong class="wins">{room.series[team]}</strong>}
+    {/* Everyone who played stands on one floor, the winners before the others. How large they are says who won. */}
+    <div class="stood"><ul class="lineup" data-many={boards * 2}>{(outcome.winner === null ? order : [outcome.winner, (1 - outcome.winner) as Team]).map(team => <li key={team} data-lost={outcome.winner !== null && outcome.winner !== team}>
       {seatsOf(team, boards).map(s => {
-        const { great, brilliant } = grades[s]
-        return <div class="member" key={s}><span class="stand"><Portrait face={session.player(s)?.face ?? 0} mood={outcome.winner === null ? undefined : outcome.winner === team ? 'won' : 'lost'} />{room.ready.includes(session.player(s)?.id ?? '') && <Icon name="check" />}</span><span class="name"><Name>{session.player(s)?.name}</Name></span>{mixed && <strong title="Games won">{room.played.find(p => p.seat === s)?.wins ?? 0}</strong>}{brilliant > 0 && <em title="Brilliant moves">{brilliant}!!</em>}{great > 0 && <em title="Great moves">{great}!</em>}</div>
+        const { great, brilliant } = grades[s], person = session.player(s)
+        return <figure key={s}><span class="stand"><Portrait face={person?.face ?? 0} mood={outcome.winner === null ? undefined : outcome.winner === team ? 'won' : 'lost'} />{room.ready.includes(person?.id ?? '') && <Tick />}</span>
+          <figcaption><span class="name"><Name least={11}>{person?.name}</Name></span>
+            <span class="tally">{mixed && <strong title="Games won">{room.played.find(p => p.seat === s)?.wins ?? 0}</strong>}{brilliant > 0 && <em title="Brilliant moves">{brilliant}!!</em>}{great > 0 && <em title="Great moves">{great}!</em>}</span></figcaption></figure>
       })}
+      {!mixed && <strong title="Games won">{room.series[team]}</strong>}
     </li>)}</ul>
     {coming.length > 0 && <div class="swaps" role="group" aria-label={`Next game: ${listed(coming.map(c => c.in.name))} in${leaving.length ? `, ${listed(leaving)} out` : ''}`}>
       <h2>Next game</h2>
       <ul data-many={coming.length}>{coming.map(({ out, in: joins, seat }) => <li key={seat}>
-        <figure class="goes">{out ? <Portrait face={out.face} look={LOOKS.kind} /> : <Portrait face={0} shadow />}<figcaption><Name>{out?.name}</Name></figcaption></figure>
+        {/* Whoever goes is named above. */}
+        <span class="goes">{out ? <Portrait face={out.face} look={LOOKS.kind} /> : <Portrait face={0} shadow />}</span>
         <svg class="turns" viewBox="0 0 34 26" aria-hidden="true"><path d="M2 14.5C9.5 8.2 18.6 7.6 30.6 12.4M22.4 4.6C25.8 7 28.7 9.6 31.4 12.7 27.4 15 24.2 17.6 21.6 21.2" /></svg>
-        <figure class="comes"><Portrait face={joins.face} look={LOOKS.fine} /><figcaption><Name>{joins.name}</Name></figcaption></figure>
+        <span class="comes"><Portrait face={joins.face} look={LOOKS.fine} /></span>
+        <span class="name"><Name least={11}>{joins.name}</Name></span>
       </li>)}</ul>
-    </div>}
+    </div>}</div>
     <div class="result-actions">
       {/* The rules of a public game are what its players looked for. */}
       {!room.auto && <SetupRules room={room} host={host} onOpen={onRules} />}
