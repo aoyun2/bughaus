@@ -7,7 +7,7 @@ import { makeSquare } from '../../shared/board'
 import { ready } from '../art/ready'
 import { play, playEmote } from '../audio/sound'
 import { Hand } from '../hand'
-import { beInRoom, face, forgetGame, keepGame, name, playerKey, testing } from '../identity'
+import { face, forgetGame, keepGame, name, playerKey, testing } from '../identity'
 import { Link } from '../net/link'
 import { outdated } from '../net/version'
 import { go } from '../route'
@@ -50,7 +50,6 @@ function Room({ code }: { code: string }) {
     if (import.meta.env.DEV) Object.assign(window, { session })
     return () => { off(); session.close() }
   }, [session])
-  useEffect(beInRoom, [])
   useEffect(() => {
     const many = testing
     if (many === undefined) return

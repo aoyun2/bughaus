@@ -30,16 +30,6 @@ export function playerKey(): string {
 }
 let fallback: string | undefined
 
-const ROOM = 'bughaus.room'
-/** Lets the other tabs know that this person is in a room, until the returned function is called. */
-export function beInRoom(): () => void {
-  let leave = () => {}
-  void navigator.locks?.request(ROOM, { mode: 'shared' }, () => new Promise<void>(done => { leave = done }))
-  return () => leave()
-}
-/** Whether any tab is in a room. */
-export const isInRoom = async () => Boolean((await navigator.locks?.query())?.held?.some(lock => lock.name === ROOM))
-
 /** How many players to bring for trying things out: null for as many as there are free places, and undefined for none. It lasts as long as the tab. */
 const TEST = 'bughaus.test'
 export const testing: number | null | undefined = (() => {

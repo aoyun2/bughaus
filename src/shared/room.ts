@@ -3,7 +3,7 @@ import { DEFAULT_CONFIG, isCustom, mixes, patchConfig, upgradeConfig, type Match
 import { Match, MAX_LAG_CREDIT, type MatchState } from './match'
 import {
   CALLS, COVER_TIME, isCoverable, cleanName, cleanText, cut, EMOTES, MAX_PEOPLE, RETURN_TIME,
-  type ChatLine, type ClientMessage, type ListedRoom, type Person, type RoomState, type ServerMessage, type WatchMessage, isFace, NAME_MAX, nickname, randomFace } from './protocol'
+  type ChatLine, type ClientMessage, type ListedRoom, type Person, type RoomState, type ServerMessage, type WatchMessage, isFace, NAME_MAX, newFace, nickname } from './protocol'
 import { nextPlayers, swaps } from './line'
 import { boardOf, colorOf, opponentOf, seatOf, seatsFor, seatsOf, sharerOf, teamOf, type BoardIndex, type Seat, type Team } from './seats'
 
@@ -121,7 +121,7 @@ export class Room {
       if (isFace(face)) back.face = face
     } else {
       if (this.state.people.length >= MAX_PEOPLE) return null
-      const id = String(this.saved.nextId++), own = isFace(face) ? face : randomFace()
+      const id = String(this.saved.nextId++), own = isFace(face) ? face : newFace(this.state.people.map(p => p.face))
       this.saved.keys[key] = id
       this.state.people.push({ id, name: this.uniqueName(clean || nickname(own), id), face: own, seat: null, online: true, away: null })
       // Whoever opens a public game that is being played has come to watch. Anyone else has come to play.

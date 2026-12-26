@@ -2,7 +2,7 @@ import { effect } from '@preact/signals'
 import type { Role } from 'chessops/types'
 import { isDrop } from 'chessops/types'
 import { BughouseBoard, POCKET_ROLES } from '../shared/board'
-import { CALLS, EMOTES, randomFace, type Call, type Emote } from '../shared/protocol'
+import { CALLS, EMOTES, type Call, type Emote } from '../shared/protocol'
 import { nextPlayers } from '../shared/line'
 import { boardOf, colorOf, type Seat } from '../shared/seats'
 import { Link } from './net/link'
@@ -47,10 +47,10 @@ const seed = (() => {
   try { const kept = sessionStorage.getItem('testers') ?? fresh; sessionStorage.setItem('testers', kept); return kept } catch { return fresh }
 })()
 
-/** One player who comes in, plays and now and then sends an emote. Returns a function that makes them leave. */
+/** One player who comes in with whichever character the room gives them, plays and now and then sends an emote. Returns a function that makes them leave. */
 function tester(code: string, number: number) {
-  const session = new Session(), key = seed + number.toString(16).padStart(2, '0'), face = randomFace(() => (parseInt(seed.slice(0, 8), 16) * number * .618034) % 1)
-  session.connect(new Link(code, () => ({ t: 'hello', key, name: `Tester ${number}`, face }), {
+  const session = new Session(), key = seed + number.toString(16).padStart(2, '0')
+  session.connect(new Link(code, () => ({ t: 'hello', key, name: `Tester ${number}`, face: -1 }), {
     message: message => {
       // Nobody looks at what they see, so their moves are not rated.
       if (message.t === 'room') { message.room.config.grading = false; if (message.room.match) message.room.match.config.grading = false }
