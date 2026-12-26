@@ -23,10 +23,10 @@
 .team li,.free{display:flex;flex-direction:column;align-items:center;min-width:0;width:100%}
 .stand{position:relative;flex:none;display:block}
 .about{container-type:inline-size;flex:1;width:100%;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:start;gap:2px;padding:2px 5px 9px}
-.colour{display:flex;align-items:center;gap:3px;min-height:30px;font-size:13px;font-weight:650}.colour .piece-icon{width:20px;height:20px}
-button.colour{padding:0 10px 0 5px;font-weight:750;position:relative}button.colour:not(:has(.piece-icon)){padding:0 11px}button.colour::after{content:'';position:absolute;inset:-6px -4px}
-/* In a narrow place the word is enough. */
-@container (max-width:76px){.colour .piece-icon{display:none}button.colour.colour{padding:0 11px}}
+.colour{display:grid;place-items:center;min-height:34px;font-size:13px;font-weight:750}.colour .piece-icon{width:32px;height:32px}
+button.colour{position:relative;padding:0 11px}button.colour::after{content:'';position:absolute;inset:-6px -4px}
+/* A king says which colour someone plays, and pressing it swaps. It needs no line around it. */
+button.colour:has(.piece-icon){padding:0 8px;animation:none!important}
 /* Choosing a place for someone: they bob. */
 .team li[data-chosen=true] .stand{animation:bob .5s ease-in-out infinite alternate}@keyframes bob{to{transform:translateY(-9%) rotate(3deg)}}
 /* The one whose seat it would be fades. */
@@ -40,7 +40,7 @@ button.colour{padding:0 10px 0 5px;font-weight:750;position:relative}button.colo
 .team .name{display:block;width:100%;min-height:1.2em;align-content:center;text-align:center;font-size:15px;font-weight:750;font-stretch:84%;line-height:1.2}.free b{font-size:15px;font-weight:750;font-stretch:84%;line-height:1.2}
 /* The tick of whoever is ready, and until then the host's crown, is at the foot of the piece, so that the name has the whole line. */
 .stand .icon-crown{position:absolute;right:-2%;bottom:4%;width:clamp(16px,var(--piece)*.22,34px);height:auto;aspect-ratio:1}
-.tick{position:absolute;right:-1%;bottom:3%;width:34%;overflow:visible;fill:none;stroke-linecap:round;stroke-linejoin:round;animation:pop .2s cubic-bezier(.3,1.5,.5,1)}.tick path{stroke:var(--ink);stroke-width:8.4}.tick path+path{stroke:var(--red);stroke-width:4.4}
+.tick{position:absolute;right:-1%;bottom:3%;width:24%;overflow:visible;fill:none;stroke-linecap:round;stroke-linejoin:round;animation:pop .2s cubic-bezier(.3,1.5,.5,1)}.tick path{stroke:var(--ink);stroke-width:8.4}.tick path+path{stroke:var(--red);stroke-width:4.4}
 .free{border-radius:var(--r)}.free b{color:var(--dim)}.free[data-link=true]:not(:disabled) b{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 /* A white shape on the yellow of the table. */
 .free .critter[data-shadow]{flex:none;filter:brightness(0) invert(1);opacity:.45}.free:not(:disabled) .critter[data-shadow]{opacity:.8}
@@ -69,7 +69,7 @@ button.colour{padding:0 10px 0 5px;font-weight:750;position:relative}button.colo
 @media(min-width:1000px) and (min-height:560px){
   .lobby:has(>.docked){--high:clamp(90px,calc(100dvh - 530px),240px);grid-template-columns:minmax(0,960px) minmax(0,340px);gap:clamp(24px,3.4vw,56px);padding-inline:clamp(24px,4vw,72px)}.lobby[data-boards="3"]:has(>.docked){--high:clamp(90px,calc(100dvh - 530px),190px)}
   .lobby:has(>.docked) .lobby-main{gap:clamp(8px,2.6dvh,28px)}.lobby:has(>.docked) .teams{--between:clamp(50px,6vw,84px)}.lobby:has(>.docked) .versus{margin-bottom:34px;font-size:32px}
-  .lobby:has(>.docked) .about{gap:4px;padding:5px 8px 14px}.lobby:has(>.docked) :is(.team .name,.free b){font-size:19px}.lobby:has(>.docked) .colour{font-size:15px}
+  .lobby:has(>.docked) .about{gap:4px;padding:5px 8px 14px}.lobby:has(>.docked) :is(.team .name,.free b){font-size:19px}.lobby:has(>.docked) .colour{font-size:15px}.lobby:has(>.docked) .colour .piece-icon{width:40px;height:40px}
 }
 @media(max-height:600px) and (orientation:portrait){.lobby{padding-block:8px 13px}.watchers-row ul:not(:empty){height:36px}.watchers-row li{flex-basis:40px}.watchers-row .poke{width:40px}.watchers-row>div{height:22px}.lobby-main{gap:6px}.lobby-main>.table-talk{min-height:90px}.lobby-main>.button,.lobby .button.main,.lobby .waiting{min-height:46px}}
 @media(max-height:520px) and (orientation:landscape){
@@ -214,7 +214,7 @@ button.colour{padding:0 10px 0 5px;font-weight:750;position:relative}button.colo
 /* The teams side by side, the winners first. */
 .lineup{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:10px 0 12px}
 .lineup li{display:grid;gap:3px;min-width:0}
-.lineup figure{min-width:0;margin:0;display:grid;grid-template-columns:36px minmax(0,1fr);align-items:center;gap:7px}.lineup .stand{width:36px}
+.lineup figure{min-width:0;margin:0;display:grid;grid-template-columns:36px minmax(0,1fr);align-items:center;gap:7px}.lineup .stand{width:36px}.lineup .tick{width:34%}
 .lineup figcaption{display:flex;align-items:center;gap:5px;min-width:0}.lineup .name{flex:1;min-width:0;font-size:15px;font-weight:700;line-height:1.2}
 .tally{flex:none;display:flex;align-items:baseline;gap:4px}.tally em{order:-1;font:400 14px/1.2 var(--head);color:var(--red)}
 .lineup strong{font-size:21px;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}.lineup li>strong{text-align:center}
@@ -240,6 +240,6 @@ button.colour{padding:0 10px 0 5px;font-weight:750;position:relative}button.colo
 }
 
 @media(max-height:680px) and (orientation:portrait){.lobby[data-boards="3"] .lobby-main{gap:7px}.lobby[data-boards="3"] .lobby-main>.table-talk{min-height:88px}}
-@media(max-height:600px) and (orientation:portrait){.lobby header{min-height:46px}.lobby header .button{min-height:44px}.lobby[data-boards="3"] .lobby-main{gap:5px}.lobby[data-boards="3"] .lobby-main>.table-talk{min-height:58px}.lobby[data-boards="3"] .about{gap:0;padding:0 5px 5px}.lobby[data-boards="3"] .teams{gap:3px}.lobby[data-boards="3"] .setup-rules{min-height:46px;padding-block:2px}}
+@media(max-height:600px) and (orientation:portrait){.lobby header{min-height:46px}.lobby header .button{min-height:44px}.lobby[data-boards="3"] .lobby-main{gap:5px}.lobby[data-boards="3"] .lobby-main>.table-talk{min-height:58px}.lobby[data-boards="3"] .about{gap:0;padding:0 5px 5px}.lobby[data-boards="3"] .colour{min-height:30px}.lobby[data-boards="3"] .colour .piece-icon{width:28px;height:28px}.lobby[data-boards="3"] .teams{gap:3px}.lobby[data-boards="3"] .setup-rules{min-height:46px;padding-block:2px}}
 /* The button that closes the emotes keeps its size, however low the card is. */
 .side-talk .emote-grid+.say{height:44px}

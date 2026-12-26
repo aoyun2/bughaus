@@ -4,7 +4,7 @@
  */
 :root{--paper-1:url(../art/paper-1.webp);--paper-2:url(../art/paper-2.webp);--paper-3:url(../art/paper-3.webp);--yellow-1:url(../art/yellow-1.webp);--yellow-2:url(../art/yellow-2.webp);--yellow-3:url(../art/yellow-3.webp);--red-1:url(../art/red-1.webp);--red-2:url(../art/red-2.webp);--red-3:url(../art/red-3.webp);--black-1:url(../art/black-1.webp);--black-2:url(../art/black-2.webp);--black-3:url(../art/black-3.webp);}
 :where(.button,.round,.cover,.result,.sheet,.over-board>p,.promotion,.bubble,.docked.box,.side-talk,.table-talk,.bar:not([data-upright=true]),.rules-page main,
-  .code,.text,.talk form,.setup-rules,.choices,.presets button,.variants button,button.colour,.pairing button,.score li,.quick button,.notice span,.strangers,
+  .code,.text,.talk form,.setup-rules,.choices,.presets button,.variants button,button.colour:not(:has(.piece-icon)),.pairing button,.score li,.quick button,.notice span,.strangers,
   :is(.choices,.samples) button:is([aria-checked=true],[aria-selected=true]),.bar button[data-asked=true],.bar>:is([data-strong=true],.home-board)),:where(.talk .asks,.team)::before{
   --a:var(--paper-1);--b:var(--paper-2);--c:var(--paper-3);--boil:boil-paper;--fill:var(--card);--outline:var(--a);border:0 solid;border-image:var(--outline) 45 fill/15px;
   /* The same colour again, because browsers can leave a hairline where the pieces of a stretched picture meet. */

@@ -59,7 +59,7 @@ function Someone() {
 interface Moves { /** The person for whom the host is choosing a place. */ moving: string | null; stop: () => void; move: (person: Person, seat: Seat) => (() => void) | undefined }
 
 /** The colour that goes with a seat. */
-const Colour = ({ seat }: { seat: Seat }) => <><PieceIcon color={colorOf(seat)} role="king" />{colorOf(seat) === 'white' ? 'White' : 'Black'}</>
+const Colour = ({ seat }: { seat: Seat }) => <span class="colour" role="img" aria-label={colorOf(seat) === 'white' ? 'White' : 'Black'}><PieceIcon color={colorOf(seat)} role="king" /></span>
 
 /** One team, standing side by side. */
 function Team({ session, team, sent, moves: { moving, stop, move }, onPerson, onSelf }: { session: Session; team: TeamNumber; sent: Record<string, Sent | undefined>; moves: Moves; /** Opens what the host can do with a player. */ onPerson?: (person: Person) => void; onSelf: () => void }) {
@@ -69,7 +69,7 @@ function Team({ session, team, sent, moves: { moving, stop, move }, onPerson, on
       const person = session.at(at), here = chosen && person !== chosen ? move(chosen, at) : undefined
       if (!person) {
         const take = chosen ? here : self && move(self, at)
-        return <li key={`free${at}`} data-seat={at}><button type="button" class="free" data-link={Boolean(chosen) || seat === null} disabled={!take} onClick={() => { take?.(); stop() }}><Someone /><span class="about"><b>{chosen ? 'Move here' : seat === null ? 'Play' : 'Empty'}</b><span class="colour"><Colour seat={at} /></span></span></button></li>
+        return <li key={`free${at}`} data-seat={at}><button type="button" class="free" data-link={Boolean(chosen) || seat === null} disabled={!take} onClick={() => { take?.(); stop() }}><Someone /><span class="about"><b>{chosen ? 'Move here' : seat === null ? 'Play' : 'Empty'}</b><Colour seat={at} /></span></button></li>
       }
       const mine = person.id === me, open = mine ? onSelf : onPerson && (() => onPerson(person))
       // Pressing a colour swaps it with the partner on the next board, who has the other one.
@@ -79,8 +79,8 @@ function Team({ session, team, sent, moves: { moving, stop, move }, onPerson, on
         <span class="about"><span class="name"><Name>{person.name}</Name></span>
           {person === chosen ? <button type="button" class="colour" onClick={stop}>Cancel</button>
             : chosen ? <button type="button" class="colour" onClick={() => { here?.(); stop() }}>Swap</button>
-            : swap ? <button type="button" class="colour" aria-label={`${person.name} plays ${colorOf(at)}. Swap colours`} title="Swap colours" onClick={swap}><Colour seat={at} /></button>
-            : <span class="colour"><Colour seat={at} /></span>}</span>
+            : swap ? <button type="button" class="colour" aria-label={`${person.name} plays ${colorOf(at)}. Swap colours`} title="Swap colours" onClick={swap}><PieceIcon color={colorOf(at)} role="king" /></button>
+            : <Colour seat={at} />}</span>
       </li>
     })}</ul>
   </section>
