@@ -119,10 +119,10 @@ function Seated({ session, layout }: { session: Session; layout: Layout }) {
   }, [session])
   void session.version.value
   const front = session.focus.value, bottom = session.bottomSeat(front), rear = session.bottomSeat(front === 0 ? 1 : 0), [partner] = layout.others, column = layout.own!.board.size / 8
-  const places: [Seat, Rect, number][] = [[opponentOf(bottom), layout.own!.top, .9], [bottom, layout.own!.bottom, 1.25], [opponentOf(rear), partner.top, .9], [rear, partner.bottom, 1.25]]
+  const places: [seat: Seat, row: Rect, down: number][] = [[opponentOf(bottom), layout.own!.top, .9], [bottom, layout.own!.bottom, 1.25], [opponentOf(rear), partner.top, .9], [rear, partner.bottom, 1.25]]
   return <>{places.map(([seat, row, down]) => {
     const now = acting[seat], face = session.player(seat)?.face ?? strangers[seat]
-    return <div key={seat} class="seated" data-stand={`${row.x + column * 6.55},${row.y + row.height * down},${column * 2.3}`}><div>
+    return <div key={seat} class="seated" data-far={row === layout.own!.top || row === partner.top} data-stand={`${row.x + column * 6.55},${row.y + row.height * down},${column * 2.3}`}><div>
       <Portrait face={face} look={now?.look} mood={now?.mood} />
       {now?.emote && <span class="bubble bubble-emote" key={now.key}><EmoteIcon emote={now.emote} face={face} /></span>}
     </div></div>
@@ -133,7 +133,7 @@ const BOASTS: Emote[] = ['haw', 'ez', 'sixseven']
 /** The name of the site over a game on both boards. */
 const Splash = ({ session, children }: { session: Session; children?: ComponentChildren }) => <section class="splash">
   <h1 aria-label="Bughaus"><Letters of="Bug" /><em><Letters of="haus" /><Brilliant /></em></h1>
-  <p>Bughouse chess for teams of two or three. <span>Pieces you capture go to your partner. </span><a href="/rules">Rules</a></p>
+  <p><span>Bughouse chess for teams of two or three. </span><span>Pieces you capture go to your partner. </span><a href="/rules">Rules</a></p>
   <StageHost session={session} hand={null} scene="menu" quiet>{(stage, layout) => layout?.own && <><Players session={session} stage={stage} layout={layout} /><Seated session={session} layout={layout} /></>}</StageHost>
   {children}
 </section>
@@ -161,7 +161,8 @@ export function Home() {
         <Maker action={name.value ? 'Save' : 'Next'} onDone={() => make(false)} onBack={name.value ? () => make(false) : undefined} />
       </> : <>
       {game && <button type="button" class="button main return" onClick={() => visit(game)}>Return to your game</button>}
-      <div class="quick-head"><h2>Quick join</h2><Choices label="Teams" value={boards} onChange={value => { setBoards(value); keepTeams(value) }} options={[{ value: 2, label: '2v2' }, { value: 3, label: '3v3' }]} /></div>
+      <section class="strangers" aria-label="Play with strangers">
+      <div class="quick-head"><div><h2>Play with strangers</h2>{rooms && rooms.length > 0 && <button type="button" class="open-rooms" onClick={() => browse(true)}>Public rooms <b>{rooms.length}</b></button>}</div><Choices label="Teams" value={boards} onChange={value => { setBoards(value); keepTeams(value) }} options={[{ value: 2, label: '2v2' }, { value: 3, label: '3v3' }]} /></div>
       {/* A phone shows the clocks of one speed at a time, and leaves the height to the boards. */}
       <div class="speeds"><Choices label="Speed" value={chosen} onChange={choose} options={PAIRINGS.map(([speed]) => ({ value: speed as string, label: <><Mode speed={speed} />{speed}</> }))} /></div>
       <div class="pairing">{PAIRINGS.map(([speed, ...clocks]) => <div key={speed} role="group" aria-label={speed} data-chosen={speed === chosen}>
@@ -171,14 +172,13 @@ export function Home() {
           return <button type="button" key={label} disabled={busy !== null} data-busy={busy === label} onClick={() => void enter(label, () => quickRoom(time, increment, boards))}>{label}</button>
         })}
       </div>)}</div>
-      <h2 class="friends">With friends</h2>
-      <div class="pair">
-        <button type="button" class="button main" disabled={busy !== null} onClick={() => void enter('create', () => hostRoom({ listed: false, config: { ...DEFAULT_CONFIG, boards, time: 300 } }))}>Create a room</button>
+      </section>
+      <div class="friends">
+        <button type="button" class="button main" disabled={busy !== null} onClick={() => void enter('create', () => hostRoom({ listed: false, config: { ...DEFAULT_CONFIG, boards, time: 300 } }))}>Play with friends</button>
         <CodeField onEnter={code => visit(code)} />
       </div>
       </>}
-      <div class="now"><p role="status">{here && <b>{here.total} online</b>}</p>
-        {!making && rooms && rooms.length > 0 && <button type="button" onClick={() => browse(true)}>Public rooms <b>{rooms.length}</b></button>}</div>
+      <div class="now"><p role="status">{here && <b>{here.total} online</b>}</p></div>
     </section>
     {here && <Crowd people={ownFirst(here.people)} more={here.more} />}
     {browsing && rooms && <OpenRooms rooms={rooms} onEnter={code => visit(code)} onClose={() => browse(false)} />}
@@ -217,7 +217,7 @@ function OpenRooms({ rooms, onEnter, onClose }: { rooms: ListedRoom[]; onEnter: 
   return <Sheet title="Public rooms" onClose={onClose}><div class="sheet-body lobby-list">
     <ul>{rooms.map(room => <li key={room.code}><button type="button" onClick={() => onEnter(room.code)}>
       <span class="seats" data-many={room.boards * 2} aria-label={`${room.seated} of ${room.boards * 2} players`}>{seatsFor(room.boards).map(i => <Portrait key={i} face={room.faces[i] ?? i} shadow={i >= room.faces.length} />)}</span>
-      <span class="about"><Name>{room.host}</Name><small>{room.boards === 3 && '3v3, '}{clockLabel(room)} {room.variant !== 'standard' ? VARIANT_NAMES[room.variant] : room.custom ? 'Custom rules' : speedName(room)}</small></span>
+      <span class="listed"><Name>{room.host}</Name><small>{room.boards === 3 && '3v3, '}{clockLabel(room)} {room.variant !== 'standard' ? VARIANT_NAMES[room.variant] : room.custom ? 'Custom rules' : speedName(room)}</small></span>
       {room.watching > 0 && <span class="watching" aria-label={`Spectators: ${room.watching}`}><Icon name="eye" />{room.watching}</span>}
       <b>{room.open && room.seated < room.boards * 2 ? 'Join' : 'Watch'}</b>
     </button></li>)}</ul>
