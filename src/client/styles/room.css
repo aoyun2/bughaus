@@ -203,26 +203,21 @@ button.colour{padding:0 10px 0 5px;font-weight:750;position:relative}button.colo
 @container (min-width:240.1px) and (min-height:128px){.side-talk>.emote-grid button{width:20cqw;height:min(50cqh,21cqw)}}
 @container (min-width:240.1px) and (max-height:92px){.side-talk{grid-template-rows:0 minmax(0,1fr)}.side-talk>.feed{display:none}.side-talk>:is(.asks,.say){border-top:0}}
 
-/* The result. It is a card over the player's board, and nothing in it scrolls: `--rest` is about how high everything but the characters is, and they get what is left. */
-.result{--wide:min(560px,100cqw - 24px);--pad:22px;--title:clamp(50px,15cqw,92px);--press:54px;--wins:38px;--swaps:94px;
-  --rest:calc(var(--pad)*2 + var(--title) + 28px + 48px + var(--wins)*1.1 + 76px + var(--press)*2);
-  position:absolute;z-index:26;left:clamp(12px,var(--front-x) - var(--wide)/2,100cqw - var(--wide) - 12px);width:var(--wide);top:12px;bottom:12px;height:fit-content;max-height:calc(100cqh - 24px);margin-block:auto;padding:var(--pad);animation:slam .24s .7s cubic-bezier(.6,0,1,.6) backwards}
-.result:has(.swaps){--rest:calc(var(--pad)*2 + var(--title) + 28px + 48px + var(--wins)*1.1 + 76px + var(--press)*2 + var(--swaps))}
+/* The result: a small card in the middle of the player's own board, which stays in view around it. */
+.result{--wide:min(348px,100cqw - 24px);--pad:18px;--press:46px;
+  position:absolute;z-index:26;left:clamp(12px,var(--front-x) - var(--wide)/2,100cqw - var(--wide) - 12px);width:var(--wide);top:12px;bottom:12px;height:fit-content;max-height:calc(100cqh - 24px);margin-block:auto;padding:16px var(--pad) var(--pad);animation:slam .24s .7s cubic-bezier(.6,0,1,.6) backwards}
 @keyframes slam{from{transform:translateY(-50%) scale(1.5);opacity:0}}
 /* After a checkmate, the board first shows how it works. */
 .result[data-mate=true]{animation-delay:2.1s}
-.result h1{font-size:var(--title);letter-spacing:-.03em;word-spacing:.05em;line-height:1;text-wrap:balance}
-.result-head{padding-top:8px}.result-head p{margin-top:6px}.result h1[data-names=true]{font-size:28px;line-height:1.08;overflow-wrap:anywhere}
-/* The players on one floor, the winners first. */
-.lineup{--inner:calc(var(--wide) - var(--pad)*2);--big:clamp(44px,100cqh - 24px - var(--rest),min(var(--inner)*.235,120px));display:flex;justify-content:space-between;gap:10px;margin:0 0 16px}
-.lineup li{position:relative;flex:1 1 0;min-width:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-.lineup li::before{content:'';position:absolute;inset:calc(var(--big) - 2px) 0 auto;height:3px;border-radius:50%/3px;background:var(--ink);rotate:-.4deg}.lineup li+li::before{rotate:.5deg}
-.lineup figure{min-width:0;margin:0;display:grid;grid-template:var(--big) auto/minmax(0,1fr)}
-.lineup .stand{align-self:end;justify-self:center;width:var(--big);margin:0 -40px calc(var(--big)*-.062)}
-.lineup figcaption{padding:6px 2px 0;text-align:center}.lineup .name{display:block;font-size:15px;font-weight:700;line-height:1.2;min-height:1.2em}
-.tally{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:0 5px}.tally em{font:400 15px/1.2 var(--head);color:var(--red)}
-.lineup strong{font-size:var(--wins);letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}.lineup li>strong{grid-column:1/-1;text-align:center}
-.lineup[data-many="6"]{--big:clamp(40px,100cqh - 24px - var(--rest),min(var(--inner)*.155,100px))}.lineup[data-many="6"] li{grid-template-columns:repeat(3,minmax(0,1fr))}
+.result-head{text-align:center}.result-head p{margin-top:3px;font-size:15px}
+.result h1{font-size:40px;letter-spacing:-.03em;word-spacing:.05em;line-height:1.05;text-wrap:balance}.result h1[data-names=true]{font-size:24px;line-height:1.1;overflow-wrap:anywhere}
+/* The teams side by side, the winners first. */
+.lineup{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:10px 0 12px}
+.lineup li{display:grid;gap:3px;min-width:0}
+.lineup figure{min-width:0;margin:0;display:grid;grid-template-columns:36px minmax(0,1fr);align-items:center;gap:7px}.lineup .stand{width:36px}
+.lineup figcaption{display:flex;align-items:center;gap:5px;min-width:0}.lineup .name{flex:1;min-width:0;font-size:15px;font-weight:700;line-height:1.2}
+.tally{flex:none;display:flex;align-items:baseline;gap:4px}.tally em{order:-1;font:400 14px/1.2 var(--head);color:var(--red)}
+.lineup strong{font-size:21px;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}.lineup li>strong{text-align:center}
 /* Who takes whose seat. The one walks off, and the other drops in. */
 .swaps{margin:-2px 0 16px}.swaps h2{font-size:17px;margin-bottom:2px;text-align:center}
 .swaps ul{--face:56px;--turn:30px;display:flex;justify-content:center;gap:clamp(8px,3cqw,22px)}.swaps ul[data-many="3"]{--face:36px;--turn:14px}
@@ -233,20 +228,15 @@ button.colour{padding:0 10px 0 5px;font-weight:750;position:relative}button.colo
 .turns{width:100%;overflow:visible}.turns path{fill:none;stroke:var(--red);stroke-width:4.2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:70;animation:draw .35s 1.2s ease-out backwards}
 @keyframes draw{from{stroke-dashoffset:70}}
 .result-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}.result .pair{gap:8px}.result .button{padding:0 10px;font-size:clamp(14px,4.6vw,17px)}.result .waiting{min-height:44px}
-/* Six do not fit side by side on a phone. Each team is a list there, so that the card stays as low as with four. */
-@container (max-width:599px) or (max-height:480px){
-  .lineup[data-many="6"]{--big:38px;gap:14px;margin-top:8px}.lineup[data-many="6"] li{grid-template-columns:minmax(0,1fr);gap:2px}.lineup[data-many="6"] li::before{display:none}
-  .lineup[data-many="6"] figure{grid-template:var(--big)/var(--big) minmax(0,1fr);align-items:center;gap:7px}.lineup[data-many="6"] .stand{margin:0}
-  .lineup[data-many="6"] figcaption{display:flex;align-items:center;gap:6px;padding:0;text-align:left}.lineup[data-many="6"] .name{flex:1;min-width:0}.lineup[data-many="6"] .tally{flex:none;flex-wrap:nowrap}.lineup[data-many="6"] strong{font-size:22px}.lineup[data-many="6"] .tally em{order:-1}
-}
-@container (max-width:759px){.result{margin-block:auto 0}}
-@container (max-height:700px){.result h1[data-names=true]{font-size:22px}.result{--title:clamp(42px,14cqw,64px);--wins:32px;--pad:20px;--press:48px}.result .button{min-height:var(--press)}}
-@container (max-height:600px){.result{--title:40px;--wins:24px;--pad:16px;--press:44px;--swaps:66px}.lineup{margin:0 0 10px}.result-actions{gap:8px}.swaps{margin-bottom:10px}.swaps h2{display:none}.swaps ul{--face:42px;--turn:24px}.swaps ul[data-many="3"]{--face:30px;--turn:10px}.result-head p{font-size:15px}}
+/* On a phone it lies at the bottom, where the player's own board is. */
+@container (max-width:759px){.result{margin-block:auto 0}}@container (max-width:480px){.result{--wide:calc(100cqw - 24px)}}@container (min-width:760px) and (orientation:portrait){.result{top:40cqh}}
+@container (max-height:700px){.result{--press:44px;--pad:16px}.result h1:not([data-names=true]){font-size:34px}.lineup{margin:7px 0 9px}.result-actions{gap:8px}}
+@container (max-height:600px){.swaps h2{display:none}}
 /* A sideways phone: the players on the right, and everything to read and press on the left. */
 @container (max-height:480px) and (min-width:560px){
-  .result{--wide:min(680px,100cqw - 48px);--title:36px;--pad:14px;--inner:calc(var(--wide)*.5);left:calc(50cqw - var(--wide)/2);margin-block:auto;display:grid;grid-template:auto auto/minmax(0,1fr) minmax(0,1.08fr);align-content:center;gap:8px 22px}
-  .stood{grid-area:1/2/3/3;align-self:center}.lineup{margin:0}.swaps{margin:8px 0 0}
-  .lineup{--inner:calc((var(--wide) - 50px)*.52);--big:clamp(34px,100cqh - 120px,min(var(--inner)*.235,120px))}
+  .result{--wide:min(600px,100cqw - 48px);--pad:14px;left:calc(50cqw - var(--wide)/2);margin-block:auto;display:grid;grid-template:auto auto/minmax(0,1fr) minmax(0,1.08fr);align-content:center;gap:8px 20px}
+  .result .button{padding:0 4px;font-size:15px}
+  .stood{grid-area:1/2/3/3;align-self:center}.lineup{margin:0;gap:12px}.swaps{margin:8px 0 0}
 }
 
 @media(max-height:680px) and (orientation:portrait){.lobby[data-boards="3"] .lobby-main{gap:7px}.lobby[data-boards="3"] .lobby-main>.table-talk{min-height:88px}}
