@@ -82,7 +82,7 @@ function Slot({ seat, role, count, own, reached }: { seat: Seat; role: PocketRol
   const label = `${count} ${PIECE_NAMES[role]}${count === 1 ? '' : 's'}`
   return <span ref={element} class="slot" data-reserve={`${seat}-${role}`} data-count={count} data-reached={reached && count === 1} aria-label={label} role={own ? 'button' : 'img'}>
     <PieceIcon color={colorOf(seat)} role={role} />
-    {count > 1 && <b>{count}</b>}
+    {count > 1 && <b data-long={count > 9}>{count}</b>}
   </span>
 }
 
@@ -124,7 +124,7 @@ export function Strip({ session, stage, seat, panel, table, leans, chatting }: {
   const given = session.match?.state.boards[boardOf(seat)].checks[colorOf(seat) === 'white' ? 0 : 1] ?? 0, emote = Boolean(said?.line?.emote && person && seated)
   return <>
   {hand && <div class="strip hand" {...place(hand, on)} style={{ ...place(hand, on).style, '--high': `${hand.height}px`, '--column': column }} data-panel={panel} data-solid data-mine={me}>{held}</div>}
-  <div class="strip" {...at} style={{ ...at.style, '--high': `${table.top.height}px`, '--column': column, '--beside': `${table.column ? 0 : table.side?.width ?? 0}px` }} data-panel={panel} data-column={table.column} data-stack={Boolean(table.column) || (panel.startsWith('front') && table.top.height >= 46 && table.top.width - table.board.size * 5 / 8 < 262)} data-color={colorOf(seat)} data-solid data-mine={me} data-side={teamOf(seat) === (mine === null ? 0 : teamOf(mine)) ? 'us' : 'them'}>
+  <div class="strip" {...at} style={{ ...at.style, '--high': `${table.top.height}px`, '--column': column, '--beside': `${table.column ? 0 : table.side?.width ?? 0}px` }} data-panel={panel} data-column={table.column} data-stack={Boolean(table.column) || (table.top.height >= 40 && table.top.width - table.board.size * 5 / 8 < 262)} data-color={colorOf(seat)} data-solid data-mine={me} data-side={teamOf(seat) === (mine === null ? 0 : teamOf(mine)) ? 'us' : 'them'}>
     {!hand && held}
     {(person || !room || seated) && <div class="plate">
       <div class="card">

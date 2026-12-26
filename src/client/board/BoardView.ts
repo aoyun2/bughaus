@@ -12,6 +12,8 @@ export interface Marks {
   dests: Square[]
   /** The queued move is shown in blue. */
   premove: Square[]
+  /** The piece of a queued drop. */
+  coming: (Piece & { square: Square }) | null
   /** Square under a dragged piece. */
   over: Square | null
   /** Pieces that may be chosen, as when promoting from the partner's board. */
@@ -19,7 +21,7 @@ export interface Marks {
   /** The square of a brilliant move, which stays gold until the next move. */
   gold: Square | null
 }
-export const NO_MARKS: Marks = { last: [], check: null, selected: null, dests: [], premove: [], over: null, offered: [], gold: null }
+export const NO_MARKS: Marks = { last: [], check: null, selected: null, dests: [], premove: [], coming: null, over: null, offered: [], gold: null }
 
 /** A piece on its way. `rise` is how far it leaves the board in the middle of a move, as a share of its size. */
 interface Motion { square: Square; piece: Piece; fromX: number; fromY: number; started: number; duration: number; drop: boolean; scale: number; rise: number }
@@ -162,6 +164,7 @@ export class BoardView {
       if (piece && speed) this.leaving.push({ square, piece, until: now + contact })
     }
     this.pieces = new Map([...next].map(([square, piece]) => [square, { ...piece }]))
+    if (this.lifted !== null && change.taken.includes(this.lifted)) this.lifted = null
     for (const square of this.awaited) if (!this.pieces.has(square) || change.taken.includes(square)) this.awaited.delete(square)
     this.motions = this.motions.filter(m => this.pieces.get(m.square)?.role === m.piece.role && !change.taken.includes(m.square))
     for (const { from, to } of change.moves) {
@@ -296,6 +299,13 @@ export class BoardView {
     }
     this.drawLights(now, cell)
 
+    const { coming } = this.marks
+    if (coming && !this.pieces.has(coming.square)) {
+      ctx.globalAlpha = .5
+      this.stamp(coming.color, coming.role, ...this.place(coming.square), 1)
+      ctx.globalAlpha = 1
+    }
+
     const moving = new Set(this.motions.map(m => m.square))
     for (const [square, piece] of this.pieces) {
       if (square === this.hidden || square === this.lifted || moving.has(square) || this.awaited.has(square)) continue
@@ -315,7 +325,8 @@ export class BoardView {
     this.leaving = this.leaving.filter(({ until }) => now < until)
     for (const { square, piece } of this.leaving) this.stamp(piece.color, piece.role, ...this.place(square), 1)
     for (const m of this.motions) {
-      if (now < m.started) continue
+      // A piece that will be set down is not there yet. One that slides is: a frame's time can be from before the move.
+      if (m.drop && now < m.started) continue
       const t = clamp((now - m.started) / m.duration), e = strike(t), [x, y] = this.place(m.square)
       const lift = mix(m.scale, 1, e) + m.rise * Math.sin(Math.PI * e)
       const at = [mix(m.fromX, x, e), mix(m.fromY, y, e)] as const, height = lift - 1

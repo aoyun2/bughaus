@@ -3,6 +3,7 @@ import { BughouseBoard, isDrop, makeSquare, parseSquare, type PocketRole, type S
 import type { MoveRequest } from '../shared/match'
 import { boardOf, colorOf, sharerOf } from '../shared/seats'
 import { play } from './audio/sound'
+import type { Marks } from './board/BoardView'
 import { premoveDests, predropSquares } from './board/premove'
 import type { Session } from './session'
 import { settings } from './settings'
@@ -129,6 +130,12 @@ export class Hand {
     const uci = this.queued.value?.uci
     if (!uci) return []
     return uci.includes('@') ? [parseSquare(uci.slice(2, 4))!] : [parseSquare(uci.slice(0, 2))!, parseSquare(uci.slice(2, 4))!]
+  }
+
+  /** The piece of a queued drop, for showing it where it will be. */
+  queuedDrop(): Marks['coming'] {
+    const move = this.queued.value && BughouseBoard.parseMove(this.queued.value.uci)
+    return move && isDrop(move) ? { square: move.to, color: colorOf(this.seat!), role: move.role } : null
   }
 
   /** Called after every change: plays the queued move once it is the player's turn, and lets go of what is gone. */
