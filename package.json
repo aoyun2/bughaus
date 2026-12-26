@@ -10,11 +10,11 @@
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "scripts": {
-    "dev": "concurrently -k -n rooms,client \"wrangler dev -c wrangler.jsonc -c src/games/wrangler.jsonc --port 8787\" \"vite\"",
+    "dev": "wrangler d1 migrations apply bughaus --local && concurrently -k -n rooms,client \"wrangler dev -c wrangler.jsonc -c src/games/wrangler.jsonc --infer-origin-from-routes=false --port 8787\" \"vite\"",
     "build": "tsc -b && vite build",
     "test": "vitest run",
     "check": "tsc -b",
-    "deploy": "wrangler deploy -c src/games/wrangler.jsonc && wrangler deploy"
+    "deploy": "wrangler d1 migrations apply bughaus --remote && wrangler deploy -c src/games/wrangler.jsonc && wrangler deploy"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",

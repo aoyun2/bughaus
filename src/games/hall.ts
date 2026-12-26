@@ -3,6 +3,8 @@ import { tagOf, type Present } from '../shared/crowd'
 import { isKey, makeCode, type ClientMessage, type ListedRoom, type RoomCard, type ServerMessage, type WatchMessage } from '../shared/protocol'
 import { Room, type RoomHost, type RoomOptions, type SavedRoom } from '../shared/room'
 import type { BoardCount } from '../shared/seats'
+import type { GameRecord } from '../shared/record'
+import { Archive } from './archive'
 import type { Env } from './env'
 
 const MESSAGE_MAX = 4096
@@ -83,6 +85,7 @@ class Table implements RoomHost {
     this.hall.reportSoon()
   }
   show(message: WatchMessage) { this.hall.show(this, message) }
+  keep(game: GameRecord) { this.hall.keep(game) }
   wake(at: number | null) {
     if (this.timer) clearTimeout(this.timer)
     this.timer = at === null ? null : setTimeout(() => this.hall.tick(this.code), Math.max(0, at - Date.now()) + 5)
@@ -140,6 +143,7 @@ export class Hall extends DurableObject<Env> {
   private last: { message: ServerMessage; text: string } | null = null
   private rate = new WeakMap<WebSocket, { count: number; from: number }>()
   private readonly number = Number(this.ctx.id.name)
+  private readonly archive = new Archive(this.ctx.storage, this.env.DB)
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
@@ -156,6 +160,7 @@ export class Hall extends DurableObject<Env> {
       }
       if (this.tables.size) this.reportSoon()
     })
+    void this.archive.file()
   }
 
   // Opening and finding rooms
@@ -365,6 +370,10 @@ export class Hall extends DurableObject<Env> {
     void this.ctx.storage.delete(`room:${code}`, UNHURRIED)
     this.reportSoon()
   }
+
+  keep(game: GameRecord) { this.ctx.waitUntil(this.archive.add(game)) }
+  /** Games are waiting to be filed. */
+  override alarm() { return this.archive.file() }
 
   changed(code: string) {
     this.dirty.add(code)

@@ -83,3 +83,7 @@ input[type=range]:disabled{opacity:.7;cursor:default}
 @media(max-height:520px) and (orientation:landscape){.sheet-person .sheet{width:min(640px,100%)}}
 @media(max-width:350px){.sheet .choices button{padding:0 9px}}
 @media(max-width:350px){.samples:not(.wide) button{padding-inline:4px;font-size:11px}.samples:not(.wide) i{margin-inline:5px}}
+.account p,.games>p{margin-bottom:10px;font-size:16px;line-height:1.45}
+.games li{display:grid;grid-template-columns:3.1em auto minmax(0,1fr);align-items:center;gap:10px;padding:10px 0}.games li+li{border-top:1px solid var(--hair)}
+.games li>b{font-family:var(--head);font-weight:400;font-size:18px}.games [data-result=won]>b{color:var(--red)}.games .with{display:flex}.games .critter{width:44px}
+.games li>div>*{display:block;font-size:15px;font-weight:650;line-height:1.35}.games li small{font-size:14px;font-weight:500;color:var(--dim)}

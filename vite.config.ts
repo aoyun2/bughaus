@@ -11,5 +11,5 @@ export default defineConfig({
   worker: { format: 'es' },
   build: { target: 'es2022', rollupOptions: { input: ['index.html', 'rules.html'] } },
   // `npm run dev` serves the client here and the rooms from `wrangler dev`.
-  server: { proxy: { '/api': { target: 'http://localhost:8787', ws: true } } },
+  server: { proxy: { '/api': { target: 'http://localhost:8787', ws: true }, '/account': { target: 'http://localhost:8787' } } },
 })

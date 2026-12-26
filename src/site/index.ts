@@ -1,16 +1,20 @@
 import { networkOf } from '../shared/network'
 import { hallOf, isCode } from '../shared/protocol'
+import { accounts } from './accounts'
 import type { Env } from './env'
 import { roomPage } from './page'
 
 /**
- * The pages of rooms. The rest of the site is static and is served before this code runs. Browsers reach the API at the games' own Worker, so that nothing
+ * The pages of rooms, and accounts. The rest of the site is static and is served before this code runs. Browsers reach the API at the games' own Worker, so that nothing
  * about a game depends on this one. Only an address without that route, such as the one on workers.dev, gets the API through here.
  */
 export default {
-  fetch(request, env): Promise<Response> {
+  async fetch(request, env): Promise<Response> {
     const url = new URL(request.url)
-    return url.pathname.startsWith('/api/') ? env.GAMES.fetch(request) : page(request, env, url)
+    if (url.pathname.startsWith('/api/')) return env.GAMES.fetch(request)
+    if (url.pathname !== '/account' && !url.pathname.startsWith('/account/')) return page(request, env, url)
+    const { success } = await env.JOINS.limit({ key: networkOf(request) })
+    return success ? accounts(request, env, url) : Response.json({ error: 'too many' }, { status: 429 })
   },
 } satisfies ExportedHandler<Env>
 

@@ -14,6 +14,8 @@
   // The games are in a Worker of their own, in src/games.
   "services": [{ "binding": "GAMES", "service": "bughaus-games" }],
   "durable_objects": { "bindings": [{ "name": "HALL", "class_name": "Hall", "script_name": "bughaus-games" }] },
+  // Accounts and finished games.
+  "d1_databases": [{ "binding": "DB", "database_name": "bughaus", "database_id": "4885da3d-c7c0-4ebe-86d5-9448ccec7596" }],
   // Pages of rooms, from one network in a minute.
   "ratelimits": [{ "name": "JOINS", "namespace_id": "2", "simple": { "limit": 180, "period": 60 } }],
   "observability": { "enabled": true }

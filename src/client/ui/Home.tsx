@@ -10,6 +10,8 @@ import { Refused, hostRoom, watchLobby, quickRoom, roomExists } from '../net/lin
 import { go, way } from '../route'
 import type { Layout, Rect } from '../scene/layout'
 import { Session } from '../session'
+import { refresh } from '../account'
+import { GamesSheet } from './Account'
 import { tell } from './App'
 import recorded from './games.json'
 import { LOOKS, Part, Portrait, type Look } from './Critter'
@@ -147,7 +149,8 @@ const ownFirst = (people: Guest[]) => { const mine = people.findIndex(p => p.nam
 const Mode = ({ speed }: { speed: string }) => <svg viewBox="0 0 40 40" aria-hidden="true"><Part name={`mode-${speed.toLowerCase()}`} /></svg>
 
 export function Home() {
-  const { session, rooms, live, here } = useLobby(), [busy, setBusy] = useState<string | null>(null), [boards, setBoards] = useState(keptTeams), [making, setMaking] = useState(!name.value), [browsing, browse] = useState(false), [chosen, choose] = useState('Blitz')
+  const { session, rooms, live, here } = useLobby(), [busy, setBusy] = useState<string | null>(null), [boards, setBoards] = useState(keptTeams), [making, setMaking] = useState(!name.value), [browsing, browse] = useState(false), [looking, look] = useState(false), [chosen, choose] = useState('Blitz')
+  useEffect(() => void refresh(), [])
   const enter = async (key: string, find: () => Promise<string>) => {
     if (busy) return
     setBusy(key)
@@ -181,9 +184,10 @@ export function Home() {
         <CodeField onEnter={code => visit(code)} />
       </div>
       </>}
-      <div class="now"><p role="status">{here && <b>{here.total} online</b>}</p></div>
+      <div class="now"><p role="status">{here && <b>{here.total} online</b>}</p>{!making && <button type="button" onClick={() => look(true)}>Your games</button>}</div>
     </section>
     {here && <Crowd people={ownFirst(here.people)} more={here.more} />}
+    {looking && <GamesSheet onClose={() => look(false)} />}
     {browsing && rooms && <OpenRooms rooms={rooms} onEnter={code => visit(code)} onClose={() => browse(false)} />}
   </main>
 }

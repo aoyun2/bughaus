@@ -1,6 +1,7 @@
 import { effect } from '@preact/signals'
 import { CALLS, EMOTES, type Call, type Emote } from '../shared/protocol'
 import { nextPlayers } from '../shared/line'
+import { TEST_KEY } from '../shared/record'
 import { boardOf } from '../shared/seats'
 import { Link } from './net/link'
 import { choose } from './play'
@@ -15,8 +16,8 @@ const pick = <T>(from: readonly T[]) => from[Math.floor(Math.random() * from.len
 
 /** Kept while the tab is open, so that after a reload the same players come back to their places. */
 const seed = (() => {
-  const fresh = Array.from(crypto.getRandomValues(new Uint8Array(15)), b => b.toString(16).padStart(2, '0')).join('')
-  try { const kept = sessionStorage.getItem('testers') ?? fresh; sessionStorage.setItem('testers', kept); return kept } catch { return fresh }
+  const fresh = TEST_KEY + Array.from(crypto.getRandomValues(new Uint8Array(9)), b => b.toString(16).padStart(2, '0')).join('')
+  try { const kept = sessionStorage.getItem('bughaus.testers') ?? fresh; sessionStorage.setItem('bughaus.testers', kept); return kept } catch { return fresh }
 })()
 
 /** One player who comes in with whichever character the room gives them, plays and now and then sends an emote. Returns a function that makes them leave. */

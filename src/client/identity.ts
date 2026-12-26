@@ -25,10 +25,14 @@ if (!isFace(kept)) setFace(face.value)
 export function playerKey(): string {
   const kept = fallback ?? readStored<string>('bughaus.key')
   if (typeof kept === 'string' && isKey(kept)) return kept
+  return changeKey()
+}
+let fallback: string | undefined
+/** Makes this browser someone new. */
+export function changeKey(): string {
   writeStored('bughaus.key', fallback = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''))
   return fallback
 }
-let fallback: string | undefined
 
 /** How many players to bring for trying things out: null for as many as there are free places, and undefined for none. It lasts as long as the tab. */
 const TEST = 'bughaus.test'

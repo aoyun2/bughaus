@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_CONFIG, patchConfig, VARIANTS, type MatchConfig } from '../src/shared/config'
 import { nextPlayers } from '../src/shared/line'
 import { Match, MOVES_MAX } from '../src/shared/match'
@@ -40,12 +40,23 @@ class World {
   views = new Map<string, { room: RoomState; match: Match | null }>()
   ids = new Map<string, string>()
   keys = 0
+  kept = 0
   log: string[] = []
 
   constructor(readonly random: () => number) { this.room = new Room(this.saved, this.host) }
 
   host: RoomHost = {
     now: () => this.now, save: () => {}, wake: at => { this.wake = at },
+    keep: ({ config, opening, moves, players }) => {
+      this.kept++
+      const again = Match.create(config, 0, undefined, opening), { match } = this.room.state
+      for (const [board, uci, , donor] of moves) {
+        const seat = seatsFor(config.boards).find(s => boardOf(s) === board && again.canMove(s, 0))
+        expect(seat !== undefined && again.play(seat, { uci, donor }, 0), `a kept game that can't be played again: ${board} ${uci}`).toBeTruthy()
+      }
+      expect(again.state.boards.map(b => b.fen)).toEqual(match!.boards.map(b => b.fen))
+      expect(players.every(({ key }) => typeof key === 'string' && key.length > 0)).toBe(true)
+    },
     send: (to, sent) => {
       const message = JSON.parse(JSON.stringify(sent)) as ServerMessage
       if (message.t === 'chat' && message.line.scope === 'team') {
@@ -208,14 +219,16 @@ class World {
 }
 
 describe('a room given random events', () => {
+  let kept = 0
   afterEach(() => { vi.restoreAllMocks() })
+  afterAll(() => { expect(kept, 'no game was kept').toBeGreaterThan(0) })
   for (let run = 0; run < RUNS; run++) {
     const seed = Number(import.meta.env.VITE_SEED ?? 1) + run
     it(`keeps its rules, seed ${seed}`, () => {
       // The room shuffles seats and picks starting positions at random, which has to be repeatable too.
       vi.spyOn(Math, 'random').mockImplementation(numbers(seed + 1e6))
       const world = new World(numbers(seed))
-      try { for (let i = 0; i < STEPS && !world.room.isExpired; i++) world.step() }
+      try { for (let i = 0; i < STEPS && !world.room.isExpired; i++) world.step(); kept += world.kept }
       catch (error) { (error as Error).message += `\n--- last events\n${world.log.slice(-8).join('\n')}`; throw error }
     }, 30_000)
   }
