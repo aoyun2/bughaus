@@ -126,7 +126,7 @@ async function code(response: Promise<Response>): Promise<string> {
 export const hostRoom = (options: { listed: boolean; config: Partial<MatchConfig> }) => code(api('rooms', { method: 'POST', body: JSON.stringify(options) }))
 /** Joins an open public room with this clock and size of team, or opens one. */
 export const quickRoom = (time: number, increment: number, boards: BoardCount) => code(api('quick', { method: 'POST', body: JSON.stringify({ time, increment, boards }) }))
-export const roomExists = async (id: string) => ((await (await api(`rooms/${id}`)).json()) as { exists: boolean }).exists
+export const findRoom = async (id: string) => (await (await api(`rooms/${id}`)).json()) as { exists?: boolean; playing?: boolean }
 /** A hidden home page stays connected this long, in ms. */
 const AWAY_AFTER = 5000
 

@@ -32,7 +32,7 @@ export default {
       const opened = await (resource === 'quick' ? lobby.quick(time, increment, boards) : lobby.open({ listed: body.listed === true, config: patchConfig(DEFAULT_CONFIG, body.config) }))
       return opened ? json({ code: opened }, 201) : json({ error: 'full' }, 503)
     }
-    if (hall) return json({ exists: await hall.exists(code) })
+    if (hall) return json(await hall.find(code))
     return json({ error: 'not found' }, 404)
   },
 } satisfies ExportedHandler<Env>

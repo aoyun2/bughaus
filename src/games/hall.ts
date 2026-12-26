@@ -175,7 +175,8 @@ export class Hall extends DurableObject<Env> {
     return code
   }
 
-  exists(code: string) { return this.tables.has(code) }
+  /** Whether there is a room with this code, and whether a game is going on in it. */
+  find(code: string) { return { exists: this.tables.has(code), playing: this.tables.get(code)?.room.state.phase === 'playing' } }
 
   /** What the link to a room shows where it is posted. */
   card(code: string): RoomCard | null {

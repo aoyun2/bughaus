@@ -146,7 +146,7 @@
 .talk input{flex:1;min-width:0;height:46px;padding:0 0 0 16px;font-size:16px}
 .talk input:focus-visible{outline:none}
 .talk input{text-overflow:ellipsis}.talk input::placeholder{color:var(--dim);opacity:1}
-.talk form button{min-height:46px;padding:0 16px 0 10px;font-size:15px;font-weight:750}.talk form :is(.pick,.to){min-width:44px;padding:0 8px}.talk .to{display:flex;align-items:center;justify-content:center;gap:7px}.talk:not(.side>*) form .to{padding:0 16px 0 8px}
+.talk form button{min-height:46px;padding:0 16px 0 10px;font-size:15px;font-weight:750}.talk form :is(.pick,.to){min-width:44px;padding:0 8px}.talk .to{display:flex;align-items:center;justify-content:center;gap:7px}.talk:not(.side>*) form .to{padding:0 16px 0 1px}
 /* The emotes stand about in two uneven rows, as large as the space allows, and none of them quite in line with the next. */
 .emote-grid{container-type:size;flex:none;display:flex;flex-wrap:wrap;align-content:center;height:clamp(40px,42cqh,132px);margin:2px 12px 0}.emote-grid button{width:20cqw;height:min(50cqh,21cqw);display:grid;grid-template-rows:100%;place-items:center}
 .emote-grid .emote{width:auto;height:100%;transform:rotate(var(--turn,-6deg)) translateY(var(--drop,4%)) scale(var(--size,.94))}

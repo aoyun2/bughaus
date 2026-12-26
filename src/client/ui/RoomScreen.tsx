@@ -116,6 +116,8 @@ function useNotices(session: Session) {
   useEffect(() => {
     const off = [
       session.on('start', () => {
+        // Someone who comes back to a game knows, and it would cover the boards.
+        if ((session.match?.state.startsAt ?? 0) <= session.now()) return
         const seat = session.seat.value, mates = seat === null ? [] : teammatesOf(seat, session.boards).flatMap(s => session.at(s) ?? [])
         if (mates.length) tell(`You’re with ${mates.map(p => p.name).join(' and ')}`)
       }),

@@ -5,8 +5,8 @@ import { Match, type MatchState } from '../../shared/match'
 import { CODE_LENGTH, CODE_LETTERS, isCode, newFace, unpackFaces, type Emote, type LobbyMessage, type Guest, type ListedRoom, type RoomState } from '../../shared/protocol'
 import { boardOf, opponentOf, seatsFor, teamOf, type Seat } from '../../shared/seats'
 import type { Grade } from '../engine/grade'
-import { face, keepTeams, keptGame, keptTeams, name, playerKey } from '../identity'
-import { Refused, hostRoom, watchLobby, quickRoom, roomExists } from '../net/link'
+import { face, keepTeams, forgetGame, keptGame, keptTeams, name, playerKey } from '../identity'
+import { Refused, hostRoom, watchLobby, quickRoom, findRoom } from '../net/link'
 import { go, way } from '../route'
 import type { Layout, Rect } from '../scene/layout'
 import { Session } from '../session'
@@ -145,6 +145,30 @@ const ownFirst = (people: Guest[]) => { const mine = people.findIndex(p => p.nam
 
 const Mode = ({ speed }: { speed: string }) => <svg viewBox="0 0 40 40" aria-hidden="true"><Part name={`mode-${speed.toLowerCase()}`} /></svg>
 
+/** The room of the game this person has left and can go back to. It is asked for again and again, because the game can end without them. */
+function useOwnGame() {
+  const [game, found] = useState<string | null>(null)
+  useEffect(() => {
+    let ended = false
+    const ask = async () => {
+      const code = keptGame()
+      if (!code) return found(null)
+      try {
+        const { exists, playing } = await findRoom(code)
+        if (ended || exists === undefined) return
+        if (!playing) forgetGame(code)
+        found(playing ? code : null)
+      } catch { /* The server cannot be reached. What was known stays. */ }
+    }
+    const seen = () => { if (!document.hidden) void ask() }
+    const timer = setInterval(seen, 10_000)
+    void ask()
+    document.addEventListener('visibilitychange', seen); addEventListener('pageshow', seen)
+    return () => { ended = true; clearInterval(timer); document.removeEventListener('visibilitychange', seen); removeEventListener('pageshow', seen) }
+  }, [])
+  return game
+}
+
 export function Home() {
   const { session, rooms, live, here } = useLobby(), [busy, setBusy] = useState<string | null>(null), [boards, setBoards] = useState(keptTeams), [making, setMaking] = useState(!name.value), [browsing, browse] = useState(false), [chosen, choose] = useState('Blitz')
   const enter = async (key: string, find: () => Promise<string>) => {
@@ -154,7 +178,7 @@ export function Home() {
   }
   /** Everyone makes their piece first. The play options are next to it, and their piece in the corner leads back. */
   const make = (now: boolean) => { way.last = now ? 'back' : 'on'; setMaking(now) }
-  const visit = (code: string) => go({ page: 'room', code }), game = keptGame()
+  const visit = (code: string) => go({ page: 'room', code }), game = useOwnGame()
   return <main class="home" data-making={making ? (name.value ? 'again' : 'first') : undefined}>
     <Splash session={session} crowd={here && [...here.people.map(p => p.face), ...unpackFaces(here.more)]}>{live && <button type="button" class="button watch-live" onClick={() => visit(live)}><Icon name="eye" />Watch</button>}</Splash>
     <div class="corner">{!making && <button type="button" class="round me" aria-label="Your piece" onClick={() => make(true)}><Portrait face={face.value} /><span><Name>{name.value}</Name></span></button>}<SettingsButton /></div>
@@ -199,7 +223,7 @@ function CodeField({ onEnter }: { onEnter: (code: string) => void }) {
     setWrong(false)
     if (!isCode(code)) return
     try {
-      if (await roomExists(code)) return onEnter(code)
+      if ((await findRoom(code)).exists) return onEnter(code)
       setWrong(true)
       tell('No room has that code')
     } catch { tell('Could not reach the server') }
