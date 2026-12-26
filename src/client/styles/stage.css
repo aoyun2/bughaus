@@ -38,7 +38,7 @@
 .who .fits{flex:1}
 .time{flex:none;font-size:clamp(15px,var(--tall)*.56,26px);font-family:var(--head);font-variant-numeric:tabular-nums;letter-spacing:-.03em;line-height:1}
 /* With little width the name is over the time. */
-.strip[data-stack=true] .plate{--tall:min(max(46px,var(--high)*.84),var(--high) - 2px,62px);--tile:calc(var(--tall)*1.23);padding:0 3px 2px}
+.strip[data-stack=true] .plate{--tall:min(max(46px,var(--high)*.84),var(--high) - 2px,62px);--tile:calc(var(--tall)*1.42);padding:0 3px 2px}.strip[data-stack=true][data-panel^=back] .plate{--tall:min(var(--high) - 5px,46px)}
 .strip[data-stack=true] .face{display:grid;grid-template:calc(var(--tall)*.37) calc(var(--tall)*.36)/minmax(0,1fr);align-content:start;align-items:center;justify-items:start;gap:0;padding:calc(var(--tall)*.1) calc(var(--tile) - 4px) 0 calc(var(--tall)*.33)}
 .strip[data-stack=true] .who{width:100%;font-size:calc(var(--tall)*.285)}.strip[data-stack=true] .time{font-size:calc(var(--tall)*.35)}.strip[data-stack=true] .tile{right:5px;bottom:4px}
 /* Beside a full hand on a small board the character is smaller, so that the name has room. */

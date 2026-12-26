@@ -53,10 +53,13 @@ const Asks = ({ session, seat, onSent, onClose }: { session: Session; seat: Seat
   {onClose && <button type="button" aria-label="Close" onClick={onClose}><Icon name="close" /></button>}
 </div>
 
+/** Ready-made messages for the partner. */
+const Calls = ({ session, onSent }: { session: Session; onSent: () => void }) => <div class="quick" role="group" aria-label="Tell your partner">{CALLS.map(call => <button type="button" key={call} onClick={() => { session.send({ t: 'call', call }); onSent() }}>{CALL_NAMES[call]}</button>)}</div>
+
 type Tray = 'asks' | 'calls' | 'emotes'
 
 /** Everything said at a table: the moves, the chat, a line to type, and over it ready-made messages or emotes, one of them at a time. */
-export function Talk({ session, small, focus, onSent, onCrowd }: { session: Session; /** In a small space the pieces to ask for open like the emotes, instead of being there all the time. */ small?: boolean; focus?: boolean; onSent?: () => void; onCrowd: () => void }) {
+export function Talk({ session, small, focus, onSent, onCrowd }: { session: Session; /** In a small space one button opens the pieces to ask for and the ready-made messages, instead of the pieces being there all the time. */ small?: boolean; focus?: boolean; onSent?: () => void; onCrowd: () => void }) {
   const [text, setText] = useState(''), [tray, open] = useState<Tray | null>(null), { scope, silent, choose, table } = useScope(session), seat = session.seat.value
   const list = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null), lines = session.chat.value, latest = lines.at(-1), playing = session.room.value?.phase === 'playing', calling = seat !== null && playing && !silent
   // The list keeps itself at its end, unless someone has scrolled up. What they say themselves brings them back.
@@ -70,20 +73,21 @@ export function Talk({ session, small, focus, onSent, onCrowd }: { session: Sess
     setText('')
   }
   const sent = () => { open(null); onSent?.() }, toggle = (name: Tray) => { open(tray === name ? null : name); input.current?.blur() }
-  return <div class="talk" data-open={tray !== null && !silent} data-solid>
+  return <div class="talk" data-open={(!silent && tray) || undefined} data-solid>
     <div class="talk-top"><Moves session={session} />{!small && <Crowd session={session} onCrowd={onCrowd} />}</div>
     <div class="chat-lines" ref={list} role="log" aria-label="Chat"><div>{lines.filter(line => !line.note || !playing).map(line => <Line key={line.id} session={session} line={line} />)}</div></div>
     {tray === 'emotes' && !silent ? <EmotePicker session={session} scope={table} onSent={sent} />
-      : tray === 'calls' && calling ? <div class="quick" role="group" aria-label="Tell your partner">{CALLS.map(call => <button type="button" key={call} onClick={() => { session.send({ t: 'call', call }); sent() }}>{CALL_NAMES[call]}</button>)}</div>
-      : calling && (!small || tray === 'asks') && <Asks session={session} seat={seat} onSent={small ? sent : onSent} onClose={small ? () => open(null) : undefined} />}
+      : tray === 'calls' && calling ? <Calls session={session} onSent={sent} />
+      : calling && !small ? <Asks session={session} seat={seat} onSent={onSent} />
+      : calling && tray === 'asks' && <><Asks session={session} seat={seat} onSent={sent} onClose={() => open(null)} /><Calls session={session} onSent={sent} /></>}
     {/* A button here leaves the line to type as it is, so that nothing moves away from under a finger. */}
     <form onSubmit={submit} onMouseDown={event => { if (event.target !== input.current) event.preventDefault() }}>
       <input ref={input} value={text} onInput={event => setText(event.currentTarget.value)} maxLength={CHAT_MAX} disabled={silent} enterkeyhint="send" autocomplete="off"
-        placeholder={silent ? 'Chat is off during play' : choose ? readers[0].toUpperCase() + readers.slice(1) : 'Chat'} aria-label="Message" />
-      {calling && small && <button type="button" class="pick" aria-label="Ask for a piece" title="Ask for a piece" aria-expanded={tray === 'asks'} onClick={() => toggle('asks')}><PieceIcon color={colorOf(seat)} role="pawn" /></button>}
-      {calling && <button type="button" class="pick" aria-label="Quick messages" title="Quick messages" aria-expanded={tray === 'calls'} onClick={() => toggle('calls')}><Icon name={tray === 'calls' ? 'close' : 'chat'} /></button>}
+        placeholder={silent ? 'Chat is off during play' : small && choose ? readers[0].toUpperCase() + readers.slice(1) : 'Chat'} aria-label="Message" />
+      {calling && small && <button type="button" class="pick" aria-label="Tell your partner" title="Tell your partner" aria-expanded={tray === 'asks'} onClick={() => toggle('asks')}><Icon name="chat" /><PieceIcon color={colorOf(seat)} role="pawn" /></button>}
+      {calling && !small && <button type="button" class="pick" aria-label="Quick messages" title="Quick messages" aria-expanded={tray === 'calls'} onClick={() => toggle('calls')}><Icon name={tray === 'calls' ? 'close' : 'chat'} /></button>}
       {!silent && <button type="button" class="pick" aria-label="Emotes" title="Emotes" aria-expanded={tray === 'emotes'} onClick={() => toggle('emotes')}><Icon name={tray === 'emotes' ? 'close' : 'smile'} /></button>}
-      {choose && <button type="button" class="to" onClick={() => choose(scope === 'team' ? 'all' : 'team')} title={`To ${readers}`} aria-label={`To ${readers}`}><Readers team={scope === 'team'} /></button>}
+      {choose && <button type="button" class="to" onClick={() => choose(scope === 'team' ? 'all' : 'team')} title={`To ${readers}`} aria-label={`To ${readers}`}>{!small && `To ${readers}`}<Readers team={scope === 'team'} /></button>}
     </form>
   </div>
 }

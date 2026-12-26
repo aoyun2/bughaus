@@ -128,11 +128,11 @@ function build(width: number, height: number, own: Table, room: Rect, inside: (w
 }
 
 /** The heights of the strips of pieces on a phone: on a small board, on a partner's, where it also holds the nameplate, and on the player's own. */
-const STRIPS = { small: 24, mate: 36, mine: 48 }
+const STRIPS = { small: 24, mate: 40, mine: 48 }
 /** The smallest board whose row has room for all five kinds of piece next to a name, a time and a character. */
 const ROOMY = 290
 /** The height of a nameplate in a line of its own, on one line and with the time under the name. */
-const LINE = 30, NAME = 38
+const LINE = 30, NAME = 42
 /** A board that is too small for that. Its pieces are in strips along it, `strip` px high, and the players are outside those. */
 function lined(x: number, y: number, size: number, strip: number, name = LINE): Table {
   const line = (from: number, height: number) => ({ x, y: y + from, width: size, height }), above = name + strip
@@ -183,7 +183,7 @@ function mates(width: number, height: number, near: number, strip: number, board
 function tall(width: number, height: number, insets: Insets, boards: BoardCount): Layout {
   const edge = Math.round(Math.min(24, width * .034)), gap = 12, top = insets.top + edge, room = height - Math.max(insets.bottom, edge) - top, most = width - edge * 2
   // On a tablet the pieces beside a board grow with it.
-  const grown = Math.max(1, Math.min(1.5, most / 460)), [small, near, ours] = [STRIPS.small, STRIPS.mate, STRIPS.mine].map(high => Math.round(high * grown))
+  const grown = Math.max(1, Math.min(1.5, most / 460)), [small, near, ours] = [STRIPS.small, room < 560 ? STRIPS.mate - 4 : STRIPS.mate, STRIPS.mine].map(high => Math.round(high * grown))
   // Two teammates' boards are as large as the width lets them be. One partner's board shares the height with the player's own.
   const two = rows(small) + Math.floor((most - chatWidth(most) - NEAR * 2) / 2), left = room - gap * 2 - most - ours * 2 - BUTTONS, enough = boards === 3 ? two : near * 2 + most * .56, whole = left >= enough
   // Some of the height that is left over goes to the player's own rows, so that a character stands clear of the board.
@@ -193,7 +193,8 @@ function tall(width: number, height: number, insets: Insets, boards: BoardCount)
   const high = boards === 3 ? Math.min(over, two) : Math.min(over, Math.floor(Math.min(size * MATE, across - BETWEEN - chatBeside(across))) + near * 2), spare = over - high, y = top + spare * .7 + high + gap
   const own = table(x, y, size, across, row)
   return build(width, height, own, { x, y: top + spare * .3, width: across, height: high }, (w, h) => ({ ...mates(w, h, near, small, boards), talk: null, bar: null }),
-    whole ? { x, y: y + size + row * 2 + gap, width: across, height: BUTTONS } : own.side!)
+    // The lowest button stays clear of the player's character, whose head is above their row.
+    whole ? { x, y: y + size + row * 2 + gap, width: across, height: BUTTONS } : { ...own.side!, height: size - 18 })
 }
 
 /** A phone on its side: the same two panels as upright, next to each other. The buttons are beside the player's board, and the chat is beside the others. */
