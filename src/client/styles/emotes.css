@@ -4,6 +4,9 @@
  */
 .critter,.emote{display:block;width:100%;overflow:visible}
 .emote-who{overflow:hidden;border-radius:10%}
+/* An emote in the place of its sender's character. Both have their feet on the same line, 3 of the 46 units of a character above its lower edge. */
+.acting{position:relative;display:block;width:100%;transform-origin:50% 93.5%}.acting[data-busy=true]>.critter{visibility:hidden}
+.acting>.emote{position:absolute;left:50%;bottom:6.5%;width:var(--wide,97%);translate:-50% calc(var(--foot)*100%)}
 /* Someone who is not here yet. */
 .critter[data-shadow=true]{filter:brightness(0);opacity:.13}
 
@@ -37,7 +40,7 @@
 @keyframes rock{from{transform:rotate(-5deg)}to{transform:rotate(5deg)}}
 @keyframes weigh{from{transform:translateY(-8px)}to{transform:translateY(8px)}}
 /* It turns to look, and turns back. */
-.emote-sideeye .turn{animation:turn 2.6s steps(1) infinite}
+.emote-sideeye .turn{animation:turn 3s steps(1) infinite}
 @keyframes turn{0%{transform:translateX(5px)}14%{transform:none}86%{transform:translateX(3px)}}
 .emote-haw .rear{animation:rear .9s infinite}
 @keyframes rear{0%,18%,36%{transform:none}9%,27%,45%{transform:translateY(-3px) rotate(-4deg)}62%,84%{transform:translateY(-5px) rotate(-11deg) scale(1.07)}100%{transform:none}}
@@ -45,18 +48,19 @@
 @keyframes shake{from{transform:translate(-.7px,.3px)}to{transform:translate(.7px,-.3px)}}
 .emote-happy .twitch{animation:twitch 1.6s steps(1) infinite}
 @keyframes twitch{0%{transform:none}40%{transform:rotate(3deg) scale(1.03)}46%{transform:none}70%{transform:rotate(-4deg) scale(1.05)}77%{transform:none}}
-.emote-ez .shades{animation:shades 2.6s infinite}.emote-ez .cool{animation:cool 2.6s infinite}
+/* These play once and stay in their last pose, because the character comes back about when they would start again. */
+.emote-ez .shades{animation:shades 2.6s both}.emote-ez .cool{animation:cool 2.6s both}
 @keyframes shades{0%{transform:translateY(-24px) rotate(-10deg);animation-timing-function:ease-in}22%,100%{transform:none}}
 @keyframes cool{0%,21%{transform:none}25%{transform:scale(1.05,.93)}32%,100%{transform:none}}
 .emote-cooked .sizzle{animation:sizzle .16s steps(2,jump-none) infinite alternate}.emote-cooked .flame{animation:flame .3s steps(3,jump-none) infinite alternate}
 @keyframes sizzle{from{transform:rotate(-2deg)}to{transform:rotate(2deg) translateY(-1px)}}
 @keyframes flame{from{transform:scaleY(.75)}to{transform:scaleY(1.2)}}
 /* Both stand in the middle, and move over for the one that falls. Where nothing moves it has fallen already. */
-.emote-gg .aside{animation:aside 2.4s infinite}.emote-gg .tip{transform:rotate(84deg);animation:tip 2.4s infinite}
+.emote-gg .aside{animation:aside 2.4s both}.emote-gg .tip{transform:rotate(84deg);animation:topple 2.4s both}
 @keyframes aside{0%,28%{transform:translateX(7px);animation-timing-function:ease-in}44%,100%{transform:none}}
-.emote-gg .hop{animation:hop 2.4s infinite}
-@keyframes tip{0%,18%{transform:none;animation-timing-function:ease-in}28%{transform:rotate(-6deg);animation-timing-function:cubic-bezier(.7,0,1,.6)}44%{transform:rotate(84deg)}50%{transform:rotate(76deg)}55%,100%{transform:rotate(84deg)}}
-@keyframes hop{0%,44%{transform:none}50%{transform:translateY(-9px)}56%{transform:scale(1.08,.88)}62%,100%{transform:none}}
+.emote-gg .hop{animation:jump 2.4s both}
+@keyframes topple{0%,18%{transform:none;animation-timing-function:ease-in}28%{transform:rotate(-6deg);animation-timing-function:cubic-bezier(.7,0,1,.6)}44%{transform:rotate(84deg)}50%{transform:rotate(76deg)}55%,100%{transform:rotate(84deg)}}
+@keyframes jump{0%,44%{transform:none}50%{transform:translateY(-9px)}56%{transform:scale(1.08,.88)}62%,100%{transform:none}}
 
 /* They stay still in the list and the chat. */
 :is(.emote-grid button:not(:hover),.chat-lines,.feed) .emote *{animation:none}
