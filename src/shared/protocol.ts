@@ -87,6 +87,8 @@ export interface RoomState {
   played: Played[]
   /** Who is ready for the next game. */
   ready: string[]
+  /** When a public game stops waiting for whoever is not ready, or goes back to the lobby to find another player. */
+  readyBy?: number
   /** Match wins, keyed by person, so they survive a change of teams. */
   wins: Record<string, number>
   /** People waiting for a seat, first in line first. Anyone else without a seat is only watching. */

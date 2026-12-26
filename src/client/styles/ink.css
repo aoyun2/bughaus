@@ -6,10 +6,10 @@
 :where(.button,.round,.team,.cover,.result,.sheet,.over-board>p,.promotion,.bubble,.docked.box,.side-talk,.table-talk,.bar:not([data-upright=true]),.rules-page main,
   .code,.text,.talk form,.setup-rules,.choices,.presets button,.variants button,button.colour,.pairing button,.score li,.quick button,.notice span,.strangers,
   :is(.choices,.samples) button:is([aria-checked=true],[aria-selected=true]),.bar button[data-asked=true],.bar>:is([data-strong=true],.home-board)),:where(.talk .asks)::before{
-  --a:var(--paper-1);--b:var(--paper-2);--c:var(--paper-3);--boil:boil-paper;--fill:var(--card);--line:var(--a);border:0 solid;border-image:var(--line) 45 fill/15px;
+  --a:var(--paper-1);--b:var(--paper-2);--c:var(--paper-3);--boil:boil-paper;--fill:var(--card);--outline:var(--a);border:0 solid;border-image:var(--outline) 45 fill/15px;
   /* The same colour again, because browsers can leave a hairline where the pieces of a stretched picture meet. */
   background:linear-gradient(var(--fill) 0 0) center/calc(100% - 18px) calc(100% - 18px) no-repeat}
-:is(button,li,.button,.docked,.bar,form):nth-child(3n+2){--line:var(--b)}:is(button,li,.button,.docked,.bar,form):nth-child(3n){--line:var(--c)}
+:is(button,li,.button,.docked,.bar,form):nth-child(3n+2){--outline:var(--b)}:is(button,li,.button,.docked,.bar,form):nth-child(3n){--outline:var(--c)}
 :is(.choices,.presets) button:is([aria-checked=true],[aria-pressed=true]),.notice span{--a:var(--black-1);--b:var(--black-2);--c:var(--black-3);--boil:boil-black;--fill:#25211b;color:var(--table)}
 .button.second,.variants button[aria-checked=true],.bar:not([data-upright=true])>[data-strong=true]{--a:var(--yellow-1);--b:var(--yellow-2);--c:var(--yellow-3);--boil:boil-yellow;--fill:var(--table)}
 .button.main,.bar button[data-asked=true],.bar>.home-board,.pairing button[data-busy=true]{--a:var(--red-1);--b:var(--red-2);--c:var(--red-3);--boil:boil-red;--fill:var(--red);color:#fff}

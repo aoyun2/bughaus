@@ -35,8 +35,6 @@ export interface SavedRoom {
   emptySince: number | null
   /** Keys of people the host removed, who may not come back. */
   removed: string[]
-  /** When a public game stops waiting for whoever is not ready, or goes back to the lobby to find another player. */
-  readyBy?: number
 }
 
 const COUNTDOWN = 3600
@@ -169,7 +167,7 @@ export class Room {
       const late = away.filter(p => now - p.away! >= this.hold), { host, line } = this.state
       late.forEach(p => this.remove(p.id))
       this.settle()
-      if (this.saved.readyBy !== undefined && now >= this.saved.readyBy) return this.dropLate()
+      if (this.state.readyBy !== undefined && now >= this.state.readyBy) return this.dropLate()
       if (late.length || host !== this.state.host || line.length !== this.state.line.length) this.publish()
     }
     this.schedule()
@@ -280,7 +278,7 @@ export class Room {
       }
     }
     person.seat = seat
-    delete this.saved.readyBy
+    delete this.state.readyBy
     this.unready(person.id)
     this.state.line = this.state.line.filter(id => id !== person.id)
     this.resetSeries()
@@ -390,7 +388,7 @@ export class Room {
     else if (holder) { holder.seat = null; delete this.state.streaks[holder.id]; this.state.line.push(holder.id) }
     this.person(id)!.seat = seat
     // They get as long to be ready as anyone else.
-    delete this.saved.readyBy
+    delete this.state.readyBy
   }
 
   /** Brings people in from the line after a game. A pair that stays keeps its score in the series. */
@@ -414,8 +412,8 @@ export class Room {
   /** With strangers, nobody has to wait long for someone who has walked away. The time runs while someone is ready, and after a game also while a player is missing. */
   private timeReady() {
     const { auto, phase, ready } = this.state, missing = nextPlayers(this.state).includes(null)
-    if (auto && !this.isEmpty && (phase === 'over' ? missing || ready.length : phase === 'lobby' && !missing && ready.length)) this.saved.readyBy ??= this.host.now() + READY_TIME
-    else delete this.saved.readyBy
+    if (auto && !this.isEmpty && (phase === 'over' ? missing || ready.length : phase === 'lobby' && !missing && ready.length)) this.state.readyBy ??= this.host.now() + READY_TIME
+    else delete this.state.readyBy
   }
 
   /** Lets the others look for someone else when a player of a public game has gone, or has not got ready in time. */
@@ -425,7 +423,7 @@ export class Room {
     const late = next.includes(null) ? [] : next.filter(p => p !== null && !ready.includes(p.id)) as Person[]
     for (const p of late) { p.seat = null; this.host.send(p.id, { t: 'error', code: 'late' }) }
     this.state.line = this.state.line.filter(id => !late.some(p => p.id === id))
-    delete this.saved.readyBy
+    delete this.state.readyBy
     if (this.state.phase === 'over') this.toLobby()
     else this.settle()
     this.state.ready = ready.filter(id => this.person(id)?.seat != null)
@@ -595,7 +593,7 @@ export class Room {
     const close = this.saved.emptySince === null ? null : this.saved.emptySince + EMPTY_LIFE
     const now = this.host.now(), playing = this.state.phase === 'playing'
     const holds = this.state.people.flatMap(p => (p.away === null ? [] : playing ? [p.away + (p.seat === null ? HOLD : p.left ? COVER_TIME : RETURN_TIME)] : [p.away + this.hold, p.away + HOST_HOLD])).filter(at => at > now)
-    const times = [flag === null ? null : flag + MAX_LAG_CREDIT, close, this.saved.readyBy ?? null, ...holds].filter(t => t !== null)
+    const times = [flag === null ? null : flag + MAX_LAG_CREDIT, close, this.state.readyBy ?? null, ...holds].filter(t => t !== null)
     this.host.wake(times.length ? Math.min(...times) : null)
   }
 

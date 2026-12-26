@@ -5,13 +5,16 @@ import type { Session } from '../session'
 import { END_NAMES } from './copy'
 import { LOOKS, Portrait } from './Critter'
 import { Icon, Name } from './parts'
-import { Invite, Ready } from './Table'
+import { Invite, Ready, SetupRules } from './Table'
+
+/** The titles without names, which are set larger. */
+const TITLES = ['You won the series', 'Draw', 'You won', 'You lost']
 
 const points = (n: number) => (n % 1 ? `${Math.floor(n) || ''}½` : String(n))
 
 const listed = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`)
 
-export function Result({ session, onLeave, onClose }: { session: Session; onLeave: () => void; onClose: () => void }) {
+export function Result({ session, onLeave, onClose, onRules }: { session: Session; onLeave: () => void; onClose: () => void; onRules: () => void }) {
   const room = session.room.value!, outcome = session.match?.outcome
   if (!outcome) return null
   const own = room.played.find(p => p.id === session.me.value)?.seat ?? session.seat.value, mine: Team | null = own === null ? null : teamOf(own), order: Team[] = mine === 1 ? [1, 0] : [0, 1]
@@ -27,15 +30,15 @@ export function Result({ session, onLeave, onClose }: { session: Session; onLeav
   const gone = seatsFor(boards).filter((_, i) => !next[i]).map(s => session.player(s)?.name ?? 'Someone')
   const leaving = coming.flatMap(c => c.out?.name ?? [])
   // When teams change after every game, wins belong to people and not to teams.
-  const mixed = mixes(room.config)
+  const mixed = mixes(session.match!.config)
   const scored = session.match!.config.ends === 'both' ? `, ${order.map(team => points(session.match!.score()[team])).join('–')} on boards` : ''
   return <section class="result" data-mate={outcome.reason === 'mate'} data-solid aria-label="Result" data-won={outcome.winner !== null && outcome.winner === mine}>
-    <div class="result-head"><h1>{title}</h1><p>{ending}{scored}</p></div>
+    <div class="result-head"><h1 data-names={!TITLES.includes(title)}>{title}</h1><p>{ending}{scored}</p></div>
     <ul class="score">{order.map(team => <li key={team} data-side={team === order[0] ? 'us' : 'them'}>
-      {!mixed && <strong>{room.series[team]}</strong>}
+      {!mixed && <strong class="wins">{room.series[team]}</strong>}
       {seatsOf(team, boards).map(s => {
         const { great, brilliant } = grades[s]
-        return <div class="member" key={s}><Portrait face={session.player(s)?.face ?? 0} mood={outcome.winner === null ? undefined : outcome.winner === team ? 'won' : 'lost'} /><span><Name>{session.player(s)?.name}</Name></span>{room.ready.includes(session.player(s)?.id ?? '') && <Icon name="check" />}{mixed && <strong title="Games won">{room.played.find(p => p.seat === s)?.wins ?? 0}</strong>}{brilliant > 0 && <em title="Brilliant moves">{brilliant}!!</em>}{great > 0 && <em title="Great moves">{great}!</em>}</div>
+        return <div class="member" key={s}><span class="stand"><Portrait face={session.player(s)?.face ?? 0} mood={outcome.winner === null ? undefined : outcome.winner === team ? 'won' : 'lost'} />{room.ready.includes(session.player(s)?.id ?? '') && <Icon name="check" />}</span><span class="name"><Name>{session.player(s)?.name}</Name></span>{mixed && <strong title="Games won">{room.played.find(p => p.seat === s)?.wins ?? 0}</strong>}{brilliant > 0 && <em title="Brilliant moves">{brilliant}!!</em>}{great > 0 && <em title="Great moves">{great}!</em>}</div>
       })}
     </li>)}</ul>
     {coming.length > 0 && <div class="swaps" role="group" aria-label={`Next game: ${listed(coming.map(c => c.in.name))} in${leaving.length ? `, ${listed(leaving)} out` : ''}`}>
@@ -47,12 +50,14 @@ export function Result({ session, onLeave, onClose }: { session: Session; onLeav
       </li>)}</ul>
     </div>}
     <div class="result-actions">
+      {/* The rules of a public game are what its players looked for. */}
+      {!room.auto && <SetupRules room={room} host={host} onOpen={onRules} />}
       {gone.length > 0 && <p class="waiting">{gone.length === 1 ? `${gone[0]} left. Invite someone to take their place.` : `${gone.length} players left. Invite others to take their places.`}</p>}
-      {session.seat.value === null && !room.line.includes(session.me.value) ? <button type="button" class="button main" onClick={() => session.send({ t: 'line', join: true })}>{everyone ? 'Play next' : 'Take the place'}</button>
-        : everyone && <Ready session={session} label="Play again" />}
+      {session.seat.value === null && !room.line.includes(session.me.value) ? <button type="button" class="button main" onClick={() => session.send({ t: 'line', join: true })}>Play next</button>
+        : everyone && <Ready session={session} label={room.played.some(p => p.id === session.me.value) ? 'Play again' : 'Ready'} />}
       <div class="pair">
         {everyone ? <button type="button" class="button second" onClick={onClose}>View boards</button> : <Invite code={room.code} />}
-        {host ? <button type="button" class="button second" onClick={() => session.send({ t: 'lobby' })}>Lobby</button> : <button type="button" class="button second" onClick={onLeave}>Leave</button>}
+        {host ? <button type="button" class="button second" onClick={() => session.send({ t: 'lobby' })}>Back to lobby</button> : <button type="button" class="button second" onClick={onLeave}>Leave</button>}
       </div>
     </div>
   </section>

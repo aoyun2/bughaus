@@ -82,9 +82,8 @@
 .strip[data-column] .bubble:not(.bubble-emote){right:calc(100% + 16px)}.strip[data-column][data-panel$=top] .bubble:not(.bubble-emote){top:0}.strip[data-column][data-panel$=bottom] .bubble:not(.bubble-emote){bottom:0}
 /* An emote goes over the character of whoever sent it. */
 /* Centred over the character's head. At the top of the screen there is no room above it, so there the emote is below. */
-.bubble.bubble-emote{left:50%;right:auto;translate:-50%;transform-origin:50% 100%;max-height:none;max-width:none;padding:5px;overflow:visible;width:min(clamp(92px,calc(var(--front)*.28),132px),var(--most,100vw));animation:sticker .22s cubic-bezier(.6,0,1,.7)}
+.bubble.bubble-emote{left:50%;right:auto;translate:-50%;transform-origin:50% 100%;max-height:none;max-width:none;padding:5px;overflow:visible;width:min(clamp(92px,calc(var(--front)*.28),132px),var(--most,100vw));animation:none}
 .strip .bubble.bubble-emote{top:auto;bottom:calc(100% - 2px)}.strip .bubble.bubble-emote[data-under]{top:calc(100% + 2px);bottom:auto;transform-origin:50% 0}
-@keyframes sticker{from{transform:scale(2.4) rotate(14deg)}}
 .bubble.bubble-call{display:flex;align-items:center;gap:4px}
 .bubble-call .piece-icon{width:30px;height:30px;margin:-4px 0}
 @keyframes pop{from{transform:scale(.4);opacity:0}}
@@ -119,10 +118,8 @@
 @media(max-width:760px),(max-height:520px){
   .time-bar{display:none}.card.card::before{filter:none}.strip[data-color=black] .card::before{border-image-source:var(--black-1);background-image:linear-gradient(#25211b 0 0)}
   .card[data-low] .time{color:var(--red);opacity:1}
-  /* An emote stands in for the character there, so that it covers no buttons and no board. */
-  .tile:has(.bubble-emote)>.critter{opacity:0}
-  .strip .bubble.bubble-emote,.strip .bubble.bubble-emote[data-under]{top:auto;bottom:0;width:max(calc(var(--tile)*1.12),52px);padding:0;border:0;border-image:none;background:none;transform-origin:50% 100%;animation:pop .2s cubic-bezier(.3,1.5,.5,1)}
-  .strip[data-column=narrow] .bubble.bubble-emote.bubble-emote{bottom:5px}
 }
+/* An emote in the place of a character is a little larger than it. */
+.tile .acting{--wide:max(112%,52px)}
 /* A small heart by the head of whoever is on the player's team. */
 .mate{position:absolute;z-index:1;left:1%;top:6%;width:37%;height:37%;overflow:visible;rotate:-12deg}.mate path{fill:var(--red);stroke:var(--ink);stroke-width:2.8;stroke-linejoin:round}

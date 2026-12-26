@@ -19,15 +19,15 @@
 .rule{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 14px;min-height:60px;padding:8px 0}
 .rule,.slider{position:relative}.named{display:flex;align-items:center;gap:2px}
 /* The explanation of a setting. */
-.help{flex:none;position:relative;width:44px;height:44px;margin:-12px -8px;font-size:13px;font-weight:800}.help::before{content:'';position:absolute;inset:12px;border:2px solid var(--ink);border-radius:50%}.help[aria-expanded=true]{color:var(--table)}.help[aria-expanded=true]::before{z-index:-1;background:var(--ink)}
+.help{flex:none;position:relative;isolation:isolate;width:44px;height:44px;margin:-12px -8px;font-size:13px;font-weight:800}.help::before{content:'';position:absolute;inset:12px;border:2px solid var(--ink);border-radius:50%}.help[aria-expanded=true]{color:var(--table)}.help[aria-expanded=true]::before{z-index:-1;background:var(--ink)}
 .tip{position:absolute;z-index:8;left:-6px;right:-6px;padding:12px 16px;border-radius:var(--r);background:#25211b;color:#fff;font-size:15px;font-weight:550;line-height:1.35;animation:tip .12s ease-out}.tip[data-at=below]{top:calc(100% - 2px)}.tip[data-at=above]{bottom:calc(100% - 2px)}.tip button{color:var(--table);font-weight:750;text-decoration:underline;text-underline-offset:3px}
 /* The rest steps back while one is open. */
 .sheet-body:has(.tip) :is(.rule,.slider,.presets,.credits,.variants,.about-variant):not(:has(.tip)){opacity:.18}
 @keyframes tip{from{transform:scale(.96);opacity:0}}
-.rule+.rule{border-top:1px solid var(--line)}
-.rule>div:first-child{min-width:min(9.5em,100%);flex:1}.rule b{font-weight:650}
+.rule+.rule{border-top:1px solid var(--hair)}
+.rule>div:first-child{min-width:min(9.5em,100%);flex:1}.rule b{font-weight:650}.rule>input[type=range]{flex:1 1 150px}
 .crowd{margin:6px 0 14px}
-.crowd li{display:flex;align-items:center;gap:10px;min-height:48px;font-weight:650}.crowd li+li{border-top:1px solid var(--line)}
+.crowd li{display:flex;align-items:center;gap:10px;min-height:48px;font-weight:650}.crowd li+li{border-top:1px solid var(--hair)}
 .crowd .critter{width:40px;margin:4px 0}.crowd i{width:1.4em;font-style:normal;color:var(--dim);font-variant-numeric:tabular-nums}.crowd small{color:var(--dim)}.crowd .icon{width:18px;height:18px}.crowd .icon-button{margin:0 -10px 0 auto}
 
 .choices{display:flex;flex:none;padding:4px}
@@ -71,13 +71,15 @@ input[type=range]:disabled{opacity:.7;cursor:default}
 @media(max-height:520px) and (orientation:landscape){
   .sheet-backdrop{padding-bottom:4px}.sheet{max-height:calc(100dvh - 8px)}.sheet>header{padding-block:2px}.sheet-body{padding-bottom:12px}
   :is(.sheet-rules,.sheet-settings) .sheet{position:relative;width:min(800px,100%);max-height:calc(100dvh - 8px)}
-  :is(.sheet-rules,.sheet-settings) .sheet>header{padding-block:2px}:is(.sheet-rules,.sheet-settings) .tabs{position:absolute;top:8px;left:190px;right:58px;padding:0}
-  :is(.sheet-rules,.sheet-settings) .sheet-body{columns:2;column-gap:30px;column-fill:auto;height:calc(100dvh - 72px)}
+  :is(.sheet-rules,.sheet-settings) .sheet>header{padding-block:2px}:is(.sheet-rules,.sheet-settings) .tabs{position:absolute;top:8px;left:216px;right:58px;padding:0}
+  :is(.sheet-rules,.sheet-settings) .sheet-body{columns:2;column-gap:30px;column-fill:balance;height:min(248px,100dvh - 72px)}
   :is(.sheet-rules,.sheet-settings) :is(.rule,.slider,.presets,.variants,.about-variant,.samples,.preview,.credits){break-inside:avoid}:is(.sheet-rules,.sheet-settings) .rule+.rule{border:0}.sheet-rules .clock-picker{display:contents}
   .sheet-rules .sheet-body{columns:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:4px 30px;padding-block:0 4px}.sheet-rules .slider{padding-top:0}.sheet-rules .clock-picker .presets{padding:0}.sheet-rules .choices button{padding:0 9px}.sheet-rules .rule>div:first-child{min-width:8em}
   .sheet-player .sheet{width:min(460px,100%)}
 }
-@media(max-height:640px){.sheet-person .stack{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sheet-person .stack .button{padding:0 6px;font-size:15px}.sheet-person .rule{padding-top:0}}
+@media(max-height:520px) and (orientation:landscape){.sheet-person .stack{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sheet-person .stack .button{padding:0 6px;font-size:15px}.sheet-person .rule{padding-top:0}}
+/* There the moves and the spectators stand beside the title, so that the chat keeps its height. */
+@media(max-height:520px) and (orientation:landscape){.sheet-chat .talk-top{height:48px;margin:-48px 56px 0 112px}}
 @media(max-height:520px) and (orientation:landscape){.sheet-person .sheet{width:min(640px,100%)}}
 @media(max-width:350px){.sheet .choices button{padding:0 9px}}
 @media(max-width:350px){.samples:not(.wide) button{padding-inline:4px;font-size:11px}.samples:not(.wide) i{margin-inline:5px}}

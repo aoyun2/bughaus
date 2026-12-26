@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { partsOf } from '../../shared/protocol'
 import art from '../art/parts.json'
 import sheetUrl from '../art/parts.webp'
+import { Acting, type Sent } from './Emote'
 import { squash } from './moves'
 
 export const INK = '#17140f', RED = '#e23b2a'
@@ -103,7 +104,7 @@ let clips = 0
 export interface Pose { face: number; look?: Look; /** With a larger face, so that the expression can be read in a small picture. */ large?: boolean; /** Drawn in the space of the face, whose middle is (0, 0) and which goes about nine units to each side. */ children?: ComponentChildren }
 /** A player's character: a chess piece as a child would draw it. The number says which, so that everyone sees the same one. */
 export function Critter({ face, look = {}, large, children }: Pose) {
-  const it = parts(face), clip = `piece-${++clips}`, { x, y } = it.at, size = large ? largeSize(it) : it.at.size, [left, right] = it.paint, dark = left === BLACK || right === BLACK
+  const it = parts(face), [clip] = useState(() => `piece-${++clips}`), { x, y } = it.at, size = large ? largeSize(it) : it.at.size, [left, right] = it.paint, dark = left === BLACK || right === BLACK
   return <><g transform={it.flip ? MIRROR : undefined}>
     <clipPath id={clip}><path d={it.shape} /></clipPath>
     {/* The colour is a little off the line, with paper under all of it. */}
@@ -143,7 +144,7 @@ export function Portrait({ face, look, mood, shadow }: { face: number; /** An ex
 
 const POKED: Look[] = [LOOKS.amazed, LOOKS.haw, LOOKS.judging, LOOKS.fine, LOOKS.holding, LOOKS.scared, LOOKS.smug]
 /** A character that is squashed and pulls a face when it is touched. */
-export function Poke({ face, name, away, onOpen }: { face: number; name: string; /** They have lost their connection. */ away?: boolean; /** What a tap opens, once the character has been squashed. */ onOpen?: () => void }) {
+export function Poke({ face, name, away, sent = null, onOpen }: { face: number; name: string; /** The emote that takes its place. */ sent?: Sent | null; /** They have lost their connection. */ away?: boolean; /** What a tap opens, once the character has been squashed. */ onOpen?: () => void }) {
   const [look, pull] = useState<Look>(), button = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (!look) return
@@ -155,5 +156,5 @@ export function Poke({ face, name, away, onOpen }: { face: number; name: string;
     pull(others[Math.floor(Math.random() * others.length)])
     squash(button.current!)
   }
-  return <button type="button" class="poke" ref={button} aria-label={name} data-away={away} onPointerDown={touch} onClick={onOpen}><Portrait face={face} look={look ?? (away ? LOOKS.calm : undefined)} /></button>
+  return <button type="button" class="poke" ref={button} aria-label={name} data-away={away} onPointerDown={touch} onClick={onOpen}><Acting sent={sent}><Portrait face={face} look={look ?? (away ? LOOKS.calm : undefined)} /></Acting></button>
 }
