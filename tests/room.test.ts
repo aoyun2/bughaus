@@ -89,6 +89,14 @@ describe('lobby', () => {
     room.receive(waiting, { t: 'ready', ready: true })
     expect(room.state.phase).toBe('playing')
   })
+  it('looks for another player by itself when one leaves a public game, whatever the host does', () => {
+    const room = new Room(Room.blank('BCDF', now, { listed: true, auto: true }), host), ids = [0, 1, 2, 3].map(n => room.join(key(n), `P${n}`, 0)!)
+    now = room.state.match!.startsAt; room.leave(ids[3], true)
+    expect(room.state.phase).toBe('over')
+    now += 30_000; expect(wake).toBeLessThanOrEqual(now); room.tick()
+    expect(room.state.phase).toBe('lobby')
+    expect(room.state.people.map(p => p.seat).filter(seat => seat !== null)).toHaveLength(3)
+  })
   it('keeps the place in line of someone who is not in the next game when the others are late', () => {
     const room = new Room(Room.blank('BCDF', now, { listed: true, auto: true, config: { turns: 'off' } }), host), ids = [0, 1, 2, 3].map(n => room.join(key(n), `P${n}`, 0)!), fifth = room.join(key(4), 'P4', 0)!
     room.receive(fifth, { t: 'line', join: true })

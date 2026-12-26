@@ -35,7 +35,7 @@ export interface SavedRoom {
   emptySince: number | null
   /** Keys of people the host removed, who may not come back. */
   removed: string[]
-  /** When the players of a public game who are not ready lose their places. */
+  /** When a public game stops waiting for whoever is not ready, or goes back to the lobby to find another player. */
   readyBy?: number
 }
 
@@ -411,16 +411,18 @@ export class Room {
     this.publish()
   }
 
-  /** With strangers, nobody has to wait long for someone who has walked away. The time runs while someone is ready, and in the lobby only once every seat is taken. */
+  /** With strangers, nobody has to wait long for someone who has walked away. The time runs while someone is ready, and after a game also while a player is missing. */
   private timeReady() {
-    const { auto, phase, ready } = this.state
-    if (auto && ready.length && (phase === 'over' || (phase === 'lobby' && !nextPlayers(this.state).includes(null)))) this.saved.readyBy ??= this.host.now() + READY_TIME
+    const { auto, phase, ready } = this.state, missing = nextPlayers(this.state).includes(null)
+    if (auto && !this.isEmpty && (phase === 'over' ? missing || ready.length : phase === 'lobby' && !missing && ready.length)) this.saved.readyBy ??= this.host.now() + READY_TIME
     else delete this.saved.readyBy
   }
 
-  /** Lets the others look for someone else when a player of a public game has not got ready in time. */
+  /** Lets the others look for someone else when a player of a public game has gone, or has not got ready in time. */
   private dropLate() {
-    const { ready } = this.state, late = nextPlayers(this.state).filter(p => p !== null && !ready.includes(p.id)) as Person[]
+    const { ready } = this.state, next = nextPlayers(this.state)
+    // Nobody can get ready while a player is missing.
+    const late = next.includes(null) ? [] : next.filter(p => p !== null && !ready.includes(p.id)) as Person[]
     for (const p of late) { p.seat = null; this.host.send(p.id, { t: 'error', code: 'late' }) }
     this.state.line = this.state.line.filter(id => !late.some(p => p.id === id))
     delete this.saved.readyBy
