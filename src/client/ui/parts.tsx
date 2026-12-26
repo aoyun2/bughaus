@@ -35,14 +35,16 @@ export function Name({ children }: { children?: string }) {
       const space = node.clientWidth, most = parseFloat(getComputedStyle(node).fontStretch)
       /** How wide the name is with letters this wide. */
       const at = (stretch: number) => { node.style.fontStretch = `${stretch}%`; return node.offsetWidth }
+      // Out of the layout, its own width can be read, also where it is narrower than the space.
+      node.style.position = 'absolute'
       node.style.width = 'max-content'
       const full = at(most), narrow = at(NARROW)
       if (narrow > space) node.style.fontSize = `${Math.max(SMALLEST, Math.floor(space / narrow * 100) / 100 - .01)}em`
       else {
         let stretch = Math.floor(NARROW + (most - NARROW) * (space - narrow) / Math.max(1, full - narrow))
-        while (stretch > NARROW && at(stretch) > space) stretch--
+        while (stretch > NARROW && at(stretch) >= space) stretch--
       }
-      node.style.width = ''
+      node.style.position = node.style.width = ''
     }
     // What is measured again is the room there is, not the change that fitting the name made.
     const fit = () => { if (room() !== seen) { measure(); seen = room() } }

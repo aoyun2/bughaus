@@ -78,6 +78,8 @@ input[type=range]:disabled{opacity:.7;cursor:default}
   .sheet-player .sheet{width:min(460px,100%)}
 }
 @media(max-height:640px){.sheet-person .stack{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sheet-person .stack .button{padding:0 6px;font-size:15px}.sheet-person .rule{padding-top:0}}
+/* There the moves and the spectators stand beside the title, so that the chat keeps its height. */
+@media(max-height:520px) and (orientation:landscape){.sheet-chat .talk-top{height:48px;margin:-48px 56px 0 112px}}
 @media(max-height:520px) and (orientation:landscape){.sheet-person .sheet{width:min(640px,100%)}}
 @media(max-width:350px){.sheet .choices button{padding:0 9px}}
 @media(max-width:350px){.samples:not(.wide) button{padding-inline:4px;font-size:11px}.samples:not(.wide) i{margin-inline:5px}}
