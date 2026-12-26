@@ -20,7 +20,7 @@ function useScope(session: Session) {
   return { scope: forced ?? chosen ?? (playing ? 'team' : 'all'), silent, choose: forced ? null : want, table: forced ?? 'all' }
 }
 
-const Line = ({ session, line }: { session: Session; line: ChatLine }) => line.note ? <p class="note"><Portrait face={line.face} /><span><b>{line.name}</b>{line.note}</span></p> : <p><b>{line.name}</b>{line.scope === 'team' && <small>{session.boards === 2 ? 'to partner' : 'to team'}</small>}{line.emote ? <EmoteIcon emote={line.emote} face={line.face} other={rival(session, line.from)} /> : line.call ? <Called call={line.call} seat={session.person(line.from)?.seat ?? 0} /> : <span>{line.text}</span>}</p>
+const Line = ({ session, line }: { session: Session; line: ChatLine }) => line.note && !line.name ? <p class="hint">{line.note}</p> : line.note ? <p class="note"><Portrait face={line.face} /><span><b>{line.name}</b>{line.note}</span></p> : <p><b>{line.name}</b>{line.scope === 'team' && <small>{session.boards === 2 ? 'to partner' : 'to team'}</small>}{line.emote ? <EmoteIcon emote={line.emote} face={line.face} other={rival(session, line.from)} /> : line.call ? <Called call={line.call} seat={session.person(line.from)?.seat ?? 0} /> : <span>{line.text}</span>}</p>
 
 /** A ready-made message. One that asks for a piece shows it as it would arrive, in the colour of whoever asks. */
 export const Called = ({ call, seat }: { call: Call; seat: Seat }) => call in PIECE_NAMES ? <span class="called"><PieceIcon color={colorOf(seat)} role={call as PocketRole} />?</span> : <span>{CALL_NAMES[call as keyof typeof CALL_NAMES]}</span>

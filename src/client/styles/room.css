@@ -162,7 +162,7 @@
 .watchers{flex:none;display:flex;align-items:center;gap:7px;min-height:44px;padding:6px 18px 2px;font-size:14px;text-align:left}
 .watchers .icon{width:18px;height:18px}.watchers span{display:flex}.watchers .critter{width:32px;margin-right:-7px}.watchers b{margin-left:5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .side-talk .watchers{padding:4px 12px 0;gap:4px}.side-talk .watchers .critter{width:28px}
-:is(.talk,.feed) p.note{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px;color:var(--dim)}.note .critter{flex:none;width:28px}.note b{color:var(--ink)}
+:is(.talk,.feed) p.note{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px;color:var(--dim)}.hint{color:var(--dim)}.note .critter{flex:none;width:28px}.note b{color:var(--ink)}
 /* Beside the partner's board on a phone. */
 /* One card: the last messages, the pieces to ask for, and the way to the whole chat. */
 .side-talk{position:relative;display:flex;flex-direction:column;height:100%;padding:5px 6px}

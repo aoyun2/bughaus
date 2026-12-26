@@ -279,6 +279,14 @@ export class Session {
     this.chat.value = [...kept, next].slice(-80)
   }
 
+  private hinted = false
+  /** Puts something worth knowing in the chat, once for each visit to a room. */
+  hint(note: string) {
+    if (this.hinted) return
+    this.hinted = true
+    this.chat.value = [...this.chat.value, { id: --this.notes, from: '', name: '', face: 0, scope: 'all' as const, team: null, at: this.now(), note }].slice(-80)
+  }
+
   private arrive({ seat, ply, move, at, credit, clock }: Extract<ServerMessage, { t: 'move' }>) {
     if (!this.match) return
     this.credits.set(seat, [credit, ...this.credits.get(seat) ?? []].slice(0, 4))

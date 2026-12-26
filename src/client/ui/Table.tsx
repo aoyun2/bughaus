@@ -6,6 +6,7 @@ import { randomFace, type Person, type RoomState } from '../../shared/protocol'
 import { colorOf, seatsFor, seatsOf, teamOf, type Seat, type Team as TeamNumber } from '../../shared/seats'
 import { go, roomLink, way } from '../route'
 import type { Session } from '../session'
+import { readStored, writeStored } from '../settings'
 import { tell } from './App'
 import { Part, Poke, Portrait } from './Critter'
 import { EMOTE_FOR, type Sent } from './Emote'
@@ -104,6 +105,8 @@ function Watchers({ session, sent, onPerson }: { session: Session; sent: Record<
 }
 
 type Spots = Map<string, { spot: string; x: number; y: number; size: number; /** It was let go there by whoever dragged it. */ dropped?: true }>
+/** Kept once this person has dragged a player, who then no longer needs to be told. */
+const DRAGGED = 'bughaus.dragged'
 /** How long a dragged piece takes to land, in ms. Whoever has to make room moves after that. */
 const LANDS = 150
 /** Has everyone who changes places hop from the old one to the new one, whichever team or crowd they are in. Returns where everybody was last. */
@@ -198,6 +201,7 @@ function useDrag(session: Session, page: RefObject<HTMLElement | null>, spots: R
       const spot = spots.current.get(person.id)
       if (spot) { spot.x += at.x; spot.y += at.y; spot.dropped = true }
       act()
+      writeStored(DRAGGED, true)
       setTimeout(back, 900)
     }
     node.addEventListener('pointerdown', down); node.addEventListener('pointermove', go); node.addEventListener('pointerup', up); node.addEventListener('pointercancel', up)
@@ -245,6 +249,11 @@ export function Lobby({ session, side, onRules, onThrees, onPerson, onSelf, onCr
     return person.id === session.me.value && (partner || !session.at(seat)) ? () => session.send({ t: 'seat', seat }) : undefined
   }
   useDrag(session, page, useHops(page), move)
+  // When every seat is taken, the chat says how to change places.
+  const seated = session.seat.value !== null, full = !missing && !pairing
+  useEffect(() => {
+    if (full && (host || seated) && !readStored(DRAGGED)) session.hint(host ? 'Drag players to swap seats' : config.boards === 3 ? 'Drag onto a teammate to swap places' : 'Drag onto your partner to swap colours')
+  }, [full, host, seated])
   return <section class="lobby" data-way={way.last} data-boards={config.boards} aria-label="Lobby">
     <div class="lobby-main" ref={page}>
       <nav><button type="button" class="round leave" onClick={() => go({ page: 'home' })}><Icon name="leave" />Leave</button><SettingsButton /></nav>
