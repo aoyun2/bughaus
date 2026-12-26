@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { PocketRole } from '../../shared/board'
 import { CALLS, CHAT_MAX, EMOTES, type Call, type Scope } from '../../shared/protocol'
-import { colorOf, type Seat } from '../../shared/seats'
+import { colorOf, type BoardIndex, type Seat } from '../../shared/seats'
 import { sanMoves } from '../san'
 import { face } from '../identity'
 import type { Line as Said, Session } from '../session'
@@ -25,12 +25,19 @@ const Line = ({ session, line }: { session: Session; line: Said }) => line.note 
 /** A ready-made message. One that asks for a piece shows it as it would arrive, in the colour of whoever asks. */
 export const Called = ({ call, seat }: { call: Call; seat: Seat }) => call in PIECE_NAMES ? <span class="called"><PieceIcon color={colorOf(seat)} role={call as PocketRole} />?</span> : <span>{CALL_NAMES[call as keyof typeof CALL_NAMES]}</span>
 
-/** The moves on the board in front, on one line or one turn to a line. The latest is kept in view. */
-export function Moves({ session }: { session: Session }) {
+/** The moves on a board, on one line that keeps the latest in view. */
+export function Moves({ session, board }: { session: Session; board: BoardIndex }) {
   void session.version.value
-  const list = useRef<HTMLOListElement>(null), board = session.focus.value, { match } = session, count = match?.state.boards[board].moves.length ?? 0
+  const list = useRef<HTMLOListElement>(null), { match } = session, count = match?.state.boards[board].moves.length ?? 0
   const moves = useMemo(() => (match ? sanMoves(match.state, board) : []), [match, board, count])
-  useEffect(() => { list.current?.scrollTo({ left: list.current.scrollWidth, top: list.current.scrollHeight }) }, [count, board])
+  useEffect(() => {
+    const line = list.current
+    if (!line) return
+    const end = () => line.scrollTo({ left: line.scrollWidth }), resized = new ResizeObserver(end)
+    end()
+    resized.observe(line)
+    return () => resized.disconnect()
+  }, [count, board])
   if (!moves.length) return null
   return <ol class="moves" ref={list} aria-label="Moves">{moves.map((san, i) => <li key={i}>{i % 2 === 0 && <i>{i / 2 + 1}</i>}<span>{san}</span></li>)}</ol>
 }
@@ -58,9 +65,9 @@ export const useCalling = (session: Session) => { const { silent } = useScope(se
 export const Tell = ({ session }: { session: Session }) => <div class="tell" data-solid><Asks session={session} seat={session.seat.value!} /><Calls session={session} /></div>
 
 /** Everything said at a table: the moves, the chat, a line to type, and what its buttons open. */
-export function Talk({ session, small, asks }: { session: Session; small?: boolean; /** Whether a button here opens what can be asked of a partner, where that has no place of its own. */ asks?: boolean }) {
+export function Talk({ session, moves, asks }: { session: Session; /** Whether the moves on the board in front are above the chat. */ moves?: boolean; /** Whether a button here opens what can be asked of a partner, where that has no place of its own. */ asks?: boolean }) {
   const [text, setText] = useState(''), [tray, open] = useState<Tray | null>(null), { scope, silent, choose, table } = useScope(session), seat = session.seat.value
-  const list = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null), lines = session.chat.value, latest = lines.at(-1), playing = session.room.value?.phase === 'playing', partnered = useCalling(session), calling = partnered && asks
+  const list = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null), lines = session.chat.value, latest = lines.at(-1), playing = session.room.value?.phase === 'playing', calling = useCalling(session) && asks
   // The list keeps itself at its end, unless someone has scrolled up. What they say themselves brings them back.
   useEffect(() => { session.unread.value = 0; if (latest?.from === session.me.value) list.current?.scrollTo({ top: 0 }) }, [latest?.id])
   const readers = scope !== 'team' ? 'everyone' : session.boards === 2 ? 'partner' : 'team'
@@ -71,10 +78,9 @@ export function Talk({ session, small, asks }: { session: Session; small?: boole
     setText('')
   }
   const sent = () => open(null), toggle = (name: Tray) => { open(tray === name ? null : name); input.current?.blur() }
-  return <div class="talk" data-open={(!silent && tray) || undefined} data-solid>
-    {/* On a tablet the moves have the space beside the board while there is nobody to ask for anything. */}
-    <div class="talk-top">{!asks && (partnered || !small) && <Moves session={session} />}</div>
-    <div class="chat-lines" ref={list} role="log" aria-label="Chat"><div>{lines.filter(line => !line.note || !playing).map(line => <Line key={line.id} session={session} line={line} />)}</div></div>
+  return <div class="talk" data-playing={playing || undefined} data-open={(!silent && tray) || undefined} data-solid>
+    {moves && <div class="talk-top"><Moves session={session} board={session.focus.value} /></div>}
+    <div class="chat-lines" ref={list} role="log" aria-label="Chat"><div>{lines.map(line => <Line key={line.id} session={session} line={line} />)}</div></div>
     {tray === 'emotes' && !silent ? <EmotePicker session={session} scope={table} onSent={sent} />
       : calling && tray === 'asks' && <><Asks session={session} seat={seat!} onSent={sent} onClose={() => open(null)} /><Calls session={session} onSent={sent} /></>}
     {/* A button here leaves the line to type as it is, so that nothing moves away from under a finger. */}

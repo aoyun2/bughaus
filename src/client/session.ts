@@ -69,6 +69,10 @@ export class Session {
   match: Match | null = null
 
   readonly seat = computed<Seat | null>(() => this.person(this.me.value)?.seat ?? null)
+  /** Whether someone who played looks at all the boards after the game. */
+  readonly viewing = signal(false)
+  /** Without a game of their own to play, someone sees every board at the same size. */
+  readonly watching = computed(() => this.seat.value === null || this.viewing.value)
   readonly isHost = computed(() => this.room.value?.host === this.me.value)
 
   private link: Link | null = null

@@ -43,3 +43,14 @@ it.each([[390, 180], [360, 160], [820, 300], [860, 560], [1200, 800], [1600, 980
   camera.resize(width, height, eye)
   within(around([own!, partner].flatMap(t => corners(camera.project(plane!.pose, plane!.width, plane!.height), t))), width, height, 'boards')
 })
+
+it.each([
+  [320, 568], [375, 550], [390, 664], [390, 844], [820, 1180], [568, 320], [750, 342], [932, 430], [1180, 820], [1280, 720], [1440, 900], [2560, 1300],
+])('shows someone who watches every board at one size on a %i by %i screen', (width, height) => { for (const boards of [2, 3] as const) {
+  const { front, backs, own, others, watch } = arrange('play', width, height, none, boards, true), { column, moves } = watch!
+  apart([...[own!, ...others].flatMap((table, i) => parts(`board ${i}`, table)), ...moves.map((r, i): [string, Rect] => [`moves ${i}`, r]), ['chat', column]], width, height)
+  for (const back of backs) expect(back.size).toBeCloseTo(front.size)
+  expect(front.size).toBeGreaterThanOrEqual(width < 340 || height < 340 ? 105 : 140)
+  expect(column.width).toBeGreaterThanOrEqual(110)
+  expect(column.height).toBeGreaterThanOrEqual(175)
+}})

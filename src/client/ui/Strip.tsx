@@ -107,13 +107,13 @@ function useActing(session: Session, seat: Seat): Look | undefined {
 }
 
 /** One player, at their edge of the board: the pieces they hold, and a plate with their name, time and character. */
-export function Strip({ session, stage, seat, panel, table, leans, chatting }: { session: Session; stage: Stage | null; seat: Seat; panel: Panel; table: Table; leans: boolean; /** Whether the chat is in view, so that text is not shown twice. */ chatting: boolean; }) {
+export function Strip({ session, stage, seat, panel, table, on, chatting }: { session: Session; stage: Stage | null; seat: Seat; panel: Panel; table: Table; /** Whether it lies on the plane. */ on: boolean; /** Whether the chat is in view, so that text is not shown twice. */ chatting: boolean; }) {
   void session.version.value
-  const room = session.room.value, seated = room?.phase !== 'lobby', person = session.player(seat), said = useSaid(session, seat), mine = session.seat.value, me = mine === seat, look = useActing(session, seat), front = panel.startsWith('front'), winner = room?.phase === 'over' ? session.match?.outcome?.winner ?? null : null, end = panel.endsWith('top') ? 'top' : 'bottom', on = leans || panel.startsWith('back'), at = place(table[end], on), hand = table.hands?.[end], has = POCKET_ROLES.filter(role => (session.match?.boards[boardOf(seat)].reserve(colorOf(seat), role) ?? 0) > 0).length, kinds = Math.max(1, has), held = <Reserve session={session} stage={stage} seat={seat} own={me} front={front} />, column = `${table.board.size / 8}px`
+  const room = session.room.value, seated = room?.phase !== 'lobby', person = session.player(seat), said = useSaid(session, seat), mine = session.seat.value, me = mine === seat, look = useActing(session, seat), front = panel.startsWith('front'), winner = room?.phase === 'over' ? session.match?.outcome?.winner ?? null : null, end = panel.endsWith('top') ? 'top' : 'bottom', at = place(table[end], on), hand = table.hands?.[end], has = POCKET_ROLES.filter(role => (session.match?.boards[boardOf(seat)].reserve(colorOf(seat), role) ?? 0) > 0).length, kinds = Math.max(1, has), held = <Reserve session={session} stage={stage} seat={seat} own={me} front={front} />, column = `${table.board.size / 8}px`
   const given = session.match?.state.boards[boardOf(seat)].checks[colorOf(seat) === 'white' ? 0 : 1] ?? 0, { words } = said
   return <>
   {hand && <div class="strip hand" {...place(hand, on)} style={{ ...place(hand, on).style, '--high': `${hand.height}px`, '--column': column }} data-panel={panel} data-solid data-mine={me}>{held}</div>}
-  <div class="strip" {...at} style={{ ...at.style, '--high': `${table.top.height}px`, '--column': column, '--beside': `${table.side?.width ?? 0}px`, '--kinds': kinds, '--room': hand && !has ? `${hand.height * (end === 'top' ? 1 : -1)}px` : undefined }} data-panel={panel} data-lined={Boolean(hand)} data-crowded={!front && (hand ? table.board.size < 105 : kinds > (table.board.size < 150 ? 1 : 3))} data-stack={table.top.height >= 34} data-color={colorOf(seat)} data-solid data-mine={me} data-side={teamOf(seat) === (mine === null ? 0 : teamOf(mine)) ? 'us' : 'them'}>
+  <div class="strip" {...at} style={{ ...at.style, '--high': `${table.top.height}px`, '--column': column, '--beside': `${table.side?.width ?? 0}px`, '--kinds': kinds, '--room': hand && !has ? `${hand.height * (end === 'top' ? 1 : -1)}px` : undefined }} data-panel={panel} data-lined={Boolean(hand)} data-crowded={!front && (hand ? table.board.size < 105 : kinds > (table.board.size < 150 ? 1 : table.board.size < 200 ? 2 : 3))} data-stack={table.top.height >= 34} data-color={colorOf(seat)} data-solid data-mine={me} data-side={teamOf(seat) === (mine === null ? 0 : teamOf(mine)) ? 'us' : 'them'}>
     {!hand && held}
     {(person || !room || seated) && <div class="plate">
       <div class="card">
@@ -139,11 +139,14 @@ function Frame({ table, leans, panel }: { table: Table; leans: boolean; panel: '
 
 /** Every player, each at their own edge of their board. */
 export function Players({ session, stage, layout }: { session: Session; stage: Stage | null; layout: Layout }) {
-  const front = session.focus.value, own = layout.own!
+  // Where every board is the same size, all of them look the same.
+  const front = session.focus.value, own = layout.own!, large = own.board.size >= 300
   const tables: ['front' | 'back', Seat, Table][] = [['front', session.bottomSeat(front), own], ...boardsFor(session.boards).filter(board => board !== front).map((board, i): ['back', Seat, Table] => ['back', session.bottomSeat(board), layout.others[i]])]
-  const strips = tables.flatMap(([place, bottom, table]): [Panel, Seat, Table][] => [[`${place}-top`, opponentOf(bottom), table], [`${place}-bottom`, bottom, table]])
   return <>
     {tables.map(([place, seat, table]) => <Frame key={boardOf(seat)} table={table} panel={place} leans={layout.joined || place === 'back'} />)}
-    {strips.map(([panel, seat, table]) => <Strip key={`${panel}${seat}`} session={session} stage={stage} seat={seat} panel={panel} table={table} leans={layout.joined} chatting={Boolean(layout.talk) || (layout.side?.height ?? 0) > 84} />)}
+    {tables.flatMap(([place, seat, table]) => (['top', 'bottom'] as const).map(end => {
+      const panel: Panel = `${layout.watch ? large ? 'front' : 'back' : place}-${end}`, player = end === 'top' ? opponentOf(seat) : seat
+      return <Strip key={`${panel}${player}`} session={session} stage={stage} seat={player} panel={panel} table={table} on={layout.joined || place === 'back'} chatting={Boolean(layout.talk ?? layout.watch) || (layout.side?.height ?? 0) > 84} />
+    }))}
   </>
 }

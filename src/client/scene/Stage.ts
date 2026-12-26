@@ -67,7 +67,7 @@ export class Stage {
     this.dragImage.draggable = false
     this.dragImage.hidden = true
     host.append(this.effects.canvas, this.dragImage)
-    this.layout = arrange(scene, host.clientWidth || 1, host.clientHeight || 1, this.insets(), session.boards)
+    this.layout = arrange(scene, host.clientWidth || 1, host.clientHeight || 1, this.insets(), session.boards, session.watching.value)
 
     this.observer = new ResizeObserver(() => this.resize())
     this.observer.observe(host)
@@ -79,6 +79,7 @@ export class Stage {
       session.on('over', () => this.showEnd()),
       session.on('grade', ({ event, grade }) => this.showGrade(event, grade === 'brilliant')),
       effect(() => { this.setFocus(session.focus.value) }),
+      effect(() => { if (session.watching.value !== Boolean(this.layout.watch) && this.scene === 'play') this.travel(() => this.resize()) }),
       effect(() => { void settings.value; this.sharpen() }),
       effect(() => { void session.version.value; void hand?.held.value; void hand?.queued.value; void hand?.choice.value; this.updateMarks() }),
       effect(() => { void session.seat.value; void session.room.value?.phase; this.orient() }),
@@ -119,10 +120,10 @@ export class Stage {
     const { clientWidth: width, clientHeight: height } = this.host
     if (!width || !height) return
     this.dropDrag(); this.effects.clear()
-    this.layout = arrange(this.scene, width, height, this.insets(), this.boards.length as 2 | 3)
+    this.layout = arrange(this.scene, width, height, this.insets(), this.boards.length as 2 | 3, this.session.watching.peek())
     this.camera.resize(width, height, this.layout.eye)
     this.effects.resize(width, height)
-    const { front } = this.layout, { style } = this.host
+    const front = this.layout.watch?.middle ?? this.layout.front, { style } = this.host
     for (const [name, value] of Object.entries({ front: front.size, 'front-x': front.x, 'front-y': front.y })) style.setProperty(`--${name}`, `${value}px`)
     this.sharpen()
     this.place()
@@ -546,6 +547,7 @@ export class Stage {
     const index = Number(board.dataset.board) as BoardIndex
     if (this.scene !== 'play') return
     if (!session.match) return
+    if (this.layout.watch) return
     if (index !== this.front) { session.focus.value = index; play('press'); return }
     if (!hand || seat === null || boardOf(seat) !== index) return
     const square = this.squareAt(point)

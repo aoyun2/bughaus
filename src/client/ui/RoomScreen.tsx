@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { isCoverable, type ErrorCode } from '../../shared/protocol'
-import { boardOf, seatAt, colorOf, teammatesOf, teamOf } from '../../shared/seats'
+import { boardOf, boardsFor, seatAt, colorOf, teammatesOf, teamOf, type BoardIndex } from '../../shared/seats'
 import { makeSquare } from '../../shared/board'
 import { ready } from '../art/ready'
 import { play, playEmote } from '../audio/sound'
@@ -9,7 +9,8 @@ import { Hand } from '../hand'
 import { face, forgetGame, keepGame, name, playerKey, testing } from '../identity'
 import { Link } from '../net/link'
 import { go } from '../route'
-import type { Layout } from '../scene/layout'
+import type { Slot } from '../scene/camera'
+import type { Layout, Rect } from '../scene/layout'
 import type { Stage } from '../scene/Stage'
 import { Session } from '../session'
 import { settings } from '../settings'
@@ -25,7 +26,7 @@ import { settingsOpen } from './Settings'
 import { StageHost } from './StageHost'
 import { Players } from './Strip'
 import { above, Spectators, watching } from './Spectators'
-import { Talk, Tell, useCalling, Moves } from './Talk'
+import { Moves, Talk, Tell, useCalling } from './Talk'
 
 const ERRORS: Record<ErrorCode, string> = { full: 'That room is full', kicked: 'The host removed you', missing: 'No room has that code', 'slow-down': 'Wait a moment before sending more', late: 'You weren’t ready in time' }
 
@@ -180,32 +181,48 @@ function Cover({ session }: { session: Session }) {
 
 function Play({ session, hand, stage, layout }: { session: Session; hand: Hand; stage: Stage | null; layout: Layout }) {
   const { phase } = session.room.value!, over = phase === 'over', [open, setOpen] = useState<Open>(null), [dismissed, dismiss] = useState(false), close = () => setOpen(null)
-  useEffect(() => { if (!over) dismiss(false); close() }, [phase])
+  useEffect(() => { if (!over) { dismiss(false); session.viewing.value = false } close() }, [phase])
   useEffect(() => { if (stage) stage.onRefuse = tell }, [stage])
-  // Without a partner to ask, the chat or the buttons have that space.
-  const { talk, tell: asking } = layout, bar = layout.bar!, calling = useCalling(session)
-  // On a tablet the buttons are in the column beside the board, and are only as high as they need to be.
-  const column = asking && !talk ? { ...asking, height: bar.y + bar.height - asking.y } : null
-  const buttons = <Bar session={session} at={column ? {} : place(asking && !calling && asking.y !== talk!.y ? { ...bar, y: asking.y } : bar, layout.leans)} high={!column && bar.height > bar.width ? bar.height : 0} onResult={over && dismissed ? () => dismiss(false) : null} />
-  // On a wide screen the chat is at the upper edge, or under the other boards.
-  const free = !talk ? 16 : talk.y === 0 ? 22 : 8
-  const { chat, row } = above(talk && asking && !calling && asking.y === talk.y ? { ...talk, width: asking.x + asking.width - talk.x } : talk ?? layout.side!, free, watching(session).length > 0)
+  const { talk, tell: asking, watch, leans } = layout, calling = useCalling(session), onResult = over && dismissed ? () => dismiss(false) : null, anyone = watching(session).length > 0
+  const spectators = (row: Rect | null) => <Spectators session={session} row={row} leans={leans} foot={layout.foot!} onOpen={() => setOpen('crowd')} />
+  let around: ComponentChildren
+  if (watch) {
+    const { chat, row } = above(watch.column, 8, anyone), fronts = [layout.front, ...layout.backs], order = [session.focus.value, ...boardsFor(session.boards).filter(board => board !== session.focus.value)]
+    around = <>
+      {order.map((board, i) => <div key={board} class="moves-under" {...place(watch.moves[i], false)}><Moves session={session} board={board} /></div>)}
+      <div class="column" {...place(chat, false)}><div class="docked box"><Talk session={session} /></div><Bar session={session} at={{}} high={0} onResult={onResult} /></div>
+      {order.map((board, i) => <Waiting key={board} session={session} board={board} at={fronts[i]} />)}
+      {spectators(row)}
+    </>
+  } else {
+    const bar = layout.bar!, beside = asking !== null && !talk
+    // On a tablet the buttons are in the column beside the board, and are only as high as they need to be. Without a partner to ask, the chat or the buttons have that space.
+    const whole = beside ? { ...asking, height: bar.y + bar.height - asking.y } : asking && !calling && asking.y !== talk!.y ? { ...bar, y: asking.y } : bar, column = beside && calling
+    const buttons = <Bar session={session} at={column ? {} : place(whole, leans)} high={!column && whole.height > whole.width ? whole.height : 0} onResult={onResult} />
+    // On a wide screen the chat is at the upper edge, or under the other boards.
+    const { chat, row } = above(talk && asking && !calling && asking.y === talk.y ? { ...talk, width: asking.x + asking.width - talk.x } : talk ?? layout.side!, !talk ? 16 : talk.y === 0 ? 22 : 8, anyone)
+    around = <>
+      {talk && asking && calling && <div class="docked box" data-flat={asking.width > asking.height * 1.6 || undefined} {...place(asking, leans)}><Tell session={session} /></div>}
+      <div class={talk ? 'docked box' : 'docked side'} {...place(chat, leans)}><Talk moves={asking !== null} asks={!asking} session={session} /></div>
+      <Watching session={session} />
+      <Waiting session={session} board={session.focus.value} at={layout.front} />
+      {column ? <div class="column" {...place(whole, leans)}><div class="docked box"><Tell session={session} /></div>{buttons}</div> : buttons}
+      {spectators(row)}
+    </>
+  }
   return <>
     <Players session={session} stage={stage} layout={layout} />
-    {talk && asking && calling && <div class="docked box" data-flat={asking.width > asking.height * 1.6 || undefined} {...place(asking, layout.leans)}><Tell session={session} /></div>}
-    {talk ? <div class="docked box" {...place(chat, layout.leans)}><Talk session={session} /></div>
-      : <div class="docked side" {...place(chat, layout.leans)}><Talk small asks={!asking} session={session} /></div>}
+    {around}
     <Countdown session={session} />
-    <Watching session={session} />
-    <Waiting session={session} />
     {hand.choice.value && stage && <Promotion hand={hand} stage={stage} color={colorOf(session.seat.value!)} />}
-    {column ? <div class="column" {...place(column, layout.leans)}><div class="docked box">{calling ? <Tell session={session} /> : <Moves session={session} />}</div>{buttons}</div> : buttons}
-    <Spectators session={session} row={row} leans={layout.leans} foot={layout.foot!} onOpen={() => setOpen('crowd')} />
     <Cover session={session} />
     <Sheets session={session} open={open} setOpen={setOpen} />
-    {over && !dismissed && <Result session={session} onLeave={() => leave(session)} onClose={() => dismiss(true)} onRules={() => setOpen('rules')} />}
+    {over && !dismissed && <Result session={session} onLeave={() => leave(session)} onClose={() => { session.viewing.value = true; dismiss(true) }} onRules={() => setOpen('rules')} />}
   </>
 }
+
+/** Puts what is shown over the board in front over another place instead. */
+const onBoard = ({ x, y, size }: { x: number; y: number; size: number }) => ({ '--front': `${size}px`, '--front-x': `${x}px`, '--front-y': `${y}px` })
 
 /** A bar button that asks for a second press before it acts. */
 function Sure({ label, confirm, strong, disabled, children, onDo }: { label: string; confirm: boolean; strong?: boolean; disabled?: boolean; children: ComponentChildren; onDo: () => void }) {
@@ -280,19 +297,19 @@ function Watching({ session }: { session: Session }) {
 }
 
 /**
- * Shown on the board in front while nothing can happen there. A position that would be mate in chess goes on for as long as a piece from the partner
+ * Shown on a board while nothing can happen there. A position that would be mate in chess goes on for as long as a piece from the partner
  * could block it, so both players and everyone who watches are told what the game waits for. It is also shown to a player who has finished before their partner.
  */
-function Waiting({ session }: { session: Session }) {
+function Waiting({ session, board, at }: { session: Session; board: BoardIndex; at: Slot }) {
   void session.version.value
-  const seat = session.seat.value, { match } = session, board = session.focus.value
+  const seat = session.seat.value, { match } = session
   if (!match || session.room.value?.phase !== 'playing') return null
   const position = match.boards[board], stuck = seatAt(board, position.turn)
   if (match.isRunning(board) && session.now() >= match.state.startsAt && !position.hasLegalMove(match.rules(board)))
-    return <div class="over-board"><p>{stuck === seat ? 'You need' : `${session.at(stuck)?.name ?? 'The other player'} needs`} a piece {position.inCheck ? 'to block' : 'to move'}</p></div>
+    return <div class="over-board" style={onBoard(at)}><p>{stuck === seat ? 'You need' : `${session.at(stuck)?.name ?? 'The other player'} needs`} a piece {position.inCheck ? 'to block' : 'to move'}</p></div>
   if (seat === null || board !== boardOf(seat)) return null
   const playing = teammatesOf(seat, session.boards).filter(other => match.isRunning(boardOf(other)))
-  if (!match.isRunning(board) && playing.length) return <div class="over-board" data-late={match.state.boards[board].outcome?.reason === 'mate'}><p>{playing.length === 1 ? `${session.at(playing[0])?.name ?? 'Your partner'} is` : 'Your team is'} still playing</p></div>
+  if (!match.isRunning(board) && playing.length) return <div class="over-board" style={onBoard(at)} data-late={match.state.boards[board].outcome?.reason === 'mate'}><p>{playing.length === 1 ? `${session.at(playing[0])?.name ?? 'Your partner'} is` : 'Your team is'} still playing</p></div>
   return null
 }
 

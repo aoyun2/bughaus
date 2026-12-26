@@ -117,11 +117,10 @@
 /* The spectators stand on the upper edge of the chat. Where that needs its height, it only says how many they are. */
 .spectators{position:absolute;z-index:5;display:flex;align-items:flex-end;justify-content:flex-end}.spectators>span{flex:none;width:44px;height:44px}.spectators b{margin:0 8px 9px 0;font-size:14px;white-space:nowrap}
 .watching-count{position:absolute;z-index:1;padding:0 10px;font-size:12.5px;font-weight:700;line-height:1;text-align:right}@media(min-width:760px){.watching-count{font-size:14px}}
-/* On a tablet there is a column beside the player's own board, with what can be asked of a partner, or the moves, above the buttons. */
+/* On a tablet there is a column beside the player's own board, with what can be asked of a partner above the buttons, and beside or under boards that someone watches there is one with the chat. */
 .column{position:absolute;z-index:4;display:flex;flex-direction:column;gap:10px}.column>.docked{position:relative;flex:1;min-height:0}
 .column .bar{position:static;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:56px;padding:6px}.column .bar:not(:has(>:nth-child(3))),.column .bar:has(>:nth-child(4)){grid-template-columns:1fr 1fr}
 .column .bar>:is(button,span){min-width:0;min-height:0;margin:0;flex-direction:column;gap:4px;font-size:15px;line-height:1.05;white-space:normal}.column .bar .icon{width:22px;height:22px}.column .bar:has(>:nth-child(3)):not(:has(>:nth-child(4)))>button{font-size:14px;letter-spacing:-.02em}
-.column .moves{display:grid;grid-template-columns:auto 1fr 1fr;grid-auto-rows:32px;align-content:start;align-items:center;gap:0 12px;height:100%;padding:12px 16px;overflow:hidden auto;touch-action:pan-y;-webkit-mask:none;mask:none;font-size:17px}.column .moves li{display:contents}.column .moves li:last-child span{font-weight:800}
 /* Many buttons, or little height, leave room for only their icons. */
 .bar[data-short=true]>button:not([data-asked=true],[data-strong=true],.home-board){font-size:0}
 .bar[data-short=true] .icon{width:22px;height:22px}
@@ -137,6 +136,10 @@
 /* Chat. */
 .docked{position:absolute;z-index:4;overflow:hidden}
 .talk{container-type:size;display:flex;flex-direction:column;flex:1;height:100%;min-height:0}.talk-top{flex:none;display:flex;align-items:center}.talk-top:empty{display:none}
+/* Someone who watches has the moves under each board. */
+.moves-under{position:absolute;z-index:1}.moves-under .moves{height:100%;padding:0 6px;gap:11px;font-size:14px;-webkit-mask:linear-gradient(90deg,#0000,#000 26px);mask:linear-gradient(90deg,#0000,#000 26px)}.moves-under .moves li:first-child{padding-left:14px}
+/* Who came and went is in the way of the chat during a game, unless there is room to spare. */
+.talk[data-playing=true] .hint{display:none}@container (max-height:330px){.talk[data-playing=true] .note{display:none}}
 .moves{display:flex;flex:1;min-width:0;align-items:center;gap:12px;height:46px;padding:0 18px 0 34px;overflow-x:auto;overscroll-behavior:contain;touch-action:pan-x;-webkit-mask:linear-gradient(90deg,#0000 6px,#000 34px);mask:linear-gradient(90deg,#0000 6px,#000 34px);white-space:nowrap}
 .moves li{display:flex;gap:6px;font-weight:600;opacity:.75}.moves li:last-child{font-weight:750;opacity:1}.moves i{font-style:normal;font-weight:450}
 .chat-lines{-webkit-mask:linear-gradient(#0000 7px,#000 24px calc(100% - 9px),#0000);mask:linear-gradient(#0000 7px,#000 24px calc(100% - 9px),#0000);font-size:17px;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-user-select:text;user-select:text}
