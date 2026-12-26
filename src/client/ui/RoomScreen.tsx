@@ -15,7 +15,7 @@ import type { Layout } from '../scene/layout'
 import type { Stage } from '../scene/Stage'
 import { Session } from '../session'
 import { settings } from '../settings'
-import { tell } from './App'
+import { standing, tell } from './App'
 import { PIECE_NAMES } from './copy'
 import { Arrive, PlayerSheet } from './Player'
 import { Brilliant, Icon, PieceIcon, place, Sheet } from './parts'
@@ -65,13 +65,13 @@ function Room({ code }: { code: string }) {
   useSignalEffect(() => { if (outdated.value && session.room.value && session.room.value.phase !== 'playing') location.reload() })
   const lost = useLost(session)
 
-  const room = session.room.value, phase = room?.phase ?? 'lobby', playing = phase === 'playing' && session.seat.value !== null
+  const room = session.room.value, dropped = lost && room !== null, phase = room?.phase ?? 'lobby', playing = phase === 'playing' && session.seat.value !== null
   useEffect(() => { if (playing) keepGame(code); else if (room) forgetGame(code) }, [room === null, playing])
+  useEffect(() => { standing.value = dropped ? 'Connection lost. Reconnecting' : null; return () => { standing.value = null } }, [dropped])
   return <main class="room" data-phase={phase}>
     {!room || !ready.value ? <Joining lost={lost} /> : phase === 'lobby' ? <Before session={session} /> : <StageHost key={room.config.boards} session={session} hand={hand} scene="play">
       {(stage, layout) => layout?.others.length === session.boards - 1 && layout.own && <Play session={session} hand={hand} stage={stage} layout={layout} />}
     </StageHost>}
-    {lost && room && <div class="lost" role="status">Connection lost. Reconnecting</div>}
     {session.status.value === 'replaced' && <Elsewhere onHere={() => again(visit + 1)} />}
   </main>
 }
