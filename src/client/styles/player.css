@@ -7,8 +7,13 @@
 .steps{grid-area:2/2/4/3;display:grid;gap:4px}.steps [data-off=true]{opacity:.35}.steps>div{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;text-align:center}.steps b{font-size:16px;font-weight:700}.steps .icon-button{height:46px;color:var(--ink)}
 @media(max-width:370px){.player{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);column-gap:8px}.player>.second{padding:0 4px;gap:6px}.sheet .player>.second .icon{display:none}.steps b{font-size:14px;letter-spacing:-.02em}.steps>div{grid-template-columns:40px minmax(0,1fr) 40px}.steps .icon-button{width:40px}}
 @media(max-height:610px) and (max-width:560px){.player{row-gap:8px}.steps{gap:0}.steps .icon-button{height:44px}}
-/* The boards would be tiny. */
-@media(max-height:760px) and (orientation:portrait){.home:has(.player) .splash .stage{visibility:hidden}}
+/* On the home page the panel stands in the middle of the space above the crowd. On a phone it has that space to itself. */
+.home[data-making] .play{justify-content:center}
+@media(max-width:760px) and (orientation:portrait){
+  .home[data-making] .splash{flex:none}.home[data-making] .splash .stage{height:300px;bottom:auto;visibility:hidden}
+  .home[data-making] .play{flex:1;display:flex;flex-direction:column}.home[data-making] .play>*{width:100%;flex:none}
+  .home[data-making=again] .splash p{display:none}.home .player{row-gap:clamp(8px,2.4dvh,22px)}.home .player-now>span{width:min(100%,24dvh)}
+}
 @media(min-width:1000px) and (min-height:800px){.play .player{gap:18px 26px}.play .player-now>span{width:min(100%,240px)}.play .steps{gap:10px}.play .steps b{font-size:18px}}
 .lobby.arrive{grid-template-columns:minmax(0,460px)}.arrive nav a{align-self:center;padding:12px 4px;color:inherit;font-size:15px;font-weight:750;text-underline-offset:3px}
 /* The keyboard of some apps makes the page shorter, and the name is what is typed. */

@@ -159,7 +159,7 @@ export function Home() {
   /** Everyone makes their piece first. The play options are next to it, and their piece in the corner leads back. */
   const make = (now: boolean) => { way.last = now ? 'back' : 'on'; setMaking(now) }
   const visit = (code: string) => go({ page: 'room', code }), game = keptGame()
-  return <main class="home">
+  return <main class="home" data-making={making ? (name.value ? 'again' : 'first') : undefined}>
     <Splash session={session} crowd={here && [...here.people.map(p => p.face), ...unpackFaces(here.more)]}>{live && <button type="button" class="button watch-live" onClick={() => visit(live)}><Icon name="eye" />Watch</button>}</Splash>
     <div class="corner">{!making && <button type="button" class="round me" aria-label="Your piece" onClick={() => make(true)}><Portrait face={face.value} /><span><Name>{name.value}</Name></span></button>}<SettingsButton /></div>
     <section class="play" key={String(making)} data-way={way.last}>
