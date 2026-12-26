@@ -12,7 +12,7 @@
 - Anyone in a room can watch instead of playing. If a player leaves during a game or loses their connection, someone who is watching can take over their seat, clock and pieces.
 - When a room has more people than seats, the others wait in line. The host decides whether players take turns or the winners stay.
 
-Teams change after every game, unless the host turns that off. Before a game, partners can swap colours by pressing theirs, and the host can drag any player to another place.
+Teams change after every game, unless the host turns that off. Before a game, you can drag yourself onto your partner to swap colours, and the host can drag any player to another place.
 
 The host can choose a variant (Fischer random, Double random, No castling, King of the Hill or Three-check). They can also change the time control, how drops and promotions work, whether a drop may give check or checkmate, how the match is scored, and who may chat.
 

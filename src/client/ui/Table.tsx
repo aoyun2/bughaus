@@ -55,35 +55,27 @@ function Someone() {
   return <Portrait face={face} shadow />
 }
 
-/** What someone can do with the seats before a game: `move` puts a person on a seat, and is missing where that is not allowed. */
-interface Moves { /** The person for whom the host is choosing a place. */ moving: string | null; stop: () => void; move: (person: Person, seat: Seat) => (() => void) | undefined }
+/** What it takes to put a person on a seat, or undefined where that is not allowed. Whoever has the seat takes theirs. */
+type Move = (person: Person, seat: Seat) => (() => void) | undefined
 
 /** The colour that goes with a seat. */
 const Colour = ({ seat }: { seat: Seat }) => <span class="colour" role="img" aria-label={colorOf(seat) === 'white' ? 'White' : 'Black'}><PieceIcon color={colorOf(seat)} role="king" /></span>
 
-/** One team, standing side by side. */
-function Team({ session, team, sent, moves: { moving, stop, move }, onPerson, onSelf }: { session: Session; team: TeamNumber; sent: Record<string, Sent | undefined>; moves: Moves; /** Opens what the host can do with a player. */ onPerson?: (person: Person) => void; onSelf: () => void }) {
-  const room = session.room.value!, me = session.me.value, seat = session.seat.value, own = seat !== null && teamOf(seat) === team, seats = seatsOf(team, room.config.boards), self = session.person(me), chosen = moving ? session.person(moving) : undefined
-  /** Between two neighbours, who have different colours: the arrows with which they swap. */
-  const trade = (i: number) => {
-    const [left, right] = [seats[i], seats[i + 1]], one = right !== undefined && !chosen && session.at(left), other = right !== undefined && !chosen && session.at(right)
-    const swap = (one && move(one, right)) || (other && move(other, left))
-    return swap && <button type="button" class="trade" aria-label="Swap colours" title="Swap colours" onClick={swap}><svg viewBox="0 0 28 24" aria-hidden="true"><path d="M3.4 8.2C9.8 7 16.6 6.9 24 7.6M19.2 3.4C21 5 22.7 6.3 24.5 7.7 22.5 8.9 20.8 10.3 19.4 12M24.6 17.2C18.2 18.2 11.4 18.3 4 17.6M8.8 13.2C7 14.7 5.3 16 3.5 17.4 5.5 18.7 7.2 20.1 8.6 21.8" /></svg></button>
-  }
+/** One team, standing side by side. Players are dragged from place to place. */
+function Team({ session, team, sent, move, onPerson, onSelf }: { session: Session; team: TeamNumber; sent: Record<string, Sent | undefined>; move: Move; /** Opens what the host can do with a player. */ onPerson?: (person: Person) => void; onSelf: () => void }) {
+  const room = session.room.value!, me = session.me.value, seat = session.seat.value, own = seat !== null && teamOf(seat) === team, self = session.person(me)
   return <section class="team" aria-label={seat === null ? `Team ${team + 1}` : own ? 'Your team' : 'Other team'}>
-    <ul>{seats.map((at, i) => {
-      const person = session.at(at), here = chosen && person !== chosen ? move(chosen, at) : undefined
+    <ul>{seatsOf(team, room.config.boards).map(at => {
+      const person = session.at(at)
       if (!person) {
-        const take = chosen ? here : self && move(self, at)
-        return <li key={`free${at}`} data-seat={at}><button type="button" class="free" data-link={Boolean(chosen) || seat === null} disabled={!take} onClick={() => { take?.(); stop() }}><Someone /><span class="about"><b>{chosen ? 'Move here' : seat === null ? 'Play' : 'Empty'}</b><Colour seat={at} /></span></button>{trade(i)}</li>
+        // Someone who is only watching takes a place by pressing it.
+        const take = seat === null && self ? move(self, at) : undefined
+        return <li key={`free${at}`} data-seat={at}><button type="button" class="free" data-link={seat === null} disabled={!take} onClick={take}><Someone /><span class="about"><b>{seat === null ? 'Play' : 'Empty'}</b><Colour seat={at} /></span></button></li>
       }
-      const mine = person.id === me, open = mine ? onSelf : onPerson && (() => onPerson(person))
-      return <li key={person.id} data-here data-person={person.id} data-spot={at} data-seat={at} data-chosen={person === chosen}>
-        <span class="stand"><Poke face={person.face} name={mine ? 'Change your piece' : open ? `Options for ${person.name}` : person.name} onOpen={chosen ? here && (() => { here(); stop() }) : open} away={!person.online} sent={sent[person.id] ?? null} />{room.ready.includes(person.id) ? <Tick /> : person.id === room.host && !isPairing(room) && <Icon name="crown" />}</span>
-        <span class="about"><span class="name"><Name>{person.name}</Name></span>
-          {person === chosen ? <button type="button" class="colour" onClick={stop}>Cancel</button>
-            : chosen ? <button type="button" class="colour" onClick={() => { here?.(); stop() }}>Swap</button>
-            : <Colour seat={at} />}{trade(i)}</span>
+      const mine = person.id === me, open = mine ? onSelf : onPerson && (() => onPerson(person)), moves = seatsFor(room.config.boards).some(to => move(person, to))
+      return <li key={person.id} data-here data-person={person.id} data-spot={at} data-seat={at} data-moves={moves}>
+        <span class="perch"><Poke face={person.face} name={mine ? 'Change your piece' : open ? `Options for ${person.name}` : person.name} onOpen={open} away={!person.online} sent={sent[person.id] ?? null} />{room.ready.includes(person.id) ? <Tick /> : person.id === room.host && !isPairing(room) && <Icon name="crown" />}</span>
+        <span class="about"><span class="name"><Name>{person.name}</Name></span><Colour seat={at} /></span>
       </li>
     })}</ul>
   </section>
@@ -111,12 +103,14 @@ function Watchers({ session, sent, onPerson }: { session: Session; sent: Record<
   </section>
 }
 
-type Spots = Map<string, { spot: string; x: number; y: number; size: number }>
+type Spots = Map<string, { spot: string; x: number; y: number; size: number; /** It was let go there by whoever dragged it. */ dropped?: true }>
+/** How long a dragged piece takes to land, in ms. Whoever has to make room moves after that. */
+const LANDS = 150
 /** Has everyone who changes places hop from the old one to the new one, whichever team or crowd they are in. Returns where everybody was last. */
 function useHops(page: RefObject<HTMLElement | null>) {
   const before = useRef<Spots>(new Map())
   useLayoutEffect(() => {
-    const now: Spots = new Map()
+    const now: Spots = new Map(), after = [...before.current.values()].some(({ dropped }) => dropped) ? LANDS : 0
     for (const item of page.current!.querySelectorAll<HTMLElement>('[data-person]')) {
       const poke = item.querySelector<HTMLElement>('.poke')!, size = poke.offsetWidth, { person, spot } = item.dataset as { person: string; spot: string }
       // Where the feet are on the page, without what an animation adds.
@@ -125,11 +119,12 @@ function useHops(page: RefObject<HTMLElement | null>) {
       now.set(person, { spot, x, y, size })
       const old = before.current.get(person)
       if (!old || old.spot === spot) continue
-      poke.style.translate = ''
+      poke.style.translate = poke.style.scale = poke.style.rotate = ''
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) continue
       const [dx, dy, scale] = [old.x - x, old.y - y, old.size / size], step = (rest: number, up: number, wide = 1, high = 1) => `translate(${dx * rest}px,${dy * rest - up}px) scale(${(1 + (scale - 1) * rest) * wide},${(1 + (scale - 1) * rest) * high})`
       item.dataset.moving = item.dataset.moved = ''
-      poke.animate([{ transform: step(1, 0, 1.12, .84), easing: 'ease-out' }, { transform: step(.5, 44, .95, 1.07), easing: 'ease-in' }, { transform: step(0, 0), offset: .76 }, { transform: step(0, 0, 1.16, .82), offset: .86 }, { transform: 'none' }], 460).finished.finally(() => { delete item.dataset.moving }).catch(() => {})
+      if (old.dropped) { poke.animate([{ transform: step(1, 0) }, { transform: step(0, 0), offset: .6 }, { transform: step(0, 0, 1.14, .84), offset: .8 }, { transform: 'none' }], { duration: LANDS * 1.6, easing: 'ease-out' }).finished.finally(() => { delete item.dataset.moving }).catch(() => {}); continue }
+      poke.animate([{ transform: step(1, 0, 1.12, .84), easing: 'ease-out' }, { transform: step(.5, 44, .95, 1.07), easing: 'ease-in' }, { transform: step(0, 0), offset: .76 }, { transform: step(0, 0, 1.16, .82), offset: .86 }, { transform: 'none' }], { duration: 460, delay: after, fill: 'backwards' }).finished.finally(() => { delete item.dataset.moving }).catch(() => {})
     }
     before.current = now
   })
@@ -139,17 +134,31 @@ function useHops(page: RefObject<HTMLElement | null>) {
 /** How far a pointer moves before it drags, in px. */
 const DRAGS = 8
 /** Lets pieces be dragged from seat to seat. A piece let go over a seat it may have takes it, and otherwise it slides back. */
-function useDrag(session: Session, page: RefObject<HTMLElement | null>, spots: RefObject<Spots>, move: Moves['move']) {
+function useDrag(session: Session, page: RefObject<HTMLElement | null>, spots: RefObject<Spots>, move: Move) {
   const latest = useRef(move)
   latest.current = move
   useEffect(() => {
     const node = page.current!
-    let held: { person: Person; item: HTMLElement; poke: HTMLElement; id: number; x: number; y: number; dragging: boolean; over: HTMLElement | null } | null = null
+    let held: { person: Person; item: HTMLElement; poke: HTMLElement; id: number; x: number; y: number; dragging: boolean; over: HTMLElement | null; /** Where it is, on its way to the pointer. */ at: { x: number; y: number; scale: number; tilt: number }; to: { x: number; y: number }; touch: boolean } | null = null, frame = 0, last = 0
+    /** Moves the way a chess piece does on the board: close behind the pointer, a little larger, and leaning with its speed. */
+    const follow = (now: number) => {
+      if (!held?.dragging) return
+      const { at, to, poke, touch } = held, dt = Math.min((now - last) / 1000, .05) || .016, close = (rate: number) => 1 - Math.exp(-rate * dt), before = at.x
+      last = now
+      at.x += (to.x - at.x) * close(52)
+      at.y += (to.y - (touch ? poke.offsetHeight * .3 : 0) - at.y) * close(52)
+      at.scale += (1.14 - at.scale) * close(22)
+      at.tilt += (Math.max(-13, Math.min(13, (at.x - before) / dt * .012)) - at.tilt) * close(11)
+      poke.style.translate = `${at.x}px ${at.y}px`
+      poke.style.scale = `${at.scale}`
+      poke.style.rotate = `${at.tilt}deg`
+      frame = requestAnimationFrame(follow)
+    }
     const targets = () => [...node.querySelectorAll<HTMLElement>('[data-seat]')].filter(seat => held && seat !== held.item && latest.current(held.person, Number(seat.dataset.seat) as Seat))
     const down = (event: PointerEvent) => {
-      const poke = (event.target as Element).closest<HTMLElement>('.poke'), item = poke?.closest<HTMLElement>('[data-person]'), person = item && session.person(item.dataset.person!)
+      const item = (event.target as Element).closest<HTMLElement>('[data-person]'), poke = item?.querySelector<HTMLElement>('.poke'), person = item && session.person(item.dataset.person!)
       if (held || event.button || !poke || !item || !person) return
-      held = { person, item, poke, id: event.pointerId, x: event.clientX, y: event.clientY, dragging: false, over: null }
+      held = { person, item, poke, id: event.pointerId, x: event.clientX, y: event.clientY, dragging: false, over: null, at: { x: 0, y: 0, scale: 1, tilt: 0 }, to: { x: 0, y: 0 }, touch: event.pointerType !== 'mouse' }
       if (!targets().length) held = null
     }
     const go = (event: PointerEvent) => {
@@ -160,8 +169,10 @@ function useDrag(session: Session, page: RefObject<HTMLElement | null>, spots: R
         held.dragging = true
         held.item.dataset.dragging = ''
         node.setPointerCapture(event.pointerId)
+        last = performance.now()
+        frame = requestAnimationFrame(follow)
       }
-      held.poke.style.translate = `${dx}px ${dy}px`
+      held.to = { x: dx, y: dy }
       const over = targets().find(seat => { const box = seat.getBoundingClientRect(); return event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom }) ?? null
       if (over === held.over) return
       delete held.over?.dataset.over
@@ -170,8 +181,9 @@ function useDrag(session: Session, page: RefObject<HTMLElement | null>, spots: R
     }
     const up = (event: PointerEvent) => {
       if (event.pointerId !== held?.id) return
-      const { person, item, poke, dragging, over, x, y } = held
+      const { person, item, poke, dragging, over, at } = held
       held = null
+      cancelAnimationFrame(frame)
       if (!dragging) return
       // The press that ends a drag is not a tap.
       const swallow = (click: Event) => { click.stopPropagation(); click.preventDefault() }
@@ -179,17 +191,17 @@ function useDrag(session: Session, page: RefObject<HTMLElement | null>, spots: R
       setTimeout(() => node.removeEventListener('click', swallow, { capture: true }), 0)
       delete item.dataset.dragging
       delete over?.dataset.over
-      const back = () => { if (!poke.style.translate) return; poke.animate({ translate: [poke.style.translate, '0px 0px'] }, { duration: 180, easing: 'ease-out' }); poke.style.translate = '' }
+      const back = () => { if (!poke.style.translate) return; poke.animate({ translate: [poke.style.translate, '0px 0px'], scale: [poke.style.scale, '1'], rotate: [poke.style.rotate, '0deg'] }, { duration: 180, easing: 'ease-out' }); poke.style.translate = poke.style.scale = poke.style.rotate = '' }
       const act = event.type === 'pointerup' && over ? latest.current(person, Number(over.dataset.seat) as Seat) : undefined
       if (!act) return back()
       // From here it hops to its seat, once the server has said so.
       const spot = spots.current.get(person.id)
-      if (spot) { spot.x += event.clientX - x; spot.y += event.clientY - y }
+      if (spot) { spot.x += at.x; spot.y += at.y; spot.dropped = true }
       act()
       setTimeout(back, 900)
     }
     node.addEventListener('pointerdown', down); node.addEventListener('pointermove', go); node.addEventListener('pointerup', up); node.addEventListener('pointercancel', up)
-    return () => { node.removeEventListener('pointerdown', down); node.removeEventListener('pointermove', go); node.removeEventListener('pointerup', up); node.removeEventListener('pointercancel', up) }
+    return () => { cancelAnimationFrame(frame); node.removeEventListener('pointerdown', down); node.removeEventListener('pointermove', go); node.removeEventListener('pointerup', up); node.removeEventListener('pointercancel', up) }
   }, [session])
 }
 
@@ -221,30 +233,29 @@ export function SetupRules({ room: { config }, host, onOpen }: { room: RoomState
 }
 
 /** Before a game: who is on which team, who watches, the rules, and the button that starts it. */
-export function Lobby({ session, side, moving, onMove, onRules, onThrees, onPerson, onSelf, onCrowd }: { session: Session; /** Whether there is room for the chat beside the page. */ side: boolean; /** The person for whom the host is choosing a place. */ moving: string | null; onMove: (id: string | null) => void; onRules: () => void; onThrees: () => void; onPerson?: (person: Person) => void; onSelf: () => void; onCrowd: () => void }) {
+export function Lobby({ session, side, onRules, onThrees, onPerson, onSelf, onCrowd }: { session: Session; /** Whether there is room for the chat beside the page. */ side: boolean; onRules: () => void; onThrees: () => void; onPerson?: (person: Person) => void; onSelf: () => void; onCrowd: () => void }) {
   const room = session.room.value!, { config, code, listed } = room, host = session.isHost.value, pairing = isPairing(room), missing = seatsFor(config.boards).filter(s => !session.at(s)?.online).length, /** The host of a private room still needs players. */ inviting = host && !pairing && missing > 0, sent = useEmotes(session)
   const more = `${missing} ${missing === 1 ? 'player' : 'players'}`
   const page = useRef<HTMLDivElement>(null)
   /** The host can put anyone anywhere. Everyone else can take a free seat, or change places with a partner. */
-  const move: Moves['move'] = (person, seat) => {
+  const move: Move = (person, seat) => {
     if (person.seat === seat) return undefined
     if (host && !pairing) return () => session.send({ t: 'place', id: person.id, seat })
     const partner = person.seat !== null && teamOf(person.seat) === teamOf(seat)
     return person.id === session.me.value && (partner || !session.at(seat)) ? () => session.send({ t: 'seat', seat }) : undefined
   }
   useDrag(session, page, useHops(page), move)
-  const moves: Moves = { moving, stop: () => onMove(null), move }
   return <section class="lobby" data-way={way.last} data-boards={config.boards} aria-label="Lobby">
     <div class="lobby-main" ref={page}>
-      <nav><button type="button" class="round leave" onClick={() => go({ page: 'home' })}><Icon name="leave" />Leave</button>{host && !pairing && <button type="button" class="icon-button round" aria-label="Shuffle teams" title="Shuffle teams" onClick={() => session.send({ t: 'shuffle' })}><Icon name="shuffle" /></button>}<SettingsButton /></nav>
+      <nav><button type="button" class="round leave" onClick={() => go({ page: 'home' })}><Icon name="leave" />Leave</button><SettingsButton /></nav>
       <header>{pairing ? <div><small><Speed config={config} />{clockLabel(config)} {speedName(config)}</small><h1>Finding {more}</h1></div>
         : <div><strong aria-label={`Room code ${[...code].join(' ')}`}>{code}</strong></div>}{inviting && !listed
         // The room goes on the public list, where anyone online can take a seat.
         ? <button type="button" class="link" onClick={() => session.send({ t: 'listed', listed: true })}>Let anyone online join</button>
         : <Invite code={code} />}</header>
       <div class="teams">{([0, 1] as TeamNumber[]).map(team => <Fragment key={team}>
-        {team > 0 && <span class="versus" aria-hidden="true">vs</span>}
-        <Team session={session} team={team} sent={sent} moves={moves} onPerson={onPerson} onSelf={onSelf} /></Fragment>)}</div>
+        {team > 0 && <div class="versus"><span aria-hidden="true">vs</span>{host && !pairing && <button type="button" class="icon-button round" aria-label="Shuffle teams" title="Shuffle teams" onClick={() => session.send({ t: 'shuffle' })}><Icon name="shuffle" /></button>}</div>}
+        <Team session={session} team={team} sent={sent} move={move} onPerson={onPerson} onSelf={onSelf} /></Fragment>)}</div>
       {!side && <div class="box table-talk"><Talk session={session} onCrowd={onCrowd} /></div>}
       {!pairing && <SetupRules room={room} host={host} onOpen={onRules} />}
       {pairing && config.boards === 3 && <button type="button" class="how" onClick={onThrees}>How 3v3 works</button>}
@@ -269,11 +280,10 @@ export function useMedia(query: string) {
 }
 
 /** What the host can do with another player. */
-export function PersonSheet({ session, person, onMove, onClose }: { session: Session; person: Person; onMove?: () => void; onClose: () => void }) {
-  const { host, phase } = session.room.value!, act = (run: () => void) => () => { run(); onClose() }
+export function PersonSheet({ session, person, onClose }: { session: Session; person: Person; onClose: () => void }) {
+  const { host } = session.room.value!, act = (run: () => void) => () => { run(); onClose() }
   return <Sheet title={person.name} kind="sheet-person" onClose={onClose}>
     <div class="sheet-body"><div class="stack">
-      {onMove && phase === 'lobby' && person.online && <button type="button" class="button" onClick={act(onMove)}><Icon name="shuffle" />Move to another seat</button>}
       {person.id !== host && person.online && <button type="button" class="button" onClick={act(() => session.send({ t: 'host', id: person.id }))}><Icon name="crown" />Make host</button>}
       {person.id !== host && <button type="button" class="button danger" onClick={act(() => session.send({ t: 'kick', id: person.id }))}><Icon name="close" />Remove from the room</button>}
     </div></div>

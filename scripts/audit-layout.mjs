@@ -25,7 +25,7 @@ function inspect() {
     const r = e.getBoundingClientRect(), slot = e.matches('.slot')
     if (r.left < -1 || r.right > W + 1) faults.push(`off the side: ${name(e)}`)
     if (!scroller(e) && (r.top < -1 || r.bottom > H + 1)) faults.push(`off the page: ${name(e)}`)
-    if (!slot && !e.closest('.asks, .colour, .feed, .cells, .emote-grid, .plate, .bar[data-upright=true]') && (e.offsetHeight < 43 || e.offsetWidth < 40)) faults.push(`small ${e.offsetWidth}x${e.offsetHeight}: ${name(e)}`)
+    if (!slot && !e.closest('.asks, .feed, .cells, .emote-grid, .plate, .bar[data-upright=true]') && (e.offsetHeight < 43 || e.offsetWidth < 40)) faults.push(`small ${e.offsetWidth}x${e.offsetHeight}: ${name(e)}`)
     if (inView(e) && !e.disabled && !(document.querySelector('.shade') && !e.closest('.bar'))) {
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
       if (hit && !(hit === e || e.contains(hit) || hit.contains(e) || hit.closest('label')?.contains(e) || hit.closest('.result, .promotion, .options, .setup, .bubble'))) faults.push(`covered by ${name(hit)}: ${name(e)}`)
@@ -105,7 +105,7 @@ await Promise.all([0, 1].map(async lane => {
     }
     await look('room-full')
     await button('Emotes').click(); await look('room-emotes'); await button('Emotes').click()
-    await button('Options for', false).first().click(); await look('person'); await button('Move to another seat').click(); await look('move'); await button('Cancel').click()
+    await button('Options for', false).first().click(); await look('person'); await close()
     await button('Change your piece').click(); await look('player-sheet'); await close()
     await page.locator('.setup-rules').click(); await look('rules'); await tabs('rules'); await close()
     for (const socket of others) socket.send('{"t":"ready","ready":true}')

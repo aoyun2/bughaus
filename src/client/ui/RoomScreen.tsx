@@ -144,7 +144,7 @@ function useWakeLock(session: Session) {
 type Open = 'talk' | 'threes' | 'name' | 'crowd' | 'rules' | Person | null
 
 /** What opens over the lobby and over a game. */
-function Sheets({ session, open, setOpen, docked, onMove }: { session: Session; open: Open; setOpen: (open: Open) => void; /** The chat is already in view. */ docked: boolean; /** Lets the host choose another place for someone. */ onMove?: (id: string) => void }) {
+function Sheets({ session, open, setOpen, docked }: { session: Session; open: Open; setOpen: (open: Open) => void; /** The chat is already in view. */ docked: boolean }) {
   const room = session.room.value!, host = session.isHost.value, close = () => setOpen(null), person = typeof open === 'object' && open ? session.person(open.id) : undefined
   return <>
     {open === 'talk' && !docked && <Sheet title="Chat" kind="sheet-chat" onClose={close}><Talk session={session} onSent={close} onCrowd={() => setOpen('crowd')} /></Sheet>}
@@ -152,7 +152,7 @@ function Sheets({ session, open, setOpen, docked, onMove }: { session: Session; 
     {open === 'threes' && <ThreesSheet onClose={close} />}
     {open === 'rules' && <Rules room={room} host={host ? null : session.person(room.host)?.name ?? ''} onListed={listed => session.send({ t: 'listed', listed })} onChange={patch => session.send({ t: 'config', patch })} onThrees={() => setOpen('threes')} onClose={close} />}
     {open === 'name' && <PlayerSheet onDone={() => session.send({ t: 'name', name: name.value, face: face.value })} onClose={close} />}
-    {person && <PersonSheet session={session} person={person} onMove={onMove && (() => onMove(person.id))} onClose={close} />}
+    {person && <PersonSheet session={session} person={person} onClose={close} />}
   </>
 }
 
@@ -160,10 +160,10 @@ const leave = (session: Session) => { session.leave(); forgetGame(session.room.v
 
 /** The lobby and what opens over it. */
 function Before({ session }: { session: Session }) {
-  const [open, setOpen] = useState<Open>(null), [moving, move] = useState<string | null>(null), docked = useMedia('(min-width:1000px) and (min-height:560px)')
+  const [open, setOpen] = useState<Open>(null), docked = useMedia('(min-width:1000px) and (min-height:560px)')
   return <>
-    <Lobby session={session} side={docked} moving={moving} onMove={move} onRules={() => setOpen('rules')} onThrees={() => setOpen('threes')} onPerson={session.isHost.value ? setOpen : undefined} onSelf={() => setOpen('name')} onCrowd={() => setOpen('crowd')} />
-    <Sheets session={session} open={open} setOpen={setOpen} docked={docked} onMove={move} />
+    <Lobby session={session} side={docked} onRules={() => setOpen('rules')} onThrees={() => setOpen('threes')} onPerson={session.isHost.value ? setOpen : undefined} onSelf={() => setOpen('name')} onCrowd={() => setOpen('crowd')} />
+    <Sheets session={session} open={open} setOpen={setOpen} docked={docked} />
   </>
 }
 
