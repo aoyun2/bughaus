@@ -61,7 +61,7 @@ type Tray = 'asks' | 'emotes'
 export const useCalling = (session: Session) => { const { silent } = useScope(session); return session.seat.value !== null && session.room.value?.phase === 'playing' && !silent }
 
 /** Everything that can be asked of a partner with one press. */
-export const Tell = ({ session }: { session: Session }) => <div class="tell" data-solid><Asks session={session} seat={session.seat.value!} /><Calls session={session} /></div>
+export const Tell = ({ session, still }: { session: Session; /** The game is over, so nothing can be asked. */ still: boolean }) => <div class="tell" data-solid inert={still}><Asks session={session} seat={session.seat.value!} /><Calls session={session} /></div>
 
 /** Everything said at a table: the moves, the chat, a line to type, and what its buttons open. */
 export function Talk({ session, moves, asks }: { session: Session; /** Whether the moves on the board in front are above the chat. */ moves?: boolean; /** Whether a button here opens what can be asked of a partner, where that has no place of its own. */ asks?: boolean }) {

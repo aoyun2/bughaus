@@ -184,7 +184,7 @@ function Play({ session, hand, stage, layout }: { session: Session; hand: Hand; 
   const { phase } = session.room.value!, over = phase === 'over', [open, setOpen] = useState<Open>(null), [dismissed, dismiss] = useState(false), close = () => setOpen(null)
   useEffect(() => { if (!over) { dismiss(false); session.viewing.value = false } close() }, [phase])
   useEffect(() => { if (stage) stage.onRefuse = tell }, [stage])
-  const { talk, tell: asking, watch, leans } = layout, calling = useCalling(session), after = over && dismissed, anyone = watching(session).length > 0
+  const { talk, tell: asking, watch, leans } = layout, playing = useCalling(session), after = over && dismissed, anyone = watching(session).length > 0
   const spectators = (row: Rect | null) => <Spectators session={session} row={row} leans={leans} foot={layout.foot!} onOpen={() => setOpen('crowd')} />
   let around: ComponentChildren
   if (watch) {
@@ -196,18 +196,19 @@ function Play({ session, hand, stage, layout }: { session: Session; hand: Hand; 
       {spectators(row)}
     </>
   } else {
-    const bar = layout.bar!, beside = asking !== null && !talk
+    // What could be asked stays where it was while the result is shown.
+    const bar = layout.bar!, calling = playing || (over && session.seat.value !== null && session.room.value!.config.talk !== 'off'), ended = calling && !playing, beside = asking !== null && !talk
     // On a tablet the buttons are in the column beside the board, and are only as high as they need to be. Without a partner to ask, the chat or the buttons have that space.
     const whole = beside ? { ...asking, height: bar.y + bar.height - asking.y } : asking && !calling && asking.y !== talk!.y ? { ...bar, y: asking.y } : bar, column = beside && calling
     const buttons = <Bar session={session} at={column ? {} : place(whole, leans)} high={!column && whole.height > whole.width ? whole.height : 0} after={after} />
     // On a wide screen the chat is at the upper edge, or under the other boards.
     const { chat, row } = above(talk && asking && !calling && asking.y === talk.y ? { ...talk, width: asking.x + asking.width - talk.x } : talk ?? layout.side!, !talk ? 16 : talk.y === 0 ? 22 : 8, anyone)
     around = <>
-      {talk && asking && calling && <div class="docked box" data-flat={asking.width > asking.height * 1.6 || undefined} {...place(asking, leans)}><Tell session={session} /></div>}
-      <div class={talk ? 'docked box' : 'docked side'} {...place(chat, leans)}><Talk moves={asking !== null} asks={!asking} session={session} /></div>
+      {talk && asking && calling && <div class="docked box" data-flat={asking.width > asking.height * 2.1 || undefined} {...place(asking, leans)}><Tell session={session} still={ended} /></div>}
+      <div class={chat.width >= 180 && talk ? 'docked box' : 'docked side'} {...place(chat, leans)}><Talk moves={asking !== null} asks={!asking} session={session} /></div>
       <Watching session={session} />
       <Waiting session={session} board={session.focus.value} at={layout.front} />
-      {column ? <div class="column" {...place(whole, leans)}><div class="docked box"><Tell session={session} /></div>{buttons}</div> : buttons}
+      {column ? <div class="column" {...place(whole, leans)}><div class="docked box"><Tell session={session} still={ended} /></div>{buttons}</div> : buttons}
       {spectators(row)}
     </>
   }
@@ -218,7 +219,7 @@ function Play({ session, hand, stage, layout }: { session: Session; hand: Hand; 
     {hand.choice.value && stage && <Promotion hand={hand} stage={stage} color={colorOf(session.seat.value!)} />}
     <Cover session={session} />
     <Sheets session={session} open={open} setOpen={setOpen} />
-    {over && !dismissed && <Result session={session} onLeave={() => leave(session)} onClose={() => { session.viewing.value = true; dismiss(true) }} onRules={() => setOpen('rules')} />}
+    {over && !dismissed && <Result session={session} onLeave={() => leave(session)} centred={!leans && !watch} onClose={() => { session.viewing.value = true; dismiss(true) }} onRules={() => setOpen('rules')} />}
   </>
 }
 

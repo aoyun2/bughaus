@@ -19,6 +19,7 @@ const apart = (all: [string, Rect][], width: number, height: number) => {
 it.each([
   [320, 568], [375, 550], [360, 640], [390, 664], [360, 740], [390, 844], [430, 932], [820, 1180],
   [568, 320], [750, 342], [844, 390], [932, 430], [1180, 820], [1280, 720], [1440, 900], [1920, 1080], [2560, 1300],
+  [540, 720], [600, 960], [700, 700], [768, 1024], [900, 560], [1000, 900], [1024, 600], [1024, 768], [1280, 620],
 ])('keeps everything apart and on a %i by %i screen', (width, height) => { for (const boards of [2, 3] as const) {
   const { front, backs, own, eye, bar, talk, tell, side, plane, others, leans } = arrange('play', width, height, none, boards), camera = new Camera()
   camera.resize(width, height, eye)
@@ -46,6 +47,7 @@ it.each([[390, 180], [360, 160], [820, 300], [860, 560], [1200, 800], [1600, 980
 
 it.each([
   [320, 568], [375, 550], [390, 664], [390, 844], [820, 1180], [568, 320], [750, 342], [932, 430], [1180, 820], [1280, 720], [1440, 900], [2560, 1300],
+  [540, 720], [700, 700], [768, 1024], [900, 560], [1024, 600], [1024, 768], [1280, 620],
 ])('shows someone who watches every board at one size on a %i by %i screen', (width, height) => { for (const boards of [2, 3] as const) {
   const { front, backs, own, others, watch } = arrange('play', width, height, none, boards, true), { column, moves } = watch!
   apart([...[own!, ...others].flatMap((table, i) => parts(`board ${i}`, table)), ...moves.map((r, i): [string, Rect] => [`moves ${i}`, r]), ['chat', column]], width, height)

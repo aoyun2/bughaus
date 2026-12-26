@@ -14,7 +14,7 @@ const points = (n: number) => (n % 1 ? `${Math.floor(n) || ''}½` : String(n))
 
 const listed = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`)
 
-export function Result({ session, onLeave, onClose, onRules }: { session: Session; onLeave: () => void; onClose: () => void; onRules: () => void }) {
+export function Result({ session, centred, onLeave, onClose, onRules }: { session: Session; /** In the middle of the screen instead of over the player's board. */ centred: boolean; onLeave: () => void; onClose: () => void; onRules: () => void }) {
   const room = session.room.value!, outcome = session.match?.outcome
   if (!outcome) return null
   const own = room.played.find(p => p.id === session.me.value)?.seat ?? session.seat.value, mine: Team | null = own === null ? null : teamOf(own), order: Team[] = mine === 1 ? [1, 0] : [0, 1]
@@ -32,7 +32,7 @@ export function Result({ session, onLeave, onClose, onRules }: { session: Sessio
   // When teams change after every game, wins belong to people and not to teams.
   const mixed = mixes(session.match!.config)
   const scored = session.match!.config.ends === 'both' ? `, ${order.map(team => points(session.match!.score()[team])).join('–')} on boards` : ''
-  return <section class="result" data-mate={outcome.reason === 'mate'} data-solid aria-label="Result" data-won={outcome.winner !== null && outcome.winner === mine}>
+  return <section class="result" data-centred={centred} data-mate={outcome.reason === 'mate'} data-solid aria-label="Result" data-won={outcome.winner !== null && outcome.winner === mine}>
     <div class="result-head"><h1 data-names={!TITLES.includes(title)}>{title}</h1><p>{ending}{scored}</p></div>
     {/* Everyone who played, the winners before the others. */}
     <div class="stood"><ul class="lineup">{(outcome.winner === null ? order : [outcome.winner, (1 - outcome.winner) as Team]).map(team => <li key={team}>
