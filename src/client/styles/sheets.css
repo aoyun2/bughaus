@@ -77,7 +77,7 @@ input[type=range]:disabled{opacity:.7;cursor:default}
   .sheet-rules .sheet-body{padding-block:0 4px}.sheet-rules .slider{padding-top:0}.sheet-rules .clock-picker .presets{padding:0}.sheet-rules .choices button{padding:0 9px}.sheet-rules .rule>div:first-child{min-width:8em}
   .sheet-player .sheet{width:min(460px,100%)}
 }
-@media(max-height:640px){.sheet-person .stack{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sheet-person .stack .button{padding:0 6px;font-size:15px}.sheet-person .rule{padding-top:0}}
+@media(max-height:520px) and (orientation:landscape){.sheet-person .stack{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sheet-person .stack .button{padding:0 6px;font-size:15px}.sheet-person .rule{padding-top:0}}
 /* There the moves and the spectators stand beside the title, so that the chat keeps its height. */
 @media(max-height:520px) and (orientation:landscape){.sheet-chat .talk-top{height:48px;margin:-48px 56px 0 112px}}
 @media(max-height:520px) and (orientation:landscape){.sheet-person .sheet{width:min(640px,100%)}}
