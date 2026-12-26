@@ -33,7 +33,9 @@ Open http://localhost:5173. The game server runs on port 8787. To try a game alo
 
 ## Hosting
 
-Bughaus runs on Cloudflare Workers and fits in the free plan. In the Cloudflare dashboard, create a Worker from this repository. `wrangler.jsonc` has all the settings it needs. Change the addresses under `routes` to your own domain, or remove them. To deploy from a terminal, run `npx wrangler login` once and then `npm run deploy`.
+Bughaus runs on Cloudflare Workers and fits in the free plan. It is two Workers: `bughaus` serves the site and `bughaus-games` runs the games. Deploying a Worker restarts the games in it, so with two of them the site can be updated while people play. Change the addresses under `routes` in `wrangler.jsonc` to your own domain, or remove them. Then run `npx wrangler login` once and `npm run deploy`, which deploys the games first because the site needs them.
+
+To deploy whenever you push, connect the repository to both Workers in the Cloudflare dashboard. The deploy command of `bughaus-games` is `npx wrangler deploy -c src/games/wrangler.jsonc`. Under its build watch paths, include `src/games/*`, `src/shared/*` and `package-lock.json`, so that it is only deployed when the games change.
 
 Rooms are spread over up to 20 Durable Objects, called halls. A hall keeps the clocks and connections of its rooms, saves a changed game within a few seconds and loads it again after a restart. Moves made after the last save are sent again by the players. Another Durable Object, the lobby, serves the home page, shows who is online and sends each new room to the first hall with space. A hall opens no more rooms once it has 1,000 people. The letters of a room code add up to the number of its hall, so players connect to the hall directly.
 
@@ -48,7 +50,8 @@ One network can open 60 rooms and make 180 other requests in a minute. The limit
 | Path | Contents |
 | --- | --- |
 | `src/shared` | The rules, clocks, matches and rooms. The server and the browser run the same code. |
-| `src/worker` | The HTTP API, the halls that hold the rooms, and the lobby. |
+| `src/games` | The Worker that runs the games: the halls that hold the rooms, and the lobby. |
+| `src/site` | The Worker that serves the site. It passes requests and connections on to the games. |
 | `src/client/session.ts` | One player's connection to a room. It shows your move immediately, and the server then confirms or corrects it. |
 | `src/client/scene` | The layout, the perspective, dragging, and the animations between boards. |
 | `src/client/board` | The drawing of one board on a canvas. |
@@ -61,7 +64,7 @@ The server checks every move and keeps the clocks.
 
 Each browser compares the engine's two best lines before a move. A move is great (!) when it is the engine's first choice and clearly better than the second. It is brilliant (!!) when it also gives up material. Every browser searches the same number of positions from an empty cache, so all four players see the same ratings.
 
-After a great or brilliant move, the board lights the squares along the piece's attacks and marks what it checks, forks, pins or uncovers. `src/shared/reason.ts` finds these from the position alone. It does not use the engine's next moves, because showing them would help a player during the game.
+After a great or brilliant move, the board lights the squares along the piece's attacks and marks what it checks, forks, pins or uncovers. `src/client/reason.ts` finds these from the position alone. It does not use the engine's next moves, because showing them would help a player during the game.
 
 ### Theme
 

@@ -1,0 +1,19 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  // The games run in a Worker of their own, because deploying a Worker restarts its Durable Objects. The site can change without that.
+  "name": "bughaus-games",
+  "main": "index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "durable_objects": {
+    "bindings": [
+      { "name": "HALL", "class_name": "Hall" },
+      { "name": "LOBBY", "class_name": "Lobby" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "transferred_classes": [{ "from": "Hall", "from_script": "bughaus", "to": "Hall" }, { "from": "Lobby", "from_script": "bughaus", "to": "Lobby" }] }],
+  // Says when the running code was deployed, so that a server that still has older code can tell and restart.
+  "version_metadata": { "binding": "VERSION" },
+  "observability": { "enabled": true }
+}

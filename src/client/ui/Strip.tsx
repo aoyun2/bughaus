@@ -74,10 +74,15 @@ function Slot({ seat, role, count, own, reached }: { seat: Seat; role: PocketRol
   </span>
 }
 
+/** How long someone's connection has to be gone before their plate says so, in ms. */
+const NOTICED_AFTER = 2000
+
 /** A player without a connection, and while their board is played, the seconds they have left to return. */
 function Away({ session, seat, since, left }: { session: Session; seat: Seat; since: number; /** They went on purpose. */ left: boolean }) {
   const rest = () => Math.max(0, Math.ceil((since + (left ? COVER_TIME : RETURN_TIME) - session.now()) / 1000)), [seconds, set] = useState(rest)
   useEffect(() => { const timer = setInterval(() => set(rest()), 500); return () => clearInterval(timer) }, [since, left])
+  // Most connections that drop are back in a moment.
+  if (!left && session.now() - since < NOTICED_AFTER) return null
   return <small class="away">{session.match?.isRunning(boardOf(seat)) ? `${left ? 'Left' : 'Offline'} ${seconds}s` : left ? 'Left' : 'Offline'}</small>
 }
 

@@ -1,7 +1,5 @@
-import { clockLabel, VARIANT_NAMES, type MatchConfig, type Variant } from '../shared/config'
-
-/** What someone sees of a room in a chat where its link was posted. */
-export interface RoomCard { host: string; boards: MatchConfig['boards']; variant: Variant; clock: Pick<MatchConfig, 'time' | 'increment' | 'delay'> }
+import { clockLabel, VARIANT_NAMES } from '../shared/config'
+import type { RoomCard } from '../shared/protocol'
 
 /** The page at the address of a room, with a title and a description of that room. Search engines are asked to leave it out. */
 export function roomPage(page: Response, card: RoomCard | null, url: URL): Response {

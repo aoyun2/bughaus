@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_CONFIG } from '../src/shared/config'
 import { makeSquare } from '../src/shared/board'
 import { Match, type MoveEvent } from '../src/shared/match'
-import { reasonFor } from '../src/shared/reason'
+import { reasonFor } from '../src/client/reason'
 
 function play(fen: string, uci: string): MoveEvent {
   const { state } = Match.create({ ...DEFAULT_CONFIG }, 0)

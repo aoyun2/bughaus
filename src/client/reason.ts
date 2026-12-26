@@ -1,5 +1,5 @@
-import { BughouseBoard, opposite, type Color, type Role, type Square } from './board'
-import type { MoveEvent } from './match'
+import { BughouseBoard, opposite, type Color, type Role, type Square } from '../shared/board'
+import type { MoveEvent } from '../shared/match'
 
 /** Bughouse values: every piece comes back as a drop, so the range is narrower than in chess. */
 export const VALUE: Record<Role, number> = { pawn: 1, knight: 2.2, bishop: 2.2, rook: 2.6, queen: 4.6, king: 100 }

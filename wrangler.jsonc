@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "bughaus",
-  "main": "src/worker/index.ts",
+  "main": "src/site/index.ts",
   "compatibility_date": "2026-12-01",
   "routes": [
     { "pattern": "bugha.us", "custom_domain": true },
@@ -13,17 +13,16 @@
   "assets": { "directory": "dist", "binding": "ASSETS", "not_found_handling": "none" },
   "durable_objects": {
     "bindings": [
-      { "name": "HALL", "class_name": "Hall" },
-      { "name": "LOBBY", "class_name": "Lobby" }
+      { "name": "HALL", "class_name": "Hall", "script_name": "bughaus-games" },
+      { "name": "LOBBY", "class_name": "Lobby", "script_name": "bughaus-games" }
     ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hall", "Lobby"] }],
   // Requests from one network in a minute. A school or a cafe can share one address, so these stop floods and not groups.
   "ratelimits": [
     { "name": "OPENS", "namespace_id": "1", "simple": { "limit": 60, "period": 60 } },
     { "name": "JOINS", "namespace_id": "2", "simple": { "limit": 180, "period": 60 } }
   ],
-  // Says when the running code was deployed, so that a server that still has older code can tell and restart.
+  // Says when the site was deployed, so that a page that has been open since before that can tell.
   "version_metadata": { "binding": "VERSION" },
   "observability": { "enabled": true }
 }

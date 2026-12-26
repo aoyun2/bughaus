@@ -1,6 +1,6 @@
 import { BughouseBoard, opposite } from '../../shared/board'
 import type { MoveEvent } from '../../shared/match'
-import { boardAfter, VALUE } from '../../shared/reason'
+import { boardAfter, VALUE } from '../reason'
 
 export type Grade = 'great' | 'brilliant'
 

@@ -5,7 +5,7 @@ import { BEAT, BEAT_EVERY, cleanName, HALLS, hallOf, isFace, isKey, type Hello, 
 import type { RoomOptions } from '../shared/room'
 import type { BoardCount } from '../shared/seats'
 import type { Env } from './env'
-import { clockKey, deployed, inOrder, type HallReport } from './hall'
+import { clockKey, deployed, inOrder, siteOf, type HallReport } from './hall'
 
 /** A finished game stays on the home page this long before the next one takes its place. */
 const SHOWN_AFTER = 6000
@@ -117,10 +117,10 @@ export class Lobby extends DurableObject<Env> {
 
   // People on the home page
 
-  fetch() {
+  fetch(request: Request) {
     const { 0: client, 1: server } = new WebSocketPair()
     this.ctx.acceptWebSocket(server)
-    server.send(JSON.stringify({ t: 'version', at: deployed(this.env) } satisfies LobbyMessage))
+    server.send(JSON.stringify({ t: 'version', at: siteOf(request) } satisfies LobbyMessage))
     server.send(this.rows())
     server.send(JSON.stringify(this.picture()))
     void this.showNext()

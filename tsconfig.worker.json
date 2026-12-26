@@ -4,5 +4,5 @@
     "strict": true, "noUnusedLocals": true, "noUnusedParameters": true, "skipLibCheck": true, "noEmit": true,
     "types": ["@cloudflare/workers-types"], "verbatimModuleSyntax": true, "tsBuildInfoFile": "node_modules/.tmp/worker.tsbuildinfo"
   },
-  "include": ["src/worker", "src/shared"]
+  "include": ["src/site", "src/games", "src/shared"]
 }

@@ -1,10 +1,7 @@
 import { DEFAULT_CONFIG, patchConfig } from '../shared/config'
-import { hallOf, isCode } from '../shared/protocol'
+import { hallOf, isCode, SITE_VERSION } from '../shared/protocol'
 import type { Env } from './env'
 import { roomPage } from './page'
-
-export { Hall } from './hall'
-export { Lobby } from './lobby'
 
 const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } })
 
@@ -22,8 +19,9 @@ export default {
 
     if (request.headers.get('upgrade') === 'websocket') {
       if (!sameSite(request, url)) return json({ error: 'origin' }, 403)
-      if (hall) return hall.fetch(request)
-      return resource === 'lobby' ? lobby.fetch(request) : json({ error: 'not found' }, 404)
+      const server = hall ?? (resource === 'lobby' ? lobby : null), headers = new Headers(request.headers)
+      headers.set(SITE_VERSION, env.VERSION?.timestamp ?? '')
+      return server ? server.fetch(new Request(request, { headers })) : json({ error: 'not found' }, 404)
     }
     if (Number(request.headers.get('content-length') ?? 0) > BODY_MAX) return json({ error: 'too large' }, 413)
     if (opening && (resource === 'rooms' || resource === 'quick')) {

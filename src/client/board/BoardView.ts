@@ -1,6 +1,6 @@
 import type { Color, Piece, Role, Square } from '../../shared/board'
 import { HILL } from '../../shared/match'
-import type { Ray, Reason } from '../../shared/reason'
+import type { Ray, Reason } from '../reason'
 import { settings } from '../settings'
 import { animate, clamp, easeOut, mix } from '../scene/ticker'
 import { BOARD_COLORS, loadImage, makeSprites, markColors, spriteKey, type Sprites } from './theme'
