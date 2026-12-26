@@ -32,6 +32,9 @@ const GRADE_NODES = 40_000
 /** Ratings are dropped rather than shown late when this many are waiting. */
 const GRADE_QUEUE = 3
 
+/** More than any message takes, in ms. */
+const STRAY = 20_000
+
 /** What is still worth sending after a lost connection returns. */
 const KEPT: ClientMessage['t'][] = ['chat', 'emote', 'resign', 'ready', 'name', 'seat', 'line', 'config', 'listed']
 
@@ -65,8 +68,7 @@ export class Session {
 
   private link: Link | null = null
   private handlers = new Map<string, Set<Handler<never>>>()
-  private offset = 0
-  private bestTrip = Infinity
+  private offset = -Infinity
   private trip = 0
   private pinger = 0
   private pending: { seat: Seat; ply: number; move: MoveRequest } | null = null
@@ -115,7 +117,7 @@ export class Session {
   }
 
   /** The server's clock, as closely as the pings can tell. */
-  now() { return Date.now() + this.offset }
+  now() { return Date.now() + (this.offset === -Infinity ? 0 : this.offset) }
 
   person(id: string): Person | undefined { return this.room.value?.people.find(p => p.id === id) }
   at(seat: Seat): Person | undefined { return this.room.value?.people.find(p => p.seat === seat) }
@@ -182,9 +184,7 @@ export class Session {
     // A room that has been playing since before an update does not say who played.
     room.played ??= []
     const before = this.room.value, was = this.match?.state, had = this.seat.value
-    // Chat comes with a fresh join. The device's clock may have changed since the last one, and the network with it.
-    if (chat) this.bestTrip = Infinity
-    if (this.bestTrip === Infinity) this.offset = now - Date.now()
+    this.agree(now)
     this.match = room.match ? new Match(room.match) : null
     if (this.pending) {
       // Unless the server refused this move, the room was sent before the move reached it, so put the move back.
@@ -268,10 +268,18 @@ export class Session {
 
   private measure(sent: number, serverNow: number) {
     this.trip = performance.now() - sent
-    // The fastest replies give the most accurate time. The limit rises slowly, so that a slower network is accepted after a while.
-    if (this.trip > this.bestTrip * 1.3 + 8) { this.bestTrip *= 1.15; return }
-    this.bestTrip = Math.min(this.trip, this.bestTrip * 1.1)
-    this.offset = serverNow + this.trip / 2 - Date.now()
+    this.agree(serverNow, this.trip)
+  }
+
+  /**
+   * Moves the server's clock as we know it into the range that a message allows: the server wrote `serverNow` at least 0 and at most `trip` ms ago.
+   * A slow message allows a wide range and changes nothing, so the clocks on the page never jump because of one.
+   */
+  private agree(serverNow: number, trip = Infinity) {
+    const least = serverNow - Date.now(), most = least + trip
+    // The device's own clock was set to another time.
+    if (this.offset > least + STRAY) this.offset = least
+    this.offset = Math.min(most, Math.max(least, this.offset))
   }
 
   // Engine

@@ -1,5 +1,6 @@
 import { signal } from '@preact/signals'
 import { isCode } from '../shared/protocol'
+import { outdated } from './net/version'
 
 export type Route = { page: 'home' } | { page: 'room'; code: string }
 
@@ -19,6 +20,8 @@ addEventListener('popstate', () => { const to = read(); way.last = to.page === '
 const pathOf = (to: Route) => base + (to.page === 'room' ? to.code : '')
 
 export function go(to: Route, replace = false) {
+  // A page from before an update loads the new one on the way to the next screen, where nothing is interrupted.
+  if (outdated) return replace ? location.replace(pathOf(to)) : location.assign(pathOf(to))
   history[replace ? 'replaceState' : 'pushState'](null, '', pathOf(to))
   way.last = to.page === 'room' ? 'on' : 'back'
   route.value = to

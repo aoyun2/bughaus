@@ -1,4 +1,3 @@
-import { useSignalEffect } from '@preact/signals'
 import type { ComponentChildren } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { clockLabel, DEFAULT_CONFIG, speedName, VARIANT_NAMES } from '../../shared/config'
@@ -8,7 +7,6 @@ import { boardOf, opponentOf, seatsFor, teamOf, type Seat } from '../../shared/s
 import type { Grade } from '../engine/grade'
 import { face, keepTeams, keptGame, keptTeams, name, playerKey } from '../identity'
 import { Refused, hostRoom, watchLobby, quickRoom, roomExists } from '../net/link'
-import { outdated } from '../net/version'
 import { go, way } from '../route'
 import type { Layout, Rect } from '../scene/layout'
 import { Session } from '../session'
@@ -60,7 +58,6 @@ type Here = Extract<LobbyMessage, { t: 'here' }>
 
 /** The public rooms, who is on the site, and a session that follows the game being played in one of them, or a recorded one when there is none. */
 function useLobby() {
-  useSignalEffect(() => { if (outdated.value && !(document.activeElement instanceof HTMLInputElement)) location.reload() })
   const session = useMemo(() => new Session(), []), [rooms, setRooms] = useState<ListedRoom[] | null>(null), [live, setLive] = useState<string | null>(null), [here, setHere] = useState<Here | null>(null), lobby = useRef<ReturnType<typeof watchLobby>>(null)
   useEffect(() => {
     let stopRecorded: (() => void) | null = playRecorded(session)

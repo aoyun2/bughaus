@@ -1,15 +1,13 @@
-import { useSignalEffect } from '@preact/signals'
 import type { ComponentChildren } from 'preact'
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import { isCoverable, type ErrorCode, type Person } from '../../shared/protocol'
-import { boardOf, colorOf, teammatesOf, teamOf } from '../../shared/seats'
+import { boardOf, seatAt, colorOf, teammatesOf, teamOf } from '../../shared/seats'
 import { makeSquare } from '../../shared/board'
 import { ready } from '../art/ready'
 import { play, playEmote } from '../audio/sound'
 import { Hand } from '../hand'
 import { face, forgetGame, keepGame, name, playerKey, testing } from '../identity'
 import { Link } from '../net/link'
-import { outdated } from '../net/version'
 import { go } from '../route'
 import type { Layout } from '../scene/layout'
 import type { Stage } from '../scene/Stage'
@@ -60,8 +58,6 @@ function Room({ code }: { code: string }) {
   useSessionSounds(session)
   useNotices(session)
   useWakeLock(session)
-  // A page from before an update loads itself again, but not in the middle of a game.
-  useSignalEffect(() => { if (outdated.value && session.room.value && session.room.value.phase !== 'playing') location.reload() })
   const lost = useLost(session)
 
   const room = session.room.value, dropped = lost && room !== null, phase = room?.phase ?? 'lobby', playing = phase === 'playing' && session.seat.value !== null
@@ -269,13 +265,18 @@ function Watching({ session }: { session: Session }) {
   return <div class="over-board watching-sign" key={board} role="status"><p><Icon name="eye" />Watching {session.at(session.bottomSeat(board))?.name}</p></div>
 }
 
-/** Shown when the player has no legal move and can only wait for a piece, or has finished before their partner. */
+/**
+ * Shown on the board in front while nothing can happen there. A position that would be mate in chess goes on for as long as a piece from the partner
+ * could block it, so both players and everyone who watches are told what the game waits for. It is also shown to a player who has finished before their partner.
+ */
 function Waiting({ session }: { session: Session }) {
   void session.version.value
-  const seat = session.seat.value, { match } = session
-  if (seat === null || !match || session.room.value?.phase !== 'playing' || session.focus.value !== boardOf(seat)) return null
-  const board = boardOf(seat)
-  if (match.canMove(seat, session.now()) && !match.boards[board].hasLegalMove(match.rules(board))) return <div class="over-board"><p>Waiting for a piece</p></div>
+  const seat = session.seat.value, { match } = session, board = session.focus.value
+  if (!match || session.room.value?.phase !== 'playing') return null
+  const position = match.boards[board], stuck = seatAt(board, position.turn)
+  if (match.isRunning(board) && session.now() >= match.state.startsAt && !position.hasLegalMove(match.rules(board)))
+    return <div class="over-board"><p>{stuck === seat ? 'You need' : `${session.at(stuck)?.name ?? 'The other player'} needs`} a piece {position.inCheck ? 'to block' : 'to move'}</p></div>
+  if (seat === null || board !== boardOf(seat)) return null
   const playing = teammatesOf(seat, session.boards).filter(other => match.isRunning(boardOf(other)))
   if (!match.isRunning(board) && playing.length) return <div class="over-board" data-late={match.state.boards[board].outcome?.reason === 'mate'}><p>{playing.length === 1 ? `${session.at(playing[0])?.name ?? 'Your partner'} is` : 'Your team is'} still playing</p></div>
   return null

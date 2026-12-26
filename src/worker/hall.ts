@@ -12,8 +12,11 @@ const UNHURRIED = { allowUnconfirmed: true }
 /** What a socket may send in ten seconds. A move costs one. A message that makes the server send the whole room to everyone costs more. */
 const RATE = 120, ROOM_COST = 3
 const CHEAP = ['move', 'ping', 'here', 'chat', 'emote', 'call', 'reach']
-/** Changed rooms are stored together this long after the first change, so a busy game costs few writes. */
-const SAVE_AFTER = 15_000
+/**
+ * Changed rooms are stored together this long after the first change, in ms, and a little later for each room. A server can stop at any
+ * time, and what was not stored is lost to the players, so this is short unless the hall is busy.
+ */
+const SAVE_AFTER = 1000, SAVE_EACH = 100, SAVE_MOST = 15_000
 /** The lobby hears about changes at most this often. */
 const REPORT_AFTER = 800
 /** How soon a full hall, or one that could not reach the lobby, reports again. */
@@ -222,12 +225,9 @@ export class Hall extends DurableObject<Env> {
     }, after)
   }
 
-  /**
-   * Starts again with the code that was deployed last. A hall is rarely without a timer, so it could otherwise go on with old
-   * code for hours. Games in progress finish first, and everyone else reconnects to the same rooms.
-   */
+  /** Starts again with the code that was deployed last, once nobody is connected. Until then new rooms open in other halls, so nobody's game or result is interrupted. */
   private async renew() {
-    if ([...this.tables.values()].some(({ room }) => room.state.phase === 'playing' && !room.isEmpty)) return void (this.reported = '')
+    if (this.ctx.getWebSockets().length) return
     for (const [code, { saved }] of this.tables) void this.ctx.storage.put(`room:${code}`, saved)
     await this.ctx.storage.sync()
     this.ctx.abort('A newer version was deployed')
@@ -377,7 +377,7 @@ export class Hall extends DurableObject<Env> {
       this.saving = false
       for (const dirty of this.dirty) void this.ctx.storage.put(`room:${dirty}`, this.tables.get(dirty)!.saved, UNHURRIED)
       this.dirty.clear()
-    }, SAVE_AFTER)
+    }, Math.min(SAVE_MOST, SAVE_AFTER + SAVE_EACH * this.tables.size))
   }
 
   /** Passes a move or a new state to the lobby while it shows this game, and stops when the game is over. */
