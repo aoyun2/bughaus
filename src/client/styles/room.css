@@ -71,13 +71,18 @@
   .lobby:has(>.docked) .about{gap:4px;padding:5px 8px var(--foot)}.lobby:has(>.docked) :is(.team .name,.free b){font-size:19px}.lobby:has(>.docked) .colour{font-size:15px}.lobby:has(>.docked) .colour .piece-icon{width:40px;height:40px}
 }
 @media(max-height:600px) and (orientation:portrait){.lobby{padding-block:8px 13px}.watchers-row ul:not(:empty){height:36px}.watchers-row li{flex-basis:40px}.watchers-row .poke{width:40px}.watchers-row>div{height:22px}.lobby-main{gap:6px}.lobby-main>.table-talk{min-height:90px}.lobby-main>.button,.lobby .button.main,.lobby .waiting{min-height:46px}}
+/* A phone on its side: everything about the room in a line at the top, both teams across the whole width, and under them the chat beside the rules and the buttons. */
 @media(max-height:520px) and (orientation:landscape){
-  .lobby{padding-block:8px;grid-template-columns:minmax(0,900px)}.lobby-main{display:grid;grid-template:repeat(4,auto) minmax(0,1fr)/minmax(0,1.35fr) minmax(0,1fr);gap:8px 22px}
-  .lobby header{grid-column:2;min-height:44px}.lobby header strong{font-size:40px}.lobby h1{font-size:28px}
-  .teams{grid-column:1;grid-row:1/4;align-self:start}.lobby[data-boards]{--high:27dvh}
-  .lobby-main>.table-talk{grid-column:1;grid-row:4/6;min-height:0;max-height:none}.lobby .watchers-row{align-self:end}
-  .lobby nav,.lobby .watchers-row,.lobby .setup-rules,.lobby-main>.button,.lobby .waiting{grid-column:2}.lobby .setup-rules{flex-wrap:wrap;align-content:center;gap:0 12px}.lobby .setup-rules small{order:1;flex:1 0 100%;padding-left:3px;-webkit-line-clamp:1}.lobby-main>.button,.lobby .button.main,.lobby .waiting{min-height:44px;height:44px}
+  .lobby{padding-block:8px;padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right));grid-template-columns:minmax(0,900px)}
+  .lobby-main{display:grid;grid-template:44px repeat(3,auto) minmax(0,1fr)/minmax(0,1.15fr) minmax(0,1fr);gap:7px 16px}
+  .lobby nav,.lobby header{grid-row:1;grid-column:1/-1}.lobby header{justify-self:start;min-height:0;margin:0 190px 0 118px;justify-content:start;gap:16px}.lobby header strong{font-size:38px}.lobby h1{font-size:clamp(22px,3.7vw,30px);white-space:nowrap}.lobby header .link{text-align:left}.lobby header:has(.link){margin-right:58px}
+  .teams{grid-row:2;grid-column:1/-1;--between:clamp(32px,7vw,64px)}.lobby[data-boards="2"] .teams{justify-self:center;width:min(100%,600px)}.lobby[data-boards]{--high:clamp(56px,calc(100dvh - 238px),170px)}
+  .teams .about{display:flex;flex-direction:row-reverse;justify-content:center;align-items:center;gap:4px;padding:0 3px}.teams .about>:is(.name,b){width:auto;flex:0 1 auto;min-width:0}.teams .colour{flex:none;min-height:26px}.teams .colour .piece-icon{width:25px;height:25px}.versus{font-size:22px}.versus button{bottom:-4px}
+  .lobby-main>.table-talk{grid-column:1;grid-row:3/6;min-height:0;max-height:none}
+  .lobby .setup-rules,.lobby-main>:is(.button,.waiting),.lobby .watchers-row{grid-column:2}.lobby .setup-rules,.lobby-main>.button,.lobby .button.main,.lobby .waiting{min-height:44px;height:44px}.lobby .setup-rules{flex-wrap:nowrap}.lobby .setup-rules small{order:0;flex:1;padding:0;-webkit-line-clamp:2;font-size:12px}
+  .lobby .watchers-row{grid-row:5;align-self:end;display:flex;align-items:center;min-height:38px}.watchers-row ul{height:36px;padding-right:12px}.watchers-row li{flex-basis:44px}.watchers-row .poke{width:44px;min-height:44px}.watchers-row>div{flex:1;gap:12px}
 }
+@media(max-width:640px) and (max-height:520px) and (orientation:landscape){.lobby .setup-rules{padding-inline:8px 12px;gap:6px 9px}.lobby .setup-rules span{gap:3px}.lobby .setup-rules svg{width:22px;height:22px}.lobby .setup-rules :is(b,em){font-size:14px}}
 .setup-rules{display:flex;align-items:center;gap:6px 16px;min-height:54px;padding:5px 16px 5px 12px;text-align:left}
 .setup-rules span{flex:none;display:flex;align-items:center;gap:5px;white-space:nowrap}.setup-rules svg{width:30px;height:30px}.setup-rules b{font-size:17px;font-weight:800;letter-spacing:-.025em}
 .setup-rules small{flex:1;min-width:0;font-size:13.5px;line-height:1.2;color:var(--dim);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
