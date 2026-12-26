@@ -7,7 +7,7 @@
 .lobby-main{min-width:0;display:flex;flex-direction:column;justify-content:center;gap:clamp(8px,2.1dvh,22px)}
 .lobby-main>*{flex:none}
 .lobby header{min-height:54px;display:flex;align-items:center;justify-content:space-between;gap:12px}
-.lobby header small{display:flex;align-items:center;gap:6px;font-size:15px;font-weight:650}.lobby header svg{width:24px}
+
 .lobby header strong,.lobby h1{display:block;font-family:var(--head);font-weight:400;font-size:clamp(44px,min(14.5vw,12.5dvh),112px);letter-spacing:.01em;line-height:.95;-webkit-user-select:text;user-select:text}
 .lobby h1{font-size:clamp(26px,min(7.6vw,8dvh),64px);letter-spacing:-.035em;line-height:1.05}
 .lobby header .link{flex:0 1 auto;text-align:right;text-wrap:balance;line-height:1.25}
@@ -76,7 +76,7 @@
   .lobby header{grid-column:2;min-height:44px}.lobby header strong{font-size:40px}.lobby h1{font-size:28px}
   .teams{grid-column:1;grid-row:1/4;align-self:start}.lobby[data-boards]{--high:27dvh}
   .lobby-main>.table-talk{grid-column:1;grid-row:4/6;min-height:0;max-height:none}.lobby .watchers-row{align-self:end}
-  .lobby nav,.lobby .watchers-row,.lobby .setup-rules,.lobby .how,.lobby-main>.button,.lobby .waiting{grid-column:2}.lobby .how{margin:-8px 0}.lobby .setup-rules{flex-wrap:wrap;align-content:center;gap:0 12px}.lobby .setup-rules small{order:1;flex:1 0 100%;padding-left:3px;-webkit-line-clamp:1}.lobby-main>.button,.lobby .button.main,.lobby .waiting{min-height:44px;height:44px}
+  .lobby nav,.lobby .watchers-row,.lobby .setup-rules,.lobby-main>.button,.lobby .waiting{grid-column:2}.lobby .setup-rules{flex-wrap:wrap;align-content:center;gap:0 12px}.lobby .setup-rules small{order:1;flex:1 0 100%;padding-left:3px;-webkit-line-clamp:1}.lobby-main>.button,.lobby .button.main,.lobby .waiting{min-height:44px;height:44px}
 }
 .setup-rules{display:flex;align-items:center;gap:6px 16px;min-height:54px;padding:5px 16px 5px 12px;text-align:left}
 .setup-rules span{flex:none;display:flex;align-items:center;gap:5px;white-space:nowrap}.setup-rules svg{width:30px;height:30px}.setup-rules b{font-size:17px;font-weight:800;letter-spacing:-.025em}
@@ -90,7 +90,6 @@
 /* Where pieces go with teams of three. */
 .threes{display:grid;gap:clamp(8px,2dvh,22px);margin:0;padding:0;list-style:none}.threes img{display:block;width:auto;max-width:100%;height:auto;max-height:17dvh;margin:auto}.threes p{margin-top:5px;font-size:15px;font-weight:600;line-height:1.3}
 @media(max-height:600px){.threes img{max-height:13dvh}.threes p{font-size:14px;margin-top:2px}}@media(max-height:520px) and (orientation:landscape){.sheet:has(.threes){width:min(720px,100%)}.threes{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}.threes img{max-height:none}}
-.how{align-self:center;min-height:44px;margin:-6px 0;padding:0 14px;font-size:15px;font-weight:750;text-decoration:underline;text-underline-offset:3px}
 
 /* Offers someone who watches the seat of a player who is gone. */
 .cover{position:absolute;z-index:25;left:calc(var(--front-x) - min(var(--front)*.46,210px));width:min(var(--front)*.92,420px);top:var(--front-y);translate:0 -50%;display:flex;align-items:center;gap:10px;padding:12px 16px 12px 10px;animation:sheet .16s ease-out}

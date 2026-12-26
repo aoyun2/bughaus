@@ -3,6 +3,7 @@ import type { Session } from '../session'
 import { Portrait } from './Critter'
 import { Acting, useEmotes } from './Emote'
 import { place } from './parts'
+import { leads } from './Table'
 
 /** The size of a character who watches, and how much of that is above the chat, whose edge they stand on. */
 const SIZE = 44, STANDS = SIZE * .93 - 5
@@ -27,6 +28,6 @@ export function Spectators({ session, row, foot, leans, onOpen }: { session: Ses
   if (!row) return <button type="button" class="watching-count" {...place(foot, leans)} onClick={onOpen}>{words}</button>
   return <button type="button" class="spectators" {...place(row, leans)} aria-label={words} onClick={onOpen}>
     <b>{words}</b>
-    {people.slice(0, Math.floor((row.width - WORDS) / SIZE)).map(({ id, face }) => <span key={id}><Acting sent={sent[id] ?? null}><Portrait face={face} /></Acting></span>)}
+    {people.slice(0, Math.floor((row.width - WORDS) / SIZE)).map(person => <span key={person.id}><Acting sent={sent[person.id] ?? null}><Portrait face={person.face} crowned={leads(session.room.value!, person)} /></Acting></span>)}
   </button>
 }

@@ -126,9 +126,15 @@ const Half = ({ split, left, right, id, children }: { split: string; left: boole
 export const Tears = () => <g class="tears"><Part name="tear" x={-5.6} y={2.8} size={1} /><Part name="tear" x={5.8} y={3.2} size={1} /></g>
 
 /** Where a crown sits on each piece. That of a king is larger, so that it covers his cross. */
-const HEADS: Record<string, Point> = { P: [22, 6.4], R: [22.8, 8.6], B: [24, 9.4], N: [17.4, 8.4], Q: [22.5, 6.6], K: [22.5, 11.6] }
-/** A crown on the head of a piece. */
-export const Crown = ({ face }: { face: number }) => { const { letter, flip } = parts(face), [x, y] = HEADS[letter]; return <Part name="crown" x={flip ? 45 - x : x} y={y} size={letter === 'K' ? .98 : .84} /> }
+const HEADS: Record<string, Point> = { P: [22, 6.4], R: [22.8, 8.6], B: [24, 9.4], N: [17.4, 8.4], Q: [22.5, 13.4], K: [22.5, 11.6] }
+/** A crown on the head of a piece. The middle spike of a queen goes through hers: it is in front of the points and behind the band. */
+export function Crown({ face }: { face: number }) {
+  const { letter, flip, shape, split, paint: [left, right] } = parts(face), [clip] = useState(() => `spike-${++clips}`), [x, y] = HEADS[letter], size = letter === 'K' ? .98 : .84
+  const crown = <Part name="crown" x={flip ? 45 - x : x} y={y} size={size} />
+  if (letter !== 'Q') return crown
+  return <>{crown}<clipPath id={clip}><path d={`M14-6H31V${y - 1.5 * size}H14z`} /></clipPath><clipPath id={`${clip}-shape`}><path d={shape} /></clipPath>
+    <g clip-path={`url(#${clip})`}><g transform={flip ? MIRROR : undefined}><path d={shape} fill={PAPER} /><path d={shape} fill={left} />{left !== right && <g clip-path={`url(#${clip}-shape)`}><path d={split} fill={right} /></g>}<Part name="Q-wax" /><Part name="Q-line" /></g></g></>
+}
 
 /** Deals out the ways to stand about, so that characters next to each other never do the same thing at the same time. */
 let dealt = Math.floor(Math.random() * 7)

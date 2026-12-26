@@ -11,6 +11,7 @@ import { PIECE_NAMES } from './copy'
 import { LOOKS, Portrait, type Look } from './Critter'
 import { Acting, EMOTE_FOR, type Sent } from './Emote'
 import { Mate, Name, PieceIcon, place } from './parts'
+import { leads } from './Table'
 import { Called } from './Talk'
 
 /** A player's place: at the board in front, or on the tilted plane. */
@@ -125,7 +126,7 @@ export function Strip({ session, stage, seat, panel, table, on, chatting }: { se
         </div>
       </div>
       {/* At the far end from the pieces they hold, so that it is not taken for one of them. */}
-      {person && seated && <span class="tile"><Mate session={session} seat={seat} /><Acting sent={said.emote}><Portrait face={person.face} look={look} mood={winner === null ? undefined : winner === teamOf(seat) ? 'won' : 'lost'} /></Acting></span>}
+      {person && seated && <span class="tile"><Mate session={session} seat={seat} /><Acting sent={said.emote}><Portrait face={person.face} crowned={leads(room!, person)} look={look} mood={winner === null ? undefined : winner === teamOf(seat) ? 'won' : 'lost'} /></Acting></span>}
     </div>}
     {words && !me && !(chatting && words.line) && <span class={`bubble ${words.call ? 'bubble-call' : ''}`} key={words.key}>{words.call ? <Called call={words.call} seat={seat} /> : words.line!.text}</span>}
   </div></>

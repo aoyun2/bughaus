@@ -31,6 +31,20 @@ describe('lobby', () => {
     expect(room.state.people[4].name).toBe('P0 2')
     expect(room.state.host).toBe(room.state.people[0].id)
   })
+  it('closes soon after everyone has left, but waits for those who only lost their connection', () => {
+    const left = full()
+    for (const id of left.ids) left.room.leave(id, true)
+    now += 59_000
+    expect(left.room.isExpired).toBe(false)
+    now += 1000
+    expect(left.room.isExpired).toBe(true)
+    const lost = full()
+    for (const id of lost.ids) lost.room.leave(id)
+    now += 29 * 60_000
+    expect(lost.room.isExpired).toBe(false)
+    now += 60_000
+    expect(lost.room.isExpired).toBe(true)
+  })
   it('keeps the settings to the host', () => {
     const { room, say } = full()
     say(1, { t: 'config', patch: { time: 60 } })

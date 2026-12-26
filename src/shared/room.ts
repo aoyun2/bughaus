@@ -39,8 +39,10 @@ export interface SavedRoom {
 
 const COUNTDOWN = 3600
 const CHAT_KEPT = 60, REMOVED_KEPT = 200
-/** An empty room closes after this long. */
+/** A room where nobody is connected closes after this long. */
 const EMPTY_LIFE = 30 * 60_000
+/** The same once everyone has chosen to leave, which is long enough to come back after a wrong press. */
+const LEFT_LIFE = 60_000
 /** How long a seat is kept between games for someone whose connection dropped, for example while they share the link. */
 const HOLD = 90_000
 /** The same before the first game of a quick join, where a seat kept for someone who has gone keeps strangers waiting. */
@@ -181,8 +183,9 @@ export class Room {
     this.schedule()
   }
 
-  /** True once nobody has been here for long enough to close the room. */
-  get isExpired() { return this.saved.emptySince !== null && this.host.now() - this.saved.emptySince >= EMPTY_LIFE }
+  /** When the room closes if nobody comes, or null while someone is here. Nobody has a place in it any more once they have all left, and before the first person arrives. */
+  private get closes() { return this.saved.emptySince === null ? null : this.saved.emptySince + (this.state.people.some(p => !p.left) || this.saved.nextId === 1 ? EMPTY_LIFE : LEFT_LIFE) }
+  get isExpired() { return this.closes !== null && this.host.now() >= this.closes }
 
   receive(id: string, message: ClientMessage) {
     const person = this.person(id)
@@ -428,7 +431,7 @@ export class Room {
   private unready(id: string) { this.state.ready = this.state.ready.filter(other => other !== id) }
 
   private ready(id: string, ready: boolean) {
-    if (this.state.ready.includes(id) === ready) return
+    if (this.state.ready.includes(id) === ready || !nextPlayers(this.state).some(p => p?.id === id)) return
     if (ready) this.state.ready.push(id)
     else this.unready(id)
     if (nextPlayers(this.state).every(p => p && this.state.ready.includes(p.id))) return this.start()
@@ -618,6 +621,8 @@ export class Room {
   }
 
   private publish() {
+    // Only those who play the next game can be ready for it, so that whoever takes a place has to say so.
+    if (this.state.ready.length) { const next = nextPlayers(this.state); this.state.ready = this.state.ready.filter(id => next.some(p => p?.id === id)) }
     const now = this.host.now()
     this.timeReady()
     for (const p of this.state.people) if (p.online) this.host.send(p.id, { t: 'room', you: p.id, room: this.state, now })
@@ -634,10 +639,9 @@ export class Room {
 
   private schedule() {
     const flag = this.state.phase === 'playing' ? this.match?.nextFlag() ?? null : null
-    const close = this.saved.emptySince === null ? null : this.saved.emptySince + EMPTY_LIFE
     const now = this.host.now(), playing = this.state.phase === 'playing'
     const holds = this.state.people.flatMap(p => (p.away === null ? [] : playing ? [p.away + (p.seat === null ? HOLD : p.left ? COVER_TIME : RETURN_TIME)] : [p.away + this.hold, p.away + HOST_HOLD])).filter(at => at > now)
-    const times = [flag === null ? null : flag + MAX_LAG_CREDIT, close, this.state.readyBy ?? null, ...holds].filter(t => t !== null)
+    const times = [flag === null ? null : flag + MAX_LAG_CREDIT, this.closes, this.state.readyBy ?? null, ...holds].filter(t => t !== null)
     this.host.wake(times.length ? Math.min(...times) : null)
   }
 

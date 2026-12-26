@@ -26,10 +26,10 @@ async function shareLink(code: string) {
 export const Invite = ({ code, as = 'button second' }: { code: string; as?: string }) => <button type="button" class={as} onClick={() => ('share' in navigator && matchMedia('(pointer:coarse)').matches ? shareLink(code) : copyLink(code))}><Icon name="copy" />Invite</button>
 
 /** A room made by quick join, before its first game. Nobody there is in charge yet, and the game starts by itself. */
-const isPairing = ({ auto, games }: RoomState) => auto && !games
+export const isPairing = ({ auto, games }: RoomState) => auto && !games
 
-/** Whether someone wears the host's crown. Nobody leads while a quick game looks for its first players. */
-export const leads = (room: RoomState, person: Person | undefined) => person?.id === room.host && !isPairing(room)
+/** Whether someone wears the host's crown. */
+export const leads = (room: RoomState, person: Person | undefined) => person !== undefined && person.id === room.host
 
 /** A free place: the outlines of random pieces take turns there until somebody comes. */
 function Someone() {
@@ -247,7 +247,7 @@ export function SetupRules({ room: { config }, host, onOpen }: { room: RoomState
 }
 
 /** Before a game: who is on which team, who watches, the rules, and the button that starts it. */
-export function Lobby({ session, side, onRules, onThrees, onPerson, onSelf }: { session: Session; /** Whether there is room for the chat beside the page. */ side: boolean; onRules: () => void; onThrees: () => void; onPerson?: (person: Person, by: Element) => void; onSelf: () => void }) {
+export function Lobby({ session, side, onRules, onPerson, onSelf }: { session: Session; /** Whether there is room for the chat beside the page. */ side: boolean; onRules: () => void; onPerson?: (person: Person, by: Element) => void; onSelf: () => void }) {
   const room = session.room.value!, { config, code, listed } = room, host = session.isHost.value, pairing = isPairing(room), missing = seatsFor(config.boards).filter(s => !session.at(s)?.online).length, /** The host of a private room still needs players. */ inviting = host && !pairing && missing > 0, sent = useEmotes(session)
   const more = `${missing} ${missing === 1 ? 'player' : 'players'}`
   const page = useRef<HTMLDivElement>(null)
@@ -267,7 +267,7 @@ export function Lobby({ session, side, onRules, onThrees, onPerson, onSelf }: { 
   return <section class="lobby" data-way={way.last} data-boards={config.boards} aria-label="Lobby">
     <div class="lobby-main" ref={page}>
       <nav><button type="button" class="round named" onClick={() => go({ page: 'home' })}><Icon name="leave" />Leave</button>{(!inviting || listed) && <Invite code={code} as="round named" />}<SettingsButton /></nav>
-      <header>{pairing ? <div><small><Speed config={config} />{clockLabel(config)} {speedName(config)}</small><h1>Finding {more}</h1></div>
+      <header>{pairing ? <div><h1>Finding {more}</h1></div>
         : <div><strong aria-label={`Room code ${[...code].join(' ')}`}>{code}</strong></div>}{inviting && !listed &&
         // The room goes on the public list, where anyone online can take a seat.
         <button type="button" class="link" onClick={() => session.send({ t: 'listed', listed: true })}>Let anyone online join</button>}</header>
@@ -275,12 +275,11 @@ export function Lobby({ session, side, onRules, onThrees, onPerson, onSelf }: { 
         {team > 0 && <div class="versus"><span aria-hidden="true">vs</span>{host && !pairing && <button type="button" class="icon-button round" aria-label="Shuffle teams" title="Shuffle teams" onClick={() => session.send({ t: 'shuffle' })}><Icon name="shuffle" /></button>}</div>}
         <Team session={session} team={team} sent={sent} move={move} onPerson={onPerson} onSelf={onSelf} /></Fragment>)}</div>
       {!side && <div class="box table-talk"><Talk session={session} /></div>}
-      {!pairing && <SetupRules room={room} host={host} onOpen={onRules} />}
-      {pairing && config.boards === 3 && <button type="button" class="how" onClick={onThrees}>How 3v3 works</button>}
+      <SetupRules room={room} host={host && !pairing} onOpen={onRules} />
       {pairing ? null : !missing ? <Ready session={session} label="Ready" /> : !host ? <p class="waiting">Waiting for {more}</p>
         : listed ? <button type="button" class="button looking" onClick={() => session.send({ t: 'listed', listed: false })}>Finding {more}<em>Stop</em></button>
         : <Invite code={code} as="button main" />}
-      {!pairing && <Watchers session={session} sent={sent} onPerson={onPerson} />}
+      <Watchers session={session} sent={sent} onPerson={pairing ? undefined : onPerson} />
     </div>
     {side && <div class="docked box"><Talk session={session} /></div>}
   </section>

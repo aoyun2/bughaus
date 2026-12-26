@@ -21,7 +21,7 @@ import { Arrive, PlayerSheet } from './Player'
 import { Brilliant, Icon, PieceIcon, place } from './parts'
 import { LOOKS, Portrait } from './Critter'
 import { Rules, ThreesSheet } from './Rules'
-import { CrowdSheet, Lobby, PersonMenu, useMedia } from './Table'
+import { CrowdSheet, isPairing, Lobby, PersonMenu, useMedia } from './Table'
 import { Result } from './Result'
 import { settingsOpen } from './Settings'
 import { StageHost } from './StageHost'
@@ -154,7 +154,7 @@ function Sheets({ session, open, setOpen }: { session: Session; open: Open; setO
   return <>
     {open === 'crowd' && <CrowdSheet session={session} onClose={close} />}
     {open === 'threes' && <ThreesSheet onClose={close} />}
-    {open === 'rules' && <Rules room={room} host={host ? null : session.person(room.host)?.name ?? ''} onListed={listed => session.send({ t: 'listed', listed })} onChange={patch => session.send({ t: 'config', patch })} onThrees={() => setOpen('threes')} onClose={close} />}
+    {open === 'rules' && <Rules room={room} host={host && !isPairing(room) ? null : isPairing(room) ? '' : session.person(room.host)?.name ?? ''} onListed={listed => session.send({ t: 'listed', listed })} onChange={patch => session.send({ t: 'config', patch })} onThrees={() => setOpen('threes')} onClose={close} />}
     {open === 'name' && <PlayerSheet onDone={() => session.send({ t: 'name', name: name.value, face: face.value })} onClose={close} />}
     {person && <PersonMenu session={session} person={person} by={(open as { by: Element }).by} onClose={close} />}
   </>
@@ -166,7 +166,7 @@ const leave = (session: Session) => { session.leave(); forgetGame(session.room.v
 function Before({ session }: { session: Session }) {
   const [open, setOpen] = useState<Open>(null), docked = useMedia('(min-width:1000px) and (min-height:560px)')
   return <>
-    <Lobby session={session} side={docked} onRules={() => setOpen('rules')} onThrees={() => setOpen('threes')} onPerson={session.isHost.value ? ({ id }, by) => setOpen({ id, by }) : undefined} onSelf={() => setOpen('name')} />
+    <Lobby session={session} side={docked} onRules={() => setOpen('rules')} onPerson={session.isHost.value ? ({ id }, by) => setOpen({ id, by }) : undefined} onSelf={() => setOpen('name')} />
     <Sheets session={session} open={open} setOpen={setOpen} />
   </>
 }

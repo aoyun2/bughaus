@@ -34,7 +34,7 @@ const configs = (random: () => number): Partial<MatchConfig> => {
 class World {
   now = 1_000_000
   wake: number | null = null
-  saved: SavedRoom = Room.blank('BCDF', 1_000_000, { listed: true })
+  saved: SavedRoom
   room: Room
   /** What each connected person's browser would know. */
   views = new Map<string, { room: RoomState; match: Match | null }>()
@@ -42,7 +42,7 @@ class World {
   keys = 0
   log: string[] = []
 
-  constructor(readonly random: () => number) { this.room = new Room(this.saved, this.host) }
+  constructor(readonly random: () => number, auto: boolean) { this.saved = Room.blank('BCDF', 1_000_000, { listed: true, auto }); this.room = new Room(this.saved, this.host) }
 
   host: RoomHost = {
     now: () => this.now, save: () => {}, wake: at => { this.wake = at },
@@ -148,7 +148,15 @@ class World {
     for (const id of line) expect(people.find(p => p.id === id)?.seat, 'someone in line has a seat or is gone').toBeNull()
     expect(people.length).toBeLessThanOrEqual(MAX_PEOPLE)
     if (people.some(p => p.online)) {
-      expect(people.some(p => p.id === state.host), 'no host').toBe(true)
+      const host = people.find(p => p.id === state.host)
+      expect(host, 'no host').toBeDefined()
+      expect(host!.left, 'the host has left').toBeFalsy()
+      if (state.phase !== 'playing' && !host!.online) expect(this.wake, 'nothing will replace a host who is gone').toBeLessThanOrEqual(Math.max(this.now, host!.away! + 20_000))
+      if (state.phase === 'lobby' && line.some(id => people.find(p => p.id === id)!.online)) expect(people.filter(p => p.seat !== null).length, 'someone waits while a seat is free').toBe(state.config.boards * 2)
+      if (state.phase !== 'playing') expect(nextPlayers(state).every(p => p && state.ready.includes(p.id)), 'everyone is ready and nothing starts').toBe(false)
+    } else {
+      expect(this.wake, 'an empty room never closes').not.toBeNull()
+      if (this.saved.nextId > 1 && !people.some(p => !p.left)) expect(this.wake, 'a room stays open after everyone left').toBeLessThanOrEqual(this.saved.emptySince! + 60_000)
     }
     for (const id of Object.values(this.saved.keys)) expect(people.some(p => p.id === id), 'a key without a person').toBe(true)
     expect(Object.keys(this.saved.keys).length, 'people without keys').toBe(people.length)
@@ -214,7 +222,7 @@ describe('a room given random events', () => {
     it(`keeps its rules, seed ${seed}`, () => {
       // The room shuffles seats and picks starting positions at random, which has to be repeatable too.
       vi.spyOn(Math, 'random').mockImplementation(numbers(seed + 1e6))
-      const world = new World(numbers(seed))
+      const world = new World(numbers(seed), seed % 2 === 0)
       try { for (let i = 0; i < STEPS && !world.room.isExpired; i++) world.step() }
       catch (error) { (error as Error).message += `\n--- last events\n${world.log.slice(-8).join('\n')}`; throw error }
     }, 30_000)
