@@ -149,8 +149,6 @@ export type ServerMessage =
   | { t: 'pong'; at: number; now: number }
   /** Asks for any answer, to find connections that died without closing. */
   | { t: 'hey' }
-  /** When the code that is running was deployed, sent first on every connection. A page that hears two different times loads itself again. */
-  | { t: 'version'; at: number }
   | { t: 'error'; code: ErrorCode }
 
 /** What it takes to follow a game without being in the room. */
@@ -158,7 +156,6 @@ export type WatchMessage = Extract<ServerMessage, { t: 'room' | 'move' }>
 
 /** Sent to people on the home page. */
 export type LobbyMessage =
-  | { t: 'version'; at: number }
   /** The public list, whenever it changes. */
   | { t: 'rooms'; rooms: ListedRoom[] }
   /** The public game shown on the home page, as it is played; null when there is none. */
@@ -225,9 +222,6 @@ export const makeCode = (hall: number, random: () => number = Math.random) => {
 
 /** Whether someone who watches can play on for this person now. */
 export const isCoverable = (p: Person, now: number) => p.seat !== null && !p.online && (p.left === true || (p.away !== null && now - p.away >= COVER_AFTER))
-
-/** The header in which the site's Worker tells the game servers when the site was deployed, which they pass on to the page. */
-export const SITE_VERSION = 'x-site-version'
 
 /** What someone sees of a room in a chat where its link was posted. */
 export interface RoomCard { host: string; boards: MatchConfig['boards']; variant: Variant; clock: Pick<MatchConfig, 'time' | 'increment' | 'delay'> }

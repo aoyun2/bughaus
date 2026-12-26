@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers'
 import { tagOf, type Present } from '../shared/crowd'
-import { isKey, makeCode, SITE_VERSION, type ClientMessage, type ListedRoom, type RoomCard, type ServerMessage, type WatchMessage } from '../shared/protocol'
+import { isKey, makeCode, type ClientMessage, type ListedRoom, type RoomCard, type ServerMessage, type WatchMessage } from '../shared/protocol'
 import { Room, type RoomHost, type RoomOptions, type SavedRoom } from '../shared/room'
 import type { BoardCount } from '../shared/seats'
 import type { Env } from './env'
@@ -51,8 +51,6 @@ export interface HallReport {
 
 /** When the code that is running was deployed. */
 export const deployed = (env: Env) => Date.parse(env.VERSION?.timestamp ?? '') || 0
-/** When the site that passed on this request was deployed. */
-export const siteOf = (request: Request) => Date.parse(request.headers.get(SITE_VERSION) ?? '') || 0
 
 export const ROWS_MAX = 40
 export const clockKey = (time: number, increment: number, boards: BoardCount) => `${time}+${increment} on ${boards}`
@@ -248,7 +246,6 @@ export class Hall extends DurableObject<Env> {
     if (resource === 'watch' && !table?.isPlaying) return new Response(null, { status: 404 })
     const { 0: client, 1: server } = new WebSocketPair()
     this.ctx.acceptWebSocket(server)
-    if (resource !== 'watch') server.send(JSON.stringify({ t: 'version', at: siteOf(request) } satisfies ServerMessage))
     if (!table) {
       server.send(JSON.stringify({ t: 'error', code: 'missing' } satisfies ServerMessage))
       server.close(4004, 'missing')

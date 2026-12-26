@@ -1,6 +1,11 @@
 import { defineConfig } from 'vite'
 
+const builtAt = Date.now()
+
 export default defineConfig({
+  define: { __BUILT_AT__: builtAt },
+  // An open page compares this file with its own `__BUILT_AT__` to find out about an update.
+  plugins: [{ name: 'version', generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.json', source: String(builtAt) }) } }],
   base: process.env.BASE_PATH ?? '/',
   oxc: { jsx: { runtime: 'automatic', importSource: 'preact' } },
   worker: { format: 'es' },

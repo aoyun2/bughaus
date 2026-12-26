@@ -2,7 +2,7 @@ import type { BoardCount } from '../../shared/seats'
 import type { MatchConfig } from '../../shared/config'
 import type { ClientMessage, Hello, LobbyMessage, ServerMessage } from '../../shared/protocol'
 import { BEAT, BEAT_EVERY } from '../../shared/protocol'
-import { heardVersion } from './version'
+import { checkVersion } from './version'
 
 /** `replaced`: the same player has connected from another tab. */
 export type LinkStatus = 'connecting' | 'open' | 'lost' | 'replaced'
@@ -57,6 +57,7 @@ export class Link {
     url.protocol = url.protocol.replace('http', 'ws')
     const socket = this.socket = new WebSocket(url)
     socket.onopen = () => {
+      void checkVersion()
       socket.send(JSON.stringify(this.hello()))
       this.expect(OPENING)
     }
@@ -66,7 +67,6 @@ export class Link {
       this.expect(SILENCE)
       this.show('open')
       if (message.t === 'hey') this.send({ t: 'here' })
-      else if (message.t === 'version') heardVersion(message.at)
       else this.events.message(message)
     }
     socket.onclose = ({ code }) => {
@@ -131,7 +131,7 @@ export const roomExists = async (id: string) => ((await (await api(`rooms/${id}`
 const AWAY_AFTER = 5000
 
 /** Follows the home page's server, and tells it who is here. */
-export function watchLobby(onMessage: (message: Exclude<LobbyMessage, { t: 'version' }>) => void, me: () => Omit<Hello, 't'>) {
+export function watchLobby(onMessage: (message: LobbyMessage) => void, me: () => Omit<Hello, 't'>) {
   let socket: WebSocket | null = null, timer = 0, ended = false
   const introduce = () => { if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ t: 'me', ...me() } satisfies Hello)) }
   const connect = () => {
@@ -141,10 +141,9 @@ export function watchLobby(onMessage: (message: Exclude<LobbyMessage, { t: 'vers
     socket.onmessage = ({ data }) => { 
       if (data === BEAT) return
       const message = JSON.parse(data) as LobbyMessage
-      if (message.t === 'version') heardVersion(message.at)
-      else onMessage(message)
+      onMessage(message)
     }
-    socket.onopen = introduce
+    socket.onopen = () => { introduce(); void checkVersion() }
     socket.onclose = () => { if (!ended) timer = window.setTimeout(connect, 3000 + Math.random() * 3000) }
   }
   const drop = () => { clearTimeout(timer); if (socket) { socket.onclose = null; socket.close() } socket = null }

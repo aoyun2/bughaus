@@ -33,7 +33,7 @@ Open http://localhost:5173. The game server runs on port 8787. To try a game alo
 
 ## Hosting
 
-Bughaus runs on Cloudflare Workers and fits in the free plan. It is two Workers: `bughaus` serves the site and `bughaus-games` runs the games. Deploying a Worker restarts the games in it, so with two of them the site can be updated while people play. Change the addresses under `routes` in `wrangler.jsonc` to your own domain, or remove them. Then run `npx wrangler login` once and `npm run deploy`, which deploys the games first because the site needs them.
+Bughaus runs on Cloudflare Workers and fits in the free plan. It is two Workers: `bughaus` serves the site and `bughaus-games` runs the games. Deploying a Worker restarts the games in it, so with two of them the site can be updated while people play. Change the addresses under `routes` in `wrangler.jsonc` and `src/games/wrangler.jsonc` to your own domain, or remove them. Then run `npx wrangler login` once and `npm run deploy`, which deploys the games first because the site needs them.
 
 To deploy whenever you push, connect the repository to both Workers in the Cloudflare dashboard. The deploy command of `bughaus-games` is `npx wrangler deploy -c src/games/wrangler.jsonc`. Under its build watch paths, include `src/games/*`, `src/shared/*` and `package-lock.json`, so that it is only deployed when the games change.
 
@@ -41,7 +41,7 @@ Rooms are spread over up to 20 Durable Objects, called halls. A hall keeps the c
 
 The halls are filled one at a time because Cloudflare bills an object for the time it is awake. The free plan allows 13,000 GB-s of Durable Object time and 100,000 requests a day, and one object that is awake all day uses about 10,800 GB-s. Loading the site does not count as a request. When a limit is reached, the game server stops until the next day and nothing is billed.
 
-One network can open 60 rooms and make 180 other requests in a minute. The limits are in `wrangler.jsonc`.
+One network can open 60 rooms and make 180 other requests in a minute. The limits are in `src/games/wrangler.jsonc`.
 
 `scripts/load-test.mts` fills a local server with simulated games and measures how long moves take. The commands are at the top of the file.
 
@@ -50,8 +50,8 @@ One network can open 60 rooms and make 180 other requests in a minute. The limit
 | Path | Contents |
 | --- | --- |
 | `src/shared` | The rules, clocks, matches and rooms. The server and the browser run the same code. |
-| `src/games` | The Worker that runs the games: the halls that hold the rooms, and the lobby. |
-| `src/site` | The Worker that serves the site. It passes requests and connections on to the games. |
+| `src/games` | The Worker that runs the games: the HTTP API, the halls that hold the rooms, and the lobby. |
+| `src/site` | The Worker that serves the site, with a title and a description for each room's link. |
 | `src/client/session.ts` | One player's connection to a room. It shows your move immediately, and the server then confirms or corrects it. |
 | `src/client/scene` | The layout, the perspective, dragging, and the animations between boards. |
 | `src/client/board` | The drawing of one board on a canvas. |

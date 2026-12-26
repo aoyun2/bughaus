@@ -11,18 +11,10 @@
   "build": { "command": "npm run build" },
   // The Worker answers the API and every address that is not one of these files, which are mostly links to rooms.
   "assets": { "directory": "dist", "binding": "ASSETS", "not_found_handling": "none" },
-  "durable_objects": {
-    "bindings": [
-      { "name": "HALL", "class_name": "Hall", "script_name": "bughaus-games" },
-      { "name": "LOBBY", "class_name": "Lobby", "script_name": "bughaus-games" }
-    ]
-  },
-  // Requests from one network in a minute. A school or a cafe can share one address, so these stop floods and not groups.
-  "ratelimits": [
-    { "name": "OPENS", "namespace_id": "1", "simple": { "limit": 60, "period": 60 } },
-    { "name": "JOINS", "namespace_id": "2", "simple": { "limit": 180, "period": 60 } }
-  ],
-  // Says when the site was deployed, so that a page that has been open since before that can tell.
-  "version_metadata": { "binding": "VERSION" },
+  // The games are in a Worker of their own, in src/games.
+  "services": [{ "binding": "GAMES", "service": "bughaus-games" }],
+  "durable_objects": { "bindings": [{ "name": "HALL", "class_name": "Hall", "script_name": "bughaus-games" }] },
+  // Pages of rooms, from one network in a minute.
+  "ratelimits": [{ "name": "JOINS", "namespace_id": "2", "simple": { "limit": 180, "period": 60 } }],
   "observability": { "enabled": true }
 }
