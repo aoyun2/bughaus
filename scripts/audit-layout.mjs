@@ -91,7 +91,7 @@ await Promise.all([0, 1].map(async lane => {
     await close()
     await page.locator('.pairing button:visible').first().click(); await look('waiting', 900); await button('Leave').click(); await page.waitForTimeout(400)
     if (three) { await page.getByRole('radio', { name: '3v3' }).click(); await page.locator('.pairing button:visible').first().click(); await look('waiting-3v3', 900); await button('How 3v3 works').click(); await look('waiting-how'); await close(); await button('Leave').click(); await page.waitForTimeout(400) }
-    await button('Create a room').click(); await page.waitForSelector('.lobby')
+    await button('Play with friends').click(); await page.waitForSelector('.lobby')
     await look('room', 700)
     // Four more people, one of them without a seat, join over plain connections.
     const code = new URL(page.url()).pathname.slice(1), others = []

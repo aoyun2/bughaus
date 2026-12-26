@@ -24,10 +24,10 @@
 /* The rest steps back while one is open. */
 .sheet-body:has(.tip) :is(.rule,.slider,.presets,.credits,.variants,.about-variant):not(:has(.tip)){opacity:.18}
 @keyframes tip{from{transform:scale(.96);opacity:0}}
-.rule+.rule{border-top:1px solid var(--line)}
+.rule+.rule{border-top:1px solid var(--hair)}
 .rule>div:first-child{min-width:min(9.5em,100%);flex:1}.rule b{font-weight:650}.rule>input[type=range]{flex:1 1 150px}
 .crowd{margin:6px 0 14px}
-.crowd li{display:flex;align-items:center;gap:10px;min-height:48px;font-weight:650}.crowd li+li{border-top:1px solid var(--line)}
+.crowd li{display:flex;align-items:center;gap:10px;min-height:48px;font-weight:650}.crowd li+li{border-top:1px solid var(--hair)}
 .crowd .critter{width:40px;margin:4px 0}.crowd i{width:1.4em;font-style:normal;color:var(--dim);font-variant-numeric:tabular-nums}.crowd small{color:var(--dim)}.crowd .icon{width:18px;height:18px}.crowd .icon-button{margin:0 -10px 0 auto}
 
 .choices{display:flex;flex:none;padding:4px}
@@ -74,7 +74,7 @@ input[type=range]:disabled{opacity:.7;cursor:default}
   :is(.sheet-rules,.sheet-settings) .sheet>header{padding-block:2px}:is(.sheet-rules,.sheet-settings) .tabs{position:absolute;top:8px;left:216px;right:58px;padding:0}
   :is(.sheet-rules,.sheet-settings) .sheet-body{columns:2;column-gap:30px;column-fill:balance;height:min(248px,100dvh - 72px)}
   :is(.sheet-rules,.sheet-settings) :is(.rule,.slider,.presets,.variants,.about-variant,.samples,.preview,.credits){break-inside:avoid}:is(.sheet-rules,.sheet-settings) .rule+.rule{border:0}.sheet-rules .clock-picker{display:contents}
-  .sheet-rules .sheet-body{padding-block:0 4px}.sheet-rules .slider{padding-top:0}.sheet-rules .clock-picker .presets{padding:0}.sheet-rules .choices button{padding:0 9px}.sheet-rules .rule>div:first-child{min-width:8em}
+  .sheet-rules .sheet-body{columns:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:4px 30px;padding-block:0 4px}.sheet-rules .slider{padding-top:0}.sheet-rules .clock-picker .presets{padding:0}.sheet-rules .choices button{padding:0 9px}.sheet-rules .rule>div:first-child{min-width:8em}
   .sheet-player .sheet{width:min(460px,100%)}
 }
 @media(max-height:520px) and (orientation:landscape){.sheet-person .stack{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sheet-person .stack .button{padding:0 6px;font-size:15px}.sheet-person .rule{padding-top:0}}

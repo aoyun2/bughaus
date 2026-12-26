@@ -2,7 +2,6 @@ import type { BoardCount } from '../../shared/seats'
 import type { MatchConfig } from '../../shared/config'
 import type { ClientMessage, Hello, LobbyMessage, ServerMessage } from '../../shared/protocol'
 import { BEAT, BEAT_EVERY } from '../../shared/protocol'
-import { isInRoom } from '../identity'
 import { heardVersion } from './version'
 
 /** `replaced`: the same player has connected from another tab. */
@@ -134,26 +133,18 @@ const AWAY_AFTER = 5000
 /** Follows the home page's server, and tells it who is here. */
 export function watchLobby(onMessage: (message: Exclude<LobbyMessage, { t: 'version' }>) => void, me: () => Omit<Hello, 't'>) {
   let socket: WebSocket | null = null, timer = 0, ended = false
-  /** Someone who is in a room in another tab is counted there. */
-  let counted = false
-  const introduce = async () => {
-    if (await isInRoom()) { if (counted) { drop(); connect() } return }
-    if (socket?.readyState !== WebSocket.OPEN) return
-    counted = true
-    socket.send(JSON.stringify({ t: 'me', ...me() } satisfies Hello))
-  }
+  const introduce = () => { if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ t: 'me', ...me() } satisfies Hello)) }
   const connect = () => {
     const url = new URL(`${import.meta.env.BASE_URL}api/lobby`, location.href)
     url.protocol = url.protocol.replace('http', 'ws')
     socket = new WebSocket(url)
-    counted = false
     socket.onmessage = ({ data }) => { 
       if (data === BEAT) return
       const message = JSON.parse(data) as LobbyMessage
       if (message.t === 'version') heardVersion(message.at)
       else onMessage(message)
     }
-    socket.onopen = () => void introduce()
+    socket.onopen = introduce
     socket.onclose = () => { if (!ended) timer = window.setTimeout(connect, 3000 + Math.random() * 3000) }
   }
   const drop = () => { clearTimeout(timer); if (socket) { socket.onclose = null; socket.close() } socket = null }
@@ -163,16 +154,11 @@ export function watchLobby(onMessage: (message: Exclude<LobbyMessage, { t: 'vers
     clearTimeout(leaving)
     if (document.hidden) leaving = window.setTimeout(drop, AWAY_AFTER)
     else if (socket?.readyState !== WebSocket.OPEN) { drop(); connect() }
-    else void introduce()
   }
-  const beat = setInterval(async () => {
-    if (socket?.readyState === WebSocket.OPEN) socket.send(BEAT)
-    // They went into a room in another window, or came out of one.
-    if (await isInRoom() === counted) void introduce()
-  }, BEAT_EVERY)
+  const beat = setInterval(() => { if (socket?.readyState === WebSocket.OPEN) socket.send(BEAT) }, BEAT_EVERY)
   addEventListener('pagehide', drop)
   addEventListener('pageshow', wake)
   document.addEventListener('visibilitychange', wake)
   connect()
-  return { introduce: () => void introduce(), stop() { ended = true; clearTimeout(leaving); clearInterval(beat); removeEventListener('pagehide', drop); removeEventListener('pageshow', wake); document.removeEventListener('visibilitychange', wake); drop() } }
+  return { introduce, stop() { ended = true; clearTimeout(leaving); clearInterval(beat); removeEventListener('pagehide', drop); removeEventListener('pageshow', wake); document.removeEventListener('visibilitychange', wake); drop() } }
 }

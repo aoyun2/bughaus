@@ -7,7 +7,7 @@
  */
 @font-face{font-family:'Bughaus Ink';src:url(../art/ink.woff2) format('woff2');font-display:block}
 :root{
-  --table:#ffcb2e;--ink:#17140f;--red:#e23b2a;--card:#fffdf6;--inset:#efeeeb;--dim:#595650;--line:#16140f1a;
+  --table:#ffcb2e;--ink:#17140f;--red:#e23b2a;--card:#fffdf6;--inset:#efeeeb;--dim:#595650;--hair:#16140f1a;
   --us:#fcbf1a;
   --r:14px;
   /* The corners of the boards. */
@@ -29,7 +29,7 @@ h1,h2,.button,.clock,.pairing,.setup-code strong,.score strong{font-family:var(-
 h2{font-size:25px;letter-spacing:-.025em;word-spacing:.06em;line-height:1.15}
 h3{font-size:16px;font-weight:700}
 svg{display:block;flex:none}
-:focus{outline:none}:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+:focus{outline:none}:focus-visible{border-radius:var(--r);outline:3px solid var(--ink);outline-offset:2px}
 ::selection{background:var(--us);color:var(--ink)}
 [hidden]{display:none!important}
 *{scrollbar-width:none}*::-webkit-scrollbar{display:none}
@@ -50,9 +50,8 @@ svg{display:block;flex:none}
 .waiting{display:grid;place-items:center;min-height:54px;font-weight:600;text-align:center}
 .text{width:100%;height:56px;padding:0 18px;font-size:19px;font-weight:650}
 .notice{position:fixed;z-index:60;top:calc(env(safe-area-inset-top) + 10px);left:12px;right:12px;display:flex;justify-content:center;pointer-events:none}
-.notice span,.lost{padding:12px 20px;color:#fff;font-weight:650}
+.notice span{padding:12px 20px;color:#fff;font-weight:650}
 .notice span{animation:notice .2s ease-out}
-.lost{position:absolute;z-index:50;top:calc(env(safe-area-inset-top) + 10px);left:50%;transform:translateX(-50%);white-space:nowrap}
 @keyframes notice{from{transform:translateY(-160%)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01s!important;transition-duration:.01s!important}}
 .fits{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

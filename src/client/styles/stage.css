@@ -113,8 +113,8 @@
 @media(max-width:760px),(max-height:520px){
   .time-bar{display:none}.card.card::before{filter:none}.strip[data-color=black] .card::before{border-image-source:var(--black-1);background-image:linear-gradient(#25211b 0 0)}
   .card[data-low] .time{color:var(--red);opacity:1}
-  /* An emote stands in for the character there, so that it covers no buttons and no board. */
-  .tile .acting{--wide:max(112%,52px)}
 }
+/* An emote in the place of a character is a little larger than it. */
+.tile .acting{--wide:max(112%,52px)}
 /* A small heart by the head of whoever is on the player's team. */
 .mate{position:absolute;z-index:1;left:1%;top:6%;width:37%;height:37%;overflow:visible;rotate:-12deg}.mate path{fill:var(--red);stroke:var(--ink);stroke-width:2.8;stroke-linejoin:round}

@@ -196,11 +196,18 @@ function useDrag(session: Session, page: RefObject<HTMLElement | null>, spots: R
   }, [session])
 }
 
+/** The seconds until something happens. */
+function TimeLeft({ session, until }: { session: Session; until: number }) {
+  const rest = () => Math.max(0, Math.ceil((until - session.now()) / 1000)), [seconds, set] = useState(rest)
+  useEffect(() => { set(rest()); const timer = setInterval(() => set(rest()), 250); return () => clearInterval(timer) }, [until])
+  return <small>{seconds} sec left</small>
+}
+
 /** Says that the player is ready for the next game, which starts with the last of them, and then how many are not. */
 export function Ready({ session, label }: { session: Session; label: string }) {
   const room = session.room.value!, me = session.me.value, next = nextPlayers(room).filter(p => p !== null), late = next.filter(p => !room.ready.includes(p.id)), waiting = late.length === 1 ? `${late[0].name} isn’t ready` : `${late.length} players aren’t ready`
   if (!next.some(p => p.id === me)) return <p class="waiting">{waiting}</p>
-  if (!room.ready.includes(me)) return <button type="button" class="button main" onClick={() => session.send({ t: 'ready', ready: true })}>{label}</button>
+  if (!room.ready.includes(me)) return <button type="button" class="button main" onClick={() => session.send({ t: 'ready', ready: true })}>{label}{room.readyBy !== undefined && <TimeLeft session={session} until={room.readyBy} />}</button>
   return <button type="button" class="button looking" onClick={() => session.send({ t: 'ready', ready: false })}><span>{waiting}</span><em>Cancel</em></button>
 }
 
@@ -218,7 +225,7 @@ export function SetupRules({ room: { config }, host, onOpen }: { room: RoomState
 
 /** Before a game: who is on which team, who watches, the rules, and the button that starts it. */
 export function Lobby({ session, side, moving, onMove, onRules, onThrees, onPerson, onSelf, onCrowd }: { session: Session; /** Whether there is room for the chat beside the page. */ side: boolean; /** The person for whom the host is choosing a place. */ moving: string | null; onMove: (id: string | null) => void; onRules: () => void; onThrees: () => void; onPerson?: (person: Person) => void; onSelf: () => void; onCrowd: () => void }) {
-  const room = session.room.value!, { config, code, listed } = room, host = session.isHost.value, pairing = isPairing(room), missing = seatsFor(config.boards).filter(s => !session.at(s)?.online).length, said = useSaying(session)
+  const room = session.room.value!, { config, code, listed } = room, host = session.isHost.value, pairing = isPairing(room), missing = seatsFor(config.boards).filter(s => !session.at(s)?.online).length, /** The host of a private room still needs players. */ inviting = host && !pairing && missing > 0, said = useSaying(session)
   const more = `${missing} ${missing === 1 ? 'player' : 'players'}`
   const page = useRef<HTMLDivElement>(null)
   /** The host can put anyone anywhere. Everyone else can take a free seat, or change places with a partner. */
@@ -234,7 +241,10 @@ export function Lobby({ session, side, moving, onMove, onRules, onThrees, onPers
     <div class="lobby-main" ref={page}>
       <nav><button type="button" class="round leave" onClick={() => go({ page: 'home' })}><Icon name="leave" />Leave</button><SettingsButton /></nav>
       <header>{pairing ? <div><small><Speed config={config} />{clockLabel(config)} {speedName(config)}</small><h1>Finding {more}</h1></div>
-        : <div><strong aria-label={`Room code ${[...code].join(' ')}`}>{code}</strong></div>}<Invite code={code} /></header>
+        : <div><strong aria-label={`Room code ${[...code].join(' ')}`}>{code}</strong></div>}{inviting && !listed
+        // The room goes on the public list, where anyone online can take a seat.
+        ? <button type="button" class="link" onClick={() => session.send({ t: 'listed', listed: true })}>Let anyone online join</button>
+        : <Invite code={code} />}</header>
       <div class="teams">{([0, 1] as TeamNumber[]).map(team => <Fragment key={team}>
         {team > 0 && <div class="versus"><span aria-hidden="true">vs</span>{host && !pairing && <button type="button" class="icon-button round" aria-label="Shuffle teams" title="Shuffle teams" onClick={() => session.send({ t: 'shuffle' })}><Icon name="shuffle" /></button>}</div>}
         <Team session={session} team={team} said={said} moves={moves} onPerson={onPerson} onSelf={onSelf} /></Fragment>)}</div>
@@ -242,9 +252,8 @@ export function Lobby({ session, side, moving, onMove, onRules, onThrees, onPers
       {!pairing && <SetupRules room={room} host={host} onOpen={onRules} />}
       {pairing && config.boards === 3 && <button type="button" class="how" onClick={onThrees}>How 3v3 works</button>}
       {pairing ? null : !missing ? <Ready session={session} label="Ready" /> : !host ? <p class="waiting">Waiting for {more}</p>
-        // The room goes on the public list, where anyone online can take a seat.
         : listed ? <button type="button" class="button looking" onClick={() => session.send({ t: 'listed', listed: false })}>Finding {more}<em>Stop</em></button>
-        : <button type="button" class="button main" onClick={() => session.send({ t: 'listed', listed: true })}>Find players online</button>}
+        : <Invite code={code} main />}
       {!pairing && <Watchers session={session} said={said} onPerson={onPerson} />}
     </div>
     {side && <div class="docked box"><Talk session={session} onCrowd={onCrowd} /></div>}
@@ -276,7 +285,7 @@ export function PersonSheet({ session, person, onMove, onClose }: { session: Ses
 
 /** Everyone without a seat: first the queue, in order, and then those who only watch. */
 export function CrowdSheet({ session, onPick, onClose }: { session: Session; onPick: (person: Person) => void; onClose: () => void }) {
-  const room = session.room.value!, me = session.me.value, queue = room.line.flatMap(id => session.person(id) ?? []), rest = room.people.filter(p => p.seat === null && !room.line.includes(p.id))
+  const room = session.room.value!, me = session.me.value, queue = room.line.flatMap(id => session.person(id) ?? []), rest = room.people.filter(p => p.seat === null && p.online && !room.line.includes(p.id))
   const list = (people: Person[], numbered: boolean) => <ol class="crowd">{people.map((person, i) => <li key={person.id}>
     {numbered && <i>{i + 1}</i>}<Portrait face={person.face} /><span><Name>{person.name}</Name></span>{person.id === me && <small>You</small>}{person.id === room.host && <Icon name="crown" />}
     {session.isHost.value && person.id !== me && <button type="button" class="icon-button" aria-label={`Options for ${person.name}`} onClick={() => onPick(person)}><Icon name="more" /></button>}

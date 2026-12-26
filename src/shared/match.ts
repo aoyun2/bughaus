@@ -121,18 +121,20 @@ export class Match {
 
   /** When the next flag falls if nobody moves, or null when no clock is running. */
   nextFlag(): number | null {
-    const flags = this.all.flatMap(board => {
-      const { since, clocks } = this.state.boards[board]
-      if (since === null || !this.isRunning(board)) return []
-      return [since + clocks[index(this.boards[board].turn)] + this.config.delay * 1000]
-    })
+    const flags = this.all.flatMap(board => this.flagAt(board) ?? [])
     return flags.length ? Math.min(...flags) : null
+  }
+
+  private flagAt(board: BoardIndex): number | null {
+    const { since, clocks } = this.state.boards[board]
+    return since === null || !this.isRunning(board) ? null : since + clocks[index(this.boards[board].turn)] + this.config.delay * 1000
   }
 
   /** Ends every board whose side to move has run out of time. Returns whether anything ended. */
   checkFlags(now: number): boolean {
     let ended = false
-    for (const board of this.all) {
+    // After a pause of the server several flags can be down. The first to fall counts first.
+    for (const board of this.all.sort((a, b) => (this.flagAt(a) ?? 0) - (this.flagAt(b) ?? 0))) {
       if (!this.isRunning(board)) continue
       const color = this.boards[board].turn, seat = seatAt(board, color)
       if (this.state.boards[board].since === null || this.clock(seat, now) > 0) continue
