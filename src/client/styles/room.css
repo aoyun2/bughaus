@@ -38,8 +38,8 @@
 /* The width is for the players and the height for the chat, so both have a say in how large the players are. */
 .team .poke,.free .critter{width:var(--piece)}.lobby{--seats:2;--high:min(15dvh,150px)}.lobby[data-boards="3"]{--seats:3;--high:min(13dvh,120px)}.poke[data-away=true]{opacity:.45}
 .team .name{display:block;width:100%;min-height:1.2em;align-content:center;text-align:center;font-size:15px;font-weight:750;font-stretch:84%;line-height:1.2}.free b{font-size:15px;font-weight:750;font-stretch:84%;line-height:1.2}
-/* The tick of whoever is ready, and until then the host's crown, is at the foot of the piece, so that the name has the whole line. */
-.perch .icon-crown{position:absolute;right:-2%;bottom:4%;width:clamp(16px,var(--piece)*.22,34px);height:auto;aspect-ratio:1}
+/* The host's crown and the tick of whoever is ready are at the feet of the piece, so that the name has the whole line. */
+.host{position:absolute;left:-3%;bottom:2%;width:30%;overflow:visible;fill:var(--red);stroke:var(--ink);stroke-width:4;stroke-linejoin:round;pointer-events:none}:is(.watchers-row,.lineup,.crowd) .host{width:42%;left:-10%;stroke-width:4.6}
 .tick{position:absolute;right:3%;bottom:3%;width:24%;overflow:visible;fill:none;stroke-linecap:round;stroke-linejoin:round;animation:pop .2s cubic-bezier(.3,1.5,.5,1)}.tick path{stroke:var(--ink);stroke-width:8.4}.tick path+path{stroke:var(--red);stroke-width:4.4}
 .free{border-radius:var(--r)}.free b{color:var(--dim)}.free[data-link=true]:not(:disabled) b{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 /* A white shape on the yellow of the table. */
