@@ -126,7 +126,7 @@ function Seated({ session, layout, crowd }: { session: Session; layout: Layout; 
   return <>{places.map(([seat, row, down]) => {
     const now = acting[seat], face = session.player(seat)?.face ?? strangers[seat]
     return <div key={seat} class="seated" data-far={row === layout.own!.top || row === partner.top} data-stand={`${row.x + column * 6.55},${row.y + row.height * down},${column * 2.3}`}><div>
-      <Acting sent={now?.emote ? { key: now.key, emote: now.emote, face, other: session.player(opponentOf(seat))?.face ?? strangers[opponentOf(seat)] } : null}><Portrait face={face} look={now?.look} mood={now?.mood} /></Acting>
+      <Acting sent={now?.emote ? { key: now.key, emote: now.emote, face, other: (one => session.player(one)?.face ?? strangers[one])(seatsFor(2).filter(one => one !== seat)[now.key % 3]) } : null}><Portrait face={face} look={now?.look} mood={now?.mood} /></Acting>
     </div></div>
   })}</>
 }

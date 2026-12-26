@@ -30,7 +30,7 @@ function useSaid(session: Session, seat: Seat): Said {
     const stop = [
       session.on('chat', line => {
         if (!settings.value.bubbles || session.player(seat)?.id !== line.from) return
-        if (line.emote) show('emote', { key: line.id, emote: line.emote, face: line.face, other: session.player(opponentOf(seat))?.face }, EMOTE_FOR)
+        if (line.emote) show('emote', { key: line.id, emote: line.emote, face: line.face, other: line.other }, EMOTE_FOR)
         else show('words', { key: line.id, line }, 4200)
       }),
       session.on('call', ({ from, call }) => { if (from === seat) show('words', { key: Date.now() + Math.random(), call }, 3800) }),
@@ -109,11 +109,11 @@ function useActing(session: Session, seat: Seat): Look | undefined {
 /** One player, at their edge of the board: the pieces they hold, and a plate with their name, time and character. */
 export function Strip({ session, stage, seat, panel, table, leans, chatting }: { session: Session; stage: Stage | null; seat: Seat; panel: Panel; table: Table; leans: boolean; /** Whether the chat is in view, so that text is not shown twice. */ chatting: boolean; }) {
   void session.version.value
-  const room = session.room.value, seated = room?.phase !== 'lobby', person = session.player(seat), said = useSaid(session, seat), mine = session.seat.value, me = mine === seat, look = useActing(session, seat), winner = room?.phase === 'over' ? session.match?.outcome?.winner ?? null : null, end = panel.endsWith('top') ? 'top' : 'bottom', on = leans || panel.startsWith('back'), at = place(table[end], on), hand = table.hands?.[end], held = <Reserve session={session} stage={stage} seat={seat} own={me} front={panel.startsWith('front')} />, column = `${table.board.size / 8}px`
+  const room = session.room.value, seated = room?.phase !== 'lobby', person = session.player(seat), said = useSaid(session, seat), mine = session.seat.value, me = mine === seat, look = useActing(session, seat), front = panel.startsWith('front'), winner = room?.phase === 'over' ? session.match?.outcome?.winner ?? null : null, end = panel.endsWith('top') ? 'top' : 'bottom', on = leans || panel.startsWith('back'), at = place(table[end], on), hand = table.hands?.[end], held = <Reserve session={session} stage={stage} seat={seat} own={me} front={front} />, column = `${table.board.size / 8}px`
   const given = session.match?.state.boards[boardOf(seat)].checks[colorOf(seat) === 'white' ? 0 : 1] ?? 0, { words } = said
   return <>
   {hand && <div class="strip hand" {...place(hand, on)} style={{ ...place(hand, on).style, '--high': `${hand.height}px`, '--column': column }} data-panel={panel} data-solid data-mine={me}>{held}</div>}
-  <div class="strip" {...at} style={{ ...at.style, '--high': `${table.top.height}px`, '--column': column, '--beside': `${table.side?.width ?? 0}px` }} data-panel={panel} data-stack={table.top.height >= 34} data-color={colorOf(seat)} data-solid data-mine={me} data-side={teamOf(seat) === (mine === null ? 0 : teamOf(mine)) ? 'us' : 'them'}>
+  <div class="strip" {...at} style={{ ...at.style, '--high': `${table.top.height}px`, '--column': column, '--beside': `${table.side?.width ?? 0}px`, '--plate': hand || front ? undefined : `${table.side ? table.side.width - 10 : Math.max(124, table.board.size * 3 / 8)}px` }} data-panel={panel} data-lined={Boolean(hand)} data-stack={table.top.height >= 34} data-color={colorOf(seat)} data-solid data-mine={me} data-side={teamOf(seat) === (mine === null ? 0 : teamOf(mine)) ? 'us' : 'them'}>
     {!hand && held}
     {(person || !room || seated) && <div class="plate">
       <div class="card">

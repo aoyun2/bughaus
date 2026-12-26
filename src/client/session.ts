@@ -4,11 +4,14 @@ import { batch, computed, signal } from '@preact/signals'
 import type { PocketRole } from '../shared/board'
 import { boardOf, colorOf, seatOf, teamOf, type BoardCount, type BoardIndex, type Seat } from '../shared/seats'
 import { Match, type BoardState, type MoveEvent, type MoveRequest } from '../shared/match'
-import type { Call, ChatLine, ClientMessage, ErrorCode, Person, RoomState, ServerMessage } from '../shared/protocol'
+import { randomFace, type Call, type ChatLine, type ClientMessage, type ErrorCode, type Person, type RoomState, type ServerMessage } from '../shared/protocol'
 import { Engine } from './engine/Engine'
 import { gradeMove, type Grade } from './engine/grade'
 import type { Link, LinkStatus } from './net/link'
 import { settings } from './settings'
+
+/** A line of the chat, with whoever else is in its emote. */
+export type Line = ChatLine & { other?: number }
 
 export interface SessionEvents {
   /** A move was played here or arrived. `own` moves are already where the player put them. */
@@ -22,7 +25,7 @@ export interface SessionEvents {
   /** Someone plays on for this player, who was gone for too long. */
   covered: Person | undefined
   grade: { event: MoveEvent; grade: Grade }
-  chat: ChatLine
+  chat: Line
   call: { from: Seat; call: Call }
   error: ErrorCode
 }
@@ -50,7 +53,7 @@ export class Session {
   readonly room = signal<RoomState | null>(null)
   readonly me = signal('')
   readonly status = signal<LinkStatus>('connecting')
-  readonly chat = signal<ChatLine[]>([])
+  readonly chat = signal<Line[]>([])
   /** Lines the browser adds itself count down from zero, so that they never share a number with the server's. */
   private notes = 0
   /** The last line about the rules, and what they were before it. */
@@ -182,9 +185,10 @@ export class Session {
       case 'room': return this.adopt(message)
       case 'move': return this.arrive(message)
       case 'chat':
-        this.chat.value = [...this.chat.value, message.line].slice(-80)
+        const line = this.cast(message.line)
+        this.chat.value = [...this.chat.value, line].slice(-80)
         if (message.line.from !== this.me.value) this.unread.value++
-        this.emit('chat', message.line)
+        this.emit('chat', line)
         return
       case 'call': {
         const person = this.at(message.from)
@@ -223,7 +227,7 @@ export class Session {
       this.room.value = room
       this.reaching.value = {}
       this.me.value = you
-      if (chat) this.chat.value = chat
+      if (chat) this.chat.value = chat.map(line => this.chat.value.find(({ id, from }) => id === line.id && from === line.from) ?? this.cast(line))
       if (before && before.code === room.code) this.notice(before, room)
       if (started) {
         this.grades.value = noGrades()
@@ -285,6 +289,15 @@ export class Session {
     this.changed = { id: next.id, from }
     this.chat.value = [...kept, next].slice(-80)
   }
+
+  /** Some emotes have somebody else in them. That is another player, or else someone who watches, or else a character made up for it. It follows from the number of the line, so everyone sees the same one. */
+  other(from: string, id: number): number {
+    const chance = (Math.imul(id ^ id >>> 15, 2654435761) >>> 0) / 2 ** 32, others = this.room.value?.people.filter(p => p.online && p.id !== from) ?? []
+    const players = others.filter(p => p.seat !== null).sort((a, b) => a.seat! - b.seat!), pool = players.length ? players : others.sort((a, b) => a.id < b.id ? -1 : 1)
+    return pool[Math.floor(chance * pool.length)]?.face ?? randomFace(() => chance)
+  }
+
+  private cast(line: ChatLine): Line { return line.emote ? { ...line, other: this.other(line.from, line.id) } : line }
 
   private hinted = false
   /** Puts something worth knowing in the chat, once for each visit to a room. */

@@ -33,9 +33,9 @@ function useEmotes(session: Session) {
   const [sent, send] = useState<Record<string, Sent | undefined>>({})
   useEffect(() => {
     const timers = new Set<number>()
-    const stop = session.on('chat', ({ id, from, face, emote }) => {
+    const stop = session.on('chat', ({ id, from, face, emote, other }) => {
       if (!emote) return
-      send(now => ({ ...now, [from]: { key: id, emote, face } }))
+      send(now => ({ ...now, [from]: { key: id, emote, face, other } }))
       const timer = window.setTimeout(() => { timers.delete(timer); send(now => (now[from]?.key === id ? { ...now, [from]: undefined } : now)) }, EMOTE_FOR)
       timers.add(timer)
     })

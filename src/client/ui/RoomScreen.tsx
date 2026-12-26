@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact'
-import { useEffect, useMemo, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { isCoverable, type ErrorCode } from '../../shared/protocol'
 import { boardOf, seatAt, colorOf, teammatesOf, teamOf } from '../../shared/seats'
 import { makeSquare } from '../../shared/board'
@@ -183,12 +183,12 @@ function Play({ session, hand, stage, layout }: { session: Session; hand: Hand; 
   return <>
     <Players session={session} stage={stage} layout={layout} />
     {layout.talk && <div class="docked box" {...place(layout.talk, layout.leans)}><Talk session={session} onCrowd={() => setOpen('crowd')} /></div>}
-    {layout.side && <div class="docked side" {...place(layout.side, true)} style={{ ...place(layout.side, true).style, '--over': `${Math.max(0, layout.side.x - layout.others[0].board.x)}px` }}><Talk session={session} onCrowd={() => setOpen('crowd')} /></div>}
+    {layout.side && <div class="docked side" {...place(layout.side, layout.leans)}><Talk small session={session} onCrowd={() => setOpen('crowd')} /></div>}
     <Countdown session={session} />
     <Watching session={session} />
     <Waiting session={session} />
     {hand.choice.value && stage && <Promotion hand={hand} stage={stage} color={colorOf(session.seat.value!)} />}
-    <Bar session={session} at={place(layout.bar!, layout.leans)} upright={layout.bar!.width < 140} short={layout.bar!.height < 170} talk={!layout.talk && !layout.side} eye={!layout.talk && (!layout.side || session.boards === 3)} onTalk={() => setOpen('talk')} onCrowd={() => setOpen('crowd')} onResult={over && dismissed ? () => dismiss(false) : null} />
+    <Bar session={session} at={place(layout.bar!, layout.leans)} upright={layout.bar!.width < 140} short={layout.bar!.height < (session.boards === 3 ? 210 : 170)} talk={!layout.talk && !layout.side} eye={!layout.talk && (!layout.side || session.boards === 3)} onTalk={() => setOpen('talk')} onCrowd={() => setOpen('crowd')} onResult={over && dismissed ? () => dismiss(false) : null} />
     <Cover session={session} />
     <Sheets session={session} open={open} setOpen={setOpen} docked={Boolean(layout.talk)} />
     {over && !dismissed && <Result session={session} onLeave={() => leave(session)} onClose={() => dismiss(true)} onRules={() => setOpen('rules')} />}
@@ -197,13 +197,15 @@ function Play({ session, hand, stage, layout }: { session: Session; hand: Hand; 
 
 /** A bar button that asks for a second press before it acts. */
 function Sure({ label, confirm, strong, disabled, children, onDo }: { label: string; confirm: boolean; strong?: boolean; disabled?: boolean; children: ComponentChildren; onDo: () => void }) {
-  const [asked, ask] = useState(false)
-  useEffect(() => {
+  const [asked, ask] = useState(false), button = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {
     if (!asked) return
-    const timer = setTimeout(() => ask(false), 3000)
-    return () => clearTimeout(timer)
+    // Pressing anything else means no, and so does waiting.
+    const no = () => ask(false), other = (event: Event) => { if (!button.current?.contains(event.target as Node)) no() }, timer = setTimeout(no, 3000)
+    addEventListener('pointerdown', other, true)
+    return () => { clearTimeout(timer); removeEventListener('pointerdown', other, true) }
   }, [asked])
-  return <button type="button" disabled={disabled} data-asked={asked} data-strong={strong} onClick={() => { if (confirm && !asked) return ask(true); ask(false); onDo() }}>{children}{asked ? `${label}?` : label}</button>
+  return <button type="button" ref={button} disabled={disabled} data-asked={asked} data-strong={strong} onClick={() => { if (confirm && !asked) return ask(true); ask(false); onDo() }}>{children}{asked ? `${label}?` : label}</button>
 }
 
 type Place = Partial<ReturnType<typeof place>>

@@ -19,8 +19,8 @@ const seed = (() => {
   try { const kept = sessionStorage.getItem('testers') ?? fresh; sessionStorage.setItem('testers', kept); return kept } catch { return fresh }
 })()
 
-/** One player who comes in with whichever character the room gives them, plays and now and then sends an emote. Returns a function that makes them leave. */
-function tester(code: string, number: number) {
+/** One player who comes in with whichever character the room gives them, plays and now and then sends an emote. `removed` is called when the host removes them, or already has. Returns a function that makes them leave. */
+function tester(code: string, number: number, removed: () => void) {
   const session = new Session(), key = seed + number.toString(16).padStart(2, '0')
   session.connect(new Link(code, () => ({ t: 'hello', key, name: `Tester ${number}`, face: -1 }), {
     message: message => {
@@ -30,6 +30,7 @@ function tester(code: string, number: number) {
     },
     status: status => { session.status.value = status },
   }))
+  session.on('error', error => { if (error === 'kicked') removed() })
   let set = 0, due = 0, quiet = Date.now() + 6000 + Math.random() * 20_000, agree = 0
   session.on('over', () => { setTimeout(() => { if (Math.random() < .5) session.send({ t: 'emote', scope: 'all', emote: 'gg' }) }, 1500 + Math.random() * 2500) })
   const timer = setInterval(() => {
@@ -59,19 +60,24 @@ function tester(code: string, number: number) {
 
 /** Keeps the room as full as `many` says, or fills its free places. Returns a function that makes everybody leave. */
 export function bringTesters(session: Session, code: string, many: number | null) {
-  const here: { number: number; leave: () => void }[] = []
-  let timer = 0
+  const here: { leave: () => void }[] = []
+  let timer = 0, last = 0
   const wanted = () => {
     const room = session.room.value
     if (!room || !session.isHost.value || room.listed || room.auto) return room ? 0 : here.length
     return many ?? Math.max(0, room.config.boards * 2 - room.people.filter(p => !/^Tester \d+/.test(p.name)).length)
   }
+  const bring = () => {
+    // Someone who was removed cannot come back, so somebody else takes the place after a moment.
+    const number = ++last, one = { leave: tester(code, number, () => { one.leave(); here.splice(here.indexOf(one), 1); clearTimeout(timer); timer = window.setTimeout(step, 2000) }) }
+    here.push(one)
+  }
   // They come one after another, as people do.
   const step = () => {
     timer = 0
     const goal = wanted()
-    if (here.length > goal) here.pop()!.leave()
-    else if (here.length < goal) here.push(((number: number) => ({ number, leave: tester(code, number) }))(here.length + 1))
+    if (here.length > goal) { here.pop()!.leave(); last-- }
+    else if (here.length < goal) bring()
     if (here.length !== goal) timer = window.setTimeout(step, 500)
   }
   const stop = effect(() => { if (wanted() !== here.length) timer ||= window.setTimeout(step, 700) })

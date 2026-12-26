@@ -20,7 +20,7 @@
 /* A player's nameplate, the same on every board: their name, their time and their character on an outlined plate. The time they have left is a bar behind the text, white or black
    like their pieces, which gets shorter from the left. What the time leaves behind is a duller shade. The time is faint while it does not run. The character is
    half as tall again as the plate, so its head is well above the outline. */
-.plate{--tall:clamp(26px,var(--high)*.74,46px);--tile:min(var(--high)*1.08,var(--tall)*1.8);position:relative;flex:1;min-width:0;max-width:330px;margin-left:auto;display:flex;align-items:flex-end;padding:0 4px 3px 0}
+.plate{--tall:clamp(26px,var(--high)*.74,46px);--tile:min(var(--high)*1.08,var(--tall)*1.8);position:relative;flex:1;min-width:0;max-width:var(--plate,330px);margin-left:auto;display:flex;align-items:flex-end;padding:0 4px 3px 0}
 .card{position:relative;flex:1;min-width:0;height:var(--tall)}
 .card::before{content:'';position:absolute;inset:0;filter:brightness(.8)}.strip[data-color=black] .card{color:#fff}.strip[data-color=black] .card::before{filter:brightness(.36)}
 .card::before,.time-bar{border:0 solid;border-image:var(--paper-1) 45 fill/calc(var(--tall)*.44);background:linear-gradient(var(--card) 0 0) center/calc(100% - max(14px,var(--tall)*.52)) calc(100% - max(14px,var(--tall)*.52)) no-repeat}
@@ -53,7 +53,7 @@
 /* An empty place is the flat shape of its piece. */
 .slot[data-count="0"] .piece-icon{filter:brightness(0);opacity:.09}
 /* On the other boards a hand is only as wide as what is in it, which leaves room for the player. */
-[data-scene=play] .strip[data-panel^=back]:not(.hand){--piece:min(max(var(--column)*.94,31px),var(--high) - 4px);--left:0px;--wide:calc(var(--piece)*1.28)}[data-scene=play] .strip[data-panel^=back] .plate{min-width:124px}
+[data-scene=play] .strip[data-panel^=back]:not(.hand){--piece:min(max(var(--column)*.94,31px),var(--high) - 4px);--left:0px;--wide:calc(var(--piece)*1.28)}[data-scene=play] .strip[data-panel^=back]:not([data-lined=true]) .plate{flex:none;width:var(--plate)}
 [data-scene=play] .strip[data-panel^=back] .reserve{flex:0 1 auto;display:flex;min-width:0;padding-left:calc(var(--column)*.12)}
 [data-scene=play] .strip[data-panel^=back] .slot{flex:0 1 auto;width:var(--wide,calc(var(--column)*.94));transition:width .16s ease-out}
 [data-scene=play] .strip[data-panel^=back] .slot[data-count="0"]{width:0}[data-scene=play] .strip[data-panel^=back] .slot[data-count="0"] .piece-icon{opacity:0}
@@ -111,7 +111,7 @@
   .card[data-low] .time{color:var(--red);opacity:1}
 }
 /* An emote in the place of a character is a little larger than it. */
-.tile .acting{--wide:max(130%,54px)}@media(min-width:1000px) and (min-height:560px){.tile .acting{--wide:155%}}
+.tile .acting{--wide:max(112%,52px)}@media(min-width:1000px) and (min-height:560px){.tile .acting{--wide:155%}}
 .tile:has([data-busy=true]) .mate{visibility:hidden}
 /* A small heart by the head of whoever is on the player's team. */
 .mate{position:absolute;z-index:1;left:1%;top:6%;width:37%;height:37%;overflow:visible;rotate:-12deg}.mate path{fill:var(--red);stroke:var(--ink);stroke-width:2.8;stroke-linejoin:round}

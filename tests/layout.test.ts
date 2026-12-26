@@ -23,8 +23,13 @@ it.each([
   const { front, backs, own, eye, bar, talk, side, plane, others, leans } = arrange('play', width, height, none, boards), camera = new Camera()
   camera.resize(width, height, eye)
   const rest: [string, Rect][] = [['bar', bar!], ...(talk ? [['talk', talk] as [string, Rect]] : [])], beside: [string, Rect][] = side ? [['chat', side]] : []
-  apart([...parts('own', own!), ['plane', outline(camera, plane!.pose, plane!.width, plane!.height)], ...(leans ? [] : rest)], width, height)
-  apart([...others.flatMap((table, i) => parts(`other ${i}`, table)), ...beside, ...(leans ? rest : [])], plane!.width, plane!.height)
+  const on = outline(camera, plane!.pose, plane!.width, plane!.height), boardsOn = others.flatMap((table, i) => parts(`other ${i}`, table))
+  apart([...parts('own', own!), ['plane', on]], width, height)
+  apart([...boardsOn, ...(leans ? [...beside, ...rest] : [])], plane!.width, plane!.height)
+  // Where nothing leans, everything is measured on the screen.
+  if (!leans) apart([...parts('own', own!), ...boardsOn.map(([name, r]): [string, Rect] => [name, { ...r, x: r.x + on.x, y: r.y + on.y }]), ...beside, ...rest], width, height)
+  // The chat has room for messages, the pieces to ask for and a line to type.
+  if (side) expect(side.width > 240 ? side.height : Math.min(side.height, side.width + 20)).toBeGreaterThanOrEqual(boards === 2 || width > height ? 50 : 125)
   // The player's own board is plainly the larger one, and none of the others is too small to follow.
   expect(backs).toHaveLength(boards - 1)
   for (const back of backs) {

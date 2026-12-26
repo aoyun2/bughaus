@@ -4,8 +4,7 @@ import type { Emote } from '../../shared/protocol'
 import { Critter, FLOOR, LOOKS, Move, Part, parts, type Look, type Point } from './Critter'
 
 const FOOT: Point = [22.5, FLOOR]
-/** Shown as the opponent where there is none: another piece in other colours, which follows from the player's own. */
-const standIn = (face: number) => face + 3 + 6 * 29
+
 
 /** Puts a character somewhere in the picture, at another size, with its foot at `x`, `y`. */
 const At = ({ x, y = 46, size, children }: { x: number; y?: number; size: number; children: ComponentChildren }) => <g transform={`translate(${x - 22.5 * size} ${y - FLOOR * size}) scale(${size})`}>{children}</g>
@@ -52,7 +51,7 @@ const EMOTE_ART: Record<Emote, { label: string; /** How far down the picture who
 
 export const emoteLabel = (emote: Emote) => EMOTE_ART[emote]?.label ?? ''
 
-export function EmoteIcon({ emote, face, other = standIn(face), standing }: { emote: Emote; face: number; other?: number; /** It stands on the feet of a character. See `Acting`. */ standing?: boolean }) {
+export function EmoteIcon({ emote, face, other = 0, standing }: { emote: Emote; face: number; other?: number; /** It stands on the feet of a character. See `Acting`. */ standing?: boolean }) {
   const drawn = EMOTE_ART[emote]
   // A room opened before the emotes changed may still hold a name that is gone.
   return drawn ? <svg class={`emote emote-${emote}`} viewBox="0 0 50 50" role="img" aria-label={drawn.label} style={standing ? { '--foot': 1 - (drawn.foot?.(face) ?? 25 + MIDDLE[parts(face).letter] * 1.1) / 50 } : undefined}>{drawn.art(face, other)}</svg> : null
@@ -61,7 +60,7 @@ export function EmoteIcon({ emote, face, other = standIn(face), standing }: { em
 /** How long an emote takes the place of the character that sends it, in ms. */
 export const EMOTE_FOR = 2600
 /** An emote someone sent. Each has its own `key`, so that the same one can be sent twice. */
-export interface Sent { key: number; emote: Emote; face: number; other?: number }
+export interface Sent { key: number; emote: Emote; face: number; /** Whoever else is in it. */ other?: number }
 
 /** Both the character and the emote are this low at the moment one takes the place of the other. */
 const LOW = 'scale(1.16,.66)'
