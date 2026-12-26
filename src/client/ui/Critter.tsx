@@ -125,6 +125,11 @@ const Half = ({ split, left, right, id, children }: { split: string; left: boole
 /** Tears that run down from the eyes, in the space of a face. */
 export const Tears = () => <g class="tears"><Part name="tear" x={-5.6} y={2.8} size={1} /><Part name="tear" x={5.8} y={3.2} size={1} /></g>
 
+/** Where a crown sits on each piece. That of a king is larger, so that it covers his cross. */
+const HEADS: Record<string, Point> = { P: [22, 6.4], R: [22.8, 8.6], B: [24, 9.4], N: [17.4, 8.4], Q: [22.5, 6.6], K: [22.5, 11.6] }
+/** A crown on the head of a piece. */
+export const Crown = ({ face }: { face: number }) => { const { letter, flip } = parts(face), [x, y] = HEADS[letter]; return <Part name="crown" x={flip ? 45 - x : x} y={y} size={letter === 'K' ? .98 : .84} /> }
+
 /** Deals out the ways to stand about, so that characters next to each other never do the same thing at the same time. */
 let dealt = Math.floor(Math.random() * 7)
 function nextIdle() {
@@ -134,17 +139,17 @@ function nextIdle() {
 }
 
 /** A character on its own. `mood` is how it takes the result of a game. */
-export function Portrait({ face, look, mood, shadow }: { face: number; /** An expression instead of their own. */ look?: Look; mood?: 'won' | 'lost'; /** Only its shape, for a player who is not here yet. */ shadow?: boolean }) {
+export function Portrait({ face, look, mood, shadow, crowned }: { face: number; /** The host wears a crown. */ crowned?: boolean; /** An expression instead of their own. */ look?: Look; mood?: 'won' | 'lost'; /** Only its shape, for a player who is not here yet. */ shadow?: boolean }) {
   const { shape, letter, flip, tilt, wide } = parts(face), [idle] = useState(nextIdle), piece = shadow ? <g transform={flip ? MIRROR : undefined}><path d={shape} fill={INK} /><Part name={`${letter}-line`} /></g>
     : mood === 'lost' ? <Critter face={face} look={LOOKS.bawling}><Tears /></Critter> : <Critter face={face} look={look ?? (mood && LOOKS.laughing)} />
   return <svg class="critter" data-mood={mood} data-shadow={shadow} data-idle={idle.kind} style={idle.style} viewBox="-1 -3 47 46" aria-hidden="true">
-    <Move at={[22.5, FLOOR]} as="stand"><g transform={`translate(22.5 ${FLOOR}) rotate(${tilt.toFixed(1)}) scale(${wide.toFixed(3)} ${(2 - wide).toFixed(3)}) translate(-22.5 ${-FLOOR})`}>{piece}</g></Move>
+    <Move at={[22.5, FLOOR]} as="stand"><g transform={`translate(22.5 ${FLOOR}) rotate(${tilt.toFixed(1)}) scale(${wide.toFixed(3)} ${(2 - wide).toFixed(3)}) translate(-22.5 ${-FLOOR})`}>{piece}{crowned && <Crown face={face} />}</g></Move>
   </svg>
 }
 
 const POKED: Look[] = [LOOKS.amazed, LOOKS.haw, LOOKS.judging, LOOKS.fine, LOOKS.holding, LOOKS.scared, LOOKS.smug]
 /** A character that is squashed and pulls a face when it is touched. */
-export function Poke({ face, name, away, sent = null, onOpen }: { face: number; name: string; /** The emote that takes its place. */ sent?: Sent | null; /** They have lost their connection. */ away?: boolean; /** What a tap opens, once the character has been squashed. */ onOpen?: (by: Element) => void }) {
+export function Poke({ face, name, away, crowned, sent = null, onOpen }: { face: number; name: string; crowned?: boolean; /** The emote that takes its place. */ sent?: Sent | null; /** They have lost their connection. */ away?: boolean; /** What a tap opens, once the character has been squashed. */ onOpen?: (by: Element) => void }) {
   const [look, pull] = useState<Look>(), button = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (!look) return
@@ -156,5 +161,5 @@ export function Poke({ face, name, away, sent = null, onOpen }: { face: number; 
     pull(others[Math.floor(Math.random() * others.length)])
     squash(button.current!)
   }
-  return <button type="button" class="poke" ref={button} aria-label={name} data-away={away} onPointerDown={touch} onClick={onOpen && (event => onOpen(event.currentTarget))}><Acting sent={sent}><Portrait face={face} look={look ?? (away ? LOOKS.calm : undefined)} /></Acting></button>
+  return <button type="button" class="poke" ref={button} aria-label={name} data-away={away} onPointerDown={touch} onClick={onOpen && (event => onOpen(event.currentTarget))}><Acting sent={sent}><Portrait face={face} crowned={crowned} look={look ?? (away ? LOOKS.calm : undefined)} /></Acting></button>
 }

@@ -5,7 +5,7 @@ import type { Session } from '../session'
 import { END_NAMES } from './copy'
 import { LOOKS, Portrait } from './Critter'
 import { Name, Tick } from './parts'
-import { Crown, Invite, Ready, SetupRules } from './Table'
+import { Invite, leads, Ready, SetupRules } from './Table'
 
 /** The titles without names, which are set larger. */
 const TITLES = ['You won the series', 'Draw', 'You won', 'You lost']
@@ -38,7 +38,7 @@ export function Result({ session, onLeave, onClose, onRules }: { session: Sessio
     <div class="stood"><ul class="lineup">{(outcome.winner === null ? order : [outcome.winner, (1 - outcome.winner) as Team]).map(team => <li key={team}>
       {seatsOf(team, boards).map(s => {
         const { great, brilliant } = grades[s], person = session.player(s)
-        return <figure key={s}><span class="perch"><Portrait face={person?.face ?? 0} mood={outcome.winner === null ? undefined : outcome.winner === team ? 'won' : 'lost'} />{room.ready.includes(person?.id ?? '') && <Tick />}<Crown room={room} id={person?.id} /></span>
+        return <figure key={s}><span class="perch"><Portrait face={person?.face ?? 0} crowned={leads(room, person)} mood={outcome.winner === null ? undefined : outcome.winner === team ? 'won' : 'lost'} />{room.ready.includes(person?.id ?? '') && <Tick />}</span>
           <figcaption><span class="name"><Name least={11}>{person?.name}</Name></span>
             <span class="tally">{mixed && <strong title="Games won">{room.played.find(p => p.seat === s)?.wins ?? 0}</strong>}{brilliant > 0 && <em title="Brilliant moves">{brilliant}!!</em>}{great > 0 && <em title="Great moves">{great}!</em>}</span></figcaption></figure>
       })}

@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { Emote } from '../../shared/protocol'
 import type { Session } from '../session'
-import { Critter, FLOOR, LOOKS, Move, Part, parts, type Look, type Point } from './Critter'
+import { Critter, Crown, FLOOR, LOOKS, Move, Part, parts, type Look, type Point } from './Critter'
 
 const FOOT: Point = [22.5, FLOOR]
 
@@ -20,9 +20,6 @@ const Actor = ({ of, look, as, size = 1.1, y = 25 + MIDDLE[parts(of).letter] * s
 const Caption = ({ children, x = 25, y = 46, size = 9 }: { children: string; x?: number; y?: number; size?: number }) =>
   <text transform={`translate(${x} ${y}) scale(${size})`} stroke-width=".17">{children}</text>
 
-/** Where a crown sits on the pieces that have none. */
-const CROWNED: Record<string, Point | undefined> = { P: [22, 6.4], R: [22.8, 8.6], B: [24, 9.4], N: [17.4, 8.4] }
-
 /** Each emote is a meme acted by the piece of whoever sends it, or by their opponent's. */
 const EMOTE_ART: Record<Emote, { label: string; /** How far down the picture whoever acts it stands, where that is not what `Actor` does. */ foot?: (me: number) => number; art: (me: number, them: number) => ComponentChildren }> = {
   // Holding it in.
@@ -35,8 +32,8 @@ const EMOTE_ART: Record<Emote, { label: string; /** How far down the picture who
   sideeye: { label: 'Side eye', art: me => <><Actor of={me} look={LOOKS.judging} as="turn" /></> },
   // A king who leans back to laugh. Those without a crown are given one.
   haw: { label: 'He he he haw', foot: me => 25 + CROWNED_MIDDLE[parts(me).letter] * .98, art: me => {
-    const { letter, flip, side } = parts(me), head = CROWNED[letter]
-    return <><At x={25} y={25 + CROWNED_MIDDLE[letter] * .98} size={.98}><Move at={FOOT} as="rear"><Critter large face={me} look={LOOKS.haw}><Part name="laugh" x={side ? (flip ? 9 : -9) : .4} y={side ? 9.6 : 7} size={side ? 1.15 : 1.25} /></Critter>{head && <Part name="crown" x={flip ? 45 - head[0] : head[0]} y={head[1]} size={.84} />}</Move></At></>
+    const { letter, flip, side } = parts(me)
+    return <><At x={25} y={25 + CROWNED_MIDDLE[letter] * .98} size={.98}><Move at={FOOT} as="rear"><Critter large face={me} look={LOOKS.haw}><Part name="laugh" x={side ? (flip ? 9 : -9) : .4} y={side ? 9.6 : 7} size={side ? 1.15 : 1.25} /></Critter>{letter !== 'K' && letter !== 'Q' && <Crown face={me} />}</Move></At></>
   } },
   holding: { label: 'Trying not to laugh', art: me => <><Actor of={me} look={LOOKS.holding} as="shake" size={1.04}>{!parts(me).side && <Part name="headphones" y={-.6} />}</Actor></> },
   happy: { label: "I'm so happy", art: me => <><Actor of={me} look={LOOKS.fine} as="twitch" /></> },

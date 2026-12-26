@@ -28,8 +28,8 @@ export const Invite = ({ code, as = 'button second' }: { code: string; as?: stri
 /** A room made by quick join, before its first game. Nobody there is in charge yet, and the game starts by itself. */
 const isPairing = ({ auto, games }: RoomState) => auto && !games
 
-/** The mark of the host. Nobody leads while a quick game looks for its first players. */
-export const Crown = ({ room, id }: { room: RoomState; id: string | undefined }) => id === room.host && !isPairing(room) ? <svg class="host" viewBox="0 0 44 38" role="img" aria-label="Host"><path d="M8.5 33.5 4 11.5 14.6 19.6 22.4 4.5 29.8 19.2 40 10.8 36.2 33.2Z" /></svg> : null
+/** Whether someone wears the host's crown. Nobody leads while a quick game looks for its first players. */
+export const leads = (room: RoomState, person: Person | undefined) => person?.id === room.host && !isPairing(room)
 
 /** A free place: the outlines of random pieces take turns there until somebody comes. */
 function Someone() {
@@ -62,7 +62,7 @@ function Team({ session, team, sent, move, onPerson, onSelf }: { session: Sessio
       }
       const mine = person.id === me, open = mine ? onSelf : onPerson && ((by: Element) => onPerson(person, by)), moves = seatsFor(room.config.boards).some(to => move(person, to))
       return <li key={person.id} data-here data-person={person.id} data-spot={at} data-seat={at} data-moves={moves}>
-        <span class="perch"><Poke face={person.face} name={mine ? 'Change your piece' : open ? `Options for ${person.name}` : person.name} onOpen={open} away={!person.online} sent={sent[person.id] ?? null} />{room.ready.includes(person.id) && <Tick />}<Crown room={room} id={person.id} /></span>
+        <span class="perch"><Poke face={person.face} crowned={leads(room, person)} name={mine ? 'Change your piece' : open ? `Options for ${person.name}` : person.name} onOpen={open} away={!person.online} sent={sent[person.id] ?? null} />{room.ready.includes(person.id) && <Tick />}</span>
         <span class="about"><span class="name"><Name>{person.name}</Name></span><Colour seat={at} /></span>
       </li>
     })}</ul>
@@ -81,7 +81,7 @@ function Watchers({ session, sent, onPerson }: { session: Session; sent: Record<
   return <section class="watchers-row" aria-label="Watching">
     <ul>{people.map(person => {
       const open = person.id === me ? undefined : onPerson && ((by: Element) => onPerson(person, by))
-      return <li key={person.id} data-person={person.id} data-spot="watching"><span class="perch"><Poke face={person.face} name={open ? `Options for ${person.name}` : person.name} onOpen={open ?? (() => call(person.id))} away={!person.online} sent={sent[person.id] ?? null} /><Crown room={room} id={person.id} /></span>
+      return <li key={person.id} data-person={person.id} data-spot="watching"><Poke face={person.face} crowned={leads(room, person)} name={open ? `Options for ${person.name}` : person.name} onOpen={open ?? (() => call(person.id))} away={!person.online} sent={sent[person.id] ?? null} />
         {named === person.id && <span class="bubble name-tag">{person.name}</span>}</li>
     })}</ul>
     <div>{people.length > 0 && <p>{[room.line.length > 0 && `${room.line.length} next in line`, people.length > room.line.length && `${people.length - room.line.length} watching`].filter(Boolean).join(', ')}</p>}
@@ -326,7 +326,7 @@ export function CrowdSheet({ session, onClose }: { session: Session; onClose: ()
   const [menu, open] = useState<{ id: string; by: Element } | null>(null)
   const room = session.room.value!, me = session.me.value, queue = room.line.flatMap(id => session.person(id) ?? []), rest = room.people.filter(p => p.seat === null && p.online && !room.line.includes(p.id))
   const list = (people: Person[], numbered: boolean) => <ol class="crowd">{people.map((person, i) => <li key={person.id}>
-    {numbered && <i>{i + 1}</i>}<b class="perch"><Portrait face={person.face} /><Crown room={room} id={person.id} /></b><span><Name>{person.name}</Name></span>{person.id === me && <small>You</small>}
+    {numbered && <i>{i + 1}</i>}<Portrait face={person.face} crowned={leads(room, person)} /><span><Name>{person.name}</Name></span>{person.id === me && <small>You</small>}
     {session.isHost.value && person.id !== me && <button type="button" class="icon-button" aria-label={`Options for ${person.name}`} onClick={event => open({ id: person.id, by: event.currentTarget })}><Icon name="more" /></button>}
   </li>)}</ol>
   const picked = menu && session.person(menu.id)
