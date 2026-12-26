@@ -4,11 +4,10 @@ import sheetUrl from '../art/parts.webp'
 import { loadImage } from '../board/theme'
 import { animate } from '../scene/ticker'
 import { paint } from './Critter'
+import { ACROSS, DEEP, holds, strayOf } from './standing'
 
 /** The width of a character, in px, from alone to one of very many. */
 const LARGE = 104, SMALL = 20
-/** How far apart they stand, side by side and one behind the other, as shares of their width. */
-const ACROSS = .7, DEEP = .32
 /** The room above them for those who hop or drop in, as a share of their width. */
 const ABOVE = 1.2
 /** How long a hop takes and how long a name is shown, in ms. */
@@ -22,8 +21,7 @@ interface Rows { size: number; columns: number; apart: number; height: number; /
 function arrange(count: number, width: number, height: number): Rows {
   for (let size = Math.min(LARGE, height * .96); ; size--) {
     const columns = Math.max(2, Math.floor((width - size * .6) / (size * ACROSS)) + 1), rows = 1 + Math.max(0, Math.floor((height - size * 1.02) / (size * DEEP)))
-    // Every other row has one fewer, so that each looks out between two in front.
-    const room = rows * columns - Math.floor(rows / 2)
+    const room = holds(columns, rows)
     // A few people spread out a little, and more of them close up.
     if (count <= room || size <= SMALL) return { size, columns: Math.min(columns, count), apart: size * (count < columns ? Math.min(1.15, (width - size) / Math.max(1, count - 1) / size) : ACROSS), height, room }
   }
@@ -39,8 +37,7 @@ function queue(count: number, size: number, width: number, start: number): numbe
 /** Where the character with this number stands. The first stand in front. */
 function placeOf(i: number, { size, columns, apart, height }: Rows, width: number, spots: number[] | null) {
   const two = Math.max(1, columns * 2 - 1), pair = Math.floor(i / two), rest = i % two, odd = rest >= columns, row = pair * 2 + Number(odd)
-  // Nobody stands quite in line.
-  const stray = ((Math.imul(i + 1, 0x9e3779b1) >>> 0) / 2 ** 32 - .5) * size * .16
+  const stray = strayOf(i) * size
   if (spots) return { x: spots[i] + stray * .4, y: height - Math.abs(stray) * .5 }
   return { x: (width - apart * (columns - 1)) / 2 + (odd ? rest - columns + .5 : rest) * apart + stray, y: height - row * size * DEEP - Math.abs(stray) * .5 }
 }

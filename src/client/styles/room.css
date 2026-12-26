@@ -129,7 +129,7 @@
 .bar[data-upright=true]>:is(button,span){flex:1 1 0;min-height:0;flex-direction:column;gap:2px;font-size:clamp(12.5px,14cqw,16px);line-height:1.1;white-space:normal;text-align:center}
 @media(max-width:350px){.bar[data-upright=true]>:is(button,span){font-size:11.5px;letter-spacing:-.01em}}
 /* How many are watching, at the top right, and the crowd, which stands on the upper edge of a tall chat. */
-.spectators{position:absolute;z-index:5;isolation:isolate}.spectators>span{position:absolute}
+.spectators{position:absolute;z-index:5;isolation:isolate}.spectators::before{content:'';position:absolute;inset:-6px 0 0}.spectators>span{position:absolute;transition:right .35s ease-out,bottom .35s ease-out,width .35s ease-out,height .35s ease-out}
 .watching-count{position:absolute;z-index:1;padding:0 10px;font-size:12.5px;font-weight:700;line-height:1;text-align:right}.watching-count::before{content:'';position:absolute;right:0;top:-10px;width:120px;height:30px}@media(min-width:760px){.watching-count{font-size:14px}}
 /* On a tablet there is a column beside the player's own board, with what can be asked of a partner above the buttons, and beside or under boards that someone watches there is one with the chat. */
 .column{position:absolute;z-index:4;display:flex;flex-direction:column;gap:10px}.column>.docked{position:relative;flex:1;min-height:0}

@@ -47,7 +47,7 @@ export interface Layout {
   watch: { column: Rect; moves: Rect[]; middle: { x: number; y: number; size: number } } | null
   /** The line at the top right that says how many are watching, where a board is in that corner. Otherwise the chat is, and the line is over it. */
   count: Rect | null
-  /** How much is free over the chat, for that line. */
+  /** How much is free over the chat, for that line and the crowd. */
   free: number
 }
 
@@ -254,14 +254,14 @@ function wide(width: number, height: number, insets: Insets, boards: BoardCount)
   }
   const largest = fit(Infinity, room)[0], widest = (chat: number, tell: number) => Math.floor(Math.min(largest * MATE, fit(Infinity, room - low - tell - gap * 2)[0], (most - largest - between - near * (boards - 1) - chat) / (boards - 1)))
   // Beside a small partner's board the buttons go under the chat too, and what can be asked is higher than it is wide.
-  const roomy = widest(CHAT, room * TELL), snug = roomy < 330, mate = snug ? widest(190, 150) : roomy
+  const strip = room / 3, roomy = widest(Math.max(CHAT, strip), room * TELL), snug = roomy < 330, mate = snug ? widest(Math.max(190, strip * .85), 150) : roomy
   // A partner's board is at the top right here, with the number of those who watch over it.
   const under = COUNT + Math.max(220, Math.min(330, room * .3)) + gap + low + gap, partner = fit(Infinity, room - under)[0]
   // The right side is as wide as the others' boards can be.
   const side = boards === 2 ? Math.max(272, Math.min(560, most * .4, Math.max(partner, 390))) : Math.min(partner * 2 + near, Math.max(most * .45, most - between - largest))
   const group = (mate + near) * (boards - 1) - near
-  if (mate >= 180 && (boards === 2 || mate > Math.min(partner, (side - near) / 2))) return place(largest, group + near + Math.min(360, most - largest - between - near - group), (w, h) => {
-    const [, row] = fit(mate, Infinity), high = mate + row * 2, under = h - high - low - gap * 2, tell = snug ? under : Math.min(180, under), top = (under - tell) / 2
+  if (mate >= 180 && (boards === 2 || mate > Math.min(partner, (side - near) / 2))) return place(largest, group + near + Math.min(Math.max(360, strip), most - largest - between - near - group), (w, h) => {
+    const [, row] = fit(mate, Infinity), high = mate + row * 2, under = h - high - low - gap * 2, tell = snug ? under : Math.min(230, under), top = (under - tell) / 2
     return {
       others: Array.from({ length: boards - 1 }, (_, i) => table(i * (mate + near), top, mate, mate, row)), side: null, talk: { x: group + near, y: 0, width: w - group - near, height: snug ? h - low - gap : h },
       tell: { x: 0, y: top + high + gap, width: group, height: tell }, bar: { x: 0, y: h - top - low, width: snug ? w : group, height: low },
@@ -281,23 +281,23 @@ const MOVES = 26
 
 /**
  * For someone who watches, every board is the same size. On a wide screen they are next to each other, with the chat after the last one,
- * or under them where that makes the boards larger.
+ * or under them where that makes the boards larger. Three boards leave so little width that a chat beside them would be a thin strip.
  * Upright there are two to a row: with two boards the chat is under them, and with three it has the fourth place.
  */
 function even(width: number, height: number, insets: Insets, boards: BoardCount, across: boolean, small: boolean): Layout {
   const edge = across ? small ? 10 : SIDES : Math.round(Math.min(24, width * .034)), gap = across ? Math.round(small ? Math.max(12, width * .023) : Math.max(32, width * .03)) : small ? 12 : 24, left = insets.left + edge, top = insets.top + edge
   const most = width - insets.right - edge - left, room = height - insets.bottom - top, columns = across ? boards : 2, lines = boards === 3 && !across ? 2 : 1
   const largest = (beside: number, beneath: number) => fit((most - beside - gap * (columns - 1)) / columns, (room - beneath - gap * (lines - 1)) / lines - MOVES)
-  const [aside, over] = [largest((small ? 190 : 250) + gap, 0), largest(0, COUNT + (lines === 2 ? 0 : 230 + gap))], below = !across || over[0] > aside[0] * 1.1, [size, row] = below ? over : aside, high = size + row * 2 + MOVES, step = size + gap
+  const [aside, over] = [largest((small ? 190 : Math.max(250, width * .2)) + gap, 0), largest(0, COUNT + (lines === 2 ? 0 : 230 + gap))], below = !across || over[0] > aside[0] * (boards === 3 ? .93 : 1.1), [size, row] = below ? over : aside, high = size + row * 2 + MOVES, step = size + gap
   // Two rows are farther apart where there is height left over.
   const between = gap + (lines === 2 ? Math.min(40, (room - COUNT - high * 2 - gap) / 3) : 0)
-  // The chat has the height of the screen beside the boards, and what they leave of it under them.
-  const breadth = step * columns - gap, chat = lines === 2 ? { width: size, height: high } : below ? { width: breadth, height: Math.min(across ? 440 : 620, room - COUNT - high - gap) } : { width: Math.min(360, most - step * boards), height: room }
-  const all = { width: below ? breadth : breadth + gap + chat.width, height: !below ? room : lines === 2 ? high * 2 + between : high + gap + chat.height }, x = left + (most - all.width) / 2, y = below ? top + COUNT + (room - COUNT - all.height) / 2 : top, first = below ? y : y + (room - high) / 2
+  // The chat is as high as the boards it is beside, so that it is not a thin strip, and has what they leave of the height where it is under them.
+  const breadth = step * columns - gap, chat = lines === 2 ? { width: size, height: high } : below ? { width: breadth, height: Math.min(across ? 440 : 620, room - COUNT - high - gap) } : { width: Math.min(Math.max(360, width * .2), most - step * boards), height: Math.min(room, Math.max(high, 480)) }
+  const all = { width: below ? breadth : breadth + gap + chat.width, height: !below ? chat.height : lines === 2 ? high * 2 + between : high + gap + chat.height }, x = left + (most - all.width) / 2, y = below ? top + COUNT + (room - COUNT - all.height) / 2 : top + (room - chat.height) / 2, first = below ? y : top + (room - high) / 2
   const [own, ...others] = Array.from({ length: boards }, (_, i) => table(x + i % columns * step, first + Math.floor(i / columns) * (high + between), size, size, row))
   const layout = build(width, height, own, { x: 0, y: 0, width, height }, () => ({ others, side: null, talk: null, bar: null }), { bar: null })
   return {
-    ...layout, free: edge, count: below ? { x, y: insets.top + Math.max(6, edge * .6), width: all.width, height: COUNT } : null,
+    ...layout, free: below ? 0 : y - insets.top, count: below ? { x, y: insets.top + Math.max(6, edge * .6), width: all.width, height: COUNT } : null,
     watch: {
       column: { x: x + all.width - chat.width, y: y + all.height - chat.height, ...chat },
       moves: [own, ...others].map(({ bottom }) => ({ x: bottom.x, y: bottom.y + row, width: size, height: MOVES })),
