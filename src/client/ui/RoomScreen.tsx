@@ -190,7 +190,7 @@ function Play({ session, hand, stage, layout }: { session: Session; hand: Hand; 
     <Bar session={session} at={place(layout.bar!, layout.leans)} upright={layout.bar!.width < 140} short={layout.bar!.height < 146} talk={!layout.talk && !layout.side} eye={!layout.talk && (!layout.side || session.boards === 3)} onTalk={() => setOpen('talk')} onCrowd={() => setOpen('crowd')} onResult={over && dismissed ? () => dismiss(false) : null} />
     <Cover session={session} />
     <Sheets session={session} open={open} setOpen={setOpen} docked={Boolean(layout.talk)} />
-    {over && !dismissed && <Result session={session} onLeave={leave} onClose={() => dismiss(true)} />}
+    {over && !dismissed && <Result session={session} onLeave={leave} onClose={() => dismiss(true)} onRules={() => setOpen('rules')} />}
   </>
 }
 

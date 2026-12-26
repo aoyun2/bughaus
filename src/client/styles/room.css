@@ -34,15 +34,13 @@ button.colour{min-height:32px;padding:0 11px 0 5px;font-weight:750;position:rela
 .team .name{display:block;width:100%;font-stretch:84%}.versus+.team .name{text-align:right}
 /* The tick of whoever is ready, and until then the host's crown, stands by the foot of the piece, so that the name has the whole line. */
 .stand .icon{position:absolute;right:-4px;bottom:0;width:clamp(15px,var(--piece)*.24,24px);height:auto;aspect-ratio:1}.stand .icon-check{color:var(--red)}.versus+.team .stand .icon{right:auto;left:-4px}
-.free{border-radius:var(--r);text-align:inherit}.free:not(:disabled) b{text-decoration:underline;text-underline-offset:3px}.free:disabled b{color:var(--dim)}
+.free{border-radius:var(--r);text-align:inherit}.free b{color:var(--dim)}.free[data-link=true]:not(:disabled) b{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .free .critter{flex:none;opacity:.12}.free:not(:disabled) .critter{opacity:.3}
 @media(hover:hover){.free:not(:disabled):hover .critter{opacity:.5}}
-/* An emote is the player's own piece, so it stands in for their character and covers nobody else. What they type goes over their own name. */
-.lobby [data-person]:has(.bubble-emote) .poke{opacity:0}
-.lobby .bubble-emote{left:50%;right:auto;bottom:0;translate:-50%;width:100%;max-width:none;padding:0;border:0;border-image:none;background:none;animation:pop .2s cubic-bezier(.3,1.5,.5,1)}
-.team .stand:has(.bubble:not(.bubble-emote))+.about{opacity:0}
+/* What someone types goes over their own name. */
+.team .stand:has(.bubble)+.about{opacity:0}
 /* It is as high as two lines, and wide enough to reach over the "vs" but not to the other team. */
-.team .bubble:not(.bubble-emote){left:calc(100% + 2px);right:auto;bottom:auto;top:50%;translate:0 -50%;transform-origin:0 50%;max-width:min(230px,50cqw + 12px - var(--piece));max-height:none;padding:5px 11px;font-size:14px}.versus+.team .bubble:not(.bubble-emote){left:auto;right:calc(100% + 2px);transform-origin:100% 50%}
+.team .bubble{left:calc(100% + 2px);right:auto;bottom:auto;top:50%;translate:0 -50%;transform-origin:0 50%;max-width:min(230px,50cqw + 12px - var(--piece));max-height:none;padding:5px 11px;font-size:14px}.versus+.team .bubble{left:auto;right:calc(100% + 2px);transform-origin:100% 50%}
 .team .bubble>span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 /* On a phone the chat has the height that everything else leaves over. */
 .lobby:not(:has(>.docked)){align-content:stretch}.lobby:not(:has(>.docked)){grid-template-rows:minmax(0,1fr)}.table-talk{position:relative;z-index:3;contain:size}.lobby-main>.table-talk{flex:1 1 0;min-height:112px;max-height:360px}
@@ -77,6 +75,11 @@ button.colour{min-height:32px;padding:0 11px 0 5px;font-weight:750;position:rela
 .setup-rules span{flex:none;display:flex;align-items:center;gap:5px;white-space:nowrap}.setup-rules svg{width:30px;height:30px}.setup-rules b{font-size:17px;font-weight:800;letter-spacing:-.025em}
 .setup-rules small{flex:1;min-width:0;font-size:13.5px;line-height:1.2;color:var(--dim);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .setup-rules em{margin-left:auto;text-decoration:underline;text-underline-offset:3px;font-style:normal;font-weight:750}
+/* Where the row is short, the other rules go on a line of their own under the clock and the variant. */
+.lobby-main,.result-actions{container-type:inline-size}
+@container (max-width:460px){.setup-rules{flex-wrap:wrap;align-content:center;gap:0 12px}.setup-rules small{order:1;flex:1 0 100%;padding-left:3px;-webkit-line-clamp:1}}
+@container (max-width:300px){.setup-rules{padding-inline:10px;column-gap:8px}.setup-rules span{gap:3px}.setup-rules svg{width:24px;height:24px}.setup-rules :is(b,em){font-size:14.5px}}
+.result .setup-rules{min-height:46px;padding-block:3px}.result .setup-rules:has(small){padding-block:7px}
 /* Where pieces go with teams of three. */
 .threes{display:grid;gap:clamp(8px,2dvh,22px);margin:0;padding:0;list-style:none}.threes img{display:block;width:auto;max-width:100%;height:auto;max-height:17dvh;margin:auto}.threes p{margin-top:5px;font-size:15px;font-weight:600;line-height:1.3}
 @media(max-height:600px){.threes img{max-height:13dvh}.threes p{font-size:14px;margin-top:2px}}@media(max-height:520px) and (orientation:landscape){.sheet:has(.threes){width:min(720px,100%)}.threes{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}.threes img{max-height:none}}
@@ -151,7 +154,7 @@ button.colour{min-height:32px;padding:0 11px 0 5px;font-weight:750;position:rela
 .feed{container-type:size}.feed p:not(:has(>.emote)){max-height:calc(round(down,100cqh - 4px,1.35em) + 4px);overflow:hidden}
 .feed p>small,.feed .note .critter{display:none}.feed p.note{display:block}
 /* A name and its emote stay on one line, so that a long name is not cut off at the top. */
-.feed p b{display:inline-block;max-width:100%}.feed p:has(>.emote){display:flex;flex-wrap:wrap;align-items:center}.feed p .emote{flex:none;width:36px}
+.feed p:has(>.emote) b{display:inline-block;max-width:100%}.feed p:has(>.emote){display:flex;flex-wrap:wrap;align-items:center}.feed p .emote{flex:none;width:36px}
 .asks{position:relative;flex:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:0;padding:0 4px}
 .talk .asks::before{content:'';position:absolute}.side-talk>:is(.asks,.say){border-top:1.5px solid var(--line)}
 .asks button{position:relative;height:44px;padding:0 1px}
@@ -187,31 +190,31 @@ button.colour{min-height:32px;padding:0 11px 0 5px;font-weight:750;position:rela
 /* After a checkmate, the board first shows how it works. */
 .result[data-mate=true]{animation-delay:2.1s}
 .result h1{font-size:50px;letter-spacing:-.03em;word-spacing:.05em;line-height:1;text-wrap:balance}
-.result-head p{margin-top:6px}
+.result-head p{margin-top:6px}.result h1[data-names=true]{font-size:28px;line-height:1.08;overflow-wrap:anywhere}
 .score{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:18px 0}
 .score li{position:relative;padding:14px 12px}
 /* Each player's piece is next to their name. */
-.member{display:flex;align-items:center;gap:5px;min-width:0;font-size:15px;font-weight:650;line-height:1.2}.member .critter{flex:none;width:36px;margin-left:-3px}.member strong{margin:0 0 0 auto!important;position:static!important;font-size:22px!important}.member>span{min-width:0}.member .icon{width:16px;height:16px;color:var(--red)}
-.score strong{display:block;margin-bottom:6px;font-size:38px;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}
+.member{display:flex;align-items:center;gap:9px;min-width:0;font-size:15px;font-weight:650;line-height:1.2}.member .stand{width:36px;margin-left:-3px}.member .stand .icon{right:-9px;width:14px}.member .name{flex:1;min-width:0}.member strong{font-size:22px}
+.score strong{letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}.score .wins{display:block;margin-bottom:6px;font-size:38px}
 .score em{font-style:normal;font-weight:900;margin-left:5px;white-space:nowrap;color:var(--red)}
 /* Who takes whose seat. The one walks off, and the other drops in. */
 .swaps{margin:-2px 0 16px}.swaps h2{font-size:17px;margin-bottom:2px;text-align:center}
 .swaps ul{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 22px}.swaps li{display:grid;grid-template-columns:var(--face,62px) var(--turn,34px) var(--face,62px);align-items:center;gap:4px}
-.swaps [data-many="2"]{--face:52px;--turn:26px;column-gap:18px}.swaps [data-many="3"]{--face:35px;--turn:17px;column-gap:9px}
-.swaps figure{margin:0;min-width:0;text-align:center}.swaps figcaption{font-size:12.5px;font-weight:700}
+.swaps [data-many="2"]{--face:52px;--turn:26px;column-gap:18px}.swaps [data-many="3"]{--face:35px;--turn:13px;column-gap:15px}
+.swaps figure{margin:0;min-width:0;text-align:center}.swaps figcaption{margin-inline:-4px;font-size:12.5px;font-weight:700}
 .goes .critter{animation:goes .5s 1.1s ease-in both}.goes figcaption{opacity:.55}
 .comes .critter{animation:comes .42s 1.45s cubic-bezier(.5,0,1,.6) backwards}
 @keyframes goes{to{transform:translateX(-7px) rotate(-9deg) scale(.86);opacity:.4}}@keyframes comes{0%{transform:translateY(-90%);opacity:0}70%{transform:none;opacity:1}82%{transform:scale(1.12,.84)}}
 .turns{width:100%;margin-bottom:16px;overflow:visible}.turns path{fill:none;stroke:var(--red);stroke-width:4.2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:70;animation:draw .35s 1.2s ease-out backwards}
 @keyframes draw{from{stroke-dashoffset:70}}
-.result-actions{display:grid;gap:10px}.result .pair{gap:8px}.result .button{padding:0 10px;font-size:clamp(14px,4.6vw,17px)}.result .waiting{min-height:44px}
-@container (max-height:480px){.result{padding:12px 16px}.result h1{font-size:26px}.score{margin:8px 0}.score li{padding:7px 12px}.score strong{margin:0;font-size:24px}.member .critter{width:30px}.faces .critter{max-width:34px}.result .button{min-height:44px}.swaps h2{display:none}.swaps{margin-bottom:6px}.swaps ul{--face:44px;--turn:26px}}
-@container (max-height:480px) and (min-width:560px){.result .button{font-size:15px;padding:0 4px}.result .pair{gap:6px}.result{width:min(560px,100cqw - 24px);left:calc(50cqw - min(280px,50cqw - 12px));display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 20px;align-items:center}.score{margin:4px 0;grid-row:2/4}.score li{padding:5px 12px}.score strong{position:absolute;top:4px;right:12px}.result:not(:has(.swaps)) .result-actions{grid-row:2/4}.result-head{grid-column:1/-1}.score{grid-template-columns:minmax(0,1fr)}.swaps{margin:0}}
+.result-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}.result .pair{gap:8px}.result .button{padding:0 10px;font-size:clamp(14px,4.6vw,17px)}.result .waiting{min-height:44px}
+@container (max-height:480px){.result{padding:12px 16px}.result h1{font-size:26px}.score{margin:8px 0}.score li{padding:7px 12px}.score .wins{margin:0;font-size:24px}.member .stand{width:30px}.faces .critter{max-width:34px}.result .button{min-height:44px}.swaps h2{display:none}.swaps{margin-bottom:6px}.swaps ul{--face:44px;--turn:26px}}
+@container (max-height:480px) and (min-width:560px){.result .button{font-size:15px;padding:0 4px}.result .pair{gap:6px}.result{width:min(560px,100cqw - 24px);left:calc(50cqw - min(280px,50cqw - 12px));display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 20px;align-items:center}.score{margin:4px 0;grid-row:2/4}.score li{padding:5px 12px}.score .wins{position:absolute;top:4px;right:12px}.result:not(:has(.swaps)) .result-actions{grid-row:2/4}.result-head{grid-column:1/-1}.score{grid-template-columns:minmax(0,1fr)}.swaps{margin:0}}
 @container (max-width:759px) and (min-height:481px){.result{left:max(12px,50cqw - 180px);margin-block:auto 0}}
-@container (max-height:700px) and (min-height:481px){.result{padding:20px 20px 18px}.result h1{font-size:42px}.score{margin:8px 0}.score li{padding:7px 14px}.score strong{margin-bottom:2px;font-size:30px}}
+@container (max-height:700px) and (min-height:481px){.result{padding:20px 20px 18px}.result h1{font-size:42px}.score{margin:8px 0}.score li{padding:7px 14px}.score .wins{margin-bottom:2px;font-size:30px}}
+@container (max-height:600px) and (min-height:481px){.result{padding:16px 18px 14px}.swaps:has([data-many="3"]) h2{display:none}}
 .free{min-height:44px}
-@media(max-width:350px){.member{gap:3px}.member .critter{width:26px}.score li{padding-inline:8px 12px}.member strong{font-size:17px!important}}
-/* Red is the player's own team, here and in the names on the nameplates. */
+@media(max-width:350px){.member{gap:8px}.member .stand{width:26px}.score li{padding-inline:8px 12px}.member strong{font-size:17px}}
 
 @media(max-height:680px) and (orientation:portrait){.lobby[data-boards="3"] .lobby-main{gap:7px}.lobby[data-boards="3"] .team ul{gap:1px}.lobby[data-boards="3"] .team{padding-block:7px}}
 @media(max-height:600px) and (orientation:portrait){.lobby[data-boards="3"] .lobby-main{gap:5px}.lobby[data-boards="3"] .lobby-main>.table-talk{min-height:64px}.lobby[data-boards="3"] .team{padding-block:8px}}

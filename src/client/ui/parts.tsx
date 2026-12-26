@@ -31,18 +31,18 @@ export function Name({ children }: { children?: string }) {
     let seen = ''
     const measure = () => {
       node.style.fontStretch = node.style.fontSize = ''
-      if (node.scrollWidth <= node.clientWidth) return
-      const space = node.clientWidth, most = parseFloat(getComputedStyle(node).fontStretch)
-      /** How wide the name is with letters this wide. */
-      const at = (stretch: number) => { node.style.fontStretch = `${stretch}%`; return node.offsetWidth }
-      // Out of the layout, its own width can be read, also where it is narrower than the space.
+      // In fractions of a pixel, because a name that is too wide by less than one is cut off all the same.
+      const width = () => parseFloat(getComputedStyle(node).width), space = width(), most = parseFloat(getComputedStyle(node).fontStretch)
+      // Out of the layout, it is as wide as its letters, also where that is less than the space.
       node.style.position = 'absolute'
       node.style.width = 'max-content'
-      const full = at(most), narrow = at(NARROW)
+      /** How wide the name is with letters this wide. */
+      const at = (stretch: number) => { node.style.fontStretch = `${stretch}%`; return width() }
+      const full = width(), narrow = full > space ? at(NARROW) : full
       if (narrow > space) node.style.fontSize = `${Math.max(SMALLEST, Math.floor(space / narrow * 100) / 100 - .01)}em`
-      else {
-        let stretch = Math.floor(NARROW + (most - NARROW) * (space - narrow) / Math.max(1, full - narrow))
-        while (stretch > NARROW && at(stretch) >= space) stretch--
+      else if (full > space) {
+        let stretch = Math.floor(NARROW + (most - NARROW) * (space - narrow) / (full - narrow))
+        while (stretch > NARROW && at(stretch) > space) stretch--
       }
       node.style.position = node.style.width = ''
     }

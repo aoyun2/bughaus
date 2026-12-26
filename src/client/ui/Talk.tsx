@@ -80,7 +80,7 @@ export function Talk({ session, focus, onSent, onCrowd }: { session: Session; fo
         placeholder={silent ? 'Chat is off during play' : choose ? 'Message' : scope === 'team' ? session.boards === 2 ? 'Message your partner' : 'Message your team' : 'Message everyone'} aria-label="Message" />
       {calling && <button type="button" class="pick" aria-label="Quick messages" title="Quick messages" aria-expanded={tray === 'calls'} onClick={() => toggle('calls')}><Icon name={tray === 'calls' ? 'close' : 'chat'} /></button>}
       {!silent && <button type="button" class="pick" aria-label="Emotes" title="Emotes" aria-expanded={tray === 'emotes'} onClick={() => toggle('emotes')}><Icon name={tray === 'emotes' ? 'close' : 'smile'} /></button>}
-      {choose && <button type="button" onClick={() => choose(scope === 'team' ? 'all' : 'team')}>{scope !== 'team' ? 'To all' : session.boards === 2 ? 'To partner' : 'To team'}</button>}
+      {choose && <button type="button" onClick={() => choose(scope === 'team' ? 'all' : 'team')} title="Change who reads this">{scope !== 'team' ? 'To everyone' : session.boards === 2 ? 'To partner' : 'To team'}</button>}
     </form>
   </div>
 }

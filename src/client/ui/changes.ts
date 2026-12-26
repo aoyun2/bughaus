@@ -23,7 +23,7 @@ export function describeChanges(from: Rules, to: Rules): string {
     ...did('mate', mate => (mate === 'now' ? 'set checkmate to immediate' : 'set checkmate to wait for pieces')),
     ...did('firstTo', wins => (wins ? `set a series to ${wins} wins` : 'ended the series')),
     ...did('turns', turns => TURNS[turns]), ...did('talk', talk => TALK[talk]),
-    ...(from.listed === to.listed ? [] : [to.listed ? 'let anyone join' : 'made the room private']),
+    ...(from.listed === to.listed ? [] : [to.listed ? 'made the room public' : 'made the room private']),
   ]
   return parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`
 }
