@@ -12,7 +12,6 @@
 .sheet-body>.button{width:100%}
 .sheet-body>.button{margin-top:8px}
 .sheet-settings .sheet{max-height:calc(100dvh - 16px)}.sheet-settings .sheet-body{height:min(498px,100dvh - 146px);padding-block:4px 10px}.sheet-settings .tabs{grid-template-columns:repeat(4,auto)}.sheet-settings .rule{min-height:54px;padding:5px 0}
-.sheet-chat .talk{flex:none;height:min(60dvh,460px)}
 .elsewhere{display:grid;gap:10px;padding:24px 22px 22px}.elsewhere p{margin-bottom:10px}
 
 .rules h3,.sheet-body>h3{padding:22px 0 2px;font-size:19px;font-weight:850;letter-spacing:-.025em}
@@ -78,7 +77,6 @@ input[type=range]:disabled{opacity:.7;cursor:default}
   .sheet-player .sheet{width:min(460px,100%)}
 }
 /* There the moves and the spectators stand beside the title, so that the chat keeps its height. */
-@media(max-height:520px) and (orientation:landscape){.sheet-chat .talk-top{height:48px;margin:-48px 56px 0 112px}}
 @media(max-width:350px){.sheet .choices button{padding:0 9px}}
 @media(max-width:350px){.samples:not(.wide) button{padding-inline:4px;font-size:11px}.samples:not(.wide) i{margin-inline:5px}}
 /* What the host can do with a player, by their piece. */

@@ -9,7 +9,7 @@ import type { Session } from '../session'
 import { readStored, writeStored } from '../settings'
 import { tell } from './App'
 import { Part, Poke, Portrait } from './Critter'
-import { EMOTE_FOR, type Sent } from './Emote'
+import { useEmotes, type Sent } from './Emote'
 import { Icon, Name, PieceIcon, Sheet, Tick } from './parts'
 import { ruleSummary } from './Rules'
 import { SettingsButton } from './Settings'
@@ -27,22 +27,6 @@ export const Invite = ({ code, as = 'button second' }: { code: string; as?: stri
 
 /** A room made by quick join, before its first game. Nobody there is in charge yet, and the game starts by itself. */
 const isPairing = ({ auto, games }: RoomState) => auto && !games
-
-/** The emote each person sent last, for as long as it is shown. What they write is in the chat, which is always in view here. */
-function useEmotes(session: Session) {
-  const [sent, send] = useState<Record<string, Sent | undefined>>({})
-  useEffect(() => {
-    const timers = new Set<number>()
-    const stop = session.on('chat', ({ id, from, face, emote, other }) => {
-      if (!emote) return
-      send(now => ({ ...now, [from]: { key: id, emote, face, other } }))
-      const timer = window.setTimeout(() => { timers.delete(timer); send(now => (now[from]?.key === id ? { ...now, [from]: undefined } : now)) }, EMOTE_FOR)
-      timers.add(timer)
-    })
-    return () => { stop(); for (const timer of timers) clearTimeout(timer) }
-  }, [session])
-  return sent
-}
 
 /** A free place: the outlines of random pieces take turns there until somebody comes. */
 function Someone() {
@@ -84,7 +68,7 @@ function Team({ session, team, sent, move, onPerson, onSelf }: { session: Sessio
 
 /** Whoever is not on a team: a small crowd under the page, like the one on the home page. Those who wait for a place stand in front, in order. */
 function Watchers({ session, sent, onPerson }: { session: Session; sent: Record<string, Sent | undefined>; onPerson?: (person: Person, by: Element) => void }) {
-  const room = session.room.value!, seat = session.seat.value, me = session.me.value, waiting = room.line.includes(me), full = seatsFor(room.config.boards).every(s => session.at(s)), [named, call] = useState<string | null>(null)
+  const room = session.room.value!, seat = session.seat.value, me = session.me.value, waiting = room.line.includes(me), [named, call] = useState<string | null>(null)
   const people = [...room.line.flatMap(id => session.person(id) ?? []), ...room.people.filter(p => p.seat === null && !room.line.includes(p.id) && p.online)], line = (join: boolean) => session.send({ t: 'line', join })
   useEffect(() => {
     if (!named) return
@@ -100,7 +84,7 @@ function Watchers({ session, sent, onPerson }: { session: Session; sent: Record<
     <div>{people.length > 0 && <p>{[room.line.length > 0 && `${room.line.length} next in line`, people.length > room.line.length && `${people.length - room.line.length} watching`].filter(Boolean).join(', ')}</p>}
       {seat !== null ? <button type="button" class="link" onClick={() => session.send({ t: 'seat', seat: null })}>Just watch</button>
         : waiting ? <button type="button" class="link" onClick={() => line(false)}>Just watch</button>
-        : <button type="button" class="link" onClick={() => line(true)}>{full ? 'Play next' : 'Play'}</button>}</div>
+        : <button type="button" class="link" onClick={() => line(true)}>Play</button>}</div>
   </section>
 }
 
@@ -260,7 +244,7 @@ export function SetupRules({ room: { config }, host, onOpen }: { room: RoomState
 }
 
 /** Before a game: who is on which team, who watches, the rules, and the button that starts it. */
-export function Lobby({ session, side, onRules, onThrees, onPerson, onSelf, onCrowd }: { session: Session; /** Whether there is room for the chat beside the page. */ side: boolean; onRules: () => void; onThrees: () => void; onPerson?: (person: Person, by: Element) => void; onSelf: () => void; onCrowd: () => void }) {
+export function Lobby({ session, side, onRules, onThrees, onPerson, onSelf }: { session: Session; /** Whether there is room for the chat beside the page. */ side: boolean; onRules: () => void; onThrees: () => void; onPerson?: (person: Person, by: Element) => void; onSelf: () => void }) {
   const room = session.room.value!, { config, code, listed } = room, host = session.isHost.value, pairing = isPairing(room), missing = seatsFor(config.boards).filter(s => !session.at(s)?.online).length, /** The host of a private room still needs players. */ inviting = host && !pairing && missing > 0, sent = useEmotes(session)
   const more = `${missing} ${missing === 1 ? 'player' : 'players'}`
   const page = useRef<HTMLDivElement>(null)
@@ -287,7 +271,7 @@ export function Lobby({ session, side, onRules, onThrees, onPerson, onSelf, onCr
       <div class="teams">{([0, 1] as TeamNumber[]).map(team => <Fragment key={team}>
         {team > 0 && <div class="versus"><span aria-hidden="true">vs</span>{host && !pairing && <button type="button" class="icon-button round" aria-label="Shuffle teams" title="Shuffle teams" onClick={() => session.send({ t: 'shuffle' })}><Icon name="shuffle" /></button>}</div>}
         <Team session={session} team={team} sent={sent} move={move} onPerson={onPerson} onSelf={onSelf} /></Fragment>)}</div>
-      {!side && <div class="box table-talk"><Talk session={session} onCrowd={onCrowd} /></div>}
+      {!side && <div class="box table-talk"><Talk session={session} /></div>}
       {!pairing && <SetupRules room={room} host={host} onOpen={onRules} />}
       {pairing && config.boards === 3 && <button type="button" class="how" onClick={onThrees}>How 3v3 works</button>}
       {pairing ? null : !missing ? <Ready session={session} label="Ready" /> : !host ? <p class="waiting">Waiting for {more}</p>
@@ -295,7 +279,7 @@ export function Lobby({ session, side, onRules, onThrees, onPerson, onSelf, onCr
         : <Invite code={code} as="button main" />}
       {!pairing && <Watchers session={session} sent={sent} onPerson={onPerson} />}
     </div>
-    {side && <div class="docked box"><Talk session={session} onCrowd={onCrowd} /></div>}
+    {side && <div class="docked box"><Talk session={session} /></div>}
   </section>
 }
 
@@ -348,7 +332,7 @@ export function CrowdSheet({ session, onClose }: { session: Session; onClose: ()
       {queue.length > 0 && <><h3>Next in line</h3>{list(queue, true)}</>}
       {rest.length > 0 && <><h3>Watching</h3>{list(rest, false)}</>}
       {session.seat.value === null && (room.line.includes(me) ? <button type="button" class="button" onClick={() => session.send({ t: 'line', join: false })}>Just watch</button>
-        : <button type="button" class="button main" onClick={() => session.send({ t: 'line', join: true })}>Play next</button>)}
+        : <button type="button" class="button main" onClick={() => session.send({ t: 'line', join: true })}>Play</button>)}
     </div>
   </Sheet></>
 }

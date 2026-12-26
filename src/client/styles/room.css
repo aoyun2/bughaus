@@ -48,7 +48,7 @@
 /* On a phone the chat has the height that everything else leaves over. */
 .lobby:not(:has(>.docked)){align-content:stretch}.lobby:not(:has(>.docked)){grid-template-rows:minmax(0,1fr)}.table-talk{position:relative;z-index:3;contain:size}.lobby-main>.table-talk{flex:1 1 0;min-height:112px;max-height:360px}
 .table-talk .chat-lines{font-size:16px}.table-talk .chat-lines>div{padding-inline:14px}.table-talk form{margin:4px 8px 8px}
-.lobby .button.main,.lobby-main>.button{min-height:54px}.button.main small{font-family:var(--sans);font-size:14px;font-weight:650}.lobby .watchers{display:none}
+.lobby .button.main,.lobby-main>.button{min-height:54px}.button.main small{font-family:var(--sans);font-size:14px;font-weight:650}
 .lobby .waiting{min-height:54px;display:grid;place-items:center;font-weight:700;text-align:center}
 /* Always in the same place: leaving on the left, the chat and settings on the right. */
 .lobby nav{display:flex;gap:8px}.lobby nav .named{display:flex;min-height:44px;align-items:center;gap:6px;width:auto;padding:0 14px 0 11px;font-size:15px;font-weight:700}.lobby nav .named:first-child{margin-right:auto}
@@ -99,9 +99,9 @@
 
 /* The buttons. */
 .bar{position:absolute;z-index:22;container-type:inline-size;display:flex;padding:0 10px}
-.bar button{position:relative;flex:1 1 auto;min-width:44px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:15px;font-weight:650;white-space:nowrap}
+.bar button{position:relative;flex:1 1 auto;min-width:44px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:clamp(15px,2.9cqw,19px);font-weight:650;white-space:nowrap}
 .bar>span{flex:1 1 auto;align-self:center;text-align:center;font-size:15px;font-weight:650;white-space:nowrap}
-.bar .icon{width:20px;height:20px}.half{font-size:19px;font-weight:700;line-height:1}
+.bar .icon{width:clamp(20px,4cqw,25px);height:clamp(20px,4cqw,25px)}.half{font-size:19px;font-weight:700;line-height:1}
 .bar button:disabled{opacity:.55}
 .bar>:is([data-asked=true],[data-strong=true],.home-board){margin:3px 0;border-radius:var(--r)}
 .bar button[data-asked=true]{color:#fff}
@@ -109,11 +109,19 @@
 .bar button[data-unread=true]::before{content:'';width:9px;height:9px;border-radius:50%;background:var(--red)}
 @media(hover:hover){.bar button:hover:not(:disabled,[data-asked=true],[data-strong=true],.home-board){color:var(--red)}}
 /* Where a question would squeeze the others, the last two are only icons. */
-@container (max-width:430px){.bar:not([data-upright=true]):has(>:is([data-asked=true],[data-strong=true]))>:is(.gear,:last-child):not([data-asked=true]){font-size:0;gap:0}}
+@container (max-width:430px){.bar:not([data-upright=true],.column *):has(>:is([data-asked=true],[data-strong=true]))>:is(.gear,:last-child):not([data-asked=true]){font-size:0;gap:0}}
 /* Beside the player's own board on a phone. */
-.bar[data-upright=true]{flex-direction:column;padding:0}
-.bar[data-upright=true]>:is(button,span){flex:1 1 0;min-height:0;flex-direction:column;gap:2px;font-size:12.5px;line-height:1.1;white-space:normal;text-align:center}
+.bar[data-upright=true]{flex-direction:column;padding:5px 4px}
+.bar[data-upright=true]>:is(button,span){flex:1 1 0;min-height:0;flex-direction:column;gap:2px;font-size:clamp(12.5px,14cqw,16px);line-height:1.1;white-space:normal;text-align:center}
 @media(max-width:350px){.bar[data-upright=true]>:is(button,span){font-size:11.5px;letter-spacing:-.01em}}
+/* The spectators stand on the upper edge of the chat. Where that needs its height, it only says how many they are. */
+.spectators{position:absolute;z-index:5;display:flex;align-items:flex-end;justify-content:flex-end}.spectators>span{flex:none;width:44px;height:44px}.spectators b{margin:0 8px 9px 0;font-size:14px;white-space:nowrap}
+.watching-count{position:absolute;z-index:1;padding:0 10px;font-size:12.5px;font-weight:700;line-height:1;text-align:right}@media(min-width:760px){.watching-count{font-size:14px}}
+/* On a tablet there is a column beside the player's own board, with what can be asked of a partner, or the moves, above the buttons. */
+.column{position:absolute;z-index:4;display:flex;flex-direction:column;gap:10px}.column>.docked{position:relative;flex:1;min-height:0}
+.column .bar{position:static;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:56px;padding:6px}.column .bar:not(:has(>:nth-child(3))),.column .bar:has(>:nth-child(4)){grid-template-columns:1fr 1fr}
+.column .bar>:is(button,span){min-width:0;min-height:0;margin:0;flex-direction:column;gap:4px;font-size:15px;line-height:1.05;white-space:normal}.column .bar .icon{width:22px;height:22px}.column .bar:has(>:nth-child(3)):not(:has(>:nth-child(4)))>button{font-size:14px;letter-spacing:-.02em}
+.column .moves{display:grid;grid-template-columns:auto 1fr 1fr;grid-auto-rows:32px;align-content:start;align-items:center;gap:0 12px;height:100%;padding:12px 16px;overflow:hidden auto;touch-action:pan-y;-webkit-mask:none;mask:none;font-size:17px}.column .moves li{display:contents}.column .moves li:last-child span{font-weight:800}
 /* Many buttons, or little height, leave room for only their icons. */
 .bar[data-short=true]>button:not([data-asked=true],[data-strong=true],.home-board){font-size:0}
 .bar[data-short=true] .icon{width:22px;height:22px}
@@ -123,7 +131,7 @@
 /* With little height a question is only its words, and takes the height they need. */
 .bar[data-short=true]>:is([data-asked=true],[data-strong=true]){flex:none;min-height:34px;margin:2px 0}.bar[data-short=true]>[data-strong=true]{min-height:44px}.bar[data-short=true]>[data-asked=true]>:is(.icon,.half){display:none}
 /* With five buttons in a row the one for settings is only its icon. */
-.bar:not([data-upright=true]):has(>:nth-child(5))>.gear{flex:none;min-width:44px}.bar:not([data-upright=true]):has(>:nth-child(5))>.gear span{display:none}
+.bar:not([data-upright=true],.column *):has(>:nth-child(5))>.gear{flex:none;min-width:44px}.bar:not([data-upright=true],.column *):has(>:nth-child(5))>.gear span{display:none}
 /* A sideways phone has no room for icons as well as words. */
 
 /* Chat. */
@@ -139,14 +147,19 @@
 .talk p small{margin-right:6px;opacity:.75}
 .talk p .emote{display:inline-block;width:48px;vertical-align:middle}
 .called{display:inline-flex;align-items:center;vertical-align:middle;font-weight:750}.called .piece-icon{width:28px;height:28px;margin:-5px 0}
-/* Ready-made messages and emotes open between the chat and the line to type. */
-.quick{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:4px 12px 2px}.quick button{height:44px;padding:0 4px;font-size:14px;font-weight:700;white-space:nowrap}
-.talk .asks{margin:4px 12px 0;padding:0 8px}.talk .asks::before{inset:0}.talk .asks button{display:grid;place-items:center}.talk .asks .piece-icon{width:32px;height:32px}
+/* What can be asked of a partner: the pieces, and next to them or under them the ready-made messages. */
+.tell{container-type:size;height:100%}.tell{display:grid;grid-template:minmax(0,1fr) minmax(0,1.3fr)/1fr;padding:6px}
+.tell .asks{grid-template:1fr 1fr/repeat(6,minmax(0,1fr));padding:0}.tell .asks button{grid-column:span 2;display:grid;place-items:center;height:auto;min-height:0;padding:0}.tell .asks button:nth-child(4){grid-column:2/span 2}.tell .asks .piece-icon{width:min(60px,27cqw,21cqh);height:auto}.tell .quick button{font-size:clamp(12.5px,8cqw,18.5px)}
+.quick{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr)}.quick button{min-height:0;padding:0 2px;font-size:14.5px;font-weight:700;line-height:1.05;letter-spacing:-.015em}
+.tell .quick{border-top:1.5px solid var(--hair)}
+.docked[data-flat] .tell{grid-template:1fr/minmax(0,.75fr) minmax(0,1fr)}.docked[data-flat] .quick{grid-template-columns:auto auto auto;border-top:0;border-left:1.5px solid var(--hair)}.docked[data-flat] .tell .asks .piece-icon{width:min(64px,12cqw,42cqh)}.docked[data-flat] .tell .quick button{font-size:clamp(13px,3.5cqw,20px)}
 .talk form{display:flex;flex:none;align-items:center;margin:6px 12px 12px}
 .talk input{flex:1;min-width:0;height:46px;padding:0 0 0 16px;font-size:16px}
 .talk input:focus-visible{outline:none}
+/* The chat on a large screen has larger letters. */
+@media(min-width:1600px) and (min-height:900px){.docked .chat-lines{font-size:19px}.docked .talk form :is(input,button){min-height:52px;font-size:17.5px}}
 .talk input{text-overflow:ellipsis}.talk input::placeholder{color:var(--dim);opacity:1}
-.talk form button{min-height:46px;padding:0 16px 0 10px;font-size:15px;font-weight:750}.talk form :is(.pick,.to){min-width:44px;padding:0 8px}.talk .to{display:flex;align-items:center;justify-content:center;gap:7px}.talk:not(.side>*) form .to{padding:0 16px 0 1px}
+.talk form button{min-height:46px;padding:0 16px 0 10px;font-size:15px;font-weight:750}.talk form :is(.pick,.to){min-width:44px;padding:0 8px}.talk .to{display:flex;align-items:center;justify-content:center;gap:7px}.talk:not(.side>*) form .to{padding:0 16px 0 1px}@container (max-width:290px){.talk:not(.side>*) form .to span{display:none}}
 /* The emotes stand about in two uneven rows, as large as the space allows, and none of them quite in line with the next. */
 .emote-grid{container-type:size;flex:none;display:flex;flex-wrap:wrap;align-content:center;height:clamp(40px,42cqh,132px);margin:2px 12px 0}.emote-grid button{width:20cqw;height:min(50cqh,21cqw);display:grid;grid-template-rows:100%;place-items:center}
 .emote-grid .emote{width:auto;height:100%;transform:rotate(var(--turn,-6deg)) translateY(var(--drop,4%)) scale(var(--size,.94))}
@@ -161,25 +174,26 @@
   .talk .emote-grid{flex:1;height:auto;margin:6px 54px 6px 10px}.talk .emote-grid button{width:20cqw;height:50cqh}.talk:has(.emote-grid) .chat-lines,.talk .emote-grid+form>:not([aria-expanded=true]){display:none}
   .talk .emote-grid+form{position:absolute;top:50%;right:8px;translate:0 -50%;margin:0;border:0;background:none}
 }
-/* The spectators, over the chat. */
-.watchers{flex:none;display:flex;align-items:center;gap:7px;min-height:44px;padding:6px 18px 2px;font-size:14px;text-align:left}
-.watchers .icon{width:18px;height:18px}.watchers span{display:flex}.watchers .critter{width:32px;margin-right:-7px}.watchers b{margin-left:5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .talk p.note{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px;color:var(--dim)}.hint{color:var(--dim)}.note .critter{flex:none;width:28px}.note b{color:var(--ink)}
 .asks{position:relative;flex:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:0;padding:0 4px}
-.talk .asks::before{content:'';position:absolute}
 .asks button{position:relative;height:44px;padding:0 1px}
 /* The chat on a phone: what was said, a line to type, and a row of buttons. What a button opens takes the place of what was said. */
-.side{z-index:2;container:side/size}.side .moves{display:none}.side>.talk{position:relative;padding:5px 4px}
+.side{z-index:2;container:side/size}.side>.talk{position:relative;padding:5px 4px}
 .side .chat-lines{font-size:14.5px}.side .chat-lines>div{padding:14px 7px 10px;gap:3px}.side .note .critter{width:22px}.side p .emote{width:36px}.side p small{display:none}
 .side form{flex-wrap:wrap;margin:0;border:0;background:none;border-top:1.5px solid var(--hair)}
 .side input{flex:1 0 calc(100% - 43px);height:44px;padding:0 0 0 8px}
-.side .talk form button{flex:1 1 28%;min-width:0;min-height:44px;padding:0;font-size:14px}.side .pick{display:grid;place-items:center;border-top:1.5px solid var(--hair)}.side .pick:has(.piece-icon){position:relative}.side .pick .icon-chat{width:33px;height:33px}.side .pick .piece-icon{position:absolute;inset:calc(50% - 9.5px) auto auto calc(50% - 8.5px);width:17px;height:17px}
+.side .talk form button{flex:1 1 28%;min-width:0;min-height:44px;padding:0;font-size:14px}.side .pick{display:grid;place-items:center;border-top:1.5px solid var(--hair)}
 /* Who it goes to is at the end of the line to type. */
 .side .talk form .to{flex:none;order:1;width:42px}.side .pick{order:2}.readers{width:23px;height:23px;overflow:visible;fill:none;stroke:var(--ink);stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}.readers[data-team=true]{fill:var(--red);width:21px}
 .side .talk[data-open] :is(input,.to){display:none}.side .talk[data-open] .chat-lines{display:none}
-.side :is(.asks,.quick,.emote-grid){flex:1;min-height:0;height:auto;margin:0;padding:3px;gap:0}.side .asks{flex:0 1 84px;grid-template:repeat(2,minmax(0,1fr))/repeat(3,minmax(0,1fr))}.side .asks+.quick{border-top:1.5px solid var(--hair)}.side .asks::before{content:none}.side .asks button{display:grid;place-items:center;height:auto;min-height:0;padding:0}.side .asks .piece-icon{width:38px;height:38px}
-.side .quick{grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr)}.side .quick button{--outline:none;height:auto;min-height:0;padding:0 2px;background:none;font-size:13.5px;line-height:1.05;letter-spacing:-.02em;white-space:normal}
-.side .emote-grid{justify-content:center}.side .emote-grid button{width:25cqw;height:33cqh}@container side (max-width:145px){.side .emote-grid button{width:33cqw;height:25cqh}}
+.side :is(.asks,.quick,.emote-grid){flex:1;min-height:0;height:auto;margin:0;padding:3px;gap:0}.side .asks{flex:0 1 84px;grid-template:repeat(2,minmax(0,1fr))/repeat(3,minmax(0,1fr))}.side .asks+.quick{border-top:1.5px solid var(--hair)}.side .asks button{display:grid;place-items:center;height:auto;min-height:0;padding:0}.side .asks .piece-icon{width:38px;height:38px}
+.side .quick button{font-size:13.5px;letter-spacing:-.02em}
+.side .emote-grid{justify-content:center}.side .emote-grid button{width:25cqw;height:33cqh}@container side (max-width:145px){.side .emote-grid button{width:33cqw;height:25cqh}}@container side (min-width:160px) and (max-width:289px){.side .emote-grid button{width:33cqw;height:min(25cqh,33cqw)}}@container side (min-width:290px){.side .emote-grid button{height:min(33cqh,25cqw)}}
+/* On an upright tablet it is as large as on a computer. */
+@container side (min-width:150px) and (min-height:400px){.side .chat-lines{font-size:17px}.side .chat-lines>div{padding-inline:11px}.side input{height:50px;padding-left:12px}.side .talk form button{min-height:50px}}
+/* On a tablet who it goes to is in words: next to the line to type, or under it. */
+.side .talk form[data-worded=true] :is(.pick,.to){flex:1 1 auto;order:2;width:auto;border-top:1.5px solid var(--hair)}.side .talk form[data-worded=true] .pick{flex:none;width:52px;order:1}
+@container side (min-width:290px){.side .talk:not([data-open]) form[data-worded=true]{flex-wrap:nowrap}.side .talk:not([data-open]) form[data-worded=true] input{flex:1 1 0;min-width:0}.side .talk:not([data-open]) form[data-worded=true] :is(.pick,.to){flex:none;border-top:0}.side .talk form[data-worded=true] .to{padding:0 14px 0 1px}}
 /* The narrowest one has its quick messages under each other, and smaller letters so that a name stays on one line. */
 @container side (max-width:125px) and (min-height:200px){.side .chat-lines{font-size:13.5px}.side .chat-lines>div{padding-inline:5px}.side p b{font-stretch:82%}.side .asks .piece-icon{width:31px;height:31px}.side .talk .emote-grid button{width:48cqw;height:20cqh}.side .talk form .to{width:40px;min-width:40px;padding:0}.side input{flex-basis:calc(100% - 41px);padding-left:6px}}
 @container side (max-height:230px){.side .asks{flex-basis:70px}.side .asks .piece-icon{width:31px;height:31px}}

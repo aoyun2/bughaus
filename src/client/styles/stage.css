@@ -16,7 +16,7 @@
 /* A player: a row that continues the board's grid. Pieces have five of the eight columns. */
 .strip{position:absolute;z-index:3;display:flex;color:var(--ink);transition:opacity .15s}
 .strip:has(.bubble){z-index:23}
-.stage[data-swapping] :is(.strip,.frame,.side,.bar[data-upright=true]){opacity:0}
+.stage[data-swapping] :is(.strip,.frame,.side,.column,.bar[data-upright=true]){opacity:0}
 /* A player's nameplate, the same on every board: their name, their time and their character on an outlined plate. The time they have left is a bar behind the text, white or black
    like their pieces, which gets shorter from the left. What the time leaves behind is a duller shade. The time is faint while it does not run. The character is
    half as tall again as the plate, so its head is well above the outline. */
@@ -38,11 +38,11 @@
 .who .fits{flex:1}
 .time{flex:none;font-size:clamp(15px,var(--tall)*.56,26px);font-family:var(--head);font-variant-numeric:tabular-nums;letter-spacing:-.03em;line-height:1}
 /* With little width the name is over the time. */
-.strip[data-stack=true] .plate{--tall:min(max(46px,var(--high)*.84),var(--high) - 2px,62px);--tile:calc(var(--tall)*1.42);padding:0 3px 2px}.strip[data-stack=true][data-panel^=back] .plate{--tall:min(var(--high) - 5px,46px)}
+.strip[data-stack=true] .plate{--tall:min(max(46px,var(--high)*.84),var(--high) - 2px,62px);--tile:calc(var(--tall)*1.42);padding:0 3px 2px}.strip[data-stack=true][data-panel^=back] .plate{--tall:min(max(46px,var(--high)*.78),var(--high) - 5px,60px)}
 .strip[data-stack=true] .face{display:grid;grid-template:calc(var(--tall)*.37) calc(var(--tall)*.36)/minmax(0,1fr);align-content:start;align-items:center;justify-items:start;gap:0;padding:calc(var(--tall)*.1) calc(var(--tile) - 4px) 0 calc(var(--tall)*.33)}
 .strip[data-stack=true] .who{width:100%;font-size:calc(var(--tall)*.285)}.strip[data-stack=true] .time{font-size:calc(var(--tall)*.35)}.strip[data-stack=true] .tile{right:5px;bottom:4px}
 /* Beside a full hand on a small board the character is smaller, so that the name has room. */
-@media(max-width:560px),(max-height:520px){.strip[data-crowded=true] .plate{--tile:calc(var(--tall)*.8)}.strip[data-crowded=true] .face{padding-right:calc(var(--tile) + 1px);padding-left:calc(var(--tall)*.24)}}
+@media(max-width:560px),(max-height:520px){.strip[data-stack=true][data-crowded=true] .plate{--tile:calc(var(--tall)*.8)}.strip[data-stack=true][data-crowded=true] .face{padding-right:calc(var(--tile) - 4px);padding-left:calc(var(--tall)*.24)}}
 .strip[data-stack=true] .checks{position:absolute;right:calc(var(--tile) - 6px);bottom:8px;flex-direction:row}
 /* Pieces along the edge of a board. The empty places are only shown to the player who picks from them. */
 .hand .reserve{height:100%}.hand:not([data-mine=true]){--piece:calc(var(--high) - 4px);--left:0px;--wide:min(var(--column)*1.5,var(--piece)*1.75)}.hand[data-panel^=front]:not([data-mine=true]){--piece:min(var(--column),var(--high) - 4px)}.hand:not([data-mine=true]) .slot[data-count="0"] .piece-icon{opacity:0}
@@ -57,6 +57,7 @@
 /* On the other boards a hand is only as wide as what is in it, which leaves room for the player. */
 [data-scene=play] .strip[data-panel^=back]:not(.hand){--piece:min(max(var(--column)*.94,31px),var(--high) - 4px,(var(--column)*8 - 78px)/var(--kinds)/1.1);--left:0px;--wide:min(var(--piece)*1.28,(var(--column)*8 - 78px)/var(--kinds))}/* Where the hand is between a board and its player, the player is at the board while the hand is empty. */
 [data-scene=play] .strip[data-lined=true]{translate:0 var(--room,0);transition:translate .16s ease-out,opacity .15s}
+@media(max-width:560px),(max-height:520px){[data-scene=play] .strip[data-panel^=back][data-crowded=true]:not(.hand){--piece:min(24px,var(--high) - 4px,(var(--column)*8 - 86px)/var(--kinds)/1.1);--wide:min(var(--piece)*1.2,(var(--column)*8 - 86px)/var(--kinds))}}
 /* The plate has all the width that the hand leaves. */
 [data-scene=play] .strip[data-panel^=back] .plate{min-width:74px;max-width:none}
 [data-scene=play] .strip[data-panel^=back] .reserve{flex:0 1 auto;display:flex;min-width:0;padding-left:calc(var(--column)*.12)}

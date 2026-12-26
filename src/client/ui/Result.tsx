@@ -58,7 +58,7 @@ export function Result({ session, onLeave, onClose, onRules }: { session: Sessio
       {/* The rules of a public game are what its players looked for. */}
       {!room.auto && <SetupRules room={room} host={host} onOpen={onRules} />}
       {gone.length > 0 && <p class="waiting">{gone.length === 1 ? `${gone[0]} left. Invite someone to take their place.` : `${gone.length} players left. Invite others to take their places.`}</p>}
-      {session.seat.value === null && !room.line.includes(session.me.value) ? <button type="button" class="button main" onClick={() => session.send({ t: 'line', join: true })}>Play next</button>
+      {session.seat.value === null && !room.line.includes(session.me.value) ? <button type="button" class="button main" onClick={() => session.send({ t: 'line', join: true })}>Play</button>
         : everyone && <Ready session={session} label={room.played.some(p => p.id === session.me.value) ? 'Play again' : 'Ready'} />}
       <div class="pair">
         {everyone ? <button type="button" class="button second" onClick={onClose}>View boards</button> : <Invite code={room.code} />}

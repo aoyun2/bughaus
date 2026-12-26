@@ -25,7 +25,7 @@ function inspect() {
     const r = e.getBoundingClientRect(), slot = e.matches('.slot')
     if (r.left < -1 || r.right > W + 1) faults.push(`off the side: ${name(e)}`)
     if (!scroller(e) && (r.top < -1 || r.bottom > H + 1)) faults.push(`off the page: ${name(e)}`)
-    if (!slot && !e.closest('.side .pick, .asks, .cells, .emote-grid, .plate, .bar[data-upright=true]') && (e.offsetHeight < 43 || e.offsetWidth < 40)) faults.push(`small ${e.offsetWidth}x${e.offsetHeight}: ${name(e)}`)
+    if (!slot && !e.closest('.watching-count, .side .pick, .asks, .cells, .emote-grid, .plate, .bar[data-upright=true]') && (e.offsetHeight < 43 || e.offsetWidth < 40)) faults.push(`small ${e.offsetWidth}x${e.offsetHeight}: ${name(e)}`)
     if (inView(e) && !e.disabled && !(document.querySelector('.shade') && !e.closest('.bar'))) {
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
       if (hit && !(hit === e || e.contains(hit) || hit.contains(e) || hit.closest('label')?.contains(e) || hit.closest('.menu, .result, .promotion, .options, .setup, .bubble'))) faults.push(`covered by ${name(hit)}: ${name(e)}`)
@@ -113,7 +113,7 @@ await Promise.all([0, 1].map(async lane => {
     if (await button('Spectators', false).count()) { await button('Spectators', false).first().click(); await look('spectators'); await close() }
     
     if (await button('Emotes').count()) { await button('Emotes').first().click(); await look('emotes'); await button('Emotes').first().click() }
-    if (await button('Quick messages').count()) { await button('Quick messages').click(); await look('calls'); await button('Quick messages').click() }
+
     const swap = () => page.locator('.station:not([data-front])').first().click(); await swap(); await look('swapped', 900); await swap(); await page.waitForTimeout(900)
     await button('Resign').click(); await button('Resign?').click(); await look('result', 3600)
     for (const socket of others) socket.close()

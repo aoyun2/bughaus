@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact'
-import { useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { Emote } from '../../shared/protocol'
+import type { Session } from '../session'
 import { Critter, FLOOR, LOOKS, Move, Part, parts, type Look, type Point } from './Critter'
 
 const FOOT: Point = [22.5, FLOOR]
@@ -61,6 +62,22 @@ export function EmoteIcon({ emote, face, other = 0, standing }: { emote: Emote; 
 export const EMOTE_FOR = 2600
 /** An emote someone sent. Each has its own `key`, so that the same one can be sent twice. */
 export interface Sent { key: number; emote: Emote; face: number; /** Whoever else is in it. */ other?: number }
+
+/** The emote each person sent last, for as long as it is shown. */
+export function useEmotes(session: Session) {
+  const [sent, send] = useState<Record<string, Sent | undefined>>({})
+  useEffect(() => {
+    const timers = new Set<number>()
+    const stop = session.on('chat', ({ id, from, face, emote, other }) => {
+      if (!emote) return
+      send(now => ({ ...now, [from]: { key: id, emote, face, other } }))
+      const timer = window.setTimeout(() => { timers.delete(timer); send(now => (now[from]?.key === id ? { ...now, [from]: undefined } : now)) }, EMOTE_FOR)
+      timers.add(timer)
+    })
+    return () => { stop(); for (const timer of timers) clearTimeout(timer) }
+  }, [session])
+  return sent
+}
 
 /** Both the character and the emote are this low at the moment one takes the place of the other. */
 const LOW = 'scale(1.16,.66)'

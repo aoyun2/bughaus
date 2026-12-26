@@ -113,7 +113,7 @@ export function Strip({ session, stage, seat, panel, table, leans, chatting }: {
   const given = session.match?.state.boards[boardOf(seat)].checks[colorOf(seat) === 'white' ? 0 : 1] ?? 0, { words } = said
   return <>
   {hand && <div class="strip hand" {...place(hand, on)} style={{ ...place(hand, on).style, '--high': `${hand.height}px`, '--column': column }} data-panel={panel} data-solid data-mine={me}>{held}</div>}
-  <div class="strip" {...at} style={{ ...at.style, '--high': `${table.top.height}px`, '--column': column, '--beside': `${table.side?.width ?? 0}px`, '--kinds': kinds, '--room': hand && !has ? `${hand.height * (end === 'top' ? 1 : -1)}px` : undefined }} data-panel={panel} data-lined={Boolean(hand)} data-crowded={!hand && !front && kinds > 3} data-stack={table.top.height >= 34} data-color={colorOf(seat)} data-solid data-mine={me} data-side={teamOf(seat) === (mine === null ? 0 : teamOf(mine)) ? 'us' : 'them'}>
+  <div class="strip" {...at} style={{ ...at.style, '--high': `${table.top.height}px`, '--column': column, '--beside': `${table.side?.width ?? 0}px`, '--kinds': kinds, '--room': hand && !has ? `${hand.height * (end === 'top' ? 1 : -1)}px` : undefined }} data-panel={panel} data-lined={Boolean(hand)} data-crowded={!front && (hand ? table.board.size < 105 : kinds > (table.board.size < 150 ? 1 : 3))} data-stack={table.top.height >= 34} data-color={colorOf(seat)} data-solid data-mine={me} data-side={teamOf(seat) === (mine === null ? 0 : teamOf(mine)) ? 'us' : 'them'}>
     {!hand && held}
     {(person || !room || seated) && <div class="plate">
       <div class="card">

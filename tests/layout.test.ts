@@ -20,9 +20,9 @@ it.each([
   [320, 568], [375, 550], [360, 640], [390, 664], [360, 740], [390, 844], [430, 932], [820, 1180],
   [568, 320], [750, 342], [844, 390], [932, 430], [1180, 820], [1280, 720], [1440, 900], [1920, 1080], [2560, 1300],
 ])('keeps everything apart and on a %i by %i screen', (width, height) => { for (const boards of [2, 3] as const) {
-  const { front, backs, own, eye, bar, talk, side, plane, others, leans } = arrange('play', width, height, none, boards), camera = new Camera()
+  const { front, backs, own, eye, bar, talk, tell, side, plane, others, leans } = arrange('play', width, height, none, boards), camera = new Camera()
   camera.resize(width, height, eye)
-  const rest: [string, Rect][] = [['bar', bar!], ...(talk ? [['talk', talk] as [string, Rect]] : [])], beside: [string, Rect][] = side ? [['chat', side]] : []
+  const rest: [string, Rect][] = [['bar', bar!], ...(talk ? [['talk', talk] as [string, Rect]] : []), ...(tell ? [['tell', tell] as [string, Rect]] : [])], beside: [string, Rect][] = side ? [['chat', side]] : []
   const on = outline(camera, plane!.pose, plane!.width, plane!.height), boardsOn = others.flatMap((table, i) => parts(`other ${i}`, table))
   apart([...parts('own', own!), ['plane', on]], width, height)
   apart([...boardsOn, ...(leans ? [...beside, ...rest] : [])], plane!.width, plane!.height)
