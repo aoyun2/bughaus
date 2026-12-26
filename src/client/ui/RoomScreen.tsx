@@ -188,7 +188,7 @@ function Play({ session, hand, stage, layout }: { session: Session; hand: Hand; 
     <Watching session={session} />
     <Waiting session={session} />
     {hand.choice.value && stage && <Promotion hand={hand} stage={stage} color={colorOf(session.seat.value!)} />}
-    <Bar session={session} at={place(layout.bar!, layout.leans)} upright={layout.bar!.width < 140} short={layout.bar!.height < (session.boards === 3 ? 210 : 170)} talk={!layout.talk && !layout.side} eye={!layout.talk && (!layout.side || session.boards === 3)} onTalk={() => setOpen('talk')} onCrowd={() => setOpen('crowd')} onResult={over && dismissed ? () => dismiss(false) : null} />
+    <Bar session={session} at={place(layout.bar!, layout.leans)} high={layout.bar!.height > layout.bar!.width ? layout.bar!.height : 0} talk={!layout.talk && !layout.side} eye={!layout.talk} onTalk={() => setOpen('talk')} onCrowd={() => setOpen('crowd')} onResult={over && dismissed ? () => dismiss(false) : null} />
     <Cover session={session} />
     <Sheets session={session} open={open} setOpen={setOpen} docked={Boolean(layout.talk)} />
     {over && !dismissed && <Result session={session} onLeave={() => leave(session)} onClose={() => dismiss(true)} onRules={() => setOpen('rules')} />}
@@ -210,15 +210,17 @@ function Sure({ label, confirm, strong, disabled, children, onDo }: { label: str
 
 type Place = Partial<ReturnType<typeof place>>
 
-function Bar({ session, at, upright, short, talk, eye, onTalk, onCrowd, onResult }: {
-  session: Session; at: Place; upright: boolean; /** Whether a column of buttons has no room for words. */ short: boolean; talk: boolean; /** Whether the spectators are listed here rather than by the chat. */ eye: boolean; onTalk: () => void; onCrowd: () => void; onResult: (() => void) | null
+function Bar({ session, at, high, talk, eye, onTalk, onCrowd, onResult }: {
+  session: Session; at: Place; /** The height of the buttons where they are in a column, and otherwise 0. */ high: number; talk: boolean; /** Whether the spectators are listed here rather than by the chat. */ eye: boolean; onTalk: () => void; onCrowd: () => void; onResult: (() => void) | null
 }) {
   void session.version.value
   const room = session.room.value!, crowd = room.people.filter(p => p.seat === null && p.online).length
   const seat = session.seat.value, { match } = session, running = seat !== null && room.phase === 'playing' && match!.isRunning(boardOf(seat))
   const ahead = room.line.indexOf(session.me.value)
   const draws = match?.state.draws ?? [], offered = seat !== null && draws.includes(seat), theirs = seat !== null && draws.some(s => teamOf(s) !== teamOf(seat)), away = running && session.focus.value !== boardOf(seat)
-  return <div class="bar" data-solid data-upright={upright} data-short={upright && short} {...at}>
+  // A column that is too low for all its buttons has no words.
+  const buttons = (away ? 1 : Number(talk) + (running ? 2 : 0)) + Number(seat === null) + Number(eye && crowd > 0) + Number(onResult !== null) + 2
+  return <div class="bar" data-solid data-upright={high > 0} data-short={high > 0 && high < buttons * 42} {...at}>
     {away && <button type="button" class="home-board" onClick={() => { session.focus.value = boardOf(seat) }}>{match!.boards[boardOf(seat)].turn === colorOf(seat) ? 'Your turn' : 'Your board'}</button>}
     {talk && !away && <button type="button" data-unread={session.unread.value > 0} onClick={onTalk}><Icon name="chat" />Chat</button>}
     {running && !away && <Sure label={offered ? 'Offered' : theirs ? 'Accept draw' : 'Draw'} confirm={!theirs} strong={theirs && !offered} disabled={offered} onDo={() => session.send({ t: 'draw' })}><b class="half">½</b></Sure>}

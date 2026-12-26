@@ -27,7 +27,7 @@ const NARROW = 62, SMALLEST = .54
 export function Name({ children, least = 0 }: { children?: string; /** The smallest its letters may be, in px, even if the end is cut off then. */ least?: number }) {
   const element = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
-    const node = element.current!, around = [node.parentElement!, node.parentElement!.parentElement!], room = () => around.map(e => e.clientWidth).join()
+    const node = element.current!, around = [node.parentElement!, node.parentElement!.parentElement!], room = () => around.map(e => getComputedStyle(e).width).join()
     let seen = ''
     const measure = () => {
       node.style.fontStretch = node.style.fontSize = ''
@@ -65,11 +65,15 @@ export const Icon = ({ name }: { name: IconName }) => { const at = ICONS.indexOf
 /** At the foot of whoever is ready. */
 export const Tick = () => { const line = 'M3.6 12.4C6.3 14.4 8.4 16.9 9.8 20 12.3 13.4 15.8 8 21 3.8'; return <svg class="tick" viewBox="0 0 24 24" role="img" aria-label="Ready"><path d={line} /><path d={line} /></svg> }
 
+const HEART = 'M12.4 21.4C8.2 17.9 2.6 14 2.3 8.7 2.1 5 4.6 2.7 7.4 2.9 9.7 3 11.4 4.4 12.1 6.6 13 4 14.9 2.4 17.3 2.6 20.3 2.8 22 5.3 21.7 8.5 21.2 13.7 16.4 17.5 12.4 21.4Z'
+/** Who a message goes to: the heart that marks teammates, or two people. */
+export const Readers = ({ team }: { team: boolean }) => <svg class="readers" data-team={team} viewBox="0 0 24 24" aria-hidden="true">{team ? <path d={HEART} /> : <path d="M12.6 9.2C12.5 11.3 11 12.6 9.1 12.5 7.2 12.4 5.9 11 6 9 6.1 6.9 7.6 5.6 9.5 5.7 11.4 5.8 12.7 7.2 12.6 9.2ZM2.3 20.3C2.7 16.9 5.3 15 9 15.1 12.9 15.2 15.5 17 15.8 20.2M15.6 5.5C17.5 5.5 18.8 6.9 18.7 8.9 18.6 10.8 17.3 12.1 15.5 12.2M17.9 15.2C20.2 15.9 21.6 17.6 21.8 20" />}</svg>
+
 /** Hangs by the head of whoever is on this player's team. Nobody needs telling about themselves. */
 export const Mate = ({ session, seat }: { session: Session; seat: Seat }) => {
   const own = session.seat.value
   return own === null || seat === own || teamOf(seat) !== teamOf(own) ? null
-    : <svg class="mate" viewBox="0 0 24 24" role="img" aria-label="On your team"><path d="M12.4 21.4C8.2 17.9 2.6 14 2.3 8.7 2.1 5 4.6 2.7 7.4 2.9 9.7 3 11.4 4.4 12.1 6.6 13 4 14.9 2.4 17.3 2.6 20.3 2.8 22 5.3 21.7 8.5 21.2 13.7 16.4 17.5 12.4 21.4Z" /></svg>
+    : <svg class="mate" viewBox="0 0 24 24" role="img" aria-label="On your team"><path d={HEART} /></svg>
 }
 
 /** A row of choices with one selected. */

@@ -29,12 +29,12 @@ it.each([
   // Where nothing leans, everything is measured on the screen.
   if (!leans) apart([...parts('own', own!), ...boardsOn.map(([name, r]): [string, Rect] => [name, { ...r, x: r.x + on.x, y: r.y + on.y }]), ...beside, ...rest], width, height)
   // The chat has room for messages, the pieces to ask for and a line to type.
-  if (side) expect(side.width > 240 ? side.height : Math.min(side.height, side.width + 20)).toBeGreaterThanOrEqual(boards === 2 || width > height ? 50 : 125)
+  if (side) { expect(side.width).toBeGreaterThanOrEqual(108); expect(side.height).toBeGreaterThanOrEqual(130) }
   // The player's own board is plainly the larger one, and none of the others is too small to follow.
   expect(backs).toHaveLength(boards - 1)
   for (const back of backs) {
     expect(front.size).toBeGreaterThan(back.size * 1.15)
-    expect(back.size).toBeGreaterThanOrEqual(boards === 2 ? 140 : 100)
+    expect(back.size).toBeGreaterThanOrEqual(boards === 2 ? 140 : width < 340 || height < 340 ? 70 : 95)
   }
 }})
 

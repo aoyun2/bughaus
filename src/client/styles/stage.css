@@ -41,6 +41,8 @@
 .strip[data-stack=true] .plate{--tall:min(max(46px,var(--high)*.84),var(--high) - 2px,62px);--tile:calc(var(--tall)*1.23);padding:0 3px 2px}
 .strip[data-stack=true] .face{display:grid;grid-template:calc(var(--tall)*.37) calc(var(--tall)*.36)/minmax(0,1fr);align-content:start;align-items:center;justify-items:start;gap:0;padding:calc(var(--tall)*.1) calc(var(--tile) - 4px) 0 calc(var(--tall)*.33)}
 .strip[data-stack=true] .who{width:100%;font-size:calc(var(--tall)*.285)}.strip[data-stack=true] .time{font-size:calc(var(--tall)*.35)}.strip[data-stack=true] .tile{right:5px;bottom:4px}
+/* Beside a full hand on a small board the character is smaller, so that the name has room. */
+@media(max-width:560px),(max-height:520px){.strip[data-crowded=true] .plate{--tile:calc(var(--tall)*.8)}.strip[data-crowded=true] .face{padding-right:calc(var(--tile) + 1px);padding-left:calc(var(--tall)*.24)}}
 .strip[data-stack=true] .checks{position:absolute;right:calc(var(--tile) - 6px);bottom:8px;flex-direction:row}
 /* Pieces along the edge of a board. The empty places are only shown to the player who picks from them. */
 .hand .reserve{height:100%}.hand:not([data-mine=true]){--piece:calc(var(--high) - 4px);--left:0px;--wide:min(var(--column)*1.5,var(--piece)*1.75)}.hand[data-panel^=front]:not([data-mine=true]){--piece:min(var(--column),var(--high) - 4px)}.hand:not([data-mine=true]) .slot[data-count="0"] .piece-icon{opacity:0}
@@ -53,7 +55,7 @@
 /* An empty place is the flat shape of its piece. */
 .slot[data-count="0"] .piece-icon{filter:brightness(0);opacity:.09}
 /* On the other boards a hand is only as wide as what is in it, which leaves room for the player. */
-[data-scene=play] .strip[data-panel^=back]:not(.hand){--piece:min(max(var(--column)*.94,31px),var(--high) - 4px);--left:0px;--wide:calc(var(--piece)*1.28)}[data-scene=play] .strip[data-panel^=back]:not([data-lined=true]) .plate{flex:none;width:var(--plate)}
+[data-scene=play] .strip[data-panel^=back]:not(.hand){--piece:min(max(var(--column)*.94,31px),var(--high) - 4px,(var(--column)*8 - 78px)/var(--kinds)/1.1);--left:0px;--wide:min(var(--piece)*1.28,(var(--column)*8 - 78px)/var(--kinds))}[data-scene=play] .strip[data-panel^=back]:not([data-lined=true]) .plate{flex:0 9 var(--plate);min-width:74px}
 [data-scene=play] .strip[data-panel^=back] .reserve{flex:0 1 auto;display:flex;min-width:0;padding-left:calc(var(--column)*.12)}
 [data-scene=play] .strip[data-panel^=back] .slot{flex:0 1 auto;width:var(--wide,calc(var(--column)*.94));transition:width .16s ease-out}
 [data-scene=play] .strip[data-panel^=back] .slot[data-count="0"]{width:0}[data-scene=play] .strip[data-panel^=back] .slot[data-count="0"] .piece-icon{opacity:0}
@@ -64,6 +66,8 @@
 /* How many there are, at the lower right corner of the piece. */
 .slot b{position:absolute;right:max(0px,100% - var(--left) - var(--piece)*var(--out,1.22));bottom:calc(50% - var(--piece)*.46);font:400 max(17px,var(--piece)*.56)/.75 var(--head);color:var(--ink);text-shadow:.140em 0 0 var(--table),.129em .054em 0 var(--table),.099em .099em 0 var(--table),.054em .129em 0 var(--table),0 .140em 0 var(--table),-.054em .129em 0 var(--table),-.099em .099em 0 var(--table),-.129em .054em 0 var(--table),-.140em 0 0 var(--table),-.129em -.054em 0 var(--table),-.099em -.099em 0 var(--table),-.054em -.129em 0 var(--table),0 -.140em 0 var(--table),.054em -.129em 0 var(--table),.099em -.099em 0 var(--table),.129em -.054em 0 var(--table)}
 .slot b[data-long=true]{--out:1.5;font-size:max(15px,var(--piece)*.46);letter-spacing:-.04em}
+/* In a small hand the number leaves enough of the piece to tell which it is. */
+[data-scene=play] .strip[data-panel^=back] .slot b{--out:1.3;font-size:clamp(11px,var(--piece)*.62,20px);bottom:calc(50% - var(--piece)*.5)}[data-scene=play] .strip[data-panel^=back] .slot b[data-long=true]{--out:1.4;font-size:clamp(9.5px,var(--piece)*.5,17px)}
 .strip[data-mine=true][data-panel^=front] .slot:not([data-count="0"]){cursor:grab;touch-action:none}
 .stage[data-dragging=pawn] [data-mine=true] [data-reserve$=pawn],.stage[data-dragging=knight] [data-mine=true] [data-reserve$=knight],.stage[data-dragging=bishop] [data-mine=true] [data-reserve$=bishop],.stage[data-dragging=rook] [data-mine=true] [data-reserve$=rook],.stage[data-dragging=queen] [data-mine=true] [data-reserve$=queen]{opacity:.35}
 
