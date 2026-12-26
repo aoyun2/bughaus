@@ -248,7 +248,7 @@ export function SetupRules({ room: { config }, host, onOpen }: { room: RoomState
 
 /** Before a game: who is on which team, who watches, the rules, and the button that starts it. */
 export function Lobby({ session, side, onRules, onPerson, onSelf }: { session: Session; /** Whether there is room for the chat beside the page. */ side: boolean; onRules: () => void; onPerson?: (person: Person, by: Element) => void; onSelf: () => void }) {
-  const room = session.room.value!, { config, code, listed } = room, host = session.isHost.value, pairing = isPairing(room), missing = seatsFor(config.boards).filter(s => !session.at(s)?.online).length, /** The host of a private room still needs players. */ inviting = host && !pairing && missing > 0, sent = useEmotes(session)
+  const room = session.room.value!, { config, code, listed } = room, host = session.isHost.value, pairing = isPairing(room), missing = seatsFor(config.boards).filter(s => !session.at(s)?.online).length, /** Players are missing, so the button to invite them is the main one. */ inviting = missing > 0, sent = useEmotes(session)
   const more = `${missing} ${missing === 1 ? 'player' : 'players'}`
   const page = useRef<HTMLDivElement>(null)
   /** The host can put anyone anywhere. Everyone else can take a free seat, or change places with a partner. */
@@ -266,19 +266,17 @@ export function Lobby({ session, side, onRules, onPerson, onSelf }: { session: S
   }, [full, host, seated])
   return <section class="lobby" data-way={way.last} data-boards={config.boards} aria-label="Lobby">
     <div class="lobby-main" ref={page}>
-      <nav><button type="button" class="round named" onClick={() => go({ page: 'home' })}><Icon name="leave" />Leave</button>{(!inviting || listed) && <Invite code={code} as="round named" />}<SettingsButton /></nav>
+      <nav><button type="button" class="round named" onClick={() => go({ page: 'home' })}><Icon name="leave" />Leave</button>{!inviting && <Invite code={code} as="round named" />}<SettingsButton /></nav>
       <header>{pairing ? <div><h1>Finding {more}</h1></div>
-        : <div><strong aria-label={`Room code ${[...code].join(' ')}`}>{code}</strong></div>}{inviting && !listed &&
+        : <div><strong aria-label={`Room code ${[...code].join(' ')}`}>{code}</strong></div>}{inviting && host && !pairing &&
         // The room goes on the public list, where anyone online can take a seat.
-        <button type="button" class="link" onClick={() => session.send({ t: 'listed', listed: true })}>Let anyone online join</button>}</header>
+        <button type="button" class="link" onClick={() => session.send({ t: 'listed', listed: !listed })}>{listed ? 'Stop finding players' : 'Let anyone online join'}</button>}</header>
       <div class="teams">{([0, 1] as TeamNumber[]).map(team => <Fragment key={team}>
         {team > 0 && <div class="versus"><span aria-hidden="true">vs</span>{host && !pairing && <button type="button" class="icon-button round" aria-label="Shuffle teams" title="Shuffle teams" onClick={() => session.send({ t: 'shuffle' })}><Icon name="shuffle" /></button>}</div>}
         <Team session={session} team={team} sent={sent} move={move} onPerson={onPerson} onSelf={onSelf} /></Fragment>)}</div>
       {!side && <div class="box table-talk"><Talk session={session} /></div>}
       <SetupRules room={room} host={host && !pairing} onOpen={onRules} />
-      {pairing ? null : !missing ? <Ready session={session} label="Ready" /> : !host ? <p class="waiting">Waiting for {more}</p>
-        : listed ? <button type="button" class="button looking" onClick={() => session.send({ t: 'listed', listed: false })}>Finding {more}<em>Stop</em></button>
-        : <Invite code={code} as="button main" />}
+      {inviting ? <Invite code={code} as="button main" /> : !pairing && <Ready session={session} label="Ready" />}
       <Watchers session={session} sent={sent} onPerson={pairing ? undefined : onPerson} />
     </div>
     {side && <div class="docked box"><Talk session={session} /></div>}
