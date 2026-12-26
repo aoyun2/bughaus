@@ -228,8 +228,8 @@ button.colour{padding:0 10px 0 5px;font-weight:750;position:relative}button.colo
 .turns{width:100%;overflow:visible}.turns path{fill:none;stroke:var(--red);stroke-width:4.2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:70;animation:draw .35s 1.2s ease-out backwards}
 @keyframes draw{from{stroke-dashoffset:70}}
 .result-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}.result .pair{gap:8px}.result .button{padding:0 10px;font-size:clamp(14px,4.6vw,17px)}.result .waiting{min-height:44px}
-/* On a phone it lies at the bottom, where the player's own board is. */
-@container (max-width:759px){.result{margin-block:auto 0}}@container (max-width:480px){.result{--wide:calc(100cqw - 24px)}}@container (min-width:760px) and (orientation:portrait){.result{top:40cqh}}
+/* On a phone it is as wide as the screen allows, and in the middle of it. On an upright tablet it stays over the player's own board. */
+@container (max-width:480px){.result{--wide:calc(100cqw - 24px)}}@container (min-width:760px) and (orientation:portrait){.result{top:40cqh}}
 @container (max-height:700px){.result{--press:44px;--pad:16px}.result h1:not([data-names=true]){font-size:34px}.lineup{margin:7px 0 9px}.result-actions{gap:8px}}
 @container (max-height:600px){.swaps h2{display:none}}
 /* A sideways phone: the players on the right, and everything to read and press on the left. */
