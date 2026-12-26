@@ -130,7 +130,7 @@ function build(width: number, height: number, own: Table, room: Rect, inside: (w
 }
 
 /** The heights of the strips of pieces on a phone: on a small board, and on the player's own board for the opponent and the player, who picks pieces from theirs. */
-const STRIPS = { small: 22, theirs: 26, mine: 48 }
+const STRIPS = { small: 22, theirs: 28, mine: 48 }
 /** The smallest board whose row has room for all five kinds of piece next to a name, a time and a character. */
 const ROOMY = 290
 /** The height of a nameplate in a line of its own. */
@@ -151,14 +151,14 @@ function pair(width: number, height: number, gap: number, strip = STRIPS.small, 
   return [[0, 1].map(i => (roomy ? table(x + i * (size + gap), y, size, size, row) : lined(x + i * (size + gap), y, size, strip))), size + rows]
 }
 
-/** The height of a player in a wide and in a narrow column, and the space between a board and its column. */
-const CARD = { wide: 48, narrow: 100 }, BETWEEN = 10
+/** The height of a player in a wide and in a narrow column, the space between a board and its column, and the space between a player there and what is between them. */
+const CARD = { wide: 48, narrow: 92 }, BETWEEN = 10, APART = 6
 /** A board with strips of pieces above and below it, `above` and `below` px high, and to its right a column with its players and what is between them. */
 function beside(x: number, y: number, size: number, width: number, above: number, below: number, column: 'narrow' | 'wide'): Table {
   const height = size + above + below, high = CARD[column], left = x + size + BETWEEN, wide = width - size - BETWEEN
   return {
     column, board: { x, y: y + above, size }, top: { x: left, y, width: wide, height: high }, bottom: { x: left, y: y + height - high, width: wide, height: high },
-    side: { x: left, y: y + high + 8, width: wide, height: height - high * 2 - 16 },
+    side: { x: left, y: y + high + APART, width: wide, height: height - (high + APART) * 2 },
     hands: { top: { x, y, width: size, height: above }, bottom: { x, y: y + above + size, width: size, height: below } },
   }
 }
@@ -174,6 +174,8 @@ const ASKS = 54
 
 /** The height of the buttons when they are in a row. */
 const BUTTONS = 50
+/** The least height for four buttons in a column, each large enough for a finger. */
+const PRESSES = 160
 
 /**
  * Upright: the partner's table above, and the player's own below it, both as wide as the screen allows. Each board has its players in
@@ -192,7 +194,7 @@ function tall(width: number, height: number, insets: Insets, boards: BoardCount)
   const row = ours + (whole ? Math.min(10, (left - enough) / 2) : 0)
   // The size of the player's own board when the others are to have a share of it. In a column there has to be room for two players and the buttons between them.
   const largest = (above: number, others: number, share: number) => Math.min(widest, (room - gap - above - ours - others) / (1 + share))
-  const column = !whole && boards === 2 && largest(theirs, small * 2, .68) + theirs + ours >= CARD.narrow * 2 + 150
+  const column = !whole && boards === 2 && largest(theirs, small * 2, .68) + theirs + ours >= (CARD.narrow + APART) * 2 + PRESSES
   const size = Math.floor(whole ? most : column ? largest(theirs, small * 2, .68) : boards === 2 ? largest(ours, small * 2, .68) : largest(ours, under, .6))
   const across = whole ? most : boards === 3 ? Math.min(most, size + 130) : size + rail + BETWEEN, x = (width - across) / 2
   const mine = whole ? size + row * 2 + gap + BUTTONS : size + ours + (column ? theirs : ours), rest = room - gap - mine, mate = Math.floor(Math.min(size * MATE, rest - small * 2, across - BETWEEN - 118))

@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import { Match } from '../shared/match'
-import { BEAT, BEAT_EVERY, cleanName, HALLS, hallOf, isFace, packFaces, type Guest, type Hello, type LobbyMessage, type RoomState, type WatchMessage } from '../shared/protocol'
+import { gather, tagOf, type Visitor } from '../shared/crowd'
+import { BEAT, BEAT_EVERY, cleanName, HALLS, hallOf, isFace, isKey, type Hello, type LobbyMessage, type RoomState, type WatchMessage } from '../shared/protocol'
 import type { RoomOptions } from '../shared/room'
 import type { BoardCount } from '../shared/seats'
 import type { Env } from './env'
@@ -13,15 +14,13 @@ const SHOWN_AFTER = 6000
 const NEWS_AFTER = 1200, NEWS_EACH = 4
 /** A page that has not been heard from for this long is gone, in ms. */
 const SILENT = BEAT_EVERY * 2.25
-/** How many of the people on the home page are sent with their names, and how many others as characters only. */
-const NAMED = 100, FACES = 900
 /** A name and a character take less than this many characters, and nobody changes theirs this often in one visit. */
 const HELLO_MAX = 300, HELLOS = 60
 
-const NOTHING: HallReport = { rows: [], waiting: [], game: null, faces: '', full: false, empty: false }
+const NOTHING: HallReport = { rows: [], waiting: [], game: null, people: [], full: false, empty: false }
 
 /** What is kept with the connection of someone on the home page. */
-interface Visitor extends Guest { key: string; said: number; since: number }
+interface Card extends Visitor { said: number }
 
 const parse = (text: string): Partial<Hello> | null => { try { return JSON.parse(text) as Partial<Hello> } catch { return null } }
 
@@ -33,6 +32,8 @@ export class Lobby extends DurableObject<Env> {
   private halls = new Map<number, HallReport>()
   /** The game on the home page, and the connection its moves arrive on. */
   private live: { feed: WebSocket; room: RoomState | null; match: Match | null } | null = null
+  /** The code of the room whose game is on the home page, for as long as it is there. */
+  private shown: string | null = null
   /** Whether a finished game is still being shown, or the next one is being connected. */
   private busy = false
   private gathering = false
@@ -124,9 +125,9 @@ export class Lobby extends DurableObject<Env> {
 
   /** The only thing someone here may say is who they are. */
   webSocketMessage(socket: WebSocket, data: string | ArrayBuffer) {
-    const { said = 0, since } = (socket.deserializeAttachment() ?? {}) as Partial<Visitor>, hello = typeof data === 'string' && data.length < HELLO_MAX && said < HELLOS ? parse(data) : null
-    if (hello?.t !== 'me' || typeof hello.name !== 'string' || typeof hello.key !== 'string' || !isFace(hello.face)) return socket.close(1008, 'refused')
-    socket.serializeAttachment({ key: hello.key.slice(0, 40), name: cleanName(hello.name), face: hello.face, said: said + 1, since: since ?? Date.now() } satisfies Visitor)
+    const { said = 0, since } = (socket.deserializeAttachment() ?? {}) as Partial<Card>, hello = typeof data === 'string' && data.length < HELLO_MAX && said < HELLOS ? parse(data) : null
+    if (hello?.t !== 'me' || typeof hello.name !== 'string' || typeof hello.key !== 'string' || !isKey(hello.key) || !isFace(hello.face)) return socket.close(1008, 'refused')
+    socket.serializeAttachment({ who: tagOf(hello.key), name: cleanName(hello.name), face: hello.face, said: said + 1, since: since ?? Date.now() } satisfies Card)
     // Whoever has just come or changed their name sees themselves at once. The others are told with the next news.
     socket.send(this.here())
     this.newsSoon()
@@ -147,18 +148,11 @@ export class Lobby extends DurableObject<Env> {
     for (const socket of this.ctx.getWebSockets()) try { socket.send(text) } catch { /* Closing. */ }
   }
 
-  /** Who is on the site. The newest visitors come first. */
+  /** Who is on the site. */
   private here() {
-    // A person can have several tabs open. The latest one counts.
-    const visitors = new Map<string, Visitor>()
-    for (const socket of this.ctx.getWebSockets()) {
-      const visitor = socket.readyState === WebSocket.OPEN ? socket.deserializeAttachment() as Visitor | null : null
-      if (visitor && visitor.since >= (visitors.get(visitor.key)?.since ?? 0)) visitors.set(visitor.key, visitor)
-    }
-    // Those who are playing or watching somewhere follow, without their names.
-    const newest = [...visitors.values()].sort((a, b) => b.since - a.since), people = newest.slice(0, NAMED).map(({ name, face }): Guest => ({ name, face }))
-    const others = packFaces(newest.slice(NAMED).map(({ face }) => face)) + [...this.halls.values()].map(({ faces }) => faces ?? '').join('')
-    return JSON.stringify({ t: 'here', total: people.length + others.length / 3, people, more: others.slice(0, FACES * 3) } satisfies LobbyMessage)
+    const visitors = this.ctx.getWebSockets().flatMap(socket => (socket.readyState === WebSocket.OPEN && socket.deserializeAttachment() as Card | null) || [])
+    // A hall that still has older code does not say who is there.
+    return JSON.stringify(gather(visitors, [...this.halls.values()].flatMap(({ people }) => people ?? []), this.shown))
   }
 
   /** Lets go of pages that have gone silent, such as those on a phone that went to sleep. */
@@ -166,7 +160,7 @@ export class Lobby extends DurableObject<Env> {
     const now = Date.now()
     let left = 0
     for (const socket of this.ctx.getWebSockets()) {
-      const heard = Math.max(this.ctx.getWebSocketAutoResponseTimestamp(socket)?.getTime() ?? 0, (socket.deserializeAttachment() as Visitor | null)?.since ?? 0)
+      const heard = Math.max(this.ctx.getWebSocketAutoResponseTimestamp(socket)?.getTime() ?? 0, (socket.deserializeAttachment() as Card | null)?.since ?? 0)
       if (now - heard < SILENT) left++
       else { socket.serializeAttachment(null); socket.close(4005, 'silent') }
     }
@@ -207,6 +201,8 @@ export class Lobby extends DurableObject<Env> {
     feed.accept()
     if (!this.ctx.getWebSockets().length) return feed.close(1000)
     const live = this.live = { feed, room: null, match: null }
+    this.shown = best.code
+    this.newsSoon()
     feed.addEventListener('message', ({ data }) => { if (this.live === live) this.follow(JSON.parse(data as string)) })
     feed.addEventListener('close', () => { if (this.live === live) this.rest() })
     feed.addEventListener('error', () => { if (this.live === live) this.rest() })
@@ -228,7 +224,12 @@ export class Lobby extends DurableObject<Env> {
     this.busy = true
     setTimeout(() => {
       this.busy = false
-      void this.showNext().then(() => { if (!this.live) this.tell(JSON.stringify(this.picture())) })
+      void this.showNext().then(() => {
+        if (this.live) return
+        this.shown = null
+        this.tell(JSON.stringify(this.picture()))
+        this.newsSoon()
+      })
     }, SHOWN_AFTER)
   }
 }

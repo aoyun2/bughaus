@@ -50,9 +50,8 @@ svg{display:block;flex:none}
 .waiting{display:grid;place-items:center;min-height:54px;font-weight:600;text-align:center}
 .text{width:100%;height:56px;padding:0 18px;font-size:19px;font-weight:650}
 .notice{position:fixed;z-index:60;top:calc(env(safe-area-inset-top) + 10px);left:12px;right:12px;display:flex;justify-content:center;pointer-events:none}
-.notice span,.lost{padding:12px 20px;color:#fff;font-weight:650}
+.notice span{padding:12px 20px;color:#fff;font-weight:650}
 .notice span{animation:notice .2s ease-out}
-.lost{position:absolute;z-index:50;top:calc(env(safe-area-inset-top) + 10px);left:50%;transform:translateX(-50%);white-space:nowrap}
 @keyframes notice{from{transform:translateY(-160%)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01s!important;transition-duration:.01s!important}}
 .fits{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
