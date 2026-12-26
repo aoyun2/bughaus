@@ -59,6 +59,8 @@
 [data-scene=play] .strip[data-panel^=back] .reserve{flex:0 1 auto;display:flex;min-width:0;padding-left:calc(var(--column)*.12)}
 [data-scene=play] .strip[data-panel^=back] .slot{flex:0 1 auto;width:calc(var(--column)*.94);transition:width .16s ease-out}
 [data-scene=play] .strip[data-panel^=back] .slot[data-count="0"]{width:0}[data-scene=play] .strip[data-panel^=back] .slot[data-count="0"] .piece-icon{opacity:0}
+/* The one that is picked up is marked like a square. */
+.slot[data-held]::before{content:'';position:absolute;left:var(--left);top:calc((100% - var(--piece))/2);width:var(--piece);height:var(--piece);border-radius:var(--corner);background:#e23b2a80}
 /* A teammate who plays from the same hand is about to drop it. */
 .slot[data-reached=true] .piece-icon{opacity:.3}
 /* How many there are, at the lower right corner of the piece. */
@@ -105,8 +107,8 @@
 .over-board .button{min-height:44px;margin-right:-17px}
 .promotion{position:absolute;z-index:25;display:flex;flex-wrap:wrap;animation:pop .14s ease-out}
 .promotion button{position:relative;width:var(--cell);height:var(--cell);padding:5px}
-.promotion button:active{background:var(--inset)}.promotion small{position:absolute;right:5px;bottom:2px;font-size:13px;font-weight:750}
-@media(hover:hover){.promotion button:hover{background:var(--inset)}}
+.promotion button:active{background:var(--inset) content-box}.promotion small{position:absolute;inset:auto 0 5px;font-size:13px;line-height:1;font-weight:750}.promotion button:has(small){padding-bottom:19px}
+@media(hover:hover){.promotion button:hover{background:var(--inset) content-box}}
 /* The sign that says whose board this is drops on it and goes again. */
 .watching-sign{top:calc(var(--front-y) - 28px);animation:sign 1.7s both}.watching-sign>p{font-size:min(17px,var(--front)*.053);max-width:94%;padding:3px 18px 3px 14px;gap:9px;white-space:nowrap}.watching-sign .icon{width:22px;height:22px}
 @keyframes sign{0%{transform:translateY(-60px) scale(1.25);opacity:0}9%{transform:scale(1.08,.86);opacity:1}15%,86%{transform:none;opacity:1}100%{transform:scale(.9);opacity:0}}

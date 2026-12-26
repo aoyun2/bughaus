@@ -137,7 +137,9 @@ export class Stage {
   }
 
   private setFocus(board: BoardIndex) {
-    if (board !== this.front) this.travel(() => { this.front = board })
+    if (board === this.front) return
+    this.hand?.choose(null)
+    this.travel(() => { this.front = board })
   }
 
   /** Moves between the menu and the game; the boards travel to their new places. */
@@ -446,7 +448,8 @@ export class Stage {
   }
 
   private updateMarks() {
-    const { match } = this.session, seat = this.session.seat.value, mine = seat === null ? null : boardOf(seat)
+    const { match } = this.session, seat = this.session.seat.value, mine = seat === null ? null : boardOf(seat), picked = this.hand?.held.value
+    for (const slot of this.host.querySelectorAll<HTMLElement>('[data-mine=true] [data-reserve]')) slot.toggleAttribute('data-held', Boolean(picked && 'role' in picked && slot.dataset.reserve === `${seat}-${picked.role}`))
     for (const board of this.boards) {
       const position = match?.boards[board], marks: Marks = { ...NO_MARKS, last: this.last[board], gold: this.graded[board] }
       if (position?.inCheck) marks.check = position.kingOf(position.turn) ?? null
@@ -455,6 +458,7 @@ export class Stage {
         marks.selected = held && 'from' in held ? held.from : null
         marks.dests = this.hand.dests.value
         marks.premove = this.hand.queuedSquares()
+        marks.coming = this.hand.queuedDrop()
         if (this.drag?.dragging) marks.over = this.squareUnder(this.drag.at, marks.dests)
       } else if (this.hand?.choice.value) marks.offered = this.hand.choice.value.options.flatMap(o => (o.donor === null ? [] : [o.donor]))
       this.stations[board].view.setHill(match?.config.variant === 'hill' && match.state.startsAt <= this.session.now() + 20)
@@ -511,8 +515,13 @@ export class Stage {
       event.preventDefault()
       this.hand?.clearQueue(); this.hand?.hold(null)
     })
-    // Stops iOS from starting a scroll, zoom or text selection under a piece.
-    on('touchstart', event => { if (this.drag) event.preventDefault() }, { passive: false })
+    // A touch on a board or a hand is used up when it starts. It does not become a scroll, zoom or text selection, or a click on something that it opened, like the
+    // choice of a promotion. A text field lets go of the keyboard, as it would have by itself.
+    on('touchstart', event => {
+      if (!(event.target as Element).closest('[data-board], [data-reserve]')) return
+      event.preventDefault()
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    }, { passive: false })
   }
 
   private press(event: PointerEvent) {

@@ -12,6 +12,8 @@ export interface Marks {
   dests: Square[]
   /** The queued move is shown in blue. */
   premove: Square[]
+  /** The piece of a queued drop. */
+  coming: (Piece & { square: Square }) | null
   /** Square under a dragged piece. */
   over: Square | null
   /** Pieces that may be chosen, as when promoting from the partner's board. */
@@ -19,7 +21,7 @@ export interface Marks {
   /** The square of a brilliant move, which stays gold until the next move. */
   gold: Square | null
 }
-export const NO_MARKS: Marks = { last: [], check: null, selected: null, dests: [], premove: [], over: null, offered: [], gold: null }
+export const NO_MARKS: Marks = { last: [], check: null, selected: null, dests: [], premove: [], coming: null, over: null, offered: [], gold: null }
 
 /** A piece on its way. `rise` is how far it leaves the board in the middle of a move, as a share of its size. */
 interface Motion { square: Square; piece: Piece; fromX: number; fromY: number; started: number; duration: number; drop: boolean; scale: number; rise: number }
@@ -296,6 +298,13 @@ export class BoardView {
       if (light > 0) this.fill(square, this.lit(light * .95), cell)
     }
     this.drawLights(now, cell)
+
+    const { coming } = this.marks
+    if (coming && !this.pieces.has(coming.square)) {
+      ctx.globalAlpha = .5
+      this.stamp(coming.color, coming.role, ...this.place(coming.square), 1)
+      ctx.globalAlpha = 1
+    }
 
     const moving = new Set(this.motions.map(m => m.square))
     for (const [square, piece] of this.pieces) {
