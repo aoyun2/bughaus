@@ -151,6 +151,8 @@ function pair(width: number, height: number, gap: number, strip = STRIPS.small, 
 
 /** The space between a board and what is beside it. */
 const BETWEEN = 10
+/** The same where there are two boards. */
+const NEAR = 6
 
 /** The largest a partner's board may be beside the player's own. */
 const MATE = .85
@@ -161,7 +163,7 @@ const BUTTONS = 50
 
 /** The width of the chat, for the width it shares with a partner's board, and with two teammates' boards. */
 const chatBeside = (width: number) => Math.min(158, width * .44)
-const chatWidth = (width: number) => Math.max(110, Math.min(158, Math.round(width * .36)))
+const chatWidth = (width: number) => Math.max(108, Math.min(158, Math.round(width * .31)))
 /** The height of the players and pieces above and below a teammate's board, where there are two of them. */
 const rows = (strip: number) => (NAME + strip) * 2
 /** What is beside or above the player's own table on a phone: the partner's table and the chat at its right, or in the same space two smaller tables and the chat. */
@@ -170,8 +172,8 @@ function mates(width: number, height: number, near: number, strip: number, board
     const size = Math.floor(Math.min(height - near * 2, width - BETWEEN - chatBeside(width))), high = size + near * 2, y = (height - high) / 2
     return { others: [table(0, y, size, size, near)], side: { x: size + BETWEEN, y, width: width - size - BETWEEN, height: high } }
   }
-  const size = Math.floor(Math.min((width - chatWidth(width) - BETWEEN - 8) / 2, height - rows(strip))), high = size + rows(strip), y = (height - high) / 2, left = size * 2 + 8 + BETWEEN
-  return { others: [0, 1].map(i => lined(i * (size + 8), y, size, strip, NAME)), side: { x: left, y, width: width - left, height: high } }
+  const size = Math.floor(Math.min((width - chatWidth(width) - NEAR * 2) / 2, height - rows(strip))), high = size + rows(strip), y = (height - high) / 2, left = size * 2 + NEAR * 2
+  return { others: [0, 1].map(i => lined(i * (size + NEAR), y, size, strip, NAME)), side: { x: left, y, width: width - left, height: high } }
 }
 
 /**
@@ -183,7 +185,7 @@ function tall(width: number, height: number, insets: Insets, boards: BoardCount)
   // On a tablet the pieces beside a board grow with it.
   const grown = Math.max(1, Math.min(1.5, most / 460)), [small, near, ours] = [STRIPS.small, STRIPS.mate, STRIPS.mine].map(high => Math.round(high * grown))
   // Two teammates' boards are as large as the width lets them be. One partner's board shares the height with the player's own.
-  const two = rows(small) + Math.floor((most - chatWidth(most) - BETWEEN - 8) / 2), left = room - gap * 2 - most - ours * 2 - BUTTONS, enough = boards === 3 ? two : near * 2 + most * .56, whole = left >= enough
+  const two = rows(small) + Math.floor((most - chatWidth(most) - NEAR * 2) / 2), left = room - gap * 2 - most - ours * 2 - BUTTONS, enough = boards === 3 ? two : near * 2 + most * .56, whole = left >= enough
   // Some of the height that is left over goes to the player's own rows, so that a character stands clear of the board.
   const row = ours + (whole ? Math.min(10, (left - enough) / 2) : 0), rail = Math.max(60, Math.min(96, most * .2)), rest = room - gap - ours * 2
   const size = Math.floor(whole ? most : Math.min(most - rail - BETWEEN, boards === 3 ? rest - two : (rest - near * 2) / 1.68))

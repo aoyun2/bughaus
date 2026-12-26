@@ -79,11 +79,11 @@ export function Talk({ session, small, focus, onSent, onCrowd }: { session: Sess
     {/* A button here leaves the line to type as it is, so that nothing moves away from under a finger. */}
     <form onSubmit={submit} onMouseDown={event => { if (event.target !== input.current) event.preventDefault() }}>
       <input ref={input} value={text} onInput={event => setText(event.currentTarget.value)} maxLength={CHAT_MAX} disabled={silent} enterkeyhint="send" autocomplete="off"
-        placeholder={silent ? 'Chat is off during play' : small && choose ? readers[0].toUpperCase() + readers.slice(1) : 'Chat'} aria-label="Message" />
+        placeholder={silent ? 'Chat is off during play' : choose ? readers[0].toUpperCase() + readers.slice(1) : 'Chat'} aria-label="Message" />
       {calling && small && <button type="button" class="pick" aria-label="Ask for a piece" title="Ask for a piece" aria-expanded={tray === 'asks'} onClick={() => toggle('asks')}><PieceIcon color={colorOf(seat)} role="pawn" /></button>}
       {calling && <button type="button" class="pick" aria-label="Quick messages" title="Quick messages" aria-expanded={tray === 'calls'} onClick={() => toggle('calls')}><Icon name={tray === 'calls' ? 'close' : 'chat'} /></button>}
       {!silent && <button type="button" class="pick" aria-label="Emotes" title="Emotes" aria-expanded={tray === 'emotes'} onClick={() => toggle('emotes')}><Icon name={tray === 'emotes' ? 'close' : 'smile'} /></button>}
-      {choose && <button type="button" class="to" onClick={() => choose(scope === 'team' ? 'all' : 'team')} title="Change who reads this" aria-label={`To ${readers}`}>{small ? <Readers team={scope === 'team'} /> : `To ${readers}`}</button>}
+      {choose && <button type="button" class="to" onClick={() => choose(scope === 'team' ? 'all' : 'team')} title={`To ${readers}`} aria-label={`To ${readers}`}><Readers team={scope === 'team'} /></button>}
     </form>
   </div>
 }
