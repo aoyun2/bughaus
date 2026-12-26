@@ -122,6 +122,13 @@ export class Session {
     this.outbox.push({ message, game: this.match?.state.startsAt })
   }
 
+  /** Puts someone on a seat at once, without waiting for the server, which answers with the room as it really is. Whoever was there gets the seat they had. */
+  place({ id, seat: from }: Person, seat: Seat, message: ClientMessage) {
+    this.send(message)
+    const room = this.room.value!
+    this.room.value = { ...room, people: room.people.map(p => p.id === id ? { ...p, seat } : p.seat === seat ? { ...p, seat: from } : p) }
+  }
+
   private sendKept() {
     // A resignation applies only to the game it was sent in, and being ready only to the one that follows.
     for (const { message, game } of this.outbox.splice(0)) if (!['resign', 'ready'].includes(message.t) || game === this.match?.state.startsAt) this.send(message)

@@ -105,10 +105,12 @@ function Watchers({ session, sent, onPerson }: { session: Session; sent: Record<
 }
 
 type Spots = Map<string, { spot: string; x: number; y: number; size: number; /** It was let go there by whoever dragged it. */ dropped?: true }>
+/** How far above a finger a dragged piece is held, in px, so that it can be seen. */
+const raised = (poke: HTMLElement, touch: boolean) => touch ? poke.offsetHeight * .72 : 0
 /** Kept once this person has dragged a player, who then no longer needs to be told. */
 const DRAGGED = 'bughaus.dragged'
 /** How long a dragged piece takes to land, in ms. Whoever has to make room moves after that. */
-const LANDS = 150
+const LANDS = 110
 /** Has everyone who changes places hop from the old one to the new one, whichever team or crowd they are in. Returns where everybody was last. */
 function useHops(page: RefObject<HTMLElement | null>) {
   const before = useRef<Spots>(new Map())
@@ -127,7 +129,7 @@ function useHops(page: RefObject<HTMLElement | null>) {
       const [dx, dy, scale] = [old.x - x, old.y - y, old.size / size], step = (rest: number, up: number, wide = 1, high = 1) => `translate(${dx * rest}px,${dy * rest - up}px) scale(${(1 + (scale - 1) * rest) * wide},${(1 + (scale - 1) * rest) * high})`
       item.dataset.moving = item.dataset.moved = ''
       if (old.dropped) { poke.animate([{ transform: step(1, 0) }, { transform: step(0, 0), offset: .6 }, { transform: step(0, 0, 1.14, .84), offset: .8 }, { transform: 'none' }], { duration: LANDS * 1.6, easing: 'ease-out' }).finished.finally(() => { delete item.dataset.moving }).catch(() => {}); continue }
-      poke.animate([{ transform: step(1, 0, 1.12, .84), easing: 'ease-out' }, { transform: step(.5, 44, .95, 1.07), easing: 'ease-in' }, { transform: step(0, 0), offset: .76 }, { transform: step(0, 0, 1.16, .82), offset: .86 }, { transform: 'none' }], { duration: 460, delay: after, fill: 'backwards' }).finished.finally(() => { delete item.dataset.moving }).catch(() => {})
+      poke.animate([{ transform: step(1, 0, 1.12, .84), easing: 'ease-out' }, { transform: step(.5, old.dropped || after ? 18 : 40, .95, 1.07), easing: 'ease-in' }, { transform: step(0, 0), offset: .76 }, { transform: step(0, 0, 1.16, .82), offset: .86 }, { transform: 'none' }], { duration: after ? 300 : 420, delay: after / 2, fill: 'backwards' }).finished.finally(() => { delete item.dataset.moving }).catch(() => {})
     }
     before.current = now
   })
@@ -142,15 +144,15 @@ function useDrag(session: Session, page: RefObject<HTMLElement | null>, spots: R
   latest.current = move
   useEffect(() => {
     const node = page.current!
-    let held: { person: Person; item: HTMLElement; poke: HTMLElement; id: number; x: number; y: number; dragging: boolean; over: HTMLElement | null; /** Where it is, on its way to the pointer. */ at: { x: number; y: number; scale: number; tilt: number }; to: { x: number; y: number }; touch: boolean } | null = null, frame = 0, last = 0
+    let held: { person: Person; item: HTMLElement; poke: HTMLElement; id: number; x: number; y: number; dragging: boolean; over: HTMLElement | null; /** Where it is, on its way to the pointer. */ at: { x: number; y: number; scale: number; tilt: number }; to: { x: number; y: number }; touch: boolean; /** The middle of the piece at rest, and how far that is below the top of its place. */ foot: { x: number; y: number }; high: number } | null = null, frame = 0, last = 0
     /** Moves the way a chess piece does on the board: close behind the pointer, a little larger, and leaning with its speed. */
     const follow = (now: number) => {
       if (!held?.dragging) return
       const { at, to, poke, touch } = held, dt = Math.min((now - last) / 1000, .05) || .016, close = (rate: number) => 1 - Math.exp(-rate * dt), before = at.x
       last = now
       at.x += (to.x - at.x) * close(52)
-      at.y += (to.y - (touch ? poke.offsetHeight * .3 : 0) - at.y) * close(52)
-      at.scale += (1.14 - at.scale) * close(22)
+      at.y += (to.y - raised(poke, touch) - at.y) * close(52)
+      at.scale += ((touch ? Math.max(1.14, Math.min(1.6, 90 / poke.offsetWidth)) : 1.14) - at.scale) * close(22)
       at.tilt += (Math.max(-13, Math.min(13, (at.x - before) / dt * .012)) - at.tilt) * close(11)
       poke.style.translate = `${at.x}px ${at.y}px`
       poke.style.scale = `${at.scale}`
@@ -161,7 +163,8 @@ function useDrag(session: Session, page: RefObject<HTMLElement | null>, spots: R
     const down = (event: PointerEvent) => {
       const item = (event.target as Element).closest<HTMLElement>('[data-person]'), poke = item?.querySelector<HTMLElement>('.poke'), person = item && session.person(item.dataset.person!)
       if (held || event.button || !poke || !item || !person) return
-      held = { person, item, poke, id: event.pointerId, x: event.clientX, y: event.clientY, dragging: false, over: null, at: { x: 0, y: 0, scale: 1, tilt: 0 }, to: { x: 0, y: 0 }, touch: event.pointerType !== 'mouse' }
+      const at = item.getBoundingClientRect(), high = poke.offsetHeight / 2
+      held = { person, item, poke, foot: { x: at.left + at.width / 2, y: at.top + high }, high, id: event.pointerId, x: event.clientX, y: event.clientY, dragging: false, over: null, at: { x: 0, y: 0, scale: 1, tilt: 0 }, to: { x: 0, y: 0 }, touch: event.pointerType !== 'mouse' }
       if (!targets().length) held = null
     }
     const go = (event: PointerEvent) => {
@@ -171,12 +174,16 @@ function useDrag(session: Session, page: RefObject<HTMLElement | null>, spots: R
         if (Math.hypot(dx, dy) < DRAGS) return
         held.dragging = true
         held.item.dataset.dragging = ''
+        // The squash of a tap ends here.
+        for (const animation of held.poke.getAnimations()) animation.cancel()
         node.setPointerCapture(event.pointerId)
         last = performance.now()
         frame = requestAnimationFrame(follow)
       }
       held.to = { x: dx, y: dy }
-      const over = targets().find(seat => { const box = seat.getBoundingClientRect(); return event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom }) ?? null
+      // It goes to the seat that it looks closest to, which under a finger is above the finger.
+      const own = held.item.getBoundingClientRect(), x = held.foot.x + dx, y = held.foot.y + dy - raised(held.poke, held.touch), far = ({ left, width, top }: DOMRect) => Math.hypot(left + width / 2 - x, top + held!.high - y)
+      const near = targets().map(seat => ({ seat, away: far(seat.getBoundingClientRect()) })).sort((a, b) => a.away - b.away)[0], over = near && near.away < far(own) && near.away < own.width ? near.seat : null
       if (over === held.over) return
       delete held.over?.dataset.over
       if (over) over.dataset.over = ''
@@ -244,9 +251,9 @@ export function Lobby({ session, side, onRules, onThrees, onPerson, onSelf, onCr
   /** The host can put anyone anywhere. Everyone else can take a free seat, or change places with a partner. */
   const move: Move = (person, seat) => {
     if (person.seat === seat) return undefined
-    if (host && !pairing) return () => session.send({ t: 'place', id: person.id, seat })
+    if (host && !pairing) return () => session.place(person, seat, { t: 'place', id: person.id, seat })
     const partner = person.seat !== null && teamOf(person.seat) === teamOf(seat)
-    return person.id === session.me.value && (partner || !session.at(seat)) ? () => session.send({ t: 'seat', seat }) : undefined
+    return person.id === session.me.value && (partner || !session.at(seat)) ? () => session.place(person, seat, { t: 'seat', seat }) : undefined
   }
   useDrag(session, page, useHops(page), move)
   // When every seat is taken, the chat says how to change places.

@@ -198,6 +198,7 @@ export class Room {
       }
       case 'seat':
         if (idle && (message.seat === null || this.isSeat(message.seat))) this.sit(person, message.seat)
+        if (person.seat !== message.seat) this.show(person)
         return
       case 'config':
         if (lead && idle) this.configure(message.patch)
@@ -215,6 +216,7 @@ export class Room {
       case 'place': {
         const other = this.person(message.id)
         if (lead && other?.online && this.state.phase === 'lobby' && this.isSeat(message.seat)) this.place(other, message.seat)
+        if (other?.seat !== message.seat) this.show(person)
         return
       }
       case 'shuffle': if (lead && idle) this.shuffle(); return
@@ -354,6 +356,9 @@ export class Room {
   }
 
   /** Puts a person on a seat before a game. Whoever has it gets the seat that the person leaves, or else is first in line. */
+  /** Sends the room to one person, whose browser has already shown something that did not happen. */
+  private show(person: Person) { this.host.send(person.id, { t: 'room', you: person.id, room: this.state, now: this.host.now() }) }
+
   private place(person: Person, seat: Seat) {
     const holder = this.at(seat)
     if (!holder || !holder.online) return this.sit(person, seat)
