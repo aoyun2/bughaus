@@ -12,7 +12,7 @@
       { "name": "LOBBY", "class_name": "Lobby" }
     ]
   },
-  "migrations": [{ "tag": "v1", "transferred_classes": [{ "from": "Hall", "from_script": "bughaus", "to": "Hall" }, { "from": "Lobby", "from_script": "bughaus", "to": "Lobby" }] }],
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hall", "Lobby"] }],
   // Says when the running code was deployed, so that a server that still has older code can tell and restart.
   "version_metadata": { "binding": "VERSION" },
   "observability": { "enabled": true }
