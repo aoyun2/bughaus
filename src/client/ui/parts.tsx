@@ -24,7 +24,7 @@ const px = ({ x, y, width, height }: Rect) => ({ left: `${x}px`, top: `${y}px`, 
 /** Letters get narrower first, and then smaller, down to this share of their size. */
 const NARROW = 62, SMALLEST = .54
 /** Someone's name, on one line and never cut off while it can be made to fit. The element around it says how much room there is. */
-export function Name({ children }: { children?: string }) {
+export function Name({ children, least = 0 }: { children?: string; /** The smallest its letters may be, in px, even if the end is cut off then. */ least?: number }) {
   const element = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
     const node = element.current!, around = [node.parentElement!, node.parentElement!.parentElement!], room = () => around.map(e => e.clientWidth).join()
@@ -39,7 +39,7 @@ export function Name({ children }: { children?: string }) {
       /** How wide the name is with letters this wide. */
       const at = (stretch: number) => { node.style.fontStretch = `${stretch}%`; return width() }
       const full = width(), narrow = full > space ? at(NARROW) : full
-      if (narrow > space) node.style.fontSize = `${Math.max(SMALLEST, Math.floor(space / narrow * 100) / 100 - .01)}em`
+      if (narrow > space) node.style.fontSize = `${Math.max(SMALLEST, least / parseFloat(getComputedStyle(node).fontSize), Math.floor(space / narrow * 100) / 100 - .01)}em`
       else if (full > space) {
         let stretch = Math.floor(NARROW + (most - NARROW) * (space - narrow) / (full - narrow))
         while (stretch > NARROW && at(stretch) > space) stretch--
