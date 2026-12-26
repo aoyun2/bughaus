@@ -97,4 +97,3 @@
 @media(max-width:759px),(orientation:portrait){.me{padding:0 7px}.me bdi{display:none}}
 
 @media(max-width:350px){.play .button{padding:0 6px;font-size:16px}}
-.now button{min-height:44px;margin-block:-10px;font-size:14px;font-weight:700;text-decoration:underline;text-underline-offset:3px}

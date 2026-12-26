@@ -5,7 +5,6 @@ import {
   CALLS, COVER_TIME, isCoverable, cleanName, cleanText, cut, EMOTES, MAX_PEOPLE, RETURN_TIME,
   type ChatLine, type ClientMessage, type ListedRoom, type Person, type RoomState, type ServerMessage, type WatchMessage, isFace, NAME_MAX, newFace, nickname } from './protocol'
 import { nextPlayers, swaps } from './line'
-import { recordOf, type GameRecord } from './record'
 import { boardOf, colorOf, opponentOf, seatOf, seatsFor, seatsOf, sharerOf, teamOf, type BoardIndex, type Seat, type Team } from './seats'
 
 /** What a room needs from whatever runs it: a Durable Object on the server, or a test. */
@@ -20,8 +19,6 @@ export interface RoomHost {
   list?(row: ListedRoom | null): void
   /** Given every move and every new state, for people who follow the game from the home page. */
   show?(message: WatchMessage): void
-  /** Given every finished game that is worth keeping. */
-  keep?(game: GameRecord): void
 }
 
 /** How a room is opened. */
@@ -68,7 +65,7 @@ const split = (teams: Team[]) => teams.map(team => Number(team === teams[0])).jo
 function upgradeMatch(saved: MatchState & { start?: number }): MatchState {
   const { start, ...match } = saved
   return {
-    ...match, order: match.order ?? '', config: upgradeConfig(match.config), opening: match.opening ?? { white: start ?? 518, black: start ?? 518, castling: true },
+    ...match, config: upgradeConfig(match.config), opening: match.opening ?? { white: start ?? 518, black: start ?? 518, castling: true },
     boards: match.boards.map(board => ({ ...board, checks: board.checks ?? [0, 0] })),
   }
 }
@@ -559,9 +556,6 @@ export class Room {
         if (target && this.state.series[winner] >= target) this.state.champion = winner
       }
       this.state.played = this.state.people.flatMap(({ seat, id, name, face }) => (seat === null ? [] : { seat, id, name, face, wins: this.state.wins[id] ?? 0 }))
-      const keys = new Map(Object.entries(this.saved.keys).map(([key, id]) => [id, key]))
-      const game = recordOf(this.match, this.state.played.map(({ seat, id, name, face }) => ({ seat, key: keys.get(id)!, name, face })), this.host.now())
-      if (game) this.host.keep?.(game)
       for (const { id, left } of [...this.state.people]) if (left) this.remove(id)
     }
   }

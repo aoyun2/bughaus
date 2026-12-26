@@ -39,8 +39,6 @@ export interface MatchState {
   boards: BoardState[]
   /** Seats that have offered a draw and not moved since. */
   draws: Seat[]
-  /** The board of each move so far, a digit each. The boards share pieces, so the game can only be played again in this order. */
-  order: string
   outcome: Outcome | null
 }
 
@@ -89,7 +87,8 @@ export class Match {
     this.boards = state.boards.map(({ fen }) => BughouseBoard.fromFen(fen))
   }
 
-  static create(config: MatchConfig, startsAt: number, random: () => number = Math.random, opening: Opening = openingFor(config.variant, random)): Match {
+  static create(config: MatchConfig, startsAt: number, random: () => number = Math.random): Match {
+    const opening = openingFor(config.variant, random)
     const board = (): BoardState => {
       const parsed = BughouseBoard.fromFen(startFen(opening))
       return {
@@ -97,7 +96,7 @@ export class Match {
         clocks: [startingClock(config), startingClock(config)],
       }
     }
-    return new Match({ config, opening, startsAt, boards: boardsFor(config.boards).map(board), draws: [], order: '', outcome: null })
+    return new Match({ config, opening, startsAt, boards: boardsFor(config.boards).map(board), draws: [], outcome: null })
   }
 
   get outcome() { return this.state.outcome }
@@ -208,7 +207,6 @@ export class Match {
     }
 
     state.fen = board.fen
-    this.state.order += at
     state.moves.push({ uci: request.uci, donor: parsed.donor === null ? undefined : request.donor, clock: state.clocks[mover] })
     state.seen[board.key] = (state.seen[board.key] ?? 0) + 1
     if (played.check) state.checks[mover]++
