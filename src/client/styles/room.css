@@ -13,7 +13,7 @@
 .lobby header .button{flex:none;padding:0 18px}.lobby header .link{flex:0 1 auto;text-align:right;text-wrap:balance;line-height:1.25}
 .lobby .icon{width:20px;height:20px}
 /* The players stand on the cards that have their names. `--high` is how large they can be for the height of the screen, and `--seat` is the width each has. */
-.teams{container-type:inline-size;--between:28px;display:grid;grid-template-columns:minmax(0,1fr) var(--between) minmax(0,1fr)}
+.teams{container-type:inline-size;--foot:9px;--between:28px;display:grid;grid-template-columns:minmax(0,1fr) var(--between) minmax(0,1fr)}
 .versus{align-self:end;margin-bottom:26px;font-family:var(--head);font-size:19px;text-align:center}
 .team{--edge:4px;--seat:calc(((100cqw - var(--between))/2 - var(--edge)*2)/var(--seats));--piece:min(var(--high),var(--seat));position:relative;isolation:isolate;min-width:0}
 .team::before{content:'';position:absolute;z-index:-1;inset:calc(var(--piece)*.89) 0 0}
@@ -22,11 +22,12 @@
 .versus+.team ul{direction:rtl}.versus+.team li{direction:ltr}
 .team li,.free{display:flex;flex-direction:column;align-items:center;min-width:0;width:100%}
 .stand{position:relative;flex:none;display:block}
-.about{container-type:inline-size;flex:1;width:100%;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:start;gap:2px;padding:2px 5px 9px}
+.about{container-type:inline-size;flex:1;width:100%;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:start;gap:2px;position:relative;padding:2px 5px var(--foot)}
 .colour{display:grid;place-items:center;min-height:34px;font-size:13px;font-weight:750}.colour .piece-icon{width:32px;height:32px}
 button.colour{position:relative;padding:0 11px}button.colour::after{content:'';position:absolute;inset:-6px -4px}
-/* A king says which colour someone plays, and pressing it swaps. It needs no line around it. */
-button.colour:has(.piece-icon){padding:0 8px;animation:none!important}
+/* The arrows between the kings of two partners. The kings can be pressed as well. */
+.trade{position:absolute;z-index:3;left:100%;bottom:calc(var(--foot) - 5px);translate:-50%;display:grid;place-items:center;width:44px;height:44px}.trade::after{content:'';position:absolute;inset:0 -28px}.about>.trade::after{inset:0 calc(2px - 50cqw)}
+.versus+.team .trade{left:0}.trade svg{width:26px;height:auto;overflow:visible}.trade path{fill:none;stroke:currentColor;stroke-width:2.9;stroke-linecap:round;stroke-linejoin:round}
 /* Choosing a place for someone: they bob. */
 .team li[data-chosen=true] .stand{animation:bob .5s ease-in-out infinite alternate}@keyframes bob{to{transform:translateY(-9%) rotate(3deg)}}
 /* The one whose seat it would be fades. */
@@ -62,14 +63,14 @@ button.colour:has(.piece-icon){padding:0 8px;animation:none!important}
 .lobby>.docked{position:relative;height:0;min-height:100%}
 /* On a phone six do not fit side by side, so one team stands above the other, and those who play each other are in one column. */
 @media(max-width:560px) and (orientation:portrait){
-  .lobby[data-boards="3"]{--high:clamp(44px,calc(50dvh - 296px),92px)}.lobby[data-boards="3"]:has(.watchers-row li){--high:clamp(44px,calc(50dvh - 320px),92px)}.lobby[data-boards="3"] .teams{--between:0px;grid-template-columns:minmax(0,1fr);gap:6px}.lobby[data-boards="3"] .versus{display:none}.lobby[data-boards="3"] .team{--seat:calc((100cqw - var(--edge)*2)/3)}.lobby[data-boards="3"] .versus+.team ul{direction:ltr}
+  .lobby[data-boards="3"]{--high:clamp(44px,calc(50dvh - 296px),92px)}.lobby[data-boards="3"]:has(.watchers-row li){--high:clamp(44px,calc(50dvh - 320px),92px)}.lobby[data-boards="3"] .teams{--between:0px;grid-template-columns:minmax(0,1fr);gap:6px}.lobby[data-boards="3"] .versus{display:none}.lobby[data-boards="3"] .team{--seat:calc((100cqw - var(--edge)*2)/3)}.lobby[data-boards="3"] .versus+.team ul{direction:ltr}.lobby[data-boards="3"] .versus+.team .trade{left:100%}
 }
 @media(max-width:350px){.teams{--between:24px}.versus{font-size:16px}}
 @keyframes land{from{transform:translateY(-38%) scale(1.1,.94)}}
 @media(min-width:1000px) and (min-height:560px){
   .lobby:has(>.docked){--high:clamp(90px,calc(100dvh - 530px),240px);grid-template-columns:minmax(0,960px) minmax(0,340px);gap:clamp(24px,3.4vw,56px);padding-inline:clamp(24px,4vw,72px)}.lobby[data-boards="3"]:has(>.docked){--high:clamp(90px,calc(100dvh - 530px),190px)}
   .lobby:has(>.docked) .lobby-main{gap:clamp(8px,2.6dvh,28px)}.lobby:has(>.docked) .teams{--between:clamp(50px,6vw,84px)}.lobby:has(>.docked) .versus{margin-bottom:34px;font-size:32px}
-  .lobby:has(>.docked) .about{gap:4px;padding:5px 8px 14px}.lobby:has(>.docked) :is(.team .name,.free b){font-size:19px}.lobby:has(>.docked) .colour{font-size:15px}.lobby:has(>.docked) .colour .piece-icon{width:40px;height:40px}
+  .lobby:has(>.docked) .about{gap:4px;padding:5px 8px var(--foot)}.lobby:has(>.docked) .teams{--foot:14px}.lobby:has(>.docked) .trade{bottom:calc(var(--foot) - 2px)}.lobby:has(>.docked) .trade svg{width:32px}.lobby:has(>.docked) :is(.team .name,.free b){font-size:19px}.lobby:has(>.docked) .colour{font-size:15px}.lobby:has(>.docked) .colour .piece-icon{width:40px;height:40px}
 }
 @media(max-height:600px) and (orientation:portrait){.lobby{padding-block:8px 13px}.watchers-row ul:not(:empty){height:36px}.watchers-row li{flex-basis:40px}.watchers-row .poke{width:40px}.watchers-row>div{height:22px}.lobby-main{gap:6px}.lobby-main>.table-talk{min-height:90px}.lobby-main>.button,.lobby .button.main,.lobby .waiting{min-height:46px}}
 @media(max-height:520px) and (orientation:landscape){
@@ -240,6 +241,6 @@ button.colour:has(.piece-icon){padding:0 8px;animation:none!important}
 }
 
 @media(max-height:680px) and (orientation:portrait){.lobby[data-boards="3"] .lobby-main{gap:7px}.lobby[data-boards="3"] .lobby-main>.table-talk{min-height:88px}}
-@media(max-height:600px) and (orientation:portrait){.lobby header{min-height:46px}.lobby header .button{min-height:44px}.lobby[data-boards="3"] .lobby-main{gap:5px}.lobby[data-boards="3"] .lobby-main>.table-talk{min-height:58px}.lobby[data-boards="3"] .about{gap:0;padding:0 5px 5px}.lobby[data-boards="3"] .colour{min-height:30px}.lobby[data-boards="3"] .colour .piece-icon{width:28px;height:28px}.lobby[data-boards="3"] .teams{gap:3px}.lobby[data-boards="3"] .setup-rules{min-height:46px;padding-block:2px}}
+@media(max-height:600px) and (orientation:portrait){.lobby header{min-height:46px}.lobby header .button{min-height:44px}.lobby[data-boards="3"] .lobby-main{gap:5px}.lobby[data-boards="3"] .lobby-main>.table-talk{min-height:58px}.lobby[data-boards="3"] .about{gap:0;padding-top:0}.lobby[data-boards="3"] .teams{--foot:5px}.lobby[data-boards="3"] .colour{min-height:30px}.lobby[data-boards="3"] .colour .piece-icon{width:28px;height:28px}.lobby[data-boards="3"] .teams{gap:3px}.lobby[data-boards="3"] .setup-rules{min-height:46px;padding-block:2px}}
 /* The button that closes the emotes keeps its size, however low the card is. */
 .side-talk .emote-grid+.say{height:44px}

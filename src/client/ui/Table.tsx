@@ -64,23 +64,26 @@ const Colour = ({ seat }: { seat: Seat }) => <span class="colour" role="img" ari
 /** One team, standing side by side. */
 function Team({ session, team, sent, moves: { moving, stop, move }, onPerson, onSelf }: { session: Session; team: TeamNumber; sent: Record<string, Sent | undefined>; moves: Moves; /** Opens what the host can do with a player. */ onPerson?: (person: Person) => void; onSelf: () => void }) {
   const room = session.room.value!, me = session.me.value, seat = session.seat.value, own = seat !== null && teamOf(seat) === team, seats = seatsOf(team, room.config.boards), self = session.person(me), chosen = moving ? session.person(moving) : undefined
+  /** Between two neighbours, who have different colours: the arrows with which they swap. */
+  const trade = (i: number) => {
+    const [left, right] = [seats[i], seats[i + 1]], one = right !== undefined && !chosen && session.at(left), other = right !== undefined && !chosen && session.at(right)
+    const swap = (one && move(one, right)) || (other && move(other, left))
+    return swap && <button type="button" class="trade" aria-label="Swap colours" title="Swap colours" onClick={swap}><svg viewBox="0 0 28 24" aria-hidden="true"><path d="M3.4 8.2C9.8 7 16.6 6.9 24 7.6M19.2 3.4C21 5 22.7 6.3 24.5 7.7 22.5 8.9 20.8 10.3 19.4 12M24.6 17.2C18.2 18.2 11.4 18.3 4 17.6M8.8 13.2C7 14.7 5.3 16 3.5 17.4 5.5 18.7 7.2 20.1 8.6 21.8" /></svg></button>
+  }
   return <section class="team" aria-label={seat === null ? `Team ${team + 1}` : own ? 'Your team' : 'Other team'}>
     <ul>{seats.map((at, i) => {
       const person = session.at(at), here = chosen && person !== chosen ? move(chosen, at) : undefined
       if (!person) {
         const take = chosen ? here : self && move(self, at)
-        return <li key={`free${at}`} data-seat={at}><button type="button" class="free" data-link={Boolean(chosen) || seat === null} disabled={!take} onClick={() => { take?.(); stop() }}><Someone /><span class="about"><b>{chosen ? 'Move here' : seat === null ? 'Play' : 'Empty'}</b><Colour seat={at} /></span></button></li>
+        return <li key={`free${at}`} data-seat={at}><button type="button" class="free" data-link={Boolean(chosen) || seat === null} disabled={!take} onClick={() => { take?.(); stop() }}><Someone /><span class="about"><b>{chosen ? 'Move here' : seat === null ? 'Play' : 'Empty'}</b><Colour seat={at} /></span></button>{trade(i)}</li>
       }
       const mine = person.id === me, open = mine ? onSelf : onPerson && (() => onPerson(person))
-      // Pressing a colour swaps it with the partner on the next board, who has the other one.
-      const swap = move(person, seats[i + 1] ?? seats[i - 1])
       return <li key={person.id} data-here data-person={person.id} data-spot={at} data-seat={at} data-chosen={person === chosen}>
         <span class="stand"><Poke face={person.face} name={mine ? 'Change your piece' : open ? `Options for ${person.name}` : person.name} onOpen={chosen ? here && (() => { here(); stop() }) : open} away={!person.online} sent={sent[person.id] ?? null} />{room.ready.includes(person.id) ? <Tick /> : person.id === room.host && !isPairing(room) && <Icon name="crown" />}</span>
         <span class="about"><span class="name"><Name>{person.name}</Name></span>
           {person === chosen ? <button type="button" class="colour" onClick={stop}>Cancel</button>
             : chosen ? <button type="button" class="colour" onClick={() => { here?.(); stop() }}>Swap</button>
-            : swap ? <button type="button" class="colour" aria-label={`${person.name} plays ${colorOf(at)}. Swap colours`} title="Swap colours" onClick={swap}><PieceIcon color={colorOf(at)} role="king" /></button>
-            : <Colour seat={at} />}</span>
+            : <Colour seat={at} />}{trade(i)}</span>
       </li>
     })}</ul>
   </section>
