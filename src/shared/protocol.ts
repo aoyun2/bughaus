@@ -39,6 +39,13 @@ const DIGITS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_
 export const packFaces = (faces: number[]) => faces.map(face => DIGITS[face >> 12] + DIGITS[face >> 6 & 63] + DIGITS[face & 63]).join('')
 export const unpackFaces = (text: string) => Array.from({ length: Math.floor(text.length / 3) }, (_, i) => [0, 1, 2].reduce((face, k) => face * 64 + DIGITS.indexOf(text[i * 3 + k]), 0)).filter(isFace)
 export const randomFace = (random: () => number = Math.random) => Math.floor(random() * FACES)
+/** A random character that is easy to tell from these: another piece, or the same one in other colours. */
+export function newFace(taken: number[]) {
+  const alike = FACE_PARTS[0] * FACE_PARTS[1], looks = new Set(taken.map(face => face % alike))
+  let face = randomFace()
+  while (looks.size < alike && looks.has(face % alike)) face = randomFace()
+  return face
+}
 
 /** Quick calls to a partner. A piece call asks for that piece; the others are about how to play right now. */
 export const CALLS = ['go', 'sit', 'trade', 'hold', 'mating', 'danger'] as const

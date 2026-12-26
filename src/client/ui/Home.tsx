@@ -3,7 +3,7 @@ import type { ComponentChildren } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { clockLabel, DEFAULT_CONFIG, speedName, VARIANT_NAMES } from '../../shared/config'
 import { Match, type MatchState } from '../../shared/match'
-import { CODE_LENGTH, CODE_LETTERS, isCode, randomFace, type Emote, type LobbyMessage, type Guest, type ListedRoom, type RoomState } from '../../shared/protocol'
+import { CODE_LENGTH, CODE_LETTERS, isCode, newFace, unpackFaces, type Emote, type LobbyMessage, type Guest, type ListedRoom, type RoomState } from '../../shared/protocol'
 import { boardOf, opponentOf, seatsFor, teamOf, type Seat } from '../../shared/seats'
 import type { Grade } from '../engine/grade'
 import { face, keepTeams, keptGame, keptTeams, name, playerKey } from '../identity'
@@ -94,9 +94,14 @@ const Letters = ({ of }: { of: string }) => <>{[...of].map((letter, i) => <span 
 const FACE_FOR = 1500
 type Acting = { look: Look; mood?: 'won'; emote?: Emote; key: number }
 
+/** As many of the crowd as leave enough other looks for the players of a recorded game. */
+const APART = 60
+/** Players for a recorded game, who look like nobody else on the page. */
+const drawPlayers = (crowd: number[]) => seatsFor(3).reduce<number[]>((drawn, _) => [...drawn, newFace([face.value, ...crowd.slice(0, APART), ...drawn])], [])
+
 /** The players of the game on the home page. They stand at their ends of the boards and react to what is taken. */
-function Seated({ session, layout }: { session: Session; layout: Layout }) {
-  const strangers = useMemo(() => seatsFor(3).map(() => randomFace()), []), [acting, act] = useState<Partial<Record<Seat, Acting>>>({})
+function Seated({ session, layout, crowd }: { session: Session; layout: Layout; crowd: number[] | null }) {
+  const [game, next] = useState(0), strangers = useMemo(() => drawPlayers(crowd ?? []), [crowd === null, game]), [acting, act] = useState<Partial<Record<Seat, Acting>>>({})
   useEffect(() => {
     let key = 0
     const timers = new Set<number>()
@@ -115,7 +120,8 @@ function Seated({ session, layout }: { session: Session; layout: Layout }) {
       show(opponentOf(seat), great ? LOOKS.hurt : LOOKS.scared)
       for (const mate of to?.seats ?? []) show(mate, LOOKS.fine)
     })
-    return () => { stop(); for (const timer of timers) clearTimeout(timer) }
+    const again = session.on('reset', () => next(n => n + 1))
+    return () => { stop(); again(); for (const timer of timers) clearTimeout(timer) }
   }, [session])
   void session.version.value
   const front = session.focus.value, bottom = session.bottomSeat(front), rear = session.bottomSeat(front === 0 ? 1 : 0), [partner] = layout.others, column = layout.own!.board.size / 8
@@ -131,10 +137,10 @@ function Seated({ session, layout }: { session: Session; layout: Layout }) {
 const BOASTS: Emote[] = ['haw', 'ez', 'sixseven']
 
 /** The name of the site over a game on both boards. */
-const Splash = ({ session, children }: { session: Session; children?: ComponentChildren }) => <section class="splash">
+const Splash = ({ session, crowd, children }: { session: Session; /** The characters of everyone on the page, once they are known. */ crowd: number[] | null; children?: ComponentChildren }) => <section class="splash">
   <h1 aria-label="Bughaus"><Letters of="Bug" /><em><Letters of="haus" /><Brilliant /></em></h1>
   <p><span>Bughouse chess for teams of two or three. </span><span>Pieces you capture go to your partner. </span><a href="/rules">Rules</a></p>
-  <StageHost session={session} hand={null} scene="menu" quiet>{(stage, layout) => layout?.own && <><Players session={session} stage={stage} layout={layout} /><Seated session={session} layout={layout} /></>}</StageHost>
+  <StageHost session={session} hand={null} scene="menu" quiet>{(stage, layout) => layout?.own && <><Players session={session} stage={stage} layout={layout} /><Seated session={session} layout={layout} crowd={crowd} /></>}</StageHost>
   {children}
 </section>
 
@@ -154,7 +160,7 @@ export function Home() {
   const make = (now: boolean) => { way.last = now ? 'back' : 'on'; setMaking(now) }
   const visit = (code: string) => go({ page: 'room', code }), game = keptGame()
   return <main class="home">
-    <Splash session={session}>{live && <button type="button" class="button watch-live" onClick={() => visit(live)}><Icon name="eye" />Watch</button>}</Splash>
+    <Splash session={session} crowd={here && [...here.people.map(p => p.face), ...unpackFaces(here.more)]}>{live && <button type="button" class="button watch-live" onClick={() => visit(live)}><Icon name="eye" />Watch</button>}</Splash>
     <div class="corner">{!making && <button type="button" class="round me" aria-label="Your piece" onClick={() => make(true)}><Portrait face={face.value} /><span><Name>{name.value}</Name></span></button>}<SettingsButton /></div>
     <section class="play" key={String(making)} data-way={way.last}>
       {making ? <>
