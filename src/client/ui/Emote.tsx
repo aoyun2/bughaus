@@ -64,30 +64,21 @@ export const EMOTE_FOR = 2600
 export interface Sent { key: number; emote: Emote; face: number; other?: number }
 
 /** Both the character and the emote are this low at the moment one takes the place of the other. */
-const LOW = 'scale(1.16,.66)', GONE = 'scale(0)'
+const LOW = 'scale(1.16,.66)'
 const SPRING = [{ transform: 'scale(.93,1.1)', offset: .38 }, { transform: 'scale(1.04,.96)', offset: .68 }, { transform: 'none' }]
-
-/** Makes the card of an emote as large as it can be next to the character without leaving the screen. */
-function fit(card: HTMLElement) {
-  const tile = card.parentElement!, { left, right, top, width } = tile.getBoundingClientRect(), scale = width / tile.offsetWidth
-  card.style.setProperty('--most', `${Math.floor((width + 2 * Math.min(left, innerWidth - right)) / scale) + 4}px`)
-  card.toggleAttribute('data-under', top < card.offsetHeight * scale * .9)
-}
 
 /**
  * A character, and in its place whatever emote it sends. It ducks, and what comes up again from the same feet is the emote, or after it the
- * character. The next emote takes over from the last in the same way. `children` is the character. Without one, the emote is on a card, which
- * grows out of the character next to it and goes back there.
+ * character. The next emote takes over from the last in the same way. `children` is the character.
  */
-export function Acting({ sent, children }: { sent: Sent | null; children?: ComponentChildren }) {
-  const [shown, show] = useState<Sent | null>(null), stage = useRef<HTMLSpanElement>(null), motion = useRef<Animation | null>(null), before = useRef<Sent | null>(null), card = !children
+export function Acting({ sent, children }: { sent: Sent | null; children: ComponentChildren }) {
+  const [shown, show] = useState<Sent | null>(null), stage = useRef<HTMLSpanElement>(null), motion = useRef<Animation | null>(null), before = useRef<Sent | null>(null)
   useLayoutEffect(() => {
     const last = before.current, node = stage.current
     before.current = shown
-    if (card && node && !last) fit(node)
     if (last?.key === shown?.key || !node || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const old = motion.current
-    motion.current = node.animate([{ transform: card && !last ? GONE : LOW }, ...SPRING], { duration: 320, easing: 'ease-out' })
+    motion.current = node.animate([{ transform: LOW }, ...SPRING], { duration: 320, easing: 'ease-out' })
     old?.cancel()
   }, [shown?.key])
   useLayoutEffect(() => {
@@ -95,12 +86,11 @@ export function Acting({ sent, children }: { sent: Sent | null; children?: Compo
     if (sent?.key === shown?.key) return
     if (!node || matchMedia('(prefers-reduced-motion: reduce)').matches) return show(sent)
     let latest = true
-    const old = motion.current, down = motion.current = node.animate([{ transform: getComputedStyle(node).transform }, { transform: card && !sent ? GONE : LOW }], { duration: card && !sent ? 130 : 80, easing: 'ease-in', fill: 'forwards' })
+    const old = motion.current, down = motion.current = node.animate([{ transform: getComputedStyle(node).transform }, { transform: LOW }], { duration: 80, easing: 'ease-in', fill: 'forwards' })
     old?.cancel()
     down.finished.then(() => { if (latest) show(sent) }, () => {})
     return () => { latest = false }
   }, [sent?.key, shown?.key])
   const emote = shown && <EmoteIcon key={shown.key} emote={shown.emote} face={shown.face} other={shown.other} standing />
-  if (card) return shown && <span class="bubble bubble-emote" ref={stage}>{emote}</span>
   return <span class="acting" data-busy={shown !== null} ref={stage}>{children}{emote}</span>
 }

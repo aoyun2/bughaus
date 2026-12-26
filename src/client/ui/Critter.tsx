@@ -144,7 +144,7 @@ export function Portrait({ face, look, mood, shadow }: { face: number; /** An ex
 
 const POKED: Look[] = [LOOKS.amazed, LOOKS.haw, LOOKS.judging, LOOKS.fine, LOOKS.holding, LOOKS.scared, LOOKS.smug]
 /** A character that is squashed and pulls a face when it is touched. */
-export function Poke({ face, name, away, sent = null, onOpen }: { face: number; name: string; /** The emote that takes its place. */ sent?: Sent | null; /** They have lost their connection. */ away?: boolean; /** What a tap opens, once the character has been squashed. */ onOpen?: () => void }) {
+export function Poke({ face, name, away, sent = null, onOpen }: { face: number; name: string; /** The emote that takes its place. */ sent?: Sent | null; /** They have lost their connection. */ away?: boolean; /** What a tap opens, once the character has been squashed. */ onOpen?: (by: Element) => void }) {
   const [look, pull] = useState<Look>(), button = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (!look) return
@@ -156,5 +156,5 @@ export function Poke({ face, name, away, sent = null, onOpen }: { face: number; 
     pull(others[Math.floor(Math.random() * others.length)])
     squash(button.current!)
   }
-  return <button type="button" class="poke" ref={button} aria-label={name} data-away={away} onPointerDown={touch} onClick={onOpen}><Acting sent={sent}><Portrait face={face} look={look ?? (away ? LOOKS.calm : undefined)} /></Acting></button>
+  return <button type="button" class="poke" ref={button} aria-label={name} data-away={away} onPointerDown={touch} onClick={onOpen && (event => onOpen(event.currentTarget))}><Acting sent={sent}><Portrait face={face} look={look ?? (away ? LOOKS.calm : undefined)} /></Acting></button>
 }

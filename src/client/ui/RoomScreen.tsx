@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useMemo, useState } from 'preact/hooks'
-import { isCoverable, type ErrorCode, type Person } from '../../shared/protocol'
+import { isCoverable, type ErrorCode } from '../../shared/protocol'
 import { boardOf, seatAt, colorOf, teammatesOf, teamOf } from '../../shared/seats'
 import { makeSquare } from '../../shared/board'
 import { ready } from '../art/ready'
@@ -19,12 +19,12 @@ import { Arrive, PlayerSheet } from './Player'
 import { Brilliant, Icon, PieceIcon, place, Sheet } from './parts'
 import { LOOKS, Portrait } from './Critter'
 import { Rules, ThreesSheet } from './Rules'
-import { CrowdSheet, Lobby, PersonSheet, useMedia } from './Table'
+import { CrowdSheet, Lobby, PersonMenu, useMedia } from './Table'
 import { Result } from './Result'
 import { settingsOpen } from './Settings'
 import { StageHost } from './StageHost'
 import { Players } from './Strip'
-import { SideTalk, Talk } from './Talk'
+import { Talk } from './Talk'
 
 const ERRORS: Record<ErrorCode, string> = { full: 'That room is full', kicked: 'The host removed you', missing: 'No room has that code', 'slow-down': 'Wait a moment before sending more', late: 'You weren’t ready in time' }
 
@@ -141,18 +141,18 @@ function useWakeLock(session: Session) {
   }, [playing])
 }
 
-type Open = 'talk' | 'threes' | 'name' | 'crowd' | 'rules' | Person | null
+type Open = 'talk' | 'threes' | 'name' | 'crowd' | 'rules' | { id: string; by: Element } | null
 
 /** What opens over the lobby and over a game. */
 function Sheets({ session, open, setOpen, docked }: { session: Session; open: Open; setOpen: (open: Open) => void; /** The chat is already in view. */ docked: boolean }) {
   const room = session.room.value!, host = session.isHost.value, close = () => setOpen(null), person = typeof open === 'object' && open ? session.person(open.id) : undefined
   return <>
     {open === 'talk' && !docked && <Sheet title="Chat" kind="sheet-chat" onClose={close}><Talk session={session} onSent={close} onCrowd={() => setOpen('crowd')} /></Sheet>}
-    {open === 'crowd' && <CrowdSheet session={session} onPick={setOpen} onClose={close} />}
+    {open === 'crowd' && <CrowdSheet session={session} onClose={close} />}
     {open === 'threes' && <ThreesSheet onClose={close} />}
     {open === 'rules' && <Rules room={room} host={host ? null : session.person(room.host)?.name ?? ''} onListed={listed => session.send({ t: 'listed', listed })} onChange={patch => session.send({ t: 'config', patch })} onThrees={() => setOpen('threes')} onClose={close} />}
     {open === 'name' && <PlayerSheet onDone={() => session.send({ t: 'name', name: name.value, face: face.value })} onClose={close} />}
-    {person && <PersonSheet session={session} person={person} onClose={close} />}
+    {person && <PersonMenu session={session} person={person} by={(open as { by: Element }).by} onClose={close} />}
   </>
 }
 
@@ -162,7 +162,7 @@ const leave = (session: Session) => { session.leave(); forgetGame(session.room.v
 function Before({ session }: { session: Session }) {
   const [open, setOpen] = useState<Open>(null), docked = useMedia('(min-width:1000px) and (min-height:560px)')
   return <>
-    <Lobby session={session} side={docked} onRules={() => setOpen('rules')} onThrees={() => setOpen('threes')} onPerson={session.isHost.value ? setOpen : undefined} onSelf={() => setOpen('name')} onCrowd={() => setOpen('crowd')} />
+    <Lobby session={session} side={docked} onRules={() => setOpen('rules')} onThrees={() => setOpen('threes')} onPerson={session.isHost.value ? ({ id }, by) => setOpen({ id, by }) : undefined} onSelf={() => setOpen('name')} onCrowd={() => setOpen('crowd')} />
     <Sheets session={session} open={open} setOpen={setOpen} docked={docked} />
   </>
 }
@@ -183,7 +183,7 @@ function Play({ session, hand, stage, layout }: { session: Session; hand: Hand; 
   return <>
     <Players session={session} stage={stage} layout={layout} />
     {layout.talk && <div class="docked box" {...place(layout.talk, layout.leans)}><Talk session={session} onCrowd={() => setOpen('crowd')} /></div>}
-    {layout.side && <div class="docked" {...place(layout.side, true)} style={{ ...place(layout.side, true).style, '--over': `${Math.max(0, layout.side.x - layout.others[0].board.x)}px` }}><SideTalk session={session} onOpen={() => setOpen('talk')} onCrowd={() => setOpen('crowd')} /></div>}
+    {layout.side && <div class="docked side" {...place(layout.side, true)} style={{ ...place(layout.side, true).style, '--over': `${Math.max(0, layout.side.x - layout.others[0].board.x)}px` }}><Talk session={session} onCrowd={() => setOpen('crowd')} /></div>}
     <Countdown session={session} />
     <Watching session={session} />
     <Waiting session={session} />

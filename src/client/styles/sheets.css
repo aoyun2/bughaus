@@ -77,9 +77,9 @@ input[type=range]:disabled{opacity:.7;cursor:default}
   .sheet-rules .sheet-body{columns:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:4px 30px;padding-block:0 4px}.sheet-rules .slider{padding-top:0}.sheet-rules .clock-picker .presets{padding:0}.sheet-rules .choices button{padding:0 9px}.sheet-rules .rule>div:first-child{min-width:8em}
   .sheet-player .sheet{width:min(460px,100%)}
 }
-@media(max-height:520px) and (orientation:landscape){.sheet-person .stack{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sheet-person .stack .button{padding:0 6px;font-size:15px}.sheet-person .rule{padding-top:0}}
 /* There the moves and the spectators stand beside the title, so that the chat keeps its height. */
 @media(max-height:520px) and (orientation:landscape){.sheet-chat .talk-top{height:48px;margin:-48px 56px 0 112px}}
-@media(max-height:520px) and (orientation:landscape){.sheet-person .sheet{width:min(640px,100%)}}
 @media(max-width:350px){.sheet .choices button{padding:0 9px}}
 @media(max-width:350px){.samples:not(.wide) button{padding-inline:4px;font-size:11px}.samples:not(.wide) i{margin-inline:5px}}
+/* What the host can do with a player, by their piece. */
+.menu{position:fixed;z-index:60;padding:4px;outline:0;animation:tip .12s ease-out}.menu button{display:flex;align-items:center;gap:9px;width:100%;min-height:44px;padding:0 14px 0 11px;font-size:15.5px;font-weight:700;white-space:nowrap}.menu .icon{width:19px;height:19px}.menu button+button{color:var(--red)}

@@ -68,31 +68,20 @@ export function Talk({ session, focus, onSent, onCrowd }: { session: Session; fo
     session.send({ t: 'chat', scope, text })
     setText('')
   }
-  const sent = () => { open(null); onSent?.() }, toggle = (name: 'calls' | 'emotes') => open(tray === name ? null : name)
+  const sent = () => { open(null); onSent?.() }, toggle = (name: 'calls' | 'emotes') => { open(tray === name ? null : name); input.current?.blur() }
   return <div class="talk" data-solid>
     <div class="talk-top"><Moves session={session} /><Crowd session={session} onCrowd={onCrowd} /></div>
     <div class="chat-lines" ref={list} role="log" aria-label="Chat"><div>{lines.filter(line => !line.note || !playing).map(line => <Line key={line.id} session={session} line={line} />)}</div></div>
     {tray === 'emotes' && !silent ? <EmotePicker session={session} scope={table} onSent={sent} />
       : tray === 'calls' && calling ? <div class="quick" role="group" aria-label="Tell your partner">{CALLS.map(call => <button type="button" key={call} onClick={() => { session.send({ t: 'call', call }); sent() }}>{CALL_NAMES[call]}</button>)}</div>
       : calling && <Asks session={session} seat={seat} onSent={onSent} />}
-    <form onSubmit={submit}>
+    {/* A button here leaves the line to type as it is, so that nothing moves away from under a finger. */}
+    <form onSubmit={submit} onMouseDown={event => { if (event.target !== input.current) event.preventDefault() }}>
       <input ref={input} value={text} onInput={event => setText(event.currentTarget.value)} maxLength={CHAT_MAX} disabled={silent} enterkeyhint="send" autocomplete="off"
-        placeholder={silent ? 'Chat is off during play' : choose ? 'Message' : scope === 'team' ? session.boards === 2 ? 'Message your partner' : 'Message your team' : 'Message everyone'} aria-label="Message" />
+        placeholder={silent ? 'Chat is off during play' : choose ? 'Chat' : scope === 'team' ? session.boards === 2 ? 'Message your partner' : 'Message your team' : 'Message everyone'} aria-label="Message" />
       {calling && <button type="button" class="pick" aria-label="Quick messages" title="Quick messages" aria-expanded={tray === 'calls'} onClick={() => toggle('calls')}><Icon name={tray === 'calls' ? 'close' : 'chat'} /></button>}
       {!silent && <button type="button" class="pick" aria-label="Emotes" title="Emotes" aria-expanded={tray === 'emotes'} onClick={() => toggle('emotes')}><Icon name={tray === 'emotes' ? 'close' : 'smile'} /></button>}
-      {choose && <button type="button" onClick={() => choose(scope === 'team' ? 'all' : 'team')} title="Change who reads this">{scope !== 'team' ? 'To everyone' : session.boards === 2 ? 'To partner' : 'To team'}</button>}
+      {choose && <button type="button" class="to" onClick={() => choose(scope === 'team' ? 'all' : 'team')} title="Change who reads this"><span>To </span>{scope !== 'team' ? 'everyone' : session.boards === 2 ? 'partner' : 'team'}</button>}
     </form>
-  </div>
-}
-
-/** The chat in the space beside the partner's board on a phone: the latest lines, buttons that ask the partner for a piece, and a way in to the rest. */
-export function SideTalk({ session, onOpen, onCrowd }: { session: Session; onOpen: () => void; onCrowd: () => void }) {
-  const { silent, table } = useScope(session), [picking, pick] = useState(false), seat = session.seat.value, calling = seat !== null && session.room.value?.phase === 'playing' && !silent
-  return <div class="side-talk" data-solid>
-    {!picking && <Crowd session={session} onCrowd={onCrowd} />}
-    {picking ? <EmotePicker session={session} scope={table} onSent={() => pick(false)} /> : <button type="button" class="feed" aria-label="Open chat" onClick={onOpen}>{session.chat.value.filter(line => !line.note || session.room.value?.phase !== 'playing').slice(-6).reverse().map(line => <Line key={line.id} session={session} line={line} />)}</button>}
-    {calling && !picking && <Asks session={session} seat={seat} />}
-    <div class="say"><button type="button" aria-label="Chat" onClick={onOpen}>Chat</button>
-      {!silent && <button type="button" class="pick" aria-label="Emotes" aria-expanded={picking} onClick={() => pick(!picking)}><Icon name={picking ? 'close' : 'smile'} /></button>}</div>
   </div>
 }

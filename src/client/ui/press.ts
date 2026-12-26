@@ -12,7 +12,7 @@ export function installPresses() {
     if (!button) return
     play(button.classList.contains('button') ? 'confirm' : 'press')
     // Pieces in hand are dragged, and the rest of these fill a whole panel.
-    if (button.matches('.slot,.feed,.poke,.sit')) return
+    if (button.matches('.slot,.poke,.sit')) return
     const { left, width } = button.getBoundingClientRect(), side = (event.clientX - left) / width * 2 - 1
     button.style.setProperty('--lean', `${(side * Math.min(4, 260 / width)).toFixed(2)}deg`)
     held = button

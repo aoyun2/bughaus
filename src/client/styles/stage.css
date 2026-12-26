@@ -16,7 +16,7 @@
 /* A player: a row that continues the board's grid. Pieces have five of the eight columns. */
 .strip{position:absolute;z-index:3;display:flex;color:var(--ink);transition:opacity .15s}
 .strip:has(.bubble){z-index:23}
-.stage[data-swapping] :is(.strip,.frame,.docked:has(.side-talk),.bar[data-upright=true]){opacity:0}
+.stage[data-swapping] :is(.strip,.frame,.side,.bar[data-upright=true]){opacity:0}
 /* A player's nameplate, the same on every board: their name, their time and their character on an outlined plate. The time they have left is a bar behind the text, white or black
    like their pieces, which gets shorter from the left. What the time leaves behind is a duller shade. The time is faint while it does not run. The character is
    half as tall again as the plate, so its head is well above the outline. */
@@ -42,10 +42,6 @@
 .strip[data-stack=true] .face{display:grid;grid-template:calc(var(--tall)*.37) calc(var(--tall)*.36)/minmax(0,1fr);align-content:start;align-items:center;justify-items:start;gap:0;padding:calc(var(--tall)*.1) calc(var(--tile) - 4px) 0 calc(var(--tall)*.33)}
 .strip[data-stack=true] .who{width:100%;font-size:calc(var(--tall)*.285)}.strip[data-stack=true] .time{font-size:calc(var(--tall)*.35)}.strip[data-stack=true] .tile{right:5px;bottom:4px}
 .strip[data-stack=true] .checks{position:absolute;right:calc(var(--tile) - 6px);bottom:8px;flex-direction:row}
-/* In a column the character stands beside them, or on the plate where that is too narrow. */
-.strip[data-column]{align-items:flex-end}.strip[data-column] .plate{--tall:48px;max-width:none}
-.strip[data-column=narrow] .plate{--tall:46px;--tile:52px}.strip[data-column=narrow] .face{justify-items:center;padding:calc(var(--tall)*.15) 7px 0}.strip[data-column=narrow] .who{font-size:12.5px;text-align:center}
-.strip[data-column=narrow] .tile{right:calc(50% - var(--tile)/2);bottom:calc(var(--tall) - 5px)}.strip[data-column=narrow] .checks{top:-6px;bottom:auto;right:0;flex-direction:column}
 /* Pieces along the edge of a board. The empty places are only shown to the player who picks from them. */
 .hand .reserve{height:100%}.hand:not([data-mine=true]){--piece:calc(var(--high) - 4px);--left:0px;--wide:min(var(--column)*1.5,var(--piece)*1.75)}.hand[data-panel^=front]:not([data-mine=true]){--piece:min(var(--column),var(--high) - 4px)}.hand:not([data-mine=true]) .slot[data-count="0"] .piece-icon{opacity:0}
 /* The checks a player has given, in three-check. */
@@ -57,7 +53,7 @@
 /* An empty place is the flat shape of its piece. */
 .slot[data-count="0"] .piece-icon{filter:brightness(0);opacity:.09}
 /* On the other boards a hand is only as wide as what is in it, which leaves room for the player. */
-[data-scene=play] .strip[data-panel^=back]:not(.hand){--piece:min(var(--column)*.94,var(--high));--left:0px}
+[data-scene=play] .strip[data-panel^=back]:not(.hand){--piece:min(max(var(--column)*.94,31px),var(--high) - 4px);--left:0px;--wide:calc(var(--piece)*1.28)}[data-scene=play] .strip[data-panel^=back] .plate{min-width:124px}
 [data-scene=play] .strip[data-panel^=back] .reserve{flex:0 1 auto;display:flex;min-width:0;padding-left:calc(var(--column)*.12)}
 [data-scene=play] .strip[data-panel^=back] .slot{flex:0 1 auto;width:var(--wide,calc(var(--column)*.94));transition:width .16s ease-out}
 [data-scene=play] .strip[data-panel^=back] .slot[data-count="0"]{width:0}[data-scene=play] .strip[data-panel^=back] .slot[data-count="0"] .piece-icon{opacity:0}
@@ -66,8 +62,8 @@
 /* A teammate who plays from the same hand is about to drop it. */
 .slot[data-reached=true] .piece-icon{opacity:.3}
 /* How many there are, at the lower right corner of the piece. */
-.slot b{position:absolute;right:max(0px,100% - var(--left) - var(--piece)*var(--out,1.22));bottom:calc(50% - var(--piece)*.46);font:400 max(13px,var(--piece)*.5)/.75 var(--head);color:var(--ink);-webkit-text-stroke:.3em var(--table);paint-order:stroke fill}
-.slot b[data-long=true]{--out:1.5;font-size:max(12px,var(--piece)*.42);letter-spacing:-.04em}
+.slot b{position:absolute;right:max(0px,100% - var(--left) - var(--piece)*var(--out,1.22));bottom:calc(50% - var(--piece)*.46);font:400 max(17px,var(--piece)*.56)/.75 var(--head);color:var(--ink);text-shadow:.140em 0 0 var(--table),.129em .054em 0 var(--table),.099em .099em 0 var(--table),.054em .129em 0 var(--table),0 .140em 0 var(--table),-.054em .129em 0 var(--table),-.099em .099em 0 var(--table),-.129em .054em 0 var(--table),-.140em 0 0 var(--table),-.129em -.054em 0 var(--table),-.099em -.099em 0 var(--table),-.054em -.129em 0 var(--table),0 -.140em 0 var(--table),.054em -.129em 0 var(--table),.099em -.099em 0 var(--table),.129em -.054em 0 var(--table)}
+.slot b[data-long=true]{--out:1.5;font-size:max(15px,var(--piece)*.46);letter-spacing:-.04em}
 .strip[data-mine=true][data-panel^=front] .slot:not([data-count="0"]){cursor:grab;touch-action:none}
 .stage[data-dragging=pawn] [data-mine=true] [data-reserve$=pawn],.stage[data-dragging=knight] [data-mine=true] [data-reserve$=knight],.stage[data-dragging=bishop] [data-mine=true] [data-reserve$=bishop],.stage[data-dragging=rook] [data-mine=true] [data-reserve$=rook],.stage[data-dragging=queen] [data-mine=true] [data-reserve$=queen]{opacity:.35}
 
@@ -80,12 +76,6 @@
 /* What a player says is shown over their board, clear of the buttons and chat beside it. */
 .bubble{position:absolute;z-index:6;right:calc(var(--beside) + 6px);bottom:calc(100% + 6px);width:max-content;max-width:min(300px,var(--column,40px)*8 - 14px);max-height:4.2em;padding:9px 15px;color:var(--ink);font-size:17px;line-height:1.25;font-weight:600;overflow-wrap:anywhere;pointer-events:none;transform-origin:100% 100%;overflow:hidden;animation:pop .2s cubic-bezier(.3,1.5,.5,1)}
 .strip[data-panel$=top] .bubble{bottom:auto;top:calc(100% + 6px);transform-origin:100% 0}
-/* In a column it goes over the board, because the buttons are under it. */
-.strip[data-column] .bubble:not(.bubble-emote){right:calc(100% + 16px)}.strip[data-column][data-panel$=top] .bubble:not(.bubble-emote){top:0}.strip[data-column][data-panel$=bottom] .bubble:not(.bubble-emote){bottom:0}
-/* An emote goes over the character of whoever sent it. */
-/* Centred over the character's head. At the top of the screen there is no room above it, so there the emote is below. */
-.bubble.bubble-emote{left:50%;right:auto;translate:-50%;transform-origin:50% 100%;max-height:none;max-width:none;padding:5px;overflow:visible;width:min(clamp(92px,calc(var(--front)*.28),132px),var(--most,100vw));animation:none}
-.strip .bubble.bubble-emote{top:auto;bottom:calc(100% - 2px)}.strip .bubble.bubble-emote[data-under]{top:calc(100% + 2px);bottom:auto;transform-origin:50% 0}
 .bubble.bubble-call{display:flex;align-items:center;gap:4px}
 .bubble-call .piece-icon{width:30px;height:30px;margin:-4px 0}
 @keyframes pop{from{transform:scale(.4);opacity:0}}
@@ -115,13 +105,13 @@
 .watching-sign{animation:sign 1.7s both}.watching-sign>p{font-size:min(17px,var(--front)*.053);max-width:94%;padding:3px 18px 3px 14px;gap:9px;white-space:nowrap}.watching-sign .icon{width:22px;height:22px}
 @keyframes sign{0%{transform:translateY(-60px) scale(1.25);opacity:0}9%{transform:scale(1.08,.86);opacity:1}15%,86%{transform:none;opacity:1}100%{transform:scale(.9);opacity:0}}
 .station{transition:opacity .2s}[data-watching] .station[data-front]{opacity:.62}
-@media(max-width:350px){.strip[data-column=narrow] .time{font-size:17px}.strip[data-column=narrow] .who{font-size:11.5px}}
 /* A phone has no bar: the whole plate is white or black, like their pieces. */
 @media(max-width:760px),(max-height:520px){
   .time-bar{display:none}.card.card::before{filter:none}.strip[data-color=black] .card::before{border-image-source:var(--black-1);background-image:linear-gradient(#25211b 0 0)}
   .card[data-low] .time{color:var(--red);opacity:1}
 }
 /* An emote in the place of a character is a little larger than it. */
-.tile .acting{--wide:max(112%,52px)}
+.tile .acting{--wide:max(130%,54px)}@media(min-width:1000px) and (min-height:560px){.tile .acting{--wide:155%}}
+.tile:has([data-busy=true]) .mate{visibility:hidden}
 /* A small heart by the head of whoever is on the player's team. */
 .mate{position:absolute;z-index:1;left:1%;top:6%;width:37%;height:37%;overflow:visible;rotate:-12deg}.mate path{fill:var(--red);stroke:var(--ink);stroke-width:2.8;stroke-linejoin:round}

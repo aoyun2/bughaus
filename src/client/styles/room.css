@@ -10,7 +10,7 @@
 .lobby header small{display:flex;align-items:center;gap:6px;font-size:15px;font-weight:650}.lobby header svg{width:24px}
 .lobby header strong,.lobby h1{display:block;font-family:var(--head);font-weight:400;font-size:clamp(44px,min(14.5vw,12.5dvh),112px);letter-spacing:.01em;line-height:.95;-webkit-user-select:text;user-select:text}
 .lobby h1{font-size:clamp(26px,min(7.6vw,8dvh),64px);letter-spacing:-.035em;line-height:1.05}
-.lobby header .button{flex:none;padding:0 18px}.lobby header .link{flex:0 1 auto;text-align:right;text-wrap:balance;line-height:1.25}
+.lobby header .link{flex:0 1 auto;text-align:right;text-wrap:balance;line-height:1.25}
 .lobby .icon{width:20px;height:20px}
 /* The players stand over their names. `--high` is how large they can be for the height of the screen, and `--seat` is the width each has. */
 .teams{container-type:inline-size;--foot:0px;--between:40px;display:grid;grid-template-columns:minmax(0,1fr) var(--between) minmax(0,1fr)}
@@ -29,8 +29,8 @@
 /* Any part of a player can be held to drag it. */
 .team li[data-moves=true]{cursor:grab;touch-action:none}
 .team li{position:relative}
-/* The seat that a dragged piece would go to looks like a free one. */
-[data-over] .poke{filter:brightness(0) invert(1);opacity:.7}[data-over] .perch>:not(.poke){visibility:hidden}
+/* Under a dragged piece the seats change places before it is let go. The kings stay, because they belong to the seats. */
+.team li[data-trade] :is(.perch,.name,.free .critter,.free b){translate:var(--x) var(--y);transition:translate .17s cubic-bezier(.3,.9,.4,1)}.team li[data-dragging] .perch.perch{translate:none}
 [data-dragging]{z-index:9}:is(.team,.watchers-row):has([data-dragging]){position:relative;z-index:9}[data-dragging] .poke{cursor:grabbing}
 .teams .poke,.watchers-row .poke{touch-action:none}
 :is(.team,.watchers-row):has([data-moving]){position:relative;z-index:5}[data-moving]{z-index:6}:is([data-moving],[data-dragging]) .perch>:not(.poke){visibility:hidden}
@@ -48,12 +48,10 @@
 /* On a phone the chat has the height that everything else leaves over. */
 .lobby:not(:has(>.docked)){align-content:stretch}.lobby:not(:has(>.docked)){grid-template-rows:minmax(0,1fr)}.table-talk{position:relative;z-index:3;contain:size}.lobby-main>.table-talk{flex:1 1 0;min-height:112px;max-height:360px}
 .table-talk .chat-lines{font-size:16px}.table-talk .chat-lines>div{padding-inline:14px}.table-talk form{margin:4px 8px 8px}
-/* While the emotes take up all the space beside the partner's board, only a cross in the corner is left of the row under it. */
-.side-talk .emote-grid+.say{position:absolute;z-index:1;top:2px;right:2px;margin:0;border:0}
 .lobby .button.main,.lobby-main>.button{min-height:54px}.button.main small{font-family:var(--sans);font-size:14px;font-weight:650}.lobby .watchers{display:none}
 .lobby .waiting{min-height:54px;display:grid;place-items:center;font-weight:700;text-align:center}
 /* Always in the same place: leaving on the left, the chat and settings on the right. */
-.lobby nav{display:flex;gap:8px}.lobby nav .leave{display:flex;min-height:44px;align-items:center;gap:6px;width:auto;margin-right:auto;padding:0 14px 0 11px;font-size:15px;font-weight:700}
+.lobby nav{display:flex;gap:8px}.lobby nav .named{display:flex;min-height:44px;align-items:center;gap:6px;width:auto;padding:0 14px 0 11px;font-size:15px;font-weight:700}.lobby nav .named:first-child{margin-right:auto}
 .link{flex:none;min-height:44px;padding:0 4px;font-size:15px;font-weight:750;text-decoration:underline;text-underline-offset:3px}
 .watchers-row ul{display:flex;align-items:flex-end;height:46px;padding-right:32px}.watchers-row ul:empty{height:0}.watchers-row li{position:relative;flex:0 1 48px;min-width:0}.watchers-row .poke{display:grid;align-items:end;width:50px;min-height:44px}
 .watchers-row>div{display:flex;align-items:center;justify-content:space-between;height:26px}.watchers-row p{font-size:13px;font-weight:700}.watchers-row .link{margin:-9px 0 -9px auto;font-size:14px}
@@ -68,13 +66,15 @@
 @keyframes land{from{transform:translateY(-38%) scale(1.1,.94)}}
 @media(min-width:1000px) and (min-height:560px){
   .lobby:has(>.docked){--high:clamp(90px,calc(100dvh - 530px),240px);grid-template-columns:minmax(0,960px) minmax(0,340px);gap:clamp(24px,3.4vw,56px);padding-inline:clamp(24px,4vw,72px)}.lobby[data-boards="3"]:has(>.docked){--high:clamp(90px,calc(100dvh - 530px),190px)}
-  .lobby:has(>.docked) .lobby-main{gap:clamp(8px,2.6dvh,28px)}.lobby:has(>.docked) .teams{--between:clamp(50px,6vw,84px)}.lobby:has(>.docked) .versus{font-size:32px}
+  /* The rules and the button that starts the game are each as wide as a team. */
+  .lobby:has(>.docked){--between:clamp(50px,6vw,84px)}.lobby:has(>.docked) .lobby-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(8px,2.6dvh,28px) var(--between)}.lobby:has(>.docked) .teams{--between:inherit}
+  .lobby:has(>.docked) .lobby-main>:not(.setup-rules,.setup-rules+*){grid-column:1/-1}.lobby:has(>.docked) .setup-rules+*{min-width:0;align-self:stretch}.lobby:has(>.docked) .versus{font-size:32px}
   .lobby:has(>.docked) .about{gap:4px;padding:5px 8px var(--foot)}.lobby:has(>.docked) :is(.team .name,.free b){font-size:19px}.lobby:has(>.docked) .colour{font-size:15px}.lobby:has(>.docked) .colour .piece-icon{width:40px;height:40px}
 }
 @media(max-height:600px) and (orientation:portrait){.lobby{padding-block:8px 13px}.watchers-row ul:not(:empty){height:36px}.watchers-row li{flex-basis:40px}.watchers-row .poke{width:40px}.watchers-row>div{height:22px}.lobby-main{gap:6px}.lobby-main>.table-talk{min-height:90px}.lobby-main>.button,.lobby .button.main,.lobby .waiting{min-height:46px}}
 @media(max-height:520px) and (orientation:landscape){
   .lobby{padding-block:8px;grid-template-columns:minmax(0,900px)}.lobby-main{display:grid;grid-template:repeat(4,auto) minmax(0,1fr)/minmax(0,1.35fr) minmax(0,1fr);gap:8px 22px}
-  .lobby header{grid-column:2;min-height:44px}.lobby header strong{font-size:40px}.lobby h1{font-size:28px}.lobby header .button{min-height:44px;height:44px}
+  .lobby header{grid-column:2;min-height:44px}.lobby header strong{font-size:40px}.lobby h1{font-size:28px}
   .teams{grid-column:1;grid-row:1/4;align-self:start}.lobby[data-boards]{--high:27dvh}
   .lobby-main>.table-talk{grid-column:1;grid-row:4/6;min-height:0;max-height:none}.lobby .watchers-row{align-self:end}
   .lobby nav,.lobby .watchers-row,.lobby .setup-rules,.lobby .how,.lobby-main>.button,.lobby .waiting{grid-column:2}.lobby .how{margin:-8px 0}.lobby .setup-rules{flex-wrap:wrap;align-content:center;gap:0 12px}.lobby .setup-rules small{order:1;flex:1 0 100%;padding-left:3px;-webkit-line-clamp:1}.lobby-main>.button,.lobby .button.main,.lobby .waiting{min-height:44px;height:44px}
@@ -126,17 +126,16 @@
 
 /* Chat. */
 .docked{position:absolute;z-index:4;overflow:hidden}
-.docked:has(.side-talk){z-index:2;container-type:size}
 .talk{container-type:size;display:flex;flex-direction:column;flex:1;height:100%;min-height:0}.talk-top{flex:none;display:flex;align-items:center}.talk-top:empty{display:none}
 .moves{display:flex;flex:1;min-width:0;align-items:center;gap:12px;height:46px;padding:0 18px 0 34px;overflow-x:auto;overscroll-behavior:contain;touch-action:pan-x;-webkit-mask:linear-gradient(90deg,#0000 6px,#000 34px);mask:linear-gradient(90deg,#0000 6px,#000 34px);white-space:nowrap}
 .moves li{display:flex;gap:6px;font-weight:600;opacity:.75}.moves li:last-child{font-weight:750;opacity:1}.moves i{font-style:normal;font-weight:450}
 .chat-lines{-webkit-mask:linear-gradient(#0000 7px,#000 24px calc(100% - 9px),#0000);mask:linear-gradient(#0000 7px,#000 24px calc(100% - 9px),#0000);font-size:17px;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-user-select:text;user-select:text}
 /* Scrolling starts from the end, so the last line stays in view when lines are added or the list gets smaller. */
 .chat-lines{display:flex;flex-direction:column-reverse}.chat-lines>div{flex:none;display:flex;flex-direction:column;gap:4px;padding:22px 18px 9px;margin-bottom:auto}.docked .chat-lines>div{margin-bottom:0}
-:is(.talk,.feed) p{flex:none;line-height:1.35;overflow-wrap:break-word}
-:is(.talk,.feed) p b{margin-right:6px;font-weight:750}
-:is(.talk,.feed) p small{margin-right:6px;opacity:.75}
-:is(.talk,.feed) p .emote{display:inline-block;width:48px;vertical-align:middle}
+.talk p{flex:none;line-height:1.35;overflow-wrap:break-word}
+.talk p b{margin-right:6px;font-weight:750}
+.talk p small{margin-right:6px;opacity:.75}
+.talk p .emote{display:inline-block;width:48px;vertical-align:middle}
 .called{display:inline-flex;align-items:center;vertical-align:middle;font-weight:750}.called .piece-icon{width:28px;height:28px;margin:-5px 0}
 /* Ready-made messages and emotes open between the chat and the line to type. */
 .quick{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:4px 12px 2px}.quick button{height:44px;padding:0 4px;font-size:14px;font-weight:700;white-space:nowrap}
@@ -144,7 +143,7 @@
 .talk form{display:flex;flex:none;align-items:center;margin:6px 12px 12px}
 .talk input{flex:1;min-width:0;height:46px;padding:0 0 0 16px;font-size:16px}
 .talk input:focus-visible{outline:none}
-.talk input::placeholder{color:var(--dim);opacity:1}
+.talk input{text-overflow:ellipsis}.talk input::placeholder{color:var(--dim);opacity:1}
 .talk form button{min-height:46px;padding:0 16px 0 10px;font-size:15px;font-weight:750}.talk form .pick{min-width:44px;padding:0 8px}
 /* The emotes stand about in two uneven rows, as large as the space allows, and none of them quite in line with the next. */
 .emote-grid{container-type:size;flex:none;display:flex;flex-wrap:wrap;align-content:center;height:clamp(40px,42cqh,132px);margin:2px 12px 0}.emote-grid button{width:20cqw;height:min(50cqh,21cqw);display:grid;grid-template-rows:100%;place-items:center}
@@ -163,45 +162,40 @@
 /* The spectators, over the chat. */
 .watchers{flex:none;display:flex;align-items:center;gap:7px;min-height:44px;padding:6px 18px 2px;font-size:14px;text-align:left}
 .watchers .icon{width:18px;height:18px}.watchers span{display:flex}.watchers .critter{width:32px;margin-right:-7px}.watchers b{margin-left:5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.side-talk .watchers{padding:4px 12px 0;gap:4px}.side-talk .watchers .critter{width:28px}
-:is(.talk,.feed) p.note{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px;color:var(--dim)}.hint{color:var(--dim)}.note .critter{flex:none;width:28px}.note b{color:var(--ink)}
-/* Beside the partner's board on a phone. */
-/* One card: the last messages, the pieces to ask for, and the way to the whole chat. */
-.side-talk{position:relative;display:flex;flex-direction:column;height:100%;padding:5px 6px}
-.feed{flex:1;min-height:0;display:flex;flex-flow:column-reverse wrap;align-content:flex-start;column-gap:24px;width:100%;padding:4px 6px;overflow:hidden;text-align:left;font-size:14.5px}.feed p{width:100%;padding-top:4px}
-/* A message with no room for all of it shows as many whole lines from its start as fit. */
-.feed{container-type:size}.feed p:not(:has(>.emote)){max-height:calc(round(down,100cqh - 4px,1.35em) + 4px);overflow:hidden}
-.feed p>small,.feed .note .critter{display:none}.feed p.note{display:block}
-/* A name and its emote stay on one line, so that a long name is not cut off at the top. */
-.feed p:has(>.emote) b{display:inline-block;max-width:100%}.feed p:has(>.emote){display:flex;flex-wrap:wrap;align-items:center}.feed p .emote{flex:none;width:36px}
+.talk p.note{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px;color:var(--dim)}.hint{color:var(--dim)}.note .critter{flex:none;width:28px}.note b{color:var(--ink)}
 .asks{position:relative;flex:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:0;padding:0 4px}
-.talk .asks::before{content:'';position:absolute}.side-talk>:is(.asks,.say){border-top:1.5px solid var(--hair)}
+.talk .asks::before{content:'';position:absolute}
 .asks button{position:relative;height:44px;padding:0 1px}
-/* The emotes need more width than that. They open on a card that goes over the partner's board. */
-@container (max-width:240px){
-  .side-talk:has(>.emote-grid){position:absolute;right:0;bottom:0;left:calc(8px - var(--over,0px));height:max(100% + 14px,132px)}
-  .side-talk>.emote-grid{flex:1;margin:12px 40px 12px 12px}
+/* The chat beside a partner's board on a phone. It has everything the chat on a computer has, in less space. */
+.side{z-index:2;container:side/size}.side .moves{display:none}.side>.talk{position:relative;padding:5px}
+.side .chat-lines{font-size:14.5px}.side .chat-lines>div{padding:14px 7px 5px;gap:3px}.side .note .critter{width:22px}.side p .emote{width:36px}.side p small{display:none}
+.side .asks{margin:0;padding:0 3px;border-top:1.5px solid var(--hair)}.side .asks::before{content:none}.side .asks button{height:36px;padding:0}.side .asks .piece-icon{width:min(25px,100%);height:25px}
+.side form{margin:0;border:0;background:none;border-top:1.5px solid var(--hair)}
+.side input{height:44px;padding-left:8px}.side form button{min-height:44px;padding:0 8px;font-size:13.5px}.side form .pick{min-width:40px;padding:0 6px}
+.side .watchers{padding:2px 8px 0;min-width:44px;min-height:44px}.side .watchers .critter{width:24px}
+@container side (max-height:230px){.side .talk:has(.asks) .talk-top{display:none}}
+/* In a narrow one there is one line to type, and the buttons at its end. While someone types it has the whole width, with the buttons and who it goes to under it, instead of the pieces to ask for. */
+@container side (max-width:240px){
+  .side .talk:not(:has(.quick,.emote-grid,input:focus)) .to{display:none}.side .talk:not(:has(.quick,.emote-grid)) form .pick{min-width:40px;padding:0 5px}
+  .side .talk:has(input:focus) form{flex-wrap:wrap}.side .talk:has(input:focus) input{flex:1 0 100%}.side .talk:has(input:focus) .asks{display:none}
+  .side .talk:has(input:focus) .to{flex:1;padding:0 6px;text-align:right}.side .talk:has(input:focus) .to span{display:none}.side .talk:has(input:focus) .to{text-transform:capitalize}
 }
-.docked:has(.side-talk>.emote-grid){overflow:visible;z-index:24}.side-talk>.emote-grid~.say>:not(.pick){display:none}
-/* The buttons matter most beside a small board. */
-@container (max-height:215px){.side-talk:has(.asks) .watchers{display:none}}
-@container (max-width:240px) and (max-height:126px){.side-talk>:is(.feed,.watchers){display:none}.side-talk{justify-content:center}.side-talk>:is(.asks,.say){border-top:0}}
-@container (max-width:240px) and (max-height:84px){.side-talk>.asks{display:none}}
-.say{flex:none;display:flex;height:44px;font-size:14px;font-weight:650}
-.say button{height:100%}
-.say button:first-child{flex:1;min-width:0;padding:0 0 0 8px;text-align:left}
-.say .pick{flex:none;display:grid;place-items:center;width:46px}
-
+@container side (max-width:156px){.side>.talk{padding:5px 3px}.side input{padding-left:6px}}
+/* Emotes and quick messages need more width than that. They open over the partner's board. */
+.side:has(.quick,.emote-grid){overflow:visible;z-index:24}
+@container side (max-width:240px){.side .talk:has(.quick,.emote-grid){position:absolute;right:0;bottom:0;left:calc(8px - var(--over,0px));height:max(100%,176px)}}
+.side .talk:has(.quick,.emote-grid) :is(.chat-lines,.talk-top){display:none}.side .quick,.side .emote-grid{flex:1;height:auto;margin:2px 4px;padding:4px}.side .quick{align-content:center}.side .quick button{font-size:13px;letter-spacing:-.01em}.side .quick button{background-size:calc(100% - 18px) calc(100% - 18px)}
 /* Below two small boards there is little height but the whole width. */
-@container (min-width:240.1px){
-  .side-talk{display:grid;grid-template:minmax(0,1fr) 54px/minmax(0,.8fr) minmax(0,1fr);align-items:stretch}
-  .side-talk>.watchers{display:none}.side-talk>.feed{grid-column:1/-1;padding:4px 8px}
-  .side-talk>.say{grid-area:2/1;height:auto}.side-talk>.asks{grid-area:2/2;align-items:center;border-left:1.5px solid var(--hair)}
-  .side-talk:not(:has(.asks))>.say{grid-column:1/-1}
-  .side-talk>.emote-grid{grid-area:1/1/3/-1;height:auto;margin:2px 44px 2px 4px}.side-talk>.emote-grid+.say{top:50%;translate:0 -50%;right:4px}.side-talk>.emote-grid button{width:10cqw;height:min(100cqh,11cqw)}
+@container side (min-width:240.1px) and (max-height:150px){
+  .side .talk{display:grid;grid-template:minmax(0,1fr) 44px/minmax(0,1fr) 148px}.side .chat-lines{grid-column:1/-1}.side form{grid-area:2/1}.side .asks{grid-area:2/2;align-items:center;border-left:1.5px solid var(--hair)}.side .talk:not(:has(.asks)) form{grid-column:1/-1}
+  .side .talk:not(:has(.quick,.emote-grid,input:focus)) .to{display:none}
+  .side .talk:has(.quick,.emote-grid){position:absolute;inset:auto 0 0;height:150px;display:flex}
 }
-@container (min-width:240.1px) and (min-height:128px){.side-talk>.emote-grid button{width:20cqw;height:min(50cqh,21cqw)}}
-@container (min-width:240.1px) and (max-height:92px){.side-talk{grid-template-rows:0 minmax(0,1fr)}.side-talk>.feed{display:none}.side-talk>:is(.asks,.say){border-top:0}}
+/* With hardly any, what was said comes up over the boards while someone types. */
+@container side (min-width:240.1px) and (max-height:84px){
+  .side:has(input:focus){overflow:visible;z-index:24}.side .talk:has(input:focus){position:absolute;inset:auto 0 0;height:190px}
+  .side .talk:not(:has(.quick,.emote-grid,input:focus)){grid-template-rows:0 minmax(0,1fr)}.side .talk:not(:has(input:focus)) .chat-lines{display:none}.side .talk:not(:has(.quick,.emote-grid,input:focus)) :is(form,.asks){border-top:0}
+}
 
 /* The result: a small card in the middle of the player's own board, which stays in view around it. */
 .result{--wide:min(348px,100cqw - 24px);--pad:18px;--press:46px;
@@ -240,6 +234,5 @@
 }
 
 @media(max-height:680px) and (orientation:portrait){.lobby[data-boards="3"],.lobby[data-boards="3"]:has(.watchers-row li){--high:clamp(44px,calc(50dvh - 272px),92px)}.lobby[data-boards="3"] .lobby-main{gap:7px}.lobby[data-boards="3"] .lobby-main>.table-talk{min-height:88px}}
-@media(max-height:600px) and (orientation:portrait){.lobby header{min-height:46px}.lobby header .button{min-height:44px}.lobby[data-boards="3"] .lobby-main{gap:5px}.lobby[data-boards="3"] .lobby-main>.table-talk{min-height:58px}.lobby[data-boards="3"] .about{gap:0;padding-top:0}.lobby[data-boards="3"] .teams{gap:3px}.lobby[data-boards="3"] .setup-rules{min-height:46px;padding-block:2px}}
+@media(max-height:600px) and (orientation:portrait){.lobby header{min-height:46px}.lobby[data-boards="3"] .lobby-main{gap:5px}.lobby[data-boards="3"] .lobby-main>.table-talk{min-height:58px}.lobby[data-boards="3"] .about{gap:0;padding-top:0}.lobby[data-boards="3"] .teams{gap:3px}.lobby[data-boards="3"] .setup-rules{min-height:46px;padding-block:2px}}
 /* The button that closes the emotes keeps its size, however low the card is. */
-.side-talk .emote-grid+.say{height:44px}

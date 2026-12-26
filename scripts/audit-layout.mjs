@@ -25,10 +25,10 @@ function inspect() {
     const r = e.getBoundingClientRect(), slot = e.matches('.slot')
     if (r.left < -1 || r.right > W + 1) faults.push(`off the side: ${name(e)}`)
     if (!scroller(e) && (r.top < -1 || r.bottom > H + 1)) faults.push(`off the page: ${name(e)}`)
-    if (!slot && !e.closest('.asks, .feed, .cells, .emote-grid, .plate, .bar[data-upright=true]') && (e.offsetHeight < 43 || e.offsetWidth < 40)) faults.push(`small ${e.offsetWidth}x${e.offsetHeight}: ${name(e)}`)
+    if (!slot && !e.closest('.asks, .cells, .emote-grid, .plate, .bar[data-upright=true]') && (e.offsetHeight < 43 || e.offsetWidth < 40)) faults.push(`small ${e.offsetWidth}x${e.offsetHeight}: ${name(e)}`)
     if (inView(e) && !e.disabled && !(document.querySelector('.shade') && !e.closest('.bar'))) {
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
-      if (hit && !(hit === e || e.contains(hit) || hit.contains(e) || hit.closest('label')?.contains(e) || hit.closest('.result, .promotion, .options, .setup, .bubble'))) faults.push(`covered by ${name(hit)}: ${name(e)}`)
+      if (hit && !(hit === e || e.contains(hit) || hit.contains(e) || hit.closest('label')?.contains(e) || hit.closest('.menu, .result, .promotion, .options, .setup, .bubble'))) faults.push(`covered by ${name(hit)}: ${name(e)}`)
     }
   }
   for (const e of front.querySelectorAll('button, h1, h2, h3, b, small, span, p, output, bdi, strong')) {
@@ -45,7 +45,7 @@ function inspect() {
   })
   const cross = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 3 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3
   for (const e of front.querySelectorAll('.fits')) if (shown(e) && e.scrollWidth > e.clientWidth + 1) faults.push(`cut off: ${name(e)}`)
-  const texts = [...document.querySelectorAll('.face:not(.time-bar) :is(.who, .time), .reserve, .bar, .docked:not(:has(.side-talk))')].filter(shown)
+  const texts = [...document.querySelectorAll('.face:not(.time-bar) :is(.who, .time), .reserve, .bar, .docked:not(.side)')].filter(shown)
   if (!document.querySelector('.sheet-backdrop, .result')) texts.forEach((a, i) => {
     // The panel's contents share its tilt; the layout tests check them in its plane.
     if (!a.closest('[data-panel^=back]')) stations.forEach((r, n) => { if (cross(box(a), r)) faults.push(`on board ${n + 1}: ${name(a)}`) })
@@ -56,7 +56,7 @@ function inspect() {
   })
   // Everything fits in the window. Only lists that grow without end scroll: messages, moves and rooms.
   for (const e of [document.scrollingElement, ...document.querySelectorAll('body *')]) {
-    if (e !== document.scrollingElement && (!shown(e) || !/auto|scroll/.test(getComputedStyle(e).overflowY) || e.matches('.feed, .cells, .chat-lines, .lobby-list, :has(>.crowd)'))) continue
+    if (e !== document.scrollingElement && (!shown(e) || !/auto|scroll/.test(getComputedStyle(e).overflowY) || e.matches('.cells, .chat-lines, .lobby-list, :has(>.crowd)'))) continue
     if (e.scrollHeight > e.clientHeight + 2) faults.push(`scrolls ${e.scrollHeight - e.clientHeight}px: ${name(e).slice(0, 40)}`)
   }
   if (document.documentElement.scrollWidth > W + 1) faults.push('page scrolls sideways')
@@ -105,13 +105,13 @@ await Promise.all([0, 1].map(async lane => {
     }
     await look('room-full')
     await button('Emotes').click(); await look('room-emotes'); await button('Emotes').click()
-    await button('Options for', false).first().click(); await look('person'); await close()
+    await button('Options for', false).first().click(); await look('person'); await page.keyboard.press('Escape')
     await button('Change your piece').click(); await look('player-sheet'); await close()
     await page.locator('.setup-rules').click(); await look('rules'); await tabs('rules'); await close()
     for (const socket of others) socket.send('{"t":"ready","ready":true}')
     await look('lobby-ready', 300); await button('Ready').click(); await look('countdown', 700); await look('play', 4300)
     if (await button('Spectators', false).count()) { await button('Spectators', false).first().click(); await look('spectators'); await close() }
-    if (await button('Chat').count()) { await button('Chat').click(); await look('chat'); await close() }
+    
     if (await button('Emotes').count()) { await button('Emotes').first().click(); await look('emotes'); await button('Emotes').first().click() }
     if (await button('Quick messages').count()) { await button('Quick messages').click(); await look('calls'); await button('Quick messages').click() }
     const swap = () => page.locator('.station:not([data-front])').first().click(); await swap(); await look('swapped', 900); await swap(); await page.waitForTimeout(900)

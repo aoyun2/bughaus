@@ -63,6 +63,6 @@
 @keyframes jump{0%,44%{transform:none}50%{transform:translateY(-9px)}56%{transform:scale(1.08,.88)}62%,100%{transform:none}}
 
 /* They stay still in the list and the chat. */
-:is(.emote-grid button:not(:hover),.chat-lines,.feed) .emote *{animation:none}
+:is(.emote-grid button:not(:hover),.chat-lines) .emote *{animation:none}
 .critter[data-shadow=true] *{animation:none}
 @media(prefers-reduced-motion:reduce){:is(.emote,.critter) *{animation:none!important}}

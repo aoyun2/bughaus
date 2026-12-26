@@ -48,7 +48,7 @@ export function Arrive({ code }: { code: string }) {
   // Nobody makes a piece for a room that is gone. If this can't be found out now, joining will tell.
   useEffect(() => { void roomExists(code).then(exists => { if (exists === false) { tell('No room has that code'); go({ page: 'home' }, true) } }, () => {}) }, [code])
   return <section class="lobby arrive" aria-label="Join the room"><div class="lobby-main">
-    <nav><button type="button" class="round leave" onClick={() => go({ page: 'home' }, true)}><Icon name="back" />Home</button><a href="/rules" target="_blank">Rules</a></nav>
+    <nav><button type="button" class="round named" onClick={() => go({ page: 'home' }, true)}><Icon name="back" />Home</button><a href="/rules" target="_blank">Rules</a></nav>
     <header><div><strong aria-label={`Room code ${[...code].join(' ')}`}>{code}</strong></div></header>
     <Maker action="Join" onDone={() => { way.last = 'on' }} />
   </div></section>

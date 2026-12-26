@@ -11,7 +11,6 @@ import { PIECE_NAMES } from './copy'
 import { LOOKS, Portrait, type Look } from './Critter'
 import { Acting, EMOTE_FOR, type Sent } from './Emote'
 import { Mate, Name, PieceIcon, place } from './parts'
-import { useMedia } from './Table'
 import { Called } from './Talk'
 
 /** A player's place: at the board in front, or on the tilted plane. */
@@ -40,9 +39,6 @@ function useSaid(session: Session, seat: Seat): Said {
   }, [session, seat])
   return said
 }
-
-/** Where there is no room for a card beside the controls, an emote takes the place of the character. Elsewhere it is on a card over the board. */
-const SMALL = '(max-width:999px),(max-height:520px)'
 
 /** The five pieces a player can hold, in the board's first five columns. Each has its own place, and is faint while there are none. */
 function Reserve({ session, stage, seat, own, front }: { session: Session; stage: Stage | null; seat: Seat; own: boolean; front: boolean }) {
@@ -110,14 +106,14 @@ function useActing(session: Session, seat: Seat): Look | undefined {
   return look ?? (session.player(seat)?.online === false ? LOOKS.calm : worried ? LOOKS.scared : undefined)
 }
 
-/** One player, at their edge of the board: the pieces they hold, and a plate with their name, time and character. Beside a small board these are in a column. */
+/** One player, at their edge of the board: the pieces they hold, and a plate with their name, time and character. */
 export function Strip({ session, stage, seat, panel, table, leans, chatting }: { session: Session; stage: Stage | null; seat: Seat; panel: Panel; table: Table; leans: boolean; /** Whether the chat is in view, so that text is not shown twice. */ chatting: boolean; }) {
   void session.version.value
   const room = session.room.value, seated = room?.phase !== 'lobby', person = session.player(seat), said = useSaid(session, seat), mine = session.seat.value, me = mine === seat, look = useActing(session, seat), winner = room?.phase === 'over' ? session.match?.outcome?.winner ?? null : null, end = panel.endsWith('top') ? 'top' : 'bottom', on = leans || panel.startsWith('back'), at = place(table[end], on), hand = table.hands?.[end], held = <Reserve session={session} stage={stage} seat={seat} own={me} front={panel.startsWith('front')} />, column = `${table.board.size / 8}px`
-  const given = session.match?.state.boards[boardOf(seat)].checks[colorOf(seat) === 'white' ? 0 : 1] ?? 0, { words } = said, small = useMedia(SMALL)
+  const given = session.match?.state.boards[boardOf(seat)].checks[colorOf(seat) === 'white' ? 0 : 1] ?? 0, { words } = said
   return <>
   {hand && <div class="strip hand" {...place(hand, on)} style={{ ...place(hand, on).style, '--high': `${hand.height}px`, '--column': column }} data-panel={panel} data-solid data-mine={me}>{held}</div>}
-  <div class="strip" {...at} style={{ ...at.style, '--high': `${table.top.height}px`, '--column': column, '--beside': `${table.column ? 0 : table.side?.width ?? 0}px` }} data-panel={panel} data-column={table.column} data-stack={Boolean(table.column) || (table.top.height >= 40 && table.top.width - table.board.size * 5 / 8 < 262)} data-color={colorOf(seat)} data-solid data-mine={me} data-side={teamOf(seat) === (mine === null ? 0 : teamOf(mine)) ? 'us' : 'them'}>
+  <div class="strip" {...at} style={{ ...at.style, '--high': `${table.top.height}px`, '--column': column, '--beside': `${table.side?.width ?? 0}px` }} data-panel={panel} data-stack={table.top.height >= 34} data-color={colorOf(seat)} data-solid data-mine={me} data-side={teamOf(seat) === (mine === null ? 0 : teamOf(mine)) ? 'us' : 'them'}>
     {!hand && held}
     {(person || !room || seated) && <div class="plate">
       <div class="card">
@@ -129,7 +125,7 @@ export function Strip({ session, stage, seat, panel, table, leans, chatting }: {
         </div>
       </div>
       {/* At the far end from the pieces they hold, so that it is not taken for one of them. */}
-      {person && seated && <span class="tile"><Mate session={session} seat={seat} /><Acting sent={small ? said.emote : null}><Portrait face={person.face} look={look} mood={winner === null ? undefined : winner === teamOf(seat) ? 'won' : 'lost'} /></Acting>{!small && <Acting sent={said.emote} />}</span>}
+      {person && seated && <span class="tile"><Mate session={session} seat={seat} /><Acting sent={said.emote}><Portrait face={person.face} look={look} mood={winner === null ? undefined : winner === teamOf(seat) ? 'won' : 'lost'} /></Acting></span>}
     </div>}
     {words && !me && !(chatting && words.line) && <span class={`bubble ${words.call ? 'bubble-call' : ''}`} key={words.key}>{words.call ? <Called call={words.call} seat={seat} /> : words.line!.text}</span>}
   </div></>
@@ -148,6 +144,6 @@ export function Players({ session, stage, layout }: { session: Session; stage: S
   const strips = tables.flatMap(([place, bottom, table]): [Panel, Seat, Table][] => [[`${place}-top`, opponentOf(bottom), table], [`${place}-bottom`, bottom, table]])
   return <>
     {tables.map(([place, seat, table]) => <Frame key={boardOf(seat)} table={table} panel={place} leans={layout.joined || place === 'back'} />)}
-    {strips.map(([panel, seat, table]) => <Strip key={`${panel}${seat}`} session={session} stage={stage} seat={seat} panel={panel} table={table} leans={layout.joined} chatting={Boolean(layout.talk)} />)}
+    {strips.map(([panel, seat, table]) => <Strip key={`${panel}${seat}`} session={session} stage={stage} seat={seat} panel={panel} table={table} leans={layout.joined} chatting={Boolean(layout.talk) || (layout.side?.height ?? 0) > 84} />)}
   </>
 }

@@ -14,7 +14,7 @@ import { tell } from './App'
 import recorded from './games.json'
 import { LOOKS, Part, Portrait, type Look } from './Critter'
 import { Crowd } from './Crowd'
-import { EmoteIcon } from './Emote'
+import { Acting, EMOTE_FOR } from './Emote'
 import { Maker } from './Player'
 import { Brilliant, Choices, Icon, Name, Sheet } from './parts'
 import { SettingsButton } from './Settings'
@@ -89,7 +89,7 @@ const Letters = ({ of }: { of: string }) => <>{[...of].map((letter, i) => <span 
 
 /** How long a character keeps a face, and an emote stays, in ms. */
 const FACE_FOR = 1500
-type Acting = { look: Look; mood?: 'won'; emote?: Emote; key: number }
+type Reaction = { look: Look; mood?: 'won'; emote?: Emote; key: number }
 
 /** As many of the crowd as leave enough other looks for the players of a recorded game. */
 const APART = 60
@@ -98,14 +98,14 @@ const drawPlayers = (crowd: number[]) => seatsFor(3).reduce<number[]>((drawn, _)
 
 /** The players of the game on the home page. They stand at their ends of the boards and react to what is taken. */
 function Seated({ session, layout, crowd }: { session: Session; layout: Layout; crowd: number[] | null }) {
-  const [game, next] = useState(0), strangers = useMemo(() => drawPlayers(crowd ?? []), [crowd === null, game]), [acting, act] = useState<Partial<Record<Seat, Acting>>>({})
+  const [game, next] = useState(0), strangers = useMemo(() => drawPlayers(crowd ?? []), [crowd === null, game]), [acting, act] = useState<Partial<Record<Seat, Reaction>>>({})
   useEffect(() => {
     let key = 0
     const timers = new Set<number>()
-    const show = (seat: Seat, look: Look, more: Partial<Acting> = {}) => {
+    const show = (seat: Seat, look: Look, more: Partial<Reaction> = {}) => {
       const mine = ++key
       act(now => ({ ...now, [seat]: { look, key: mine, ...more } }))
-      const timer = window.setTimeout(() => { timers.delete(timer); act(now => (now[seat]?.key === mine ? { ...now, [seat]: undefined } : now)) }, FACE_FOR)
+      const timer = window.setTimeout(() => { timers.delete(timer); act(now => (now[seat]?.key === mine ? { ...now, [seat]: undefined } : now)) }, more.emote ? EMOTE_FOR : FACE_FOR)
       timers.add(timer)
     }
     const stop = session.on('move', ({ event: { seat, captured, to } }) => {
@@ -126,8 +126,7 @@ function Seated({ session, layout, crowd }: { session: Session; layout: Layout; 
   return <>{places.map(([seat, row, down]) => {
     const now = acting[seat], face = session.player(seat)?.face ?? strangers[seat]
     return <div key={seat} class="seated" data-far={row === layout.own!.top || row === partner.top} data-stand={`${row.x + column * 6.55},${row.y + row.height * down},${column * 2.3}`}><div>
-      <Portrait face={face} look={now?.look} mood={now?.mood} />
-      {now?.emote && <span class="bubble bubble-emote" key={now.key}><EmoteIcon emote={now.emote} face={face} /></span>}
+      <Acting sent={now?.emote ? { key: now.key, emote: now.emote, face, other: session.player(opponentOf(seat))?.face ?? strangers[opponentOf(seat)] } : null}><Portrait face={face} look={now?.look} mood={now?.mood} /></Acting>
     </div></div>
   })}</>
 }

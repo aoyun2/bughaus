@@ -44,7 +44,7 @@ svg{display:block;flex:none}
 .icon-button{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:var(--r);color:var(--dim)}
 .round{color:var(--ink)}
 @media(hover:hover){.button:hover:not(:disabled),.round:hover{filter:brightness(1.06) saturate(1.1)}.icon-button:hover:not(.round){color:var(--ink)}}
-.stack{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.pair .button{padding:0 8px}
 .hint{color:var(--dim)}
 .waiting{display:grid;place-items:center;min-height:54px;font-weight:600;text-align:center}
