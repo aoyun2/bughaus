@@ -13,10 +13,10 @@ const UNHURRIED = { allowUnconfirmed: true }
 const RATE = 120, ROOM_COST = 3
 const CHEAP = ['move', 'ping', 'here', 'chat', 'emote', 'call', 'reach']
 /**
- * Changed rooms are stored together this long after the first change, in ms, and a little later for each room. A server can stop at any
- * time, and what was not stored is lost to the players, so this is short unless the hall is busy.
+ * Changed rooms are stored together this long after the first change, in ms, and a little later for each room. A server can stop at any time, as it does
+ * after every update. The players then send the moves that were not stored again, so this only has to be short enough that they are few.
  */
-const SAVE_AFTER = 1000, SAVE_EACH = 100, SAVE_MOST = 15_000
+const SAVE_AFTER = 4000, SAVE_EACH = 100, SAVE_MOST = 15_000
 /** The lobby hears about changes at most this often. */
 const REPORT_AFTER = 800
 /** How soon a full hall, or one that could not reach the lobby, reports again. */
@@ -266,7 +266,6 @@ export class Hall extends DurableObject<Env> {
     try { message = JSON.parse(data) } catch { return socket.close(1007, 'refused') }
     if (typeof message !== 'object' || message === null) return
     if (!this.underRate(socket, CHEAP.includes(message.t) ? 1 : ROOM_COST)) return socket.close(1008, 'too fast')
-    if (message.t === 'here') return
     try {
       if (message.t === 'hello') { if (!ticket.person) this.hello(socket, table, message) }
       else if (ticket.person) table.room.receive(ticket.person, message)

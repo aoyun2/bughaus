@@ -1,6 +1,6 @@
 import { POCKET_ROLES } from './board'
 import { DEFAULT_CONFIG, isCustom, mixes, patchConfig, upgradeConfig, type MatchConfig } from './config'
-import { Match, MAX_LAG_CREDIT, type MatchState } from './match'
+import { LAG_BANK, Match, MAX_LAG_CREDIT, STOP_BANK, type MatchState } from './match'
 import {
   CALLS, COVER_TIME, isCoverable, cleanName, cleanText, cut, EMOTES, MAX_PEOPLE, RETURN_TIME,
   type ChatLine, type ClientMessage, type ListedRoom, type Person, type RoomState, type ServerMessage, type WatchMessage, isFace, NAME_MAX, newFace, nickname } from './protocol'
@@ -49,6 +49,8 @@ const PAIRING_HOLD = 10_000
 const READY_TIME = 30_000
 /** How long a host who dropped between games stays the host. */
 const HOST_HOLD = 20_000
+/** How many of the last trips of a message are remembered. */
+const TRIPS = 4
 /** Talk allowance per person: a burst, then one line per interval. */
 const TALK_BURST = 6, TALK_INTERVAL = 1200
 
@@ -73,6 +75,11 @@ function upgradeMatch(saved: MatchState & { start?: number }): MatchState {
  * its sender, which the host has identified.
  */
 export class Room {
+  /** How long the last messages to each person and back took, in ms, and when the one on its way was sent. */
+  private trips = new Map<string, { asked: number; last: number[] }>()
+  /** What each player can still get back in this game for slow messages, in ms. */
+  private banks = new Map<string, number>()
+  private bank = LAG_BANK
   private match: Match | null
   private talk = new Map<string, { left: number; at: number }>()
 
@@ -83,6 +90,7 @@ export class Room {
     saved.state.played ??= []
     if (saved.state.match) saved.state.match = upgradeMatch(saved.state.match)
     this.match = saved.state.match ? new Match(saved.state.match) : null
+    if (saved.state.phase === 'playing') this.bank = STOP_BANK
   }
 
   static blank(code: string, now: number, { listed = false, auto = false, config = {} }: RoomOptions = {}): SavedRoom {
@@ -232,7 +240,20 @@ export class Room {
       case 'reach': return this.reach(person, message.role)
       case 'leave': return this.leave(id, true)
       case 'sync': this.host.send(id, { t: 'room', you: id, room: this.state, now: this.host.now(), chat: this.visibleChat(id) }); return
-      case 'ping': this.host.send(id, { t: 'pong', at: message.at, now: this.host.now() }); return
+      case 'ping': {
+        const now = this.host.now(), trips = this.trips.get(id) ?? { asked: 0, last: [] }
+        this.trips.set(id, trips)
+        trips.asked = now
+        this.host.send(id, { t: 'pong', at: message.at, now })
+        return
+      }
+      case 'here': {
+        const trips = this.trips.get(id)
+        if (!trips || message.at !== trips.asked) return
+        trips.last = [this.host.now() - trips.asked, ...trips.last].slice(0, TRIPS)
+        trips.asked = 0
+        return
+      }
     }
   }
 
@@ -443,6 +464,8 @@ export class Room {
     this.match = Match.create(this.state.config, this.host.now() + COUNTDOWN)
     this.state.match = this.match.state
     this.state.phase = 'playing'
+    this.banks.clear()
+    this.bank = LAG_BANK
     this.state.played = []
     this.state.ready = []
     this.publish()
@@ -479,13 +502,29 @@ export class Room {
 
   private resetSeries() { this.state.series = [0, 0]; this.state.champion = null }
 
+  /**
+   * The time a move gets back for its way over the network: what is left of the turn without the time the player says they had it. A browser could claim
+   * anything, so no more than the server has measured between itself and this player counts, plus a small amount for the whole game. The fastest of the
+   * last few measurements counts, so holding one answer back gains nothing.
+   */
+  private creditOf(id: string, seat: Seat, spent: unknown): number {
+    const { last } = this.trips.get(id) ?? { last: [] }, usual = last.length ? Math.min(MAX_LAG_CREDIT, ...last) : 0
+    const { since } = this.match!.state.boards[boardOf(seat)]
+    if (typeof spent !== 'number' || !(spent >= 0) || since === null) return 0
+    const lost = Math.max(0, this.host.now() - since - spent), bank = this.banks.get(id) ?? this.bank, extra = Math.min(bank, Math.max(0, lost - usual))
+    this.banks.set(id, bank - extra)
+    return Math.min(lost, usual) + extra
+  }
+
   private move(person: Person, message: Extract<ClientMessage, { t: 'move' }>) {
     if (!this.match || this.state.phase !== 'playing' || !this.isSeat(message.seat) || typeof message.move?.uci !== 'string') return
     const board = this.match.state.boards[boardOf(message.seat)]
     const now = this.host.now()
-    const lag = Number.isFinite(message.lag) ? Math.max(0, Math.min(message.lag, MAX_LAG_CREDIT)) : 0
     const move = { uci: message.move.uci, ...(typeof message.move.donor === 'string' ? { donor: message.move.donor } : {}) }
-    const event = person.seat === message.seat && message.ply === board.moves.length ? this.match.play(message.seat, move, now, lag) : null
+    // A player who reconnects sends their last move again, in case it was lost on the way.
+    if (person.seat === message.seat && board.moves[message.ply]?.uci === move.uci) return
+    const due = person.seat === message.seat && message.ply === board.moves.length && this.match.canMove(message.seat, now), lag = due ? this.creditOf(person.id, message.seat, message.spent) : 0
+    const event = due ? this.match.play(message.seat, move, now, lag) : null
     if (!event) {
       this.host.send(person.id, { t: 'room', you: person.id, room: this.state, now, refused: message.seat })
       return

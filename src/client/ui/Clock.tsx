@@ -33,7 +33,7 @@ export function Clock({ session, seat }: { session: Session; seat: Seat }) {
     const update = () => {
       const { match } = session, node = element.current, config = match?.config ?? session.room.value?.config
       if (!node || !config) return
-      const now = session.now(), left = match ? match.clock(seat, now) : startingClock(config), board = boardOf(seat), text = clockText(left)
+      const now = session.now(), left = match ? session.clock(seat) : startingClock(config), board = boardOf(seat), text = clockText(left)
       if (text !== shown) node.textContent = shown = text
       const card = node.closest<HTMLElement>('.card')!, share = Math.round(Math.min(1, left / startingClock(config)) * 1000) / 1000, running = match !== null && now >= match.state.startsAt && match.isRunning(board) && match.boards[board].turn === colorOf(seat), low = left < WARN
       if (share !== cut) card.style.setProperty('--gone', String(1 - (cut = share)))

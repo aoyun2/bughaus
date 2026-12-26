@@ -64,8 +64,11 @@ const index = (color: Color) => (color === 'white' ? 0 : 1)
 /** A board is drawn after this many moves by both players together, so that no game can grow without end. */
 export const MOVES_MAX = 1000
 
-/** The most lag, in ms, that a move can win back. */
-export const MAX_LAG_CREDIT = 150
+/**
+ * The most time, in ms, that every move can get back for its way over the network, and how much more a player gets back in a whole game for messages that were
+ * slower than usual. A server that stopped during the game kept everyone waiting, so then it is much more.
+ */
+export const MAX_LAG_CREDIT = 250, LAG_BANK = 1000, STOP_BANK = 10_000
 
 /**
  * The whole match: the boards, their clocks and the reserves that connect them. A captured piece goes to the boards next to
@@ -178,7 +181,7 @@ export class Match {
     const board = this.boards[at], state = this.state.boards[at]
     const fenBefore = state.fen, mover = index(color)
 
-    const elapsed = Math.max(0, now - (state.since ?? now) - Math.min(Math.max(0, credit), MAX_LAG_CREDIT))
+    const elapsed = Math.max(0, now - (state.since ?? now) - Math.min(Math.max(0, credit), MAX_LAG_CREDIT + STOP_BANK))
     const left = state.clocks[mover] - this.spent(elapsed)
     if (left <= 0) return null
     state.clocks[mover] = left + this.config.increment * 1000
