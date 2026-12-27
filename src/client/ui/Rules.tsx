@@ -107,8 +107,8 @@ function RoomRules({ config, over, listed, disabled: off, onListed, onChange, on
       </>}
       {tab === 'Room' && <>
         {onListed && <Row name="Who can join" help="Private: only people with the code or link. Public: your room is on the home page, and quick play can bring people in."><Privacy listed={listed} onChange={onListed} /></Row>}
-        <Row name="Extra players" help="When there are more people than seats. Take turns: everyone gets to play. Winners stay: the losing team swaps out. Watch: the same people keep playing.">
-          <Choices label="Extra players" value={config.turns} disabled={off} onChange={turns => onChange({ turns })} options={[{ value: 'even', label: 'Take turns' }, { value: 'winners', label: 'Winners stay' }, { value: 'off', label: 'Watch' }]} />
+        <Row name="Extra players" help="When there are more people than seats. Take turns: everyone gets to play. Winners stay: the losing team swaps out.">
+          <Choices label="Extra players" value={config.turns} disabled={off} onChange={turns => onChange({ turns })} options={[{ value: 'even', label: 'Take turns' }, { value: 'winners', label: 'Winners stay' }]} />
         </Row>
         {toggle('mix', 'New teams each game', 'Mixes up the teams after every game, so you get a new partner. Not in a series, or when winners stay.', off || config.firstTo > 0 || config.turns === 'winners')}
         {toggle('rotate', 'Swap colours each game', 'If you had white, you get black next game.')}

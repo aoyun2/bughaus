@@ -112,13 +112,13 @@ describe('lobby', () => {
     expect(room.state.people.map(p => p.seat).filter(seat => seat !== null)).toHaveLength(3)
   })
   it('keeps the place in line of someone who is not in the next game when the others are late', () => {
-    const room = new Room(Room.blank('BCDF', now, { listed: true, auto: true, config: { turns: 'off' } }), host), ids = [0, 1, 2, 3].map(n => room.join(key(n), `P${n}`, 0)!), fifth = room.join(key(4), 'P4', 0)!
-    room.receive(fifth, { t: 'line', join: true })
+    const room = new Room(Room.blank('BCDF', now, { listed: true, auto: true, config: { turns: 'winners' } }), host), ids = [0, 1, 2, 3, 4, 5].map(n => room.join(key(n), `P${n}`, 0)!), seventh = room.join(key(6), 'P6', 0)!
     for (const id of ids) room.receive(id, { t: 'ready', ready: true })
     now = room.state.match!.startsAt; room.receive(ids[0], { t: 'resign' })
-    for (const n of [0, 1, 2]) room.receive(ids[n], { t: 'ready', ready: true })
+    expect(nextPlayers(room.state).some(p => p?.id === seventh)).toBe(false)
+    room.receive(nextPlayers(room.state)[0]!.id, { t: 'ready', ready: true })
     now += 30_000; room.tick()
-    expect(room.state.people.find(p => p.id === fifth)!.seat).not.toBeNull()
+    expect(room.state.people.find(p => p.id === seventh)!.seat).not.toBeNull()
   })
   it('does not keep strangers waiting for the seat of someone who has gone', () => {
     const room = new Room(Room.blank('BCDF', now, { listed: true, auto: true }), host), ids = [0, 1, 2].map(n => room.join(key(n), `P${n}`, 0)!)
@@ -423,7 +423,7 @@ describe('playing on for someone', () => {
 })
 
 describe('more than four people', () => {
-  const crowd = (size: number, turns: 'even' | 'winners' | 'off' = 'even') => {
+  const crowd = (size: number, turns: 'even' | 'winners' = 'even') => {
     const { room, ids, say } = full()
     for (let n = 4; n < size; n++) ids.push(room.join(key(n), `P${n}`, 0)!)
     say(0, { t: 'config', patch: { turns, rotate: false, mix: false } })
@@ -455,9 +455,22 @@ describe('more than four people', () => {
     expect(room.state.series).toEqual([1, 0])
     expect(room.state.line.length).toBe(2)
   })
-  it('leaves the seats alone when turns are off, and lets the host play on while waiting in line', () => {
-    const { game } = crowd(5, 'off')
-    expect(game(1)).toEqual(game(1))
+  it('lets a player stop after a game, and gives the place back when they change their mind', () => {
+    const { room, ids, say, game } = crowd(4)
+    say(0, { t: 'config', patch: { firstTo: 3 } })
+    game(1)
+    const { series } = room.state, seat = room.state.people.find(p => p.id === ids[2])!.seat
+    say(2, { t: 'seat', seat: null })
+    expect(room.state.phase).toBe('over')
+    expect(room.state.series).toEqual(series)
+    expect(nextPlayers(room.state)).toContain(null)
+    say(2, { t: 'line', join: true })
+    expect(room.state.people.find(p => p.id === ids[2])!.seat).toBe(seat)
+    expect(room.state.line).toEqual([])
+    begin(room)
+    expect(room.state.series).toEqual(series)
+  })
+  it('lets the host play on while waiting in line', () => {
     const five = crowd(5)
     for (let n = 0; n < 6; n++) five.game(0)
     expect(five.room.state.games).toBe(6)

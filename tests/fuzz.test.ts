@@ -26,7 +26,7 @@ const configs = (random: () => number): Partial<MatchConfig> => {
   return {
     boards: of(2, 2, 3), time: of(15, 60, 180, 3600), increment: of(0, 2, 30), delay: of(0, 5), variant: of(...VARIANTS), ends: of('first', 'both'),
     mate: of('wait', 'now'), promotion: of('free', 'partner'), demote: of(true, false), dropCheck: of(true, false), dropMate: of(true, false), pawnRank: of(4, 5, 6, 7),
-    repetition: of(true, false), talk: of('all', 'team', 'off'), firstTo: of(0, 1, 2), rotate: of(true, false), mix: of(true, false), turns: of('even', 'winners', 'off'),
+    repetition: of(true, false), talk: of('all', 'team', 'off'), firstTo: of(0, 1, 2), rotate: of(true, false), mix: of(true, false), turns: of('even', 'winners'),
   }
 }
 

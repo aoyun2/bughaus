@@ -7,7 +7,7 @@ const SWITCHES: Record<Flag, string> = {
   dropMate: 'drop checkmates', dropCheck: 'drop checks', demote: 'promoted pieces turning back into pawns', repetition: 'draws by repetition', rotate: 'swapping colours', mix: 'new teams each game', grading: '! and !!',
 }
 const TALK = { all: 'turned on chat during the game', team: 'made the chat team only', off: 'turned off chat during the game' }
-const TURNS = { even: 'made extra players take turns', winners: 'made winners stay', off: 'made extra players watch' }
+const TURNS = { even: 'made extra players take turns', winners: 'made winners stay' }
 
 /** What the host changed, for the chat: “set the clock to 3+2 and turned off drop checkmates”. It is empty when nothing is different. */
 export function describeChanges(from: Rules, to: Rules): string {

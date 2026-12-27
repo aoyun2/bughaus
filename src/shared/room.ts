@@ -312,7 +312,8 @@ export class Room {
     delete this.state.readyBy
     this.unready(person.id)
     this.state.line = this.state.line.filter(id => id !== person.id)
-    this.resetSeries()
+    // After a game the score stays on the screen. It starts again when somebody else takes the place.
+    if (this.state.phase === 'lobby') this.resetSeries()
     this.settle()
     if (!this.startWhenFull()) this.publish()
   }
@@ -335,7 +336,10 @@ export class Room {
 
   private queue(person: Person, join: boolean) {
     if (person.seat !== null || this.state.line.includes(person.id) === join) return
-    if (join) this.state.line.push(person.id)
+    // Whoever stopped after the last game and wants to play after all gets their place back.
+    const had = join && this.state.phase === 'over' ? this.state.played.find(p => p.id === person.id)?.seat : undefined
+    if (had !== undefined && this.isSeat(had) && !this.at(had)) person.seat = had
+    else if (join) this.state.line.push(person.id)
     else this.state.line = this.state.line.filter(id => id !== person.id)
     this.settle()
     if (!this.startWhenFull()) this.publish()

@@ -267,15 +267,17 @@ function Bar({ session, at, high, after }: {
   const room = session.room.value!
   const seat = session.seat.value, { match } = session, running = seat !== null && room.phase === 'playing' && match!.isRunning(boardOf(seat))
   const me = session.me.value, ahead = room.line.indexOf(me), next = nextPlayers(room), again = after && !next.includes(null) && next.some(p => p?.id === me), ready = room.ready.includes(me), host = after && session.isHost.value
+  /** Whether they play in the games to come, now or once it is their turn. Everyone decides that for themselves, except in the middle of a game. */
+  const plays = seat !== null || ahead >= 0, decides = seat === null || room.phase === 'over'
   const draws = match?.state.draws ?? [], offered = seat !== null && draws.includes(seat), theirs = seat !== null && draws.some(s => teamOf(s) !== teamOf(seat)), away = running && session.focus.value !== boardOf(seat)
   // A column that is too low for all its buttons has no words.
-  const buttons = (away ? 1 : running ? 2 : 0) + Number(seat === null && !again) + Number(again) + Number(host) + 2 - Number(after)
+  const buttons = (away ? 1 : running ? 2 : 0) + Number(decides) + Number(again) + Number(host) + 2 - Number(after)
   return <div class="bar" data-solid data-upright={high > 0} data-short={high > 0 && high < buttons * 42} {...at}>
     {away && <button type="button" class="home-board" onClick={() => { session.focus.value = boardOf(seat) }}>{match!.boards[boardOf(seat)].turn === colorOf(seat) ? 'Your turn' : 'Your board'}</button>}
     {running && !away && <Sure label={offered ? 'Offered' : theirs ? 'Accept draw' : 'Draw'} confirm={!theirs} strong={theirs && !offered} disabled={offered} onDo={() => session.send({ t: 'draw' })}><b class="half">½</b></Sure>}
     {running && !away && <Sure label="Resign" confirm={settings.value.confirmResign} onDo={() => session.send({ t: 'resign' })}><Icon name="flag" /></Sure>}
     {again && <button type="button" aria-pressed={ready} onClick={() => session.send({ t: 'ready', ready: !ready })}><Icon name={ready ? 'check' : 'next'} />{ready ? 'Ready' : room.played.some(p => p.id === me) ? 'Play again' : 'Play'}</button>}
-    {seat === null && !again && <button type="button" onClick={() => session.send({ t: 'line', join: ahead < 0 })}><Icon name={ahead < 0 ? 'user' : 'eye'} />{ahead < 0 ? 'Play' : 'Just watch'}</button>}
+    {decides && <button type="button" onClick={() => session.send(seat !== null ? { t: 'seat', seat: null } : { t: 'line', join: !plays })}><Icon name={plays ? 'eye' : 'user'} />{plays ? 'Just watch' : 'Play'}</button>}
     {host && <button type="button" onClick={() => session.send({ t: 'lobby' })}><Icon name="back" />Back to lobby</button>}
     {!after && <button type="button" class="gear" aria-label="Settings" onClick={() => { settingsOpen.value = true }}><Icon name="settings" /><span>Settings</span></button>}
     <Sure label="Leave" confirm={running} onDo={() => leave(session)}><Icon name="leave" /></Sure>

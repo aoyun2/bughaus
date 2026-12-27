@@ -49,7 +49,7 @@ export interface MatchConfig {
   /** Put new teams together between games. See `mixes`. */
   mix: boolean
   /** How people in line get to play: `even` gives everyone the same number of games, `winners` replaces the losing pair. */
-  turns: 'even' | 'winners' | 'off'
+  turns: 'even' | 'winners'
 }
 
 export const DEFAULT_CONFIG: MatchConfig = {
@@ -64,9 +64,9 @@ export const mixes = ({ mix, firstTo, turns }: Pick<MatchConfig, 'mix' | 'firstT
 
 /** Settings from a room that was saved by an older version. */
 export function upgradeConfig(saved: Partial<MatchConfig> & { start?: unknown; odds?: unknown }): MatchConfig {
-  const { start, odds: _, ...rest } = saved
+  const { start, odds: _, turns, ...rest } = saved
   // Rooms from before teams could change keep theirs.
-  return { ...DEFAULT_CONFIG, mix: false, ...(start === 'chess960' ? { variant: 'chess960' } : {}), ...rest }
+  return { ...DEFAULT_CONFIG, mix: false, ...(start === 'chess960' ? { variant: 'chess960' } : {}), ...rest, turns: turns === 'winners' ? 'winners' : 'even' }
 }
 
 /** Lichess's names, from the time a side needs for 40 moves. */
@@ -91,7 +91,7 @@ const CHECKS: { [K in keyof MatchConfig]: Check } = {
   time: integer(15, 3600), increment: integer(0, 30), delay: integer(0, 30),
   variant: oneOf(...VARIANTS), ends: oneOf('first', 'both'), mate: oneOf('wait', 'now'), promotion: oneOf('free', 'partner'),
   demote: flag, dropCheck: flag, dropMate: flag, pawnRank: oneOf(4, 5, 6, 7), repetition: flag,
-  talk: oneOf('all', 'team', 'off'), grading: flag, firstTo: integer(0, 10), rotate: flag, mix: flag, turns: oneOf('even', 'winners', 'off'),
+  talk: oneOf('all', 'team', 'off'), grading: flag, firstTo: integer(0, 10), rotate: flag, mix: flag, turns: oneOf('even', 'winners'),
 }
 
 /** Applies the valid entries of an untrusted patch and ignores the rest. */
