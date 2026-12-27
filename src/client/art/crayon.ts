@@ -8,7 +8,7 @@ import queen from './crayon/Q.webp'
 import king from './crayon/K.webp'
 import knight from './crayon/N.webp'
 
-/** The crayon drawing of each piece, in the order of the pieces in parts.json. A sheet has the shape of the piece, its lines, then both sides for each way to colour it in. It is white where there is something. art/make.py makes them. */
+/** The crayon drawing of each piece, in the order of the pieces in parts.json. A sheet has the shape of the piece, its lines, then both sides for each way to colour it in, then all of it for each way. It is white where there is something. art/make.py makes them. */
 const SHEETS = [pawn, rook, bishop, queen, king, knight]
 /** The part of a piece's space that a drawing covers, and how many pixels it has to a unit. */
 export const LEFT = -2, TOP = -3, WIDE = 47, HIGH = 46
@@ -43,7 +43,8 @@ function colourIn({ piece, time, colors }: Drawing): ImageData | null {
   if (!sheet) return null
   const { cover, across } = sheet, wide = WIDE * FINE, out = new ImageData(wide, HIGH * FINE), { data } = out
   // White is the paper, so nothing is drawn there.
-  const layers = [[0, PAPER], ...colors.map((color, side) => [2 + time * 2 + side, color] as const).filter(([, color]) => color !== PAPER), [1, LINES]] as [cell: number, color: string][]
+  const [left, right] = colors, sides: [cell: number, color: string][] = left === right ? [[2 + TIMES * 2 + time, left]] : [[2 + time * 2, left], [3 + time * 2, right]]
+  const layers: typeof sides = [[0, PAPER], ...sides.filter(([, color]) => color !== PAPER), [1, LINES]]
   const drawn = layers.map(([cell, color]) => ({ from: cell * wide, red: parseInt(color.slice(1, 3), 16), green: parseInt(color.slice(3, 5), 16), blue: parseInt(color.slice(5), 16) }))
   for (let y = 0, to = 0; y < out.height; y++) for (let x = 0; x < wide; x++, to += 4) {
     let red = 0, green = 0, blue = 0, whole = 0

@@ -124,14 +124,18 @@ export function Critter({ face, look = {}, large, children }: Pose) {
 export const Tears = () => <g class="tears"><Part name="tear" x={-5.6} y={2.8} size={1} /><Part name="tear" x={5.8} y={3.2} size={1} /></g>
 
 /** Where a crown sits on each piece. That of a king is larger, so that it covers his cross. */
-const HEADS: Record<string, Point> = { P: [22, 6.4], R: [22.8, 8.6], B: [24, 9.4], N: [17.4, 6.9], Q: [22.5, 13.4], K: [22.5, 11.6] }
+const HEADS: Record<string, Point> = { P: [22, 6.4], R: [22.8, 8.6], B: [24, 9.4], N: [17.4, 6.9], Q: [22.5, 13.4], K: [22.5, 11.8] }
 /** A crown on the head of a piece. The middle spike of a queen goes through hers: it is in front of the points and behind the band. */
 export function Crown({ face }: { face: number }) {
   const it = parts(face), { letter, flip } = it, [clip] = useState(() => `spike-${++clips}`), [x, y] = HEADS[letter], size = letter === 'K' ? .98 : .84
   const crown = <image href={crownUrl} x={-13} y={-15} width={26} height={20} transform={`translate(${flip ? 45 - x : x} ${y}) scale(${size})`} />
+  // Under the crown of a king is the dip in his head, which would leave two small holes.
+  if (letter === 'K') return <><path d="M18 11.4H28L23 14.6z" fill={INK} transform={flip ? MIRROR : undefined} />{crown}</>
   if (letter !== 'Q') return crown
+  // The band is drawn over the foot of the spike, so that no cut shows.
   return <>{crown}<clipPath id={clip}><path d={`M14-6H31V${y - 1.5 * size}H14z`} /></clipPath>
-    <g clip-path={`url(#${clip})`}><g transform={flip ? MIRROR : undefined}><Body it={it} /></g></g></>
+    <g clip-path={`url(#${clip})`}><g transform={flip ? MIRROR : undefined}><Body it={it} /></g></g>
+    <clipPath id={`${clip}-band`}><path d={`M0 ${y - 2.7 * size}H45V45H0z`} /></clipPath><g clip-path={`url(#${clip}-band)`}>{crown}</g></>
 }
 
 /** Deals out the ways to stand about, so that characters next to each other never do the same thing at the same time. */

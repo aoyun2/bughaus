@@ -104,5 +104,7 @@ def lines(strokes, width, box, seed, unit):
         rough = map_coordinates(drawn, [row, column], order=1)
         # The middle of a line is nearly solid. Towards its edges more and more of the paper shows.
         cover = np.clip(rough * 2.6 + 2.6 - 7.4 * off, 0, 1) * np.clip((.68 - off) * width * unit, 0, 1)
+        # Past its ends a line is round.
+        cover *= np.where((near == 0) | (near == n - 1), np.clip((.48 - off) * width * unit, 0, 1), 1)
         out.ravel()[close] = np.maximum(out.ravel()[close], cover)
     return out

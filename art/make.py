@@ -233,12 +233,12 @@ ORDER = 'PRBQKN'
 
 
 def draw_pieces():
-    """A sheet for each piece of its shape and what is drawn with a crayon: the lines, then both sides for each way to colour it in. It is white where there is something, and the site gives it its colour (src/client/art/crayon.ts)."""
+    """A sheet for each piece of its shape and what is drawn with a crayon: the lines, then both sides for each way to colour it in, then all of it in one colour, so that no seam shows. It is white where there is something, and the site gives it its colour (src/client/art/crayon.ts)."""
     unit = 12
     for i, letter in enumerate(ORDER):
         piece = PIECES[letter]
-        cells = [fill(areas(piece), BOX, unit), drawn(piece, 10 + i, unit=unit)] + [side for k in range(TIMES) for side in coloured(piece, 200 + 20 * i + 2 * k, unit)]
-        Image.fromarray((np.concatenate(cells, 1) * 255 + .5).astype(np.uint8)).save(ART / f'crayon/{letter}.webp', quality=50, method=6)
+        cells = [fill(areas(piece), BOX, unit), drawn(piece, 10 + i, unit=unit)] + [side for k in range(TIMES) for side in coloured(piece, 200 + 20 * i + 2 * k, unit)] + [crayon.colour(fill(areas(piece), BOX, unit), 400 + 20 * i + k, unit) for k in range(TIMES)]
+        Image.fromarray((np.concatenate(cells, 1) * 255 + .5).astype(np.uint8)).save(ART / f'crayon/{letter}.webp', quality=32, method=6)
         print('piece', letter, (ART / f'crayon/{letter}.webp').stat().st_size // 1024, 'KB')
 
 
