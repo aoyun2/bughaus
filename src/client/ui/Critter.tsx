@@ -13,8 +13,10 @@ export type Point = [x: number, y: number]
 /** Something the stylesheet moves. It turns and grows around `at`. */
 export const Move = ({ at: [x, y], as, children }: { at: Point; as: string; children?: ComponentChildren }) => <g transform={`translate(${x} ${y})`}><g class={as}><g transform={`translate(${-x} ${-y})`}>{children}</g></g></g>
 
-/** A part from the sheet, with its own (0, 0) at `x`, `y`. */
-export function Part({ name, x = 0, y = 0, size = 1 }: { name: string; x?: number; y?: number; size?: number }) {
+/** A part with its own (0, 0) at `x`, `y`. What is in one colour is a path, and the rest is on a sheet of pictures. */
+export function Part({ name, x = 0, y = 0, size = 1, color = INK }: { name: string; x?: number; y?: number; size?: number; color?: string }) {
+  const path = (art.paths as Record<string, string>)[name]
+  if (path) return <path d={path} fill={color} transform={`translate(${x} ${y}) scale(${size})`} />
   const [left, top, width, height, x0, y0, x1, y1] = (art.parts as Record<string, number[]>)[name]
   return <svg x={x + x0 * size} y={y + y0 * size} width={(x1 - x0) * size} height={(y1 - y0) * size} viewBox={`${left} ${top} ${width} ${height}`} preserveAspectRatio="none"><image href={sheetUrl} width={art.size[0]} height={art.size[1]} /></svg>
 }
@@ -35,14 +37,17 @@ const MOUTHS: Mouth[] = ['lips', 'smile', 'teeth', 'zigzag', 'small', 'slant', '
 /** Where the eyes go. Neither side is ever quite level with the other. */
 const PLACES: [left: Point, right: Point][] = [[[-5, -2.6], [4.9, -2]], [[-5, -1.8], [4.9, -2.8]], [[-4.8, -3.1], [5, -2]]]
 
+/** The colour on one side. Black has no gaps, because a white face could not be told from them. */
+const onSide = ({ solid, coloured }: { solid: string; coloured: string }, color: string) => (color === BLACK ? solid : coloured)
+
 /** What the number of a character stands for. */
 export function parts(number: number) {
   const [piece, paint, eyes, nose, mouth, place] = partsOf(number)
-  const { shape, split, face: [x, y, size] } = art.pieces[piece], letter = PIECES[piece]
-  // How a piece stands also follows from its number: which way it faces, how far it leans and how wide it is. Another face or colour does not change that.
+  const { shape, colour, face: [x, y, size] } = art.pieces[piece], letter = PIECES[piece]
+  // How a piece stands also follows from its number: which way it faces, how far it leans and how wide it is. So does how it was coloured in. Another face or colour does not change that.
   const chance = (Math.imul(piece + place * 6 + 1, 0x9e3779b1) >>> 0) / 2 ** 32, flip = chance < .5, tilt = (chance * 16 % 1 - .5) * 17, wide = .92 + (chance * 256 % 1) * .18
   // A horse is drawn from the side, so it has one eye, and its mouth is on its muzzle.
-  return { letter, shape, split, paint: PAINTS[paint], eyes: EYES[eyes], nose: NOSES[nose], mouth: MOUTHS[mouth], place: PLACES[place], side: letter === 'N', flip, tilt, wide, drawn: { x, y, size }, /** The middle of the face as it is seen. */ at: { x: flip ? 45 - x : x, y, size } }
+  return { letter, shape, /** The two sides, each coloured in with a crayon that does not quite follow the lines. */ sides: colour[(eyes + nose + mouth) % colour.length].map(([solid, gaps]) => ({ solid, coloured: solid + gaps })), paint: PAINTS[paint], eyes: EYES[eyes], nose: NOSES[nose], mouth: MOUTHS[mouth], place: PLACES[place], side: letter === 'N', flip, tilt, wide, drawn: { x, y, size }, /** The middle of the face as it is seen. */ at: { x: flip ? 45 - x : x, y, size } }
 }
 
 /** An expression instead of a character's own. */
@@ -53,47 +58,45 @@ export const LOOKS = {
   judging: { eyes: ['side', 'side'] }, haw: { eyes: ['happy', 'happy'], mouth: 'haw' }, holding: { eyes: ['squeeze_left', 'squeeze_right'], mouth: 'purse' }, fine: { eyes: ['wide', 'wide'], mouth: 'grin' },
 } satisfies Record<string, Look>
 
-function Features({ it, look, tone, large }: { it: ReturnType<typeof parts>; look: Look; tone: string; large?: boolean }) {
+function Features({ it, look, color, large }: { it: ReturnType<typeof parts>; look: Look; color: string; large?: boolean }) {
   const [left, right] = look.eyes ?? it.eyes, mouth = look.mouth ?? it.mouth, { x, y } = it.drawn, size = large && !it.side ? largeSize(it) : it.drawn.size
-  if (it.side) return <g transform={`translate(${x} ${y}) scale(${size})`}><Part name={`eye-${left}${tone}`} x={large ? .6 : -.6} y={-2.6} size={large ? 1.95 : 1.35} /><Part name={`mouth-${mouth}${tone}`} x={large ? -9.4 : -10.4} y={10.4} size={large ? 1.45 : .95} /></g>
+  if (it.side) return <g transform={`translate(${x} ${y}) scale(${size})`}><Part name={`eye-${left}`} color={color} x={large ? .6 : -.6} y={-2.6} size={large ? 1.95 : 1.35} /><Part name={`mouth-${mouth}`} color={color} x={large ? -9.4 : -10.4} y={10.4} size={large ? 1.45 : .95} /></g>
   const [[lx, ly], [rx, ry]] = it.place
   return <g transform={`translate(${x} ${y}) scale(${size})`}>
-    <Part name={`nose-${it.nose}${tone}`} x={.2} y={.6} /><Part name={`eye-${left}${tone}`} x={lx} y={ly} size={1.02} /><Part name={`eye-${right}${tone}`} x={rx} y={ry} size={.94} /><Part name={`mouth-${mouth}${tone}`} x={.5} y={7.4} size={.95} />
+    <Part name={`nose-${it.nose}`} color={color} x={.2} y={.6} /><Part name={`eye-${left}`} color={color} x={lx} y={ly} size={1.02} /><Part name={`eye-${right}`} color={color} x={rx} y={ry} size={.94} /><Part name={`mouth-${mouth}`} color={color} x={.5} y={7.4} size={.95} />
   </g>
 }
 
 /** The same drawing on a canvas, for places that show very many characters. It covers the square from (-1, -3) to (46, 43). */
 export function paint(ctx: CanvasRenderingContext2D, sheet: CanvasImageSource, face: number) {
-  const it = parts(face), shape = new Path2D(it.shape), split = new Path2D(it.split), [left, right] = it.paint, dark = [left === BLACK, right === BLACK]
-  const part = (name: string, x = 0, y = 0, size = 1) => {
+  const it = parts(face), sides = it.sides.map((side, i) => new Path2D(onSide(side, it.paint[i])))
+  const part = (name: string, x = 0, y = 0, size = 1, color = INK) => {
+    const path = (art.paths as Record<string, string>)[name]
+    if (path) { ctx.save(); ctx.translate(x, y); ctx.scale(size, size); ctx.fillStyle = color; ctx.fill(new Path2D(path)); ctx.restore(); return }
     const [sx, sy, width, height, x0, y0, x1, y1] = (art.parts as Record<string, number[]>)[name]
     ctx.drawImage(sheet, sx, sy, width, height, x + x0 * size, y + y0 * size, (x1 - x0) * size, (y1 - y0) * size)
   }
-  const features = (tone: string) => {
+  const features = (color: string) => {
     const [one, two] = it.eyes, { x, y, size } = it.drawn
     ctx.save(); ctx.translate(x, y); ctx.scale(size, size)
-    if (it.side) { part(`eye-${one}${tone}`, -.6, -2.6, 1.35); part(`mouth-${it.mouth}${tone}`, -10.4, 10.4, .95) }
+    if (it.side) { part(`eye-${one}`, -.6, -2.6, 1.35, color); part(`mouth-${it.mouth}`, -10.4, 10.4, .95, color) }
     else {
       const [[lx, ly], [rx, ry]] = it.place
-      part(`nose-${it.nose}${tone}`, .2, .6); part(`eye-${one}${tone}`, lx, ly, 1.02); part(`eye-${two}${tone}`, rx, ry, .94); part(`mouth-${it.mouth}${tone}`, .5, 7.4, .95)
+      part(`nose-${it.nose}`, .2, .6, 1, color); part(`eye-${one}`, lx, ly, 1.02, color); part(`eye-${two}`, rx, ry, .94, color); part(`mouth-${it.mouth}`, .5, 7.4, .95, color)
     }
     ctx.restore()
   }
   ctx.save()
   ctx.translate(22.5, FLOOR); ctx.rotate(it.tilt * Math.PI / 180); ctx.scale(it.wide, 2 - it.wide); ctx.translate(-22.5, -FLOOR)
   if (it.flip) { ctx.translate(45, 0); ctx.scale(-1, 1) }
-  ctx.fillStyle = PAPER; ctx.fill(shape)
-  ctx.save(); ctx.translate(.7, .5); ctx.fillStyle = left; ctx.fill(shape)
-  if (left !== right) { ctx.clip(shape); ctx.fillStyle = right; ctx.fill(split) }
-  ctx.restore()
+  ctx.fillStyle = PAPER; ctx.fill(new Path2D(it.shape))
+  it.paint.forEach((color, i) => { ctx.fillStyle = color; if (color !== WHITE) ctx.fill(sides[i]) })
   part(`${it.letter}-wax`); part(`${it.letter}-line`)
-  if (!dark[0] || !dark[1]) features('')
-  if (dark[0] || dark[1]) {
-    ctx.clip(shape)
-    if (!dark[0]) ctx.clip(split)
-    else if (!dark[1]) ctx.clip(new Path2D(`M-5-8H50V50H-5z${it.split}`), 'evenodd')
-    features('-w')
-  }
+  features(INK)
+  // On black the face is white.
+  const dark = new Path2D()
+  it.paint.forEach((color, i) => { if (color === BLACK) dark.addPath(new Path2D(it.sides[i].solid)) })
+  if (it.paint.includes(BLACK)) { ctx.clip(dark); features(PAPER) }
   ctx.restore()
 }
 
@@ -101,26 +104,21 @@ const MIRROR = 'translate(45 0) scale(-1 1)'
 /** In a small picture the face takes up more of the piece. A horse already has large features there. */
 const largeSize = ({ side, at: { size } }: ReturnType<typeof parts>) => (side ? size : size * 1.22)
 let clips = 0
+/** A piece without a face. The paper is under all of it, and what is white has no colour on it. */
+const Body = ({ it: { letter, shape, sides, paint } }: { it: ReturnType<typeof parts> }) => <>
+  <path d={shape} fill={PAPER} />{sides.map((side, i) => paint[i] !== WHITE && <path key={i} d={onSide(side, paint[i])} fill={paint[i]} />)}<Part name={`${letter}-wax`} /><Part name={`${letter}-line`} />
+</>
 export interface Pose { face: number; look?: Look; /** With a larger face, so that the expression can be read in a small picture. */ large?: boolean; /** Drawn in the space of the face, whose middle is (0, 0) and which goes about nine units to each side. */ children?: ComponentChildren }
 /** A player's character: a chess piece as a child would draw it. The number says which, so that everyone sees the same one. */
 export function Critter({ face, look = {}, large, children }: Pose) {
-  const it = parts(face), [clip] = useState(() => `piece-${++clips}`), { x, y } = it.at, size = large ? largeSize(it) : it.at.size, [left, right] = it.paint, dark = left === BLACK || right === BLACK
+  const it = parts(face), [clip] = useState(() => `piece-${++clips}`), { x, y } = it.at, size = large ? largeSize(it) : it.at.size
   return <><g transform={it.flip ? MIRROR : undefined}>
-    <clipPath id={clip}><path d={it.shape} /></clipPath>
-    {/* The colour is a little off the line, with paper under all of it. */}
-    <path d={it.shape} fill={PAPER} />
-    <g transform="translate(.7 .5)"><path d={it.shape} fill={left} />{left !== right && <g clip-path={`url(#${clip})`}><path d={it.split} fill={right} /></g>}</g>
-    <Part name={`${it.letter}-wax`} />
-    <Part name={`${it.letter}-line`} />
-    {left !== BLACK || right !== BLACK ? <Features it={it} look={look} tone="" large={large} /> : null}
+    <Body it={it} />
+    <Features it={it} look={look} color={INK} large={large} />
     {/* On black the face is white. */}
-    {dark && <g clip-path={`url(#${clip})`}><Half split={it.split} right={right === BLACK} left={left === BLACK} id={`${clip}-half`}><Features it={it} look={look} tone="-w" large={large} /></Half></g>}
+    {it.paint.includes(BLACK) && <><clipPath id={clip}>{it.sides.map((side, i) => it.paint[i] === BLACK && <path key={i} d={side.solid} />)}</clipPath><g clip-path={`url(#${clip})`}><Features it={it} look={look} color={PAPER} large={large} /></g></>}
     </g>{children && <g transform={`translate(${x} ${y}) scale(${size})`}>{children}</g>}</>
 }
-
-/** Shows only what is on the black side of a piece. */
-const Half = ({ split, left, right, id, children }: { split: string; left: boolean; right: boolean; id: string; children: ComponentChildren }) => left && right ? <>{children}</>
-  : <><clipPath id={id}><path d={right ? split : `M-5-8H50V50H-5z${split}`} clip-rule="evenodd" /></clipPath><g clip-path={`url(#${id})`}>{children}</g></>
 
 /** Tears that run down from the eyes, in the space of a face. */
 export const Tears = () => <g class="tears"><Part name="tear" x={-5.6} y={2.8} size={1} /><Part name="tear" x={5.8} y={3.2} size={1} /></g>
@@ -129,11 +127,11 @@ export const Tears = () => <g class="tears"><Part name="tear" x={-5.6} y={2.8} s
 const HEADS: Record<string, Point> = { P: [22, 6.4], R: [22.8, 8.6], B: [24, 9.4], N: [17.4, 8.4], Q: [22.5, 13.4], K: [22.5, 11.6] }
 /** A crown on the head of a piece. The middle spike of a queen goes through hers: it is in front of the points and behind the band. */
 export function Crown({ face }: { face: number }) {
-  const { letter, flip, shape, split, paint: [left, right] } = parts(face), [clip] = useState(() => `spike-${++clips}`), [x, y] = HEADS[letter], size = letter === 'K' ? .98 : .84
+  const it = parts(face), { letter, flip } = it, [clip] = useState(() => `spike-${++clips}`), [x, y] = HEADS[letter], size = letter === 'K' ? .98 : .84
   const crown = <Part name="crown" x={flip ? 45 - x : x} y={y} size={size} />
   if (letter !== 'Q') return crown
-  return <>{crown}<clipPath id={clip}><path d={`M14-6H31V${y - 1.5 * size}H14z`} /></clipPath><clipPath id={`${clip}-shape`}><path d={shape} /></clipPath>
-    <g clip-path={`url(#${clip})`}><g transform={flip ? MIRROR : undefined}><path d={shape} fill={PAPER} /><path d={shape} fill={left} />{left !== right && <g clip-path={`url(#${clip}-shape)`}><path d={split} fill={right} /></g>}<Part name="Q-wax" /><Part name="Q-line" /></g></g></>
+  return <>{crown}<clipPath id={clip}><path d={`M14-6H31V${y - 1.5 * size}H14z`} /></clipPath>
+    <g clip-path={`url(#${clip})`}><g transform={flip ? MIRROR : undefined}><Body it={it} /></g></g></>
 }
 
 /** Deals out the ways to stand about, so that characters next to each other never do the same thing at the same time. */

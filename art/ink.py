@@ -20,9 +20,9 @@ STYLE_B = {
 }
 
 
-def smooth_noise(shape, sigma_pt: float, rng: np.random.Generator) -> np.ndarray:
+def smooth_noise(shape, sigma_pt: float, rng: np.random.Generator, scale: float = 1) -> np.ndarray:
     raw = rng.standard_normal(shape, dtype=np.float32)
-    sigma_px = max(0.5, sigma_pt * PX_PER_PT)
+    sigma_px = max(0.5, sigma_pt * PX_PER_PT * scale)
     sm = ndimage.gaussian_filter(raw, sigma=sigma_px, mode="reflect")
     std = float(np.std(sm))
     if std > 1e-6:
@@ -35,15 +35,15 @@ def smoothstep(edge0: float, edge1: float, x: np.ndarray) -> np.ndarray:
     return t * t * (3.0 - 2.0 * t)
 
 
-def make_warp_maps(h: int, w: int, macro_pt: float, micro_pt: float, seed: int):
+def make_warp_maps(h: int, w: int, macro_pt: float, micro_pt: float, seed: int, scale: float = 1):
     rng = np.random.default_rng(seed)
     dx = (
-        macro_pt * PX_PER_PT * smooth_noise((h, w), 14.0, rng)
-        + micro_pt * PX_PER_PT * smooth_noise((h, w), 4.2, rng)
+        macro_pt * PX_PER_PT * scale * smooth_noise((h, w), 14.0, rng, scale)
+        + micro_pt * PX_PER_PT * scale * smooth_noise((h, w), 4.2, rng, scale)
     ).astype(np.float32)
     dy = (
-        macro_pt * PX_PER_PT * smooth_noise((h, w), 14.0, rng)
-        + micro_pt * PX_PER_PT * smooth_noise((h, w), 4.2, rng)
+        macro_pt * PX_PER_PT * scale * smooth_noise((h, w), 14.0, rng, scale)
+        + micro_pt * PX_PER_PT * scale * smooth_noise((h, w), 4.2, rng, scale)
     ).astype(np.float32)
     dx -= float(np.mean(dx))
     dy -= float(np.mean(dy))
@@ -51,7 +51,7 @@ def make_warp_maps(h: int, w: int, macro_pt: float, micro_pt: float, seed: int):
     return (grid_x + dx).astype(np.float32), (grid_y + dy).astype(np.float32)
 
 
-def process_ink_layer(norm_cov: np.ndarray, tonal_weight: np.ndarray, params: dict, seed: int) -> np.ndarray:
+def process_ink_layer(norm_cov: np.ndarray, tonal_weight: np.ndarray, params: dict, seed: int, scale: float = 1) -> np.ndarray:
     h, w = norm_cov.shape
     rng = np.random.default_rng(seed)
 
@@ -59,14 +59,14 @@ def process_ink_layer(norm_cov: np.ndarray, tonal_weight: np.ndarray, params: di
     dist_in = ndimage.distance_transform_edt(core).astype(np.float32)
     dist_out = ndimage.distance_transform_edt(~core).astype(np.float32)
     sdf_px = np.where(core, dist_in - 0.5 + (norm_cov - 0.5), -(dist_out - 0.5 + (0.5 - norm_cov)))
-    sdf_pt = sdf_px / PX_PER_PT
+    sdf_pt = sdf_px / (PX_PER_PT * scale)
 
-    n_nib = smooth_noise((h, w), 7.5, rng)
-    n_med = smooth_noise((h, w), 0.78, rng)
-    n_fine = smooth_noise((h, w), 0.24, rng)
-    n_tooth = smooth_noise((h, w), 0.42, rng)
+    n_nib = smooth_noise((h, w), 7.5, rng, scale)
+    n_med = smooth_noise((h, w), 0.78, rng, scale)
+    n_fine = smooth_noise((h, w), 0.24, rng, scale)
+    n_tooth = smooth_noise((h, w), 0.42, rng, scale)
 
-    mass = ndimage.gaussian_filter(norm_cov, sigma=1.6 * PX_PER_PT, mode="constant", cval=0.0)
+    mass = ndimage.gaussian_filter(norm_cov, sigma=1.6 * PX_PER_PT * scale, mode="constant", cval=0.0)
     pool_val = smoothstep(0.16, 0.42, mass)
 
     # Asymmetric capillary wicking outward along paper fibers + solid centerline guard
@@ -98,9 +98,9 @@ def process_ink_layer(norm_cov: np.ndarray, tonal_weight: np.ndarray, params: di
     return density.astype(np.float32)
 
 
-def ink(cover: np.ndarray, seed: int, warp: float = 1) -> np.ndarray:
-    """Takes how much of each pixel a clean drawing covers, from 0 to 1, and returns how much ink is there."""
+def ink(cover: np.ndarray, seed: int, warp: float = 1, scale: float = 1) -> np.ndarray:
+    """Takes how much of each pixel a clean drawing covers, from 0 to 1, and returns how much ink is there. `scale` is how many times larger than usual it is drawn."""
     h, w = cover.shape
-    x, y = make_warp_maps(h, w, STYLE_B["warp_macro_pt"] * warp, STYLE_B["warp_micro_pt"] * warp, seed)
+    x, y = make_warp_maps(h, w, STYLE_B["warp_macro_pt"] * warp, STYLE_B["warp_micro_pt"] * warp, seed, scale)
     cover = cv2.remap(cover.astype(np.float32), x, y, interpolation=cv2.INTER_LINEAR, borderValue=0)
-    return np.clip(process_ink_layer(cover, np.ones_like(cover), STYLE_B, seed + 7), 0, 1)
+    return np.clip(process_ink_layer(cover, np.ones_like(cover), STYLE_B, seed + 7, scale), 0, 1)

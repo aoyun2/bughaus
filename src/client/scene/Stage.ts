@@ -39,6 +39,8 @@ export class Stage {
   onRefuse: (reason: string) => void = () => {}
   private camera = new Camera()
   private stations: Station[]
+  /** How many px of a board's element there are to one px of its place. */
+  private dense = 1
   private readonly boards: readonly BoardIndex[]
   private dragImage = document.createElement('img')
   private drag: Drag | null = null
@@ -132,8 +134,11 @@ export class Stage {
 
   /** Draws each board at the resolution it is shown at. */
   private sharpen() {
-    // On the home page the near side of a board is magnified well past its size at the middle.
-    const ratio = Math.min(3, devicePixelRatio) * (this.layout.joined ? 1.4 : 1)
+    // A browser draws what is seen at an angle at one pixel to a px and then stretches it, whatever the screen. So a tilted board is as many px
+    // wide as it has pixels, and is made smaller by its transform. The near side is magnified past its size at the middle.
+    const ratio = Math.min(3, devicePixelRatio) * (this.layout.joined ? 1.2 : 1)
+    this.dense = this.layout.joined ? ratio : 1
+    this.host.style.setProperty('--dense', String(this.dense))
     this.stations.forEach(({ view }, i) => { void view.resize(this.rest(i as BoardIndex).size * ratio) })
   }
 
@@ -225,7 +230,7 @@ export class Stage {
       // In a game the boards face the screen and stay there.
       this.camera.sway = flat && !joined ? { x: 0, y: 0 } : sway
       station.projection = this.camera.project(pose, size, size)
-      station.element.style.transform = cssMatrix(station.projection)
+      station.element.style.transform = cssMatrix(station.projection) + (this.dense === 1 ? '' : ` scale(${1 / this.dense})`)
       this.camera.sway = sway
       const passed = !this.swap || (performance.now() - this.swap.started) / 1000 > SWAP_SECONDS / 2
       station.element.style.zIndex = isFront === passed ? '3' : '1'

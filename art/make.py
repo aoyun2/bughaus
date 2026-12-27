@@ -21,7 +21,7 @@ from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 from PIL import Image
 
-from draw import EYES, MOUTHS, NOSES, PIECES, brush, curve, fill, loop
+from draw import EYES, MOUTHS, NOSES, PIECES, UNIT, brush, curve, fill, loop
 from ink import ink, smooth_noise
 
 ROOT = pathlib.Path(__file__).parent.parent
@@ -73,25 +73,89 @@ def crayon(shape, seed, gaps=1.0):
 def areas(piece): return piece['areas'] + piece['rings']
 
 
-def outline(piece, seed, weight=1.25):
-    lines = np.maximum(brush(piece['lines'], weight, BOX, seed=seed, taper=.6), brush(piece['rings'], weight * .9, BOX, seed=seed + 1))
-    return ink(lines, seed, 1.3)
+def outline(piece, seed, weight=1.25, unit=UNIT):
+    lines = np.maximum(brush(piece['lines'], weight, BOX, unit, seed, .6), brush(piece['rings'], weight * .9, BOX, unit, seed + 1))
+    return ink(lines, seed, 1.3, unit / UNIT)
 
 
-def shape(piece):
-    return ''.join('M' + 'L'.join(f'{x:.1f} {y:.1f}' for x, y in (area if len(area) < 24 else area[::3])) + 'z' for area in areas(piece))
+FINE = 24
+"""Pixels to a unit in what becomes a path."""
 
 
-def split(piece):
-    """The half of a piece that has its second colour."""
+def path(solid, near=.03, box=BOX, unit=FINE, least=.02):
+    """The edges of an area, as a path for the areas and one for the holes in them. Holes go round the other way, so that both together leave them empty."""
+    if solid.max() <= 0: return '', ''
+    large = cv2.resize(solid, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
+    edges, order = cv2.findContours((large > .5).astype(np.uint8), cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
+    out, scale = ['', ''], unit * 2
+    short = lambda n: re.sub(r'^(-?)0(?=.)', r'\1', f'{n / 100:.2f}'.rstrip('0').rstrip('.')) if n else '0'
+    for edge, (*_, parent) in zip(edges, order[0]):
+        if cv2.contourArea(edge) < least * scale ** 2: continue
+        points = np.round((cv2.approxPolyDP(edge, near * scale, True)[:, 0] / scale + np.array(box[:2])) * 100).astype(int)
+        if len(points) < 3: continue
+        steps = ''.join(f'{x}{y if y[0] == "-" else " " + y}' if x[0] == '-' or i == 0 else f' {x}{y if y[0] == "-" else " " + y}' for i, (x, y) in enumerate((short(a), short(b)) for a, b in np.diff(points, axis=0)))
+        out[int(parent >= 0)] += f'M{short(points[0][0])} {short(points[0][1])}l{steps}z'
+    return tuple(out)
+
+
+def halves(piece, unit):
+    """The two sides of a piece, which meet along the middle of its face. One goes on a little under the other, so that no paper shows between them."""
     x, y, k = piece['face']
     points = [(x + 1.5 * k, -6), (x - .5 * k, y - 7 * k), (x + .3 * k, y - 2 * k), (x + 3.4 * k, y + 2.4 * k), (x + k, y + 6 * k), (x + 2 * k, 34), (x - 3, 46), (60, 46), (60, -6)]
-    return 'M' + 'L'.join(f'{a:.1f} {b:.1f}' for a, b in points) + 'z'
+    return fill([[(-20, -6)] + [(a + 1.5, b) for a, b in points[:-2]] + [(-20, 46)]], BOX, unit), fill([points], BOX, unit)
+
+
+SLANT, APART, WIDTH = math.radians(-36), 1.42, 1.95
+"""How crayon strokes lean, how far apart they are and how wide."""
+
+
+def scribble(solid, seed, unit):
+    """Colours an area in with a crayon, to and fro. Most strokes stop near the edge, some go over it and some stop short."""
+    rng, (h, w), over = np.random.default_rng(seed), solid.shape, 2
+    out, inside = np.zeros((h * over, w * over), np.uint8), solid > .5
+    along, across = np.array([math.cos(SLANT), math.sin(SLANT)]), np.array([-math.sin(SLANT), math.cos(SLANT)])
+    middle, reach = np.array([w / 2, h / 2]), int(math.hypot(w, h) / 2)
+    far, slip = -reach, [0, 0]
+    while far < reach:
+        far += APART * unit * rng.uniform(.78, 1.2)
+        lean = rng.normal(0, .035)
+        points = middle + across * far + np.outer(np.arange(-reach, reach), along + across * lean)
+        cells = points.astype(int)
+        good = (cells[:, 0] >= 0) & (cells[:, 0] < w) & (cells[:, 1] >= 0) & (cells[:, 1] < h)
+        on = np.zeros(len(points), bool)
+        on[good] = inside[cells[good, 1], cells[good, 0]]
+        turns = np.flatnonzero(np.diff(np.r_[0, on.astype(int), 0]))
+        for a, b in zip(turns[::2], turns[1::2]):
+            size = WIDTH * rng.uniform(.8, 1.12)
+            # Strokes next to each other go wrong together.
+            slip = [min(1.3, .72 * past + rng.normal(0, .42)) for past in slip]
+            a, b = (at - sign * (past - .25) * unit for at, sign, past in zip((a, b), (1, -1), slip))
+            if b - a < 2: a, b = (a + b) / 2 - 1, (a + b) / 2 + 1
+            bend, steps, hairs = rng.normal(0, .35) * unit, 12, 5
+            # The blunt end of a crayon leaves several thin lines, which stop at different places.
+            for hair in range(hairs):
+                off = (hair / (hairs - 1) - .5) * (size - .5) * unit
+                start, stop = a + rng.normal(0, .4) * unit, b + rng.normal(0, .4) * unit
+                line = [middle + across * (far + off + bend * math.sin(math.pi * k / steps)) + (along + across * lean) * (start + (stop - start) * k / steps - reach) for k in range(steps + 1)]
+                cv2.polylines(out, [(np.array(line) * over * 16).astype(np.int32)], False, 255, max(1, round(rng.uniform(.4, .62) * unit * over)), cv2.LINE_AA, 4)
+    return cv2.resize(out, (w, h), interpolation=cv2.INTER_AREA).astype(np.float32) / 255
+
+
+def coloured(piece, seed, unit=UNIT):
+    """Both sides of a piece coloured in."""
+    whole = fill(areas(piece), BOX, unit)
+    return [scribble(whole * half, seed + i, unit) for i, half in enumerate(halves(piece, unit))]
+
+
+TIMES = 2
+"""How many ways there are to colour a piece in."""
 
 
 # The sheet of parts
 
 parts: dict[str, tuple[np.ndarray, tuple[float, float, float, float]]] = {}
+paths: dict[str, str] = {}
+"""What is drawn in one colour is a path, so that it is sharp at any size."""
 
 
 def add(name, array, box): parts[name] = (array, box)
@@ -113,23 +177,20 @@ def blot(name, areas, box, color, seed=1, unit=12, dots=None):
 
 
 def features():
-    """The parts of a face, in ink and in white for where a face is black."""
-    for tone, color in (('', BLACK), ('-w', PAPER)):
-        for i, (name, nose) in enumerate(NOSES.items()): lines(f'nose-{name}{tone}', nose, 1.2, (-10, -9.5, 10, 5), color, 60 + i, taper=.7, warp=.8)
-        for i, (name, mouth) in enumerate(MOUTHS.items()): lines(f'mouth-{name}{tone}', mouth, 1.2, (-7.5, -4.5, 7.5, 5), color, 80 + i, taper=.7, warp=.8)
-        for i, (name, (strokes, spots)) in enumerate(EYES.items()):
-            box = (-5.5, -6.5, 5.5, 5.5)
-            drawn = np.maximum(brush(strokes, 1.2, box, 12, 90 + i, .7), fill([loop(*spot) for spot in spots], box, 12))
-            drawn = ink(drawn, 90 + i, .8)
-            add(f'eye-{name}{tone}', lay(sheet(drawn.shape), color, drawn), box)
+    """The parts of a face."""
+    def draw(name, strokes, box, seed, warp, spots=()):
+        drawn = np.maximum(brush(strokes, 1.2, box, FINE, seed, .7), fill([loop(*spot) for spot in spots], box, FINE))
+        paths[name] = ''.join(path(ink(drawn, seed, warp, FINE / 12), box=box))
+    for i, (name, nose) in enumerate(NOSES.items()): draw(f'nose-{name}', nose, (-10, -9.5, 10, 5), 60 + i, .8)
+    for i, (name, mouth) in enumerate(MOUTHS.items()): draw(f'mouth-{name}', mouth, (-7.5, -4.5, 7.5, 5), 80 + i, .8)
+    for i, (name, (strokes, spots)) in enumerate(EYES.items()): draw(f'eye-{name}', strokes, (-5.5, -6.5, 5.5, 5.5), 90 + i, .8, spots)
 
 
 def draw_parts():
     for i, (letter, piece) in enumerate(PIECES.items()):
-        inside = fill(areas(piece), BOX)
-        add(f'{letter}-wax', lay(sheet(inside.shape), PAPER, inside * (1 - crayon(inside.shape, 40 + i))), BOX)
-        drawn = outline(piece, 10 + i)
-        add(f'{letter}-line', lay(sheet(drawn.shape), BLACK, drawn), BOX)
+        inside = fill(areas(piece), BOX, 16)
+        add(f'{letter}-wax', lay(sheet(inside.shape), PAPER, inside * (1 - crayon(inside.shape, 40 + i, .8))), BOX)
+        paths[f'{letter}-line'] = ''.join(path(outline(piece, 10 + i, unit=FINE)))
     features()
     tear = curve([(0, -3), (1.8, .4), (1.6, 2.6), (0, 3.5), (-1.6, 2.6), (-1.8, .4), (0, -3)])
     drop = blot('tear', [tear], (-3, -4, 3, 5), PAPER, 14)
@@ -228,11 +289,12 @@ def pack(width=1600):
     out = np.zeros((y + row, width, 4), np.float32)
     for name, (x, y, w, h) in places.items(): out[y:y + h, x:x + w] = parts[name][0]
     ART.mkdir(exist_ok=True)
-    picture(out).save(ART / 'parts.webp', quality=82, method=6, alpha_quality=88)
+    picture(out).save(ART / 'parts.webp', quality=82, method=6, alpha_quality=60)
     data = {
         'size': [out.shape[1], out.shape[0]],
         'parts': {name: [*places[name], *(round(v, 2) for v in parts[name][1])] for name in sorted(parts)},
-        'pieces': [{'shape': shape(p), 'split': split(p), 'face': p['face']} for p in (PIECES[letter] for letter in 'PRBQKN')],
+        'paths': paths,
+        'pieces': [{'shape': path(fill(areas(p), BOX, FINE))[0], 'colour': [[path(side, .05, least=.06) for side in coloured(p, 200 + 20 * i + 2 * k, FINE)] for k in range(TIMES)], 'face': p['face']} for i, p in enumerate(PIECES[letter] for letter in 'PRBQKN')],
     }
     (ART / 'parts.json').write_text(json.dumps(data, separators=(',', ':')) + '\n')
     print('parts', out.shape, (ART / 'parts.webp').stat().st_size // 1024, 'KB')
@@ -390,8 +452,7 @@ def draw_app_icon():
     x, y, k = piece['face']
     inside = fill(areas(piece), BOX)
     art = lay(sheet(inside.shape), PAPER, inside)
-    half = raster(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{BOX[0]} {BOX[1]} {BOX[2] - BOX[0]} {BOX[3] - BOX[1]}" width="{inside.shape[1]}" height="{inside.shape[0]}"><path d="{split(piece)}"/></svg>')
-    lay(art, RED, inside * half * crayon(inside.shape, 42))
+    lay(art, RED, coloured(piece, 300)[1] * crayon(inside.shape, 42))
     lay(art, BLACK, outline(piece, 11, 1.7))
     at = lambda strokes, dx, dy, z: [['!'] * (s[0] == '!') + [(x + (dx + a * z) * k, y + (dy + b * z) * k) for a, b in (s[1:] if s[0] == '!' else s)] for s in strokes]
     lay(art, BLACK, ink(brush(at(EYES['ring'][0], 0, -2, 1.7) + at(MOUTHS['smile'], -9.5, 10.5, 1), 1.5, BOX, seed=3), 5, .6))

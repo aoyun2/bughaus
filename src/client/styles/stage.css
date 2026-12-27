@@ -5,9 +5,9 @@
 
 /* The stage gives these their whole projection as one transform; nothing is nested in 3D. */
 .station,[data-lean]{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
-.station{width:var(--front);height:var(--front);}
+.station{width:calc(var(--front)*var(--dense,1));height:calc(var(--front)*var(--dense,1))}
 .station:not([data-front]){cursor:pointer}
-.board-canvas{display:block;border-radius:var(--corner);width:100%;height:100%;pointer-events:none}
+.board-canvas{display:block;border-radius:calc(var(--corner)*var(--dense,1));width:100%;height:100%;pointer-events:none}
 .effects-canvas{position:absolute;inset:0;width:100%;height:100%;z-index:20;pointer-events:none}
 .drag-piece{position:absolute;left:0;top:0;z-index:30;pointer-events:none;will-change:transform;filter:drop-shadow(0 9px 6px #0006);-webkit-user-drag:none}
 
