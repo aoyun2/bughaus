@@ -25,8 +25,6 @@ async function shareLink(code: string) {
 
 export const Invite = ({ code, as = 'button second' }: { code: string; as?: string }) => <button type="button" class={as} onClick={() => ('share' in navigator && matchMedia('(pointer:coarse)').matches ? shareLink(code) : copyLink(code))}><Icon name="copy" />Invite</button>
 
-/** A room made by quick join, before its first game. Nobody there is in charge yet, and the game starts by itself. */
-export const isPairing = ({ auto, games }: RoomState) => auto && !games
 
 /** Whether someone wears the host's crown. */
 export const leads = (room: RoomState, person: Person | undefined) => person !== undefined && person.id === room.host
@@ -246,14 +244,14 @@ export function SetupRules({ room: { config }, host, onOpen }: { room: RoomState
     {summary && <small>{summary}</small>}<em>{host ? 'Edit' : 'Rules'}</em></button>
 }
 
-/** Who can get into the room. The host chooses, and everyone else can read it. A room of quick play says how many it is `finding`, until the host makes it private. */
+/** Who can get into the room. The host chooses, and everyone else can read it. A public room says how many players it is still `finding`. */
 const Access = ({ listed, finding, onChange }: { listed: boolean; finding?: string; onChange?: (listed: boolean) => void }) => <div class="access">
   {onChange ? <Choices label="Who can join" value={listed} onChange={onChange} options={[{ value: false, label: 'Private' }, { value: true, label: 'Public' }]} /> : <h1>{finding ? `Finding ${finding}` : listed ? 'Public room' : 'Private room'}</h1>}
-  <small>{finding && onChange ? `Finding ${finding}` : listed ? 'Anyone can join' : 'Invite only'}</small></div>
+  <small>{finding ? (onChange ? `Finding ${finding}` : 'Public room') : listed ? 'Anyone can join' : 'Invite only'}</small></div>
 
 /** Before a game: who is on which team, who watches, the rules, and the button that starts it. */
 export function Lobby({ session, side, onRules, onPerson, onSelf }: { session: Session; /** Whether there is room for the chat beside the page. */ side: boolean; onRules: () => void; onPerson?: (person: Person, by: Element) => void; onSelf: () => void }) {
-  const room = session.room.value!, { config, code, listed } = room, host = session.isHost.value, pairing = isPairing(room), missing = seatsFor(config.boards).filter(s => !session.at(s)?.online).length, /** Players are missing, so the button to invite them is the main one. */ inviting = missing > 0, sent = useEmotes(session)
+  const room = session.room.value!, { config, code, listed } = room, host = session.isHost.value, missing = seatsFor(config.boards).filter(s => !session.at(s)?.online).length, /** Players are missing, so the button to invite them is the main one. */ inviting = missing > 0, sent = useEmotes(session)
   const more = `${missing}\u00a0${missing === 1 ? 'player' : 'players'}`
   const page = useRef<HTMLDivElement>(null)
   /** The host can put anyone anywhere. Everyone else can take a free seat, or change places with a partner. */
@@ -265,7 +263,7 @@ export function Lobby({ session, side, onRules, onPerson, onSelf }: { session: S
   }
   useDrag(session, page, useHops(page), move)
   // The chat says how to change places: to the host once there is someone to move, and to the others when every seat is taken.
-  const seated = session.seat.value !== null, movable = host ? room.people.some(p => p.id !== session.me.value && p.seat !== null && p.online) : seated && !missing && !pairing
+  const seated = session.seat.value !== null, movable = host ? room.people.some(p => p.id !== session.me.value && p.seat !== null && p.online) : seated && !missing
   useEffect(() => {
     if (movable && !readStored(DRAGGED)) session.hint(host ? 'Drag players to swap seats' : config.boards === 3 ? 'Drag onto a teammate to swap places' : 'Drag onto your partner to swap colours')
   }, [movable, host])
@@ -274,14 +272,14 @@ export function Lobby({ session, side, onRules, onPerson, onSelf }: { session: S
   return <section class="lobby" data-way={way.last} data-boards={config.boards} aria-label="Lobby">
     <div class="lobby-main" ref={page}>
       <nav><button type="button" class="round named" onClick={() => go({ page: 'home' })}><Icon name="leave" />Leave</button>{!inviting && <Invite code={code} as="round named" />}{shuffle}<SettingsButton /></nav>
-      <header><div><strong aria-label={`Room code ${[...code].join(' ')}`}>{code}</strong></div><Access listed={listed} finding={pairing ? more : undefined} onChange={host ? open => session.send({ t: 'listed', listed: open }) : undefined} /></header>
+      <header><div><strong aria-label={`Room code ${[...code].join(' ')}`}>{code}</strong></div><Access listed={listed} finding={listed && missing ? more : undefined} onChange={host ? open => session.send({ t: 'listed', listed: open }) : undefined} /></header>
       <div class="teams">{([0, 1] as TeamNumber[]).map(team => <Fragment key={team}>
         {team > 0 && <div class="versus"><span aria-hidden="true">vs</span>{shuffle}</div>}
         <Team session={session} team={team} sent={sent} move={move} onPerson={onPerson} onSelf={onSelf} /></Fragment>)}</div>
       {!side && <div class="box table-talk"><Talk session={session} /></div>}
-      <SetupRules room={room} host={host && !pairing} onOpen={onRules} />
-      {inviting ? <Invite code={code} as="button main" /> : !pairing && <Ready session={session} label="Ready" />}
-      <Watchers session={session} sent={sent} onPerson={pairing ? undefined : onPerson} />
+      <SetupRules room={room} host={host} onOpen={onRules} />
+      {inviting ? <Invite code={code} as="button main" /> : <Ready session={session} label="Ready" />}
+      <Watchers session={session} sent={sent} onPerson={onPerson} />
     </div>
     {side && <div class="docked box"><Talk session={session} /></div>}
   </section>

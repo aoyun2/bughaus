@@ -209,7 +209,7 @@ export class Room {
       case 'listed':
         if (lead && typeof message.listed === 'boolean') {
           this.state.listed = message.listed
-          // A private room no longer looks for players, so it is the host's from then on, with its rules, and starts when everyone is ready.
+          // A private room is for friends, who start when they are ready and can take their time.
           if (!message.listed) this.state.auto = false
           this.publish()
         }
@@ -319,8 +319,9 @@ export class Room {
 
   /** Changes the rules. With one board fewer, whoever sat there goes to the front of the line, and with one more the line fills it. */
   private configure(patch: unknown) {
-    const { boards } = this.state.config
-    this.state.config = patchConfig(this.state.config, patch)
+    const before = this.state.config, { boards } = before
+    this.state.config = patchConfig(before, patch)
+    if (this.state.people.length > 1 && JSON.stringify(before) !== JSON.stringify(this.state.config)) this.state.changed = true
     // The result on the screen still belongs to the boards that were played.
     if (this.state.phase !== 'lobby') this.state.config = patchConfig(this.state.config, { boards })
     const standing = this.state.people.filter(p => p.seat !== null && !this.isSeat(p.seat))
@@ -409,7 +410,7 @@ export class Room {
 
   /** Quick join: the people who fill a new room start their first game without a host having to. */
   private startWhenFull() {
-    const ready = this.state.auto && this.state.phase === 'lobby' && !this.state.games && this.seats.every(seat => this.at(seat)?.online)
+    const ready = this.state.auto && !this.state.changed && this.state.phase === 'lobby' && !this.state.games && this.seats.every(seat => this.at(seat)?.online)
     if (ready) this.start()
     return ready
   }

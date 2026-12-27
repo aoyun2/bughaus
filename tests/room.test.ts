@@ -126,6 +126,21 @@ describe('lobby', () => {
     room.join(key(3), 'P3', 0); room.join(key(4), 'P4', 0)
     expect(room.state.phase).toBe('playing')
   })
+  it('starts a public game by itself, but not under rules that changed while someone was there', () => {
+    const open = () => new Room(Room.blank('BCDF', now, { listed: true, auto: true }), host), ten = { t: 'config', patch: { time: 600 } } as const
+    const alone = open(), first = alone.join(key(0), 'P0', 0)!
+    alone.receive(first, ten)
+    for (const n of [1, 2, 3]) alone.join(key(n), `P${n}`, 0)
+    expect(alone.state.phase).toBe('playing')
+    const room = open(), ids = [0, 1].map(n => room.join(key(n), `P${n}`, 0)!)
+    room.receive(ids[0], { t: 'config', patch: { time: room.state.config.time } })
+    expect(room.state.changed).toBeUndefined()
+    room.receive(ids[0], ten)
+    for (const n of [2, 3]) ids.push(room.join(key(n), `P${n}`, 0)!)
+    expect(room.state.phase).toBe('lobby')
+    for (const id of ids) room.receive(id, { t: 'ready', ready: true })
+    expect(room.state.phase).toBe('playing')
+  })
   it('is the room of its host once a public game is made private', () => {
     const room = new Room(Room.blank('BCDF', now, { listed: true, auto: true }), host), ids = [0, 1, 2].map(n => room.join(key(n), `P${n}`, 0)!)
     room.receive(ids[1], { t: 'listed', listed: false })

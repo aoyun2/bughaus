@@ -77,6 +77,8 @@ export interface RoomState {
   listed: boolean
   /** The first game starts by itself once every seat is taken, as in quick join. */
   auto: boolean
+  /** The host changed the rules of an `auto` room while others were in it, so it does not start before they are ready. */
+  changed?: boolean
   phase: Phase
   /** Person who can change settings and start. */
   host: string
