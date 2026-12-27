@@ -23,7 +23,7 @@ export const Part = ({ name, x = 0, y = 0, size = 1, color }: { name: string; x?
 export const FLOOR = 40
 const PIECES = ['P', 'R', 'B', 'Q', 'K', 'N']
 /** The two halves of a piece, in red, yellow, black and white. The yellow is that of the dark squares, which is deeper than the table. Black is rubbed on lightly, so that the lines of a face and a black nameplate can be told from it. */
-const WHITE = PAPER, GOLD = '#f5a50c', BLACK = '#6b655b'
+const WHITE = PAPER, GOLD = '#f5a50c', BLACK = '#544f47'
 const PAINTS: [left: string, right: string][] = [[WHITE, WHITE], [RED, RED], [GOLD, GOLD], [WHITE, RED], [GOLD, WHITE], [RED, GOLD], [BLACK, WHITE], [GOLD, RED], [BLACK, BLACK], [WHITE, GOLD], [RED, WHITE], [WHITE, BLACK]]
 
 export type Eye = 'almond' | 'ring' | 'lashes' | 'lid' | 'shut' | 'spot' | 'happy' | 'cross' | 'cross_left' | 'cross_right' | 'sad_left' | 'sad_right' | 'side' | 'wide' | 'squeeze_left' | 'squeeze_right' | 'held_left' | 'held_right'
