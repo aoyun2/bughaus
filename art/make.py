@@ -242,15 +242,19 @@ def draw_pieces():
         print('piece', letter, (ART / f'crayon/{letter}.webp').stat().st_size // 1024, 'KB')
 
 
-def draw_crown():
-    """The crown of the host, in its colours."""
+def draw_crowns():
+    """The crown of the host, in its colours. That of a queen has no middle point, because her own spike goes through it."""
+    draw_crown('crown', [(-8, 1), (-9.4, -8), (-4, -4), (0, -11), (4.4, -4), (9.6, -8.4), (8, .6)])
+    draw_crown('crown-queen', [(-8, 1), (-9.4, -8), (-2, -3.9), (3, -3.9), (9.6, -8.4), (8, .6)])
+
+
+def draw_crown(name, points):
     box, unit = (-13, -15, 13, 5), 14
-    points = [(-8, 1), (-9.4, -8), (-4, -4), (0, -11), (4.4, -4), (9.6, -8.4), (8, .6)]
     inside = fill([points], box, unit)
     art = lay(sheet(inside.shape), PAPER, inside)
     lay(art, '#f5a50c', crayon.colour(inside, 57, unit))
     lay(art, BLACK, crayon.lines([['!', *points, points[0]], [(-7.6, -1.6), (7.8, -2)]], 1.75, box, 51, unit))
-    picture(art).save(ART / 'crayon/crown.webp', quality=80, method=6)
+    picture(art).save(ART / f'crayon/{name}.webp', quality=80, method=6)
 
 
 # Buttons, cards and icons
@@ -420,5 +424,5 @@ def draw_app_icon():
 
 
 if __name__ == '__main__':
-    steps = {'parts': lambda: (draw_parts(), draw_modes(), draw_variants(), pack()), 'pieces': lambda: (draw_pieces(), draw_crown()), 'blocks': draw_blocks, 'lessons': draw_lessons, 'icons': draw_icons, 'marks': draw_marks, 'font': make_font, 'app': draw_app_icon}
+    steps = {'parts': lambda: (draw_parts(), draw_modes(), draw_variants(), pack()), 'pieces': lambda: (draw_pieces(), draw_crowns()), 'blocks': draw_blocks, 'lessons': draw_lessons, 'icons': draw_icons, 'marks': draw_marks, 'font': make_font, 'app': draw_app_icon}
     for step in sys.argv[1:] or steps: steps[step]()

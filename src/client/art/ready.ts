@@ -3,7 +3,7 @@ import { fetchPieces, loadImage } from '../board/theme'
 import { fetchCrayon } from './crayon'
 import { settings } from '../settings'
 
-const DRAWINGS = Object.values(import.meta.glob<string>(['./*.webp', './crayon/crown.webp'], { eager: true, query: '?url', import: 'default' }))
+const DRAWINGS = Object.values(import.meta.glob<string>(['./*.webp', './crayon/crown*.webp'], { eager: true, query: '?url', import: 'default' }))
 /** A screen does not wait longer than this for its art, in ms. */
 const PATIENCE = 6000
 
