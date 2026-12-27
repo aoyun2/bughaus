@@ -1,6 +1,5 @@
 import type { ComponentChildren } from 'preact'
-import { createContext } from 'preact'
-import { useContext, useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import { partsOf } from '../../shared/protocol'
 import { BLACK, colourIn, HIGH, LEFT, PAPER, pictureOf, TIMES, TOP, WIDE } from '../art/crayon'
 import crownUrl from '../art/crayon/crown.webp'
@@ -99,12 +98,9 @@ const MIRROR = 'translate(45 0) scale(-1 1)'
 /** In a small picture the face takes up more of the piece. A horse already has large features there. */
 const largeSize = ({ side, at: { size } }: ReturnType<typeof parts>) => (side ? size : size * 1.22)
 let clips = 0
-/** Whether the characters inside are on something black. */
-export const OnBlack = createContext(false)
-
 /** A piece without a face, drawn with crayon. Until that picture is there, it is in plain colours. */
 function Body({ it: { letter, shape, sides, paint, drawing } }: { it: ReturnType<typeof parts> }) {
-  const picture = pictureOf({ ...drawing, onBlack: useContext(OnBlack) })
+  const picture = pictureOf(drawing)
   if (picture) return <image href={picture} x={LEFT} y={TOP} width={WIDE} height={HIGH} />
   return <><path d={shape} fill={PAPER} />{sides.map((side, i) => <path key={i} d={side} fill={paint[i]} />)}<Part name={`${letter}-line`} /></>
 }
