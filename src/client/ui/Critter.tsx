@@ -99,7 +99,6 @@ export function paint(ctx: CanvasRenderingContext2D, face: number, size: number)
 const MIRROR = 'translate(45 0) scale(-1 1)'
 /** In a small picture the face takes up more of the piece. A horse already has large features there. */
 const largeSize = ({ side, at: { size } }: ReturnType<typeof parts>) => (side ? size : size * 1.22)
-let clips = 0
 /** A piece without a face, drawn with crayon. It is in plain colours if the crayon has not arrived. */
 function Body({ it: { letter, shape, sides, paint, drawing }, small }: { it: ReturnType<typeof parts>; small?: boolean }) {
   const picture = pictureOf(drawing, small)
@@ -124,21 +123,20 @@ export function Critter({ face, look = {}, large, small, children }: Pose) {
 export const Tears = () => <g class="tears"><Part name="tear" x={-5.6} y={2.8} size={1} /><Part name="tear" x={5.8} y={3.2} size={1} /></g>
 
 /** Where a crown sits on each piece. That of a king is larger, so that it covers his cross. */
-/** Where the crown sits on each piece, its size, how far it leans at most, and the point it leans about, which is the middle of a round head. */
-const HEADS: Record<string, { at: Point; size: number; lean: number; about: Point }> = {
-  P: { at: [22, 6], size: .84, lean: 20, about: [0, 8] }, R: { at: [13, 6.6], size: .74, lean: 17, about: [0, 0] }, B: { at: [24.2, 12.8], size: .72, lean: 9, about: [0, -9] },
-  N: { at: [17.4, 6.9], size: .84, lean: 12, about: [0, 0] }, Q: { at: [24.4, 15.4], size: .9, lean: 11, about: [0, -9] }, K: { at: [22.7, 11.8], size: .98, lean: 9, about: [0, 2] },
+/** Where the crown sits on each piece, and its size. */
+const HEADS: Record<string, { at: Point; size: number }> = { P: { at: [22, 6.4], size: .84 }, R: { at: [22.8, 7], size: .9 }, B: { at: [24, 9.4], size: .84 }, N: { at: [17.4, 6.9], size: .84 }, Q: { at: [24.4, 14.6], size: .8 }, K: { at: [22.5, 13.1], size: .98 } }
+/** All but the ball of a bishop and the cross of a king, which would show in the gaps of the crown. */
+const BARE: Record<string, string> = { B: 'M-20-20H65V65H-20zM19-20V6.6H30V-20z', K: 'M-20-20H65V65H-20zM16-20V10.6H31.5V-20z' }
+let clips = 0
+/** A character with the crown of a host. It is on the head, but it is inside the tower of a rook, and the middle spike of a queen goes up through it. */
+export function Crowned({ face, children }: { face: number; children: ComponentChildren }) {
+  const { letter, flip } = parts(face), { at: [x, y], size } = HEADS[letter], [clip] = useState(() => `bare-${++clips}`), place = `translate(${flip ? 45 - x : x} ${y}) scale(${size})`
+  const picture = <image href={crownUrl} x={-13} y={-15} width={26} height={20} />, crown = <g transform={place}>{picture}</g>
+  if (letter === 'R') return <>{crown}{children}</>
+  if (letter === 'Q') return <>{crown}{children}<g transform={place}><svg x={-13} y={-2.5} width={26} height={7.5} viewBox="-13 -2.5 26 7.5">{picture}</svg></g></>
+  if (!BARE[letter]) return <>{children}{crown}</>
+  return <><clipPath id={clip}><path clip-rule="evenodd" d={BARE[letter]} transform={flip ? MIRROR : undefined} /></clipPath><g clip-path={`url(#${clip})`}>{children}</g>{crown}</>
 }
-/** The crown of a host, a little crooked, and not the same on everyone. On a queen and a bishop it hangs over the tip, whose ball is on top of it, and on a rook it hangs on a corner. */
-export function Crown({ face }: { face: number }) {
-  const { letter, flip } = parts(face), { at: [x, y], size, lean, about: [px, py] } = HEADS[letter], tilt = lean * (letter === 'R' ? (flip ? 1 : -1) : [-1, .75, 1, -.7][Math.floor(face / 7) % 4])
-  const crown = <image href={crownUrl} x={-13} y={-15} width={26} height={20} transform={`translate(${flip ? 45 - x : x} ${y}) rotate(${tilt.toFixed(1)} ${px} ${py}) scale(${size})`} />
-  // Under the crown of a king is the dip in his head, which would leave two small holes.
-  return letter === 'K' ? <><path d="M18 11.4H28L23 14.6z" fill={INK} transform={flip ? MIRROR : undefined} />{crown}</> : crown
-}
-
-/** All of the space of a king but his cross, which would stick out from behind a crown. */
-const WITHOUT_CROSS = 'M-20-20H65V65H-20zM16-20V10.6H31.5V-20z'
 
 /** Deals out the ways to stand about, so that characters next to each other never do the same thing at the same time. */
 let dealt = Math.floor(Math.random() * 7)
@@ -150,10 +148,10 @@ function nextIdle() {
 
 /** A character on its own. `mood` is how it takes the result of a game. */
 export function Portrait({ face, look, mood, shadow, crowned, small }: { face: number; /** Less than about 45 px wide. */ small?: boolean; /** The host wears a crown. */ crowned?: boolean; /** An expression instead of their own. */ look?: Look; mood?: 'won' | 'lost'; /** Only its shape, for a player who is not here yet. */ shadow?: boolean }) {
-  const { shape, letter, flip, tilt, wide } = parts(face), [idle] = useState(nextIdle), [clip] = useState(() => `crowned-${++clips}`), piece = shadow ? <g transform={flip ? MIRROR : undefined}><path d={shape} fill={INK} /><Part name={`${letter}-line`} /></g>
+  const { shape, letter, flip, tilt, wide } = parts(face), [idle] = useState(nextIdle), piece = shadow ? <g transform={flip ? MIRROR : undefined}><path d={shape} fill={INK} /><Part name={`${letter}-line`} /></g>
     : mood === 'lost' ? <Critter face={face} look={LOOKS.bawling}><Tears /></Critter> : <Critter face={face} small={small} look={look ?? (mood && LOOKS.laughing)} />
   return <svg class="critter" data-mood={mood} data-shadow={shadow} data-idle={idle.kind} style={idle.style} viewBox="-1 -3 47 46" aria-hidden="true">
-    <Move at={[22.5, FLOOR]} as="stand"><g transform={`translate(22.5 ${FLOOR}) rotate(${tilt.toFixed(1)}) scale(${wide.toFixed(3)} ${(2 - wide).toFixed(3)}) translate(-22.5 ${-FLOOR})`}>{crowned && letter === 'K' ? <><clipPath id={clip}><path clip-rule="evenodd" d={WITHOUT_CROSS} transform={flip ? MIRROR : undefined} /></clipPath><g clip-path={`url(#${clip})`}>{piece}</g></> : piece}{crowned && <Crown face={face} />}</g></Move>
+    <Move at={[22.5, FLOOR]} as="stand"><g transform={`translate(22.5 ${FLOOR}) rotate(${tilt.toFixed(1)}) scale(${wide.toFixed(3)} ${(2 - wide).toFixed(3)}) translate(-22.5 ${-FLOOR})`}>{crowned ? <Crowned face={face}>{piece}</Crowned> : piece}</g></Move>
   </svg>
 }
 
