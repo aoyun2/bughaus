@@ -24,7 +24,7 @@
 .quick-head{display:flex;padding-left:4px;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.quick-head h2{margin:0;font-size:min(1.5rem,6.4vw);white-space:nowrap}.quick-head .choices button{min-width:64px}
 /* Two ways to play: the clocks of quick play, and one large button for a room of one's own. */
 .quick-play{margin-bottom:clamp(12px,2.4dvh,26px)}.quick-play .pairing{margin-bottom:0}
-.friends{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px}.friends .button{padding:0 8px}
+.friends{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px}.friends .button{padding:0 8px;gap:6px}.friends .button .icon{width:21px;height:21px}@media(max-width:430px){.friends .button{font-size:clamp(15.5px,4.2vw,18px)}}@media(max-width:350px),(max-width:640px) and (orientation:landscape){.friends .button .icon{display:none}}
 .return{width:100%;margin-bottom:12px}
 /* One speed to a row, and a button for each clock. */
 .pairing{display:grid;gap:clamp(6px,1.2dvh,10px);margin-bottom:clamp(10px,2dvh,20px)}

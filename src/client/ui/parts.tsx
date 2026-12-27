@@ -58,7 +58,7 @@ export function Name({ children, least = 0 }: { children?: string; /** The small
 }
 
 /** Icons from Lucide in ink, in their order on the sheet, eight to a row. */
-const ICONS = ['chat', 'flag', 'menu', 'settings', 'close', 'plus', 'copy', 'more', 'user', 'eye', 'smile', 'crown', 'shuffle', 'volume', 'mute', 'flip', 'leave', 'back', 'next', 'check'] as const
+const ICONS = ['chat', 'flag', 'menu', 'settings', 'close', 'plus', 'copy', 'more', 'user', 'eye', 'smile', 'crown', 'shuffle', 'volume', 'mute', 'flip', 'leave', 'back', 'next', 'check', 'play', 'again', 'board', 'friends'] as const
 type IconName = (typeof ICONS)[number]
 export const Icon = ({ name }: { name: IconName }) => { const at = ICONS.indexOf(name); return <i class={`icon icon-${name}`} aria-hidden="true" style={{ '--x': at % 8, '--y': Math.floor(at / 8) }} /> }
 

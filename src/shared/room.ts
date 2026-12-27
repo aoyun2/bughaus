@@ -230,7 +230,7 @@ export class Room {
       case 'shuffle': if (lead && idle) this.shuffle(); return
       case 'kick': if (lead && message.id !== id && (idle || this.person(message.id)?.seat === null)) this.kick(message.id); return
       case 'ready': if (idle) this.ready(id, message.ready === true); return
-      case 'lobby': if (lead && this.state.phase === 'over') this.toLobby(); return
+      case 'lobby': if (this.state.phase === 'over') this.toLobby(); return
       case 'move': return this.move(person, message)
       case 'resign':
         if (person.seat !== null && !idle && this.match?.resign(person.seat, this.host.now())) this.afterChange()
@@ -507,13 +507,14 @@ export class Room {
     this.resetSeries()
   }
 
+  /** Anyone can take the room back to the lobby after a game. Whoever was ready for the next one still is. */
   private toLobby() {
     this.takeTurns()
     this.state.phase = 'lobby'
     this.state.played = []
-    this.state.ready = []
     this.state.match = this.match = null
     for (const p of [...this.state.people]) if (!p.online) this.remove(p.id)
+    this.state.ready = this.state.ready.filter(id => this.person(id)?.seat != null)
     this.settle()
     this.publish()
   }

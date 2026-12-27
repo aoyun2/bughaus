@@ -35,7 +35,7 @@ export function Maker({ action, onDone, onBack }: { /** What the button says. */
       <b>{label}</b>
       <button type="button" disabled={off} class="icon-button" aria-label={`Next ${label.toLowerCase()}`} onClick={() => put(step(at, 1))}><Icon name="next" /></button>
     </div> })}</div>
-    <div class="done">{onBack && <button type="button" class="button" onClick={onBack}>Back</button>}<button type="submit" class="button main" aria-disabled={!cleanName(text)}>{action}</button></div>
+    <div class="done">{onBack && <button type="button" class="button" onClick={onBack}><Icon name="back" />Back</button>}<button type="submit" class="button main" aria-disabled={!cleanName(text)}>{action !== 'Next' && <Icon name={action === 'Join' ? 'play' : 'check'} />}{action}{action === 'Next' && <Icon name="next" />}</button></div>
   </form>
 }
 

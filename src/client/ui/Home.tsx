@@ -189,7 +189,7 @@ export function Home() {
       {making ? <>
         <Maker action={name.value ? 'Save' : 'Next'} onDone={() => make(false)} onBack={name.value ? () => make(false) : undefined} />
       </> : <>
-      {game && <button type="button" class="button main return" onClick={() => visit(game)}>Return to your game</button>}
+      {game && <button type="button" class="button main return" onClick={() => visit(game)}><Icon name="play" />Return to your game</button>}
       <section class="quick-play" aria-label="Quick play">
       <div class="quick-head"><div><h2>Quick play</h2>{rooms && rooms.length > 0 && <button type="button" class="open-rooms" onClick={() => browse(true)}>Public rooms <b>{rooms.length}{rooms.length === ROWS_MAX && '+'}</b></button>}</div><Choices label="Teams" value={boards} onChange={value => { setBoards(value); keepTeams(value) }} options={[{ value: 2, label: '2v2' }, { value: 3, label: '3v3' }]} /></div>
       {/* A phone shows the clocks of one speed at a time, and leaves the height to the boards. */}
@@ -203,7 +203,7 @@ export function Home() {
       </div>)}</div>
       </section>
       <div class="friends">
-        <button type="button" class="button main" disabled={busy !== null} onClick={() => void enter('create', () => hostRoom({ listed: false, config: { ...DEFAULT_CONFIG, boards, time: 300 } }))}>Play with friends</button>
+        <button type="button" class="button main" disabled={busy !== null} onClick={() => void enter('create', () => hostRoom({ listed: false, config: { ...DEFAULT_CONFIG, boards, time: 300 } }))}><Icon name="friends" />Play with friends</button>
         <CodeField onEnter={code => visit(code)} />
       </div>
       </>}

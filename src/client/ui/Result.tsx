@@ -4,7 +4,7 @@ import { boardOf, opponentOf, seatsFor, seatsOf, teamOf, type Team } from '../..
 import type { Session } from '../session'
 import { END_NAMES } from './copy'
 import { LOOKS, Portrait } from './Critter'
-import { Name, Tick } from './parts'
+import { Icon, Name, Tick } from './parts'
 import { Invite, leads, Ready, SetupRules } from './Table'
 
 /** The titles without names, which are set larger. */
@@ -21,13 +21,13 @@ export function Result({ session, centred, onLeave, onClose, onRules }: { sessio
   const { boards } = session, names = (team: Team) => listed(seatsOf(team, boards).map(s => session.player(s)?.name ?? ''))
   const title = room.champion !== null ? (room.champion === mine ? 'You won the series' : `${names(room.champion)} won the series`)
     : outcome.winner === null ? 'Draw' : mine === null ? `${names(outcome.winner)} won` : outcome.winner === mine ? 'You won' : 'You lost'
-  const host = session.isHost.value, coming = swaps(room).map(change => ({ ...change, out: change.out ?? session.player(change.seat) })), next = nextPlayers(room), everyone = !next.includes(null), grades = session.grades.value
+  const host = session.isHost.value, coming = swaps(room).map(change => ({ ...change, out: change.out ?? session.player(change.seat) })), next = nextPlayers(room), grades = session.grades.value
   // On a single board the player it happened to is named.
   const loser = outcome.winner === null || outcome.board === null ? undefined : seatsOf((1 - outcome.winner) as Team, boards).find(s => boardOf(s) === outcome.board)
   const ending = loser === undefined ? END_NAMES[outcome.reason] : outcome.reason === 'hill' ? `${session.player(opponentOf(loser))?.name ?? 'A player'}’s king got to the middle` : outcome.reason === 'checks' ? `${session.player(opponentOf(loser))?.name ?? 'A player'} gave 3 checks`
     : `${session.player(loser)?.name ?? 'A player'} ${{ time: 'ran out of time', resign: 'resigned', left: 'left', mate: 'got checkmated' }[outcome.reason as 'mate']}`
   // Whoever left, or only watches from now on, without anyone in line to take their place.
-  const gone = seatsFor(boards).filter((_, i) => !next[i]).map(s => session.player(s)), watches = gone.every(p => p?.online), plays = session.seat.value !== null || room.line.includes(session.me.value)
+  const stopped = seatsFor(boards).filter((_, i) => !next[i]).map(s => session.player(s)), plays = session.seat.value !== null || room.line.includes(session.me.value)
   const leaving = coming.flatMap(c => c.out?.name ?? [])
   // When teams change after every game, wins belong to people and not to teams.
   const mixed = mixes(session.match!.config)
@@ -56,12 +56,18 @@ export function Result({ session, centred, onLeave, onClose, onRules }: { sessio
     </div>}</div>
     <div class="result-actions">
       <SetupRules room={room} host={host} onOpen={onRules} />
-      {gone.length > 0 && <p class="waiting">{!plays ? `${gone.length === 1 ? 'One more player' : `${gone.length} more players`} needed` : gone.length === 1 ? `${gone[0]?.name ?? 'Someone'} ${watches ? 'is watching' : 'left'}, so you need one more` : `${gone.length} players ${watches ? 'are watching' : 'stopped'}, so you need ${gone.length} more`}</p>}
-      {!plays ? <button type="button" class="button main" onClick={() => session.send({ t: 'line', join: true })}>Play</button>
-        : everyone && <Ready session={session} label={room.played.some(p => p.id === session.me.value) ? 'Play again' : 'Ready'} />}
+      {plays && stopped.length > 0 && <p class="waiting">{stopped.length > 2 ? `${stopped.length} players` : listed(stopped.map(p => p?.name ?? 'Someone'))} {stopped.some(p => p?.online) ? 'stopped playing' : 'left'}</p>}
+      {/* Everyone has the same buttons in the same places: first whatever leads to the next game, and then the ways out of this one. */}
+      {!plays ? <button type="button" class="button main" onClick={() => session.send({ t: 'line', join: true })}><Icon name="play" />Play</button>
+        : stopped.length > 0 ? <Invite code={room.code} as="button main" />
+        : <Ready session={session} again={room.played.some(p => p.id === session.me.value)} />}
       <div class="pair">
-        {everyone ? <button type="button" class="button second" onClick={onClose}>View boards</button> : <Invite code={room.code} />}
-        {host ? <button type="button" class="button second" onClick={() => session.send({ t: 'lobby' })}>Back to lobby</button> : <button type="button" class="button second" onClick={onLeave}>Leave</button>}
+        <button type="button" class="button second" onClick={onClose}><Icon name="board" />View boards</button>
+        <button type="button" class="button second" onClick={() => session.send({ t: 'lobby' })}><Icon name="back" />Back to lobby</button>
+      </div>
+      <div class="ways">
+        <button type="button" class="link" onClick={onLeave}><Icon name="leave" />Leave</button>
+        {plays && <button type="button" class="link" onClick={() => session.send(session.seat.value !== null ? { t: 'seat', seat: null } : { t: 'line', join: false })}><Icon name="eye" />Just watch</button>}
       </div>
     </div>
   </section>

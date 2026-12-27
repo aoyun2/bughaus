@@ -83,9 +83,9 @@ function Watchers({ session, sent, onPerson }: { session: Session; sent: Record<
         {named === person.id && <span class="bubble name-tag">{person.name}</span>}</li>
     })}</ul>
     <div>{people.length > 0 && <p>{[room.line.length > 0 && `${room.line.length} next in line`, people.length > room.line.length && `${people.length - room.line.length} watching`].filter(Boolean).join(', ')}</p>}
-      {seat !== null ? <button type="button" class="link" onClick={() => session.send({ t: 'seat', seat: null })}>Just watch</button>
-        : waiting ? <button type="button" class="link" onClick={() => line(false)}>Just watch</button>
-        : <button type="button" class="link" onClick={() => line(true)}>Play</button>}</div>
+      {seat !== null ? <button type="button" class="link" onClick={() => session.send({ t: 'seat', seat: null })}><Icon name="eye" />Just watch</button>
+        : waiting ? <button type="button" class="link" onClick={() => line(false)}><Icon name="eye" />Just watch</button>
+        : <button type="button" class="link" onClick={() => line(true)}><Icon name="play" />Play</button>}</div>
   </section>
 }
 
@@ -225,10 +225,10 @@ function TimeLeft({ session, until }: { session: Session; until: number }) {
 }
 
 /** Says that the player is ready for the next game, which starts with the last of them, and then how many are not. */
-export function Ready({ session, label }: { session: Session; label: string }) {
+export function Ready({ session, again }: { session: Session; /** They played the last game. */ again?: boolean }) {
   const room = session.room.value!, me = session.me.value, next = nextPlayers(room).filter(p => p !== null), late = next.filter(p => !room.ready.includes(p.id)), waiting = late.length === 1 ? `${late[0].name} isn’t ready` : `${late.length} players aren’t ready`
   if (!next.some(p => p.id === me)) return <p class="waiting">{waiting}</p>
-  if (!room.ready.includes(me)) return <button type="button" class="button main" onClick={() => session.send({ t: 'ready', ready: true })}>{label}{room.readyBy !== undefined && <TimeLeft session={session} until={room.readyBy} />}</button>
+  if (!room.ready.includes(me)) return <button type="button" class="button main" onClick={() => session.send({ t: 'ready', ready: true })}><Icon name={again ? 'again' : 'check'} />{again ? 'Play again' : 'Ready'}{room.readyBy !== undefined && <TimeLeft session={session} until={room.readyBy} />}</button>
   return <button type="button" class="button looking" onClick={() => session.send({ t: 'ready', ready: false })}><span>{waiting}</span><em>Cancel</em></button>
 }
 
@@ -278,7 +278,7 @@ export function Lobby({ session, side, onRules, onPerson, onSelf }: { session: S
         <Team session={session} team={team} sent={sent} move={move} onPerson={onPerson} onSelf={onSelf} /></Fragment>)}</div>
       {!side && <div class="box table-talk"><Talk session={session} /></div>}
       <SetupRules room={room} host={host} onOpen={onRules} />
-      {inviting ? <Invite code={code} as="button main" /> : <Ready session={session} label="Ready" />}
+      {inviting ? <Invite code={code} as="button main" /> : <Ready session={session} />}
       <Watchers session={session} sent={sent} onPerson={onPerson} />
     </div>
     {side && <div class="docked box"><Talk session={session} /></div>}
@@ -333,8 +333,8 @@ export function CrowdSheet({ session, onClose }: { session: Session; onClose: ()
     <div class="sheet-body">
       {queue.length > 0 && <><h3>Next in line</h3>{list(queue, true)}</>}
       {rest.length > 0 && <><h3>Watching</h3>{list(rest, false)}</>}
-      {session.seat.value === null && (room.line.includes(me) ? <button type="button" class="button" onClick={() => session.send({ t: 'line', join: false })}>Just watch</button>
-        : <button type="button" class="button main" onClick={() => session.send({ t: 'line', join: true })}>Play</button>)}
+      {session.seat.value === null && (room.line.includes(me) ? <button type="button" class="button" onClick={() => session.send({ t: 'line', join: false })}><Icon name="eye" />Just watch</button>
+        : <button type="button" class="button main" onClick={() => session.send({ t: 'line', join: true })}><Icon name="play" />Play</button>)}
     </div>
   </Sheet></>
 }

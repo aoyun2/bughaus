@@ -57,7 +57,7 @@
 .lobby .waiting{min-height:54px;display:grid;place-items:center;font-weight:700;text-align:center}
 /* Always in the same place: leaving on the left, the chat and settings on the right. */
 .lobby nav{display:flex;gap:8px}.lobby nav .shuffle{display:none}.lobby nav .named{display:flex;min-height:44px;align-items:center;gap:6px;width:auto;padding:0 14px 0 11px;font-size:15px;font-weight:700}.lobby nav .named:first-child{margin-right:auto}
-.link{flex:none;min-height:44px;padding:0 4px;font-size:15px;font-weight:750;text-decoration:underline;text-underline-offset:3px}
+.link{flex:none;display:inline-flex;align-items:center;gap:5px;min-height:44px;padding:0 4px;font-size:15px;font-weight:750;text-decoration:underline;text-underline-offset:3px}
 .watchers-row ul{display:flex;align-items:flex-end;height:46px;padding-right:32px}.watchers-row ul:empty{height:0}.watchers-row li{position:relative;flex:0 1 48px;min-width:0}.watchers-row .poke{display:grid;align-items:end;width:50px;min-height:44px}
 .watchers-row>div{display:flex;align-items:center;justify-content:space-between;height:26px}.watchers-row p{font-size:13px;font-weight:700}.watchers-row .link{margin:-9px 0 -9px auto;font-size:14px}
 .watchers-row .name-tag{right:auto;left:50%;translate:-50%;bottom:-8px}.watchers-row li:first-child .name-tag{left:0;translate:none}.watchers-row li:last-child:not(:nth-child(-n+5)) .name-tag{left:auto;right:-32px;translate:none}
@@ -263,7 +263,11 @@
 @keyframes goes{to{transform:translateX(-7px) rotate(-9deg) scale(.86);opacity:.4}}@keyframes comes{0%{transform:translateY(-90%);opacity:0}70%{transform:none;opacity:1}82%{transform:scale(1.12,.84)}}
 .turns{width:100%;overflow:visible}.turns path{fill:none;stroke:var(--red);stroke-width:4.2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:70;animation:draw .35s 1.2s ease-out backwards}
 @keyframes draw{from{stroke-dashoffset:70}}
-.result-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}.result .pair{gap:8px}.result .button{padding:0 10px;font-size:clamp(14px,4.6vw,17px)}.result .waiting{min-height:44px}
+.result-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}.result .pair{gap:8px}.result .button{padding:0 10px;font-size:clamp(14px,4.6vw,17px)}.result .waiting{min-height:26px}.ways{display:flex;justify-content:space-between;margin:-4px 0 -10px}.ways .link{min-height:40px}.link .icon{width:18px;height:18px}.result .button{gap:6px}.result .button .icon{width:20px;height:20px}
+.result .pair .button{gap:5px;padding:0 4px;font-size:clamp(13px,4.3cqw,15px)}.result .pair .icon{width:17px;height:17px}
+@container (max-width:280px){.result .pair .button{gap:2px}}@container (max-width:240px){.result .pair .icon{display:none}}
+/* Everything that can be done is on the result while it is open. */
+.bar[data-away]{visibility:hidden}
 /* On a phone it is as wide as the screen allows, and in the middle of it. On an upright tablet it stays over the player's own board. */
 @container (max-width:480px){.result{--wide:calc(100cqw - 24px)}}@media(orientation:portrait){.result[data-centred=true]{left:calc(50cqw - var(--wide)/2)}}
 @container (max-height:700px){.result{--press:44px;--pad:16px}.result h1:not([data-names=true]){font-size:34px}.lineup{margin:7px 0 9px}.result-actions{gap:8px}}
@@ -271,9 +275,10 @@
 /* A sideways phone: the players on the right, and everything to read and press on the left. */
 @container (max-height:480px) and (min-width:560px){
   .result{--wide:min(600px,100cqw - 48px);--pad:14px;left:calc(50cqw - var(--wide)/2);margin-block:auto;display:grid;grid-template:auto auto/minmax(0,1fr) minmax(0,1.08fr);align-content:center;gap:8px 20px}
-  .result .button{padding:0 4px;font-size:15px}
+  .result .button{padding:0 4px;font-size:clamp(13px,5.9cqw,15px)}.ways{margin:-7px 0 -9px}.ways .link{min-height:34px}.result .waiting{min-height:0;font-size:14px}
   .stood{grid-area:1/2/3/3;align-self:center}.lineup{margin:0;gap:12px}.swaps{margin:8px 0 0}
 }
+@container (max-height:340px) and (min-width:560px){.result{--press:38px}.result h1:not([data-names=true]){font-size:29px}.result .setup-rules{min-height:40px}.result-actions{gap:6px}}
 
 @media(max-height:680px) and (orientation:portrait){.lobby[data-boards="3"]{--high:clamp(44px,calc(50dvh - 272px),92px)}.lobby[data-boards="3"]:has(.watchers-row li){--high:clamp(40px,calc(50dvh - 284px),92px)}.lobby[data-boards="3"] .lobby-main{gap:7px}.lobby[data-boards="3"] .lobby-main>.table-talk{min-height:104px}}
 @media(max-height:600px) and (orientation:portrait){.lobby header{min-height:46px}.lobby[data-boards="3"] .lobby-main{gap:5px}.lobby[data-boards="3"] .lobby-main>.table-talk{min-height:101px}.lobby[data-boards="3"] .about{gap:0;padding-top:0}.lobby[data-boards="3"] .teams{gap:3px}.lobby[data-boards="3"] .setup-rules{min-height:46px;padding-block:2px}}

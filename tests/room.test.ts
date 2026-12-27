@@ -470,6 +470,17 @@ describe('more than four people', () => {
     begin(room)
     expect(room.state.series).toEqual(series)
   })
+  it('lets anyone go back to the lobby, where whoever was ready still is', () => {
+    const { room, ids, say, game } = crowd(5)
+    game(1)
+    const [first, ...others] = nextPlayers(room.state).map(p => p!.id)
+    room.receive(first, { t: 'ready', ready: true })
+    say(ids.findIndex(id => id !== room.state.host), { t: 'lobby' })
+    expect(room.state.phase).toBe('lobby')
+    expect(room.state.ready).toEqual([first])
+    for (const id of others) room.receive(id, { t: 'ready', ready: true })
+    expect(room.state.phase).toBe('playing')
+  })
   it('lets the host play on while waiting in line', () => {
     const five = crowd(5)
     for (let n = 0; n < 6; n++) five.game(0)
