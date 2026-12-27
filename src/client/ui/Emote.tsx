@@ -29,7 +29,7 @@ const EMOTE_ART: Record<Emote, { label: string; /** How far down the picture who
   // Two palms go up and down in turn, as if weighing the numbers.
   sixseven: { label: 'Six seven', foot: () => 41, art: me => <g transform="translate(0 -6.3)"><At x={25} y={46} size={.76}><Move at={FOOT} as="rock"><Critter large face={me} look={LOOKS.amazed} /></Move></At>
     <g class="six"><Part name="palm" x={7.6} y={35} size={.72} /><Caption x={7.6} y={30.6} size={17}>6</Caption></g><g class="seven"><g transform="translate(42.4 35) scale(-1 1)"><Part name="palm" size={.72} /></g><Caption x={42.4} y={30.6} size={17}>7</Caption></g></g> },
-  sideeye: { label: 'Side eye', art: me => <><Actor of={me} look={LOOKS.judging} as="turn" /></> },
+  sideeye: { label: 'Side eye', art: me => <><Actor of={me} look={LOOKS.judging} as={parts(me).flip ? 'turn right' : 'turn'} /></> },
   // A king who leans back to laugh. Those without a crown are given one.
   haw: { label: 'He he he haw', foot: me => 25 + CROWNED_MIDDLE[parts(me).letter] * .98, art: me => {
     const { letter, flip, side } = parts(me), royal = letter === 'K' || letter === 'Q', king = <Critter large face={me} look={LOOKS.haw}><Part name="laugh" x={side ? (flip ? 9 : -9) : .4} y={side ? 9.6 : 7} size={side ? 1.15 : 1.25} /></Critter>

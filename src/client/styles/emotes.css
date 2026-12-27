@@ -39,9 +39,9 @@
 .emote-sixseven .six{animation:weigh .34s steps(3,jump-none) infinite alternate}.emote-sixseven .seven{animation:weigh .34s steps(3,jump-none) infinite alternate-reverse}
 @keyframes rock{from{transform:rotate(-5deg)}to{transform:rotate(5deg)}}
 @keyframes weigh{from{transform:translateY(-8px)}to{transform:translateY(8px)}}
-/* It turns to look, and turns back. */
-.emote-sideeye .turn{animation:turn 3s steps(1) infinite}
-@keyframes turn{0%{transform:translateX(5px)}14%{transform:none}86%{transform:translateX(3px)}}
+/* It leans slowly over its feet to where it looks, stays, and stands up again. */
+.emote-sideeye .turn{--to:-1;animation:turn 2.6s ease-in-out both}.emote-sideeye .right{--to:1}
+@keyframes turn{0%,8%{transform:none}34%,76%{transform:translateX(calc(1.9px*var(--to))) rotate(calc(6deg*var(--to)))}94%,100%{transform:none}}
 .emote-haw .rear{animation:rear .9s infinite}
 @keyframes rear{0%,18%,36%{transform:none}9%,27%,45%{transform:translateY(-3px) rotate(-4deg)}62%,84%{transform:translateY(-5px) rotate(-11deg) scale(1.07)}100%{transform:none}}
 .emote-holding .shake{animation:shake .12s steps(2,jump-none) infinite alternate}

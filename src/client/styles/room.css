@@ -194,6 +194,12 @@
   .talk .emote-grid{flex:1;height:auto;margin:6px 54px 6px 10px}.talk .emote-grid button{width:20cqw;height:50cqh}.talk:has(.emote-grid) .chat-lines,.talk .emote-grid+form>:not([aria-expanded=true]){display:none}
   .talk .emote-grid+form{position:absolute;top:50%;right:8px;translate:0 -50%;margin:0;border:0;background:none}
 }
+/* In the lobby of an upright phone the chat can be too low for them. While they are open it reaches as far up as they need, and the line to type stays where it is. */
+@media(max-width:560px) and (orientation:portrait){
+  .table-talk:has(.emote-grid){border-image:none;background:none}
+  .table-talk:has(.emote-grid) .talk{position:absolute;inset:auto 0 0;height:max(100%,214px);border:0 solid;border-image:var(--outline) 45 fill/15px;background:linear-gradient(var(--fill) 0 0) center/calc(100% - 18px) calc(100% - 18px) no-repeat}
+  .table-talk .talk .emote-grid{height:min(100cqh - 74px,150px);margin:8px 12px 0}
+}
 .talk p.note{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px;color:var(--dim)}.hint{color:var(--dim)}.note .critter{flex:none;width:28px}.note b{color:var(--ink)}
 .asks{position:relative;flex:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:0;padding:0 4px}
 .asks button{position:relative;height:44px;padding:0 1px}
