@@ -45,7 +45,7 @@
 .free .critter[data-shadow]{flex:none;filter:brightness(0) invert(1);opacity:.45}.free:not(:disabled) .critter[data-shadow]{opacity:.8}
 @media(hover:hover){.free:not(:disabled):hover .critter[data-shadow]{opacity:1}}
 /* On a phone the chat has the height that everything else leaves over. */
-.lobby:not(:has(>.docked)){align-content:stretch}.lobby:not(:has(>.docked)){grid-template-rows:minmax(0,1fr)}.table-talk{position:relative;z-index:3;contain:size}.lobby-main>.table-talk{flex:1 1 0;min-height:112px;max-height:360px}
+.lobby:not(:has(>.docked)){align-content:stretch}.lobby:not(:has(>.docked)){grid-template-rows:minmax(0,1fr)}.table-talk{position:relative;z-index:3;contain:size}.lobby-main>.table-talk{flex:1 1 0;min-height:114px;max-height:360px}
 .table-talk .chat-lines{font-size:16px}.table-talk .chat-lines>div{padding-inline:14px}.table-talk form{margin:4px 8px 8px}
 .lobby .button.main,.lobby-main>.button{min-height:54px}.button.main small{font-family:var(--sans);font-size:14px;font-weight:650}
 .lobby .waiting{min-height:54px;display:grid;place-items:center;font-weight:700;text-align:center}
@@ -60,7 +60,7 @@
 /* On a phone six do not fit side by side, so one team stands above the other, and those who play each other are in one column. */
 @media(max-width:560px) and (orientation:portrait){
   .lobby[data-boards="3"] header strong{font-size:min(14.5vw,8.5dvh)}
-  .lobby[data-boards="3"]{--high:clamp(44px,calc(50dvh - 268px),92px)}.lobby[data-boards="3"]:has(.watchers-row li){--high:clamp(44px,calc(50dvh - 298px),92px)}.lobby[data-boards="3"] .teams{--between:0px;grid-template-columns:minmax(0,1fr);gap:5px}.lobby[data-boards="3"] .versus{display:flex;justify-content:center;align-items:center;height:24px;font-size:19px}/* There the king is beside the name, which leaves more height for the pieces. */.lobby[data-boards="3"] .about{display:flex;flex-direction:row-reverse;justify-content:center;align-items:center;gap:3px;padding-inline:3px}.lobby[data-boards="3"] .about .name{width:auto;flex:0 1 auto;min-width:0}.lobby[data-boards="3"] .colour{flex:none;min-height:28px}.lobby[data-boards="3"] .colour .piece-icon{width:25px;height:25px}.lobby[data-boards="3"] .versus span{position:static}.lobby[data-boards="3"] .versus .shuffle{display:none}.lobby[data-boards="3"] nav .shuffle{display:grid}.lobby[data-boards="2"] .versus span{top:calc(var(--piece)*.5)}.lobby[data-boards="3"] .teams>*{--seat:calc(100cqw/3)}.lobby[data-boards="3"] .versus+.team ul{direction:ltr}
+  .lobby[data-boards="3"]{--high:clamp(44px,calc(50dvh - 276px),92px)}.lobby[data-boards="3"]:has(.watchers-row li){--high:clamp(44px,calc(50dvh - 300px),92px)}.lobby[data-boards="3"] .teams{--between:0px;grid-template-columns:minmax(0,1fr);gap:5px}.lobby[data-boards="3"] .versus{display:flex;justify-content:center;align-items:center;height:24px;font-size:19px}/* There the king is beside the name, which leaves more height for the pieces. */.lobby[data-boards="3"] .about{display:flex;flex-direction:row-reverse;justify-content:center;align-items:center;gap:3px;padding-inline:3px}.lobby[data-boards="3"] .about .name{width:auto;flex:0 1 auto;min-width:0}.lobby[data-boards="3"] .colour{flex:none;min-height:28px}.lobby[data-boards="3"] .colour .piece-icon{width:25px;height:25px}.lobby[data-boards="3"] .versus span{position:static}.lobby[data-boards="3"] .versus .shuffle{display:none}.lobby[data-boards="3"] nav .shuffle{display:grid}.lobby[data-boards="2"] .versus span{top:calc(var(--piece)*.5)}.lobby[data-boards="3"] .teams>*{--seat:calc(100cqw/3)}.lobby[data-boards="3"] .versus+.team ul{direction:ltr}
 }
 @media(max-width:350px){.lobby[data-boards="3"] nav:has(.named+.shuffle){gap:5px}.lobby[data-boards="3"] nav:has(.named+.shuffle) .named{padding:0 9px 0 7px}.teams{--between:32px}.versus{font-size:16px}}
 @keyframes land{from{transform:translateY(-38%) scale(1.1,.94)}}
@@ -91,7 +91,8 @@
   .teams .about{display:flex;flex-direction:row-reverse;justify-content:center;align-items:center;gap:4px;padding:0 3px}.teams .about>:is(.name,b){width:auto;flex:0 1 auto;min-width:0}.teams .colour{flex:none;min-height:26px}.teams .colour .piece-icon{width:25px;height:25px}.versus{font-size:22px}.versus button{bottom:-4px}
   .lobby-main>.table-talk{grid-column:1;grid-row:3/6;min-height:0;max-height:none}
   .lobby .setup-rules,.lobby-main>:is(.button,.waiting),.lobby .watchers-row{grid-column:2}.lobby .setup-rules,.lobby-main>.button,.lobby .button.main,.lobby .waiting{min-height:44px;height:clamp(44px,12.8dvh,58px)}.lobby .setup-rules{flex-wrap:nowrap}.lobby .setup-rules small{order:0;flex:1;padding:0;-webkit-line-clamp:2;font-size:12px}
-  .lobby .watchers-row{grid-row:5;align-self:end;display:flex;align-items:center;min-height:38px}.watchers-row ul{height:36px;padding-right:12px}.watchers-row li{flex-basis:44px}.watchers-row .poke{width:44px;min-height:44px}.watchers-row>div{flex:1;gap:12px}
+  .lobby .watchers-row{grid-row:5;align-self:end;display:flex;align-items:center;min-height:38px}.watchers-row ul{height:36px;padding-right:12px}.watchers-row li{flex-basis:44px}.watchers-row .poke{width:44px;min-height:44px}.watchers-row>div{flex:1;gap:12px}.watchers-row p{white-space:nowrap}
+  @media(max-width:660px){.watchers-row p{display:none}}
 }
 @media(max-width:640px) and (max-height:520px) and (orientation:landscape){.lobby .setup-rules{padding-inline:8px 12px;gap:6px 9px}.lobby .setup-rules span{gap:3px}.lobby .setup-rules svg{width:22px;height:22px}.lobby .setup-rules :is(b,em){font-size:14px}}
 .setup-rules{display:flex;align-items:center;gap:6px 16px;min-height:54px;padding:5px 16px 5px 12px;text-align:left}
@@ -194,6 +195,11 @@
   .talk .emote-grid{flex:1;height:auto;margin:6px 54px 6px 10px}.talk .emote-grid button{width:20cqw;height:50cqh}.talk:has(.emote-grid) .chat-lines,.talk .emote-grid+form>:not([aria-expanded=true]){display:none}
   .talk .emote-grid+form{position:absolute;top:50%;right:8px;translate:0 -50%;margin:0;border:0;background:none}
 }
+/* However low the chat of a lobby is, its last two lines are there in full. */
+@container (max-height:150px){
+  .table-talk .chat-lines{-webkit-mask:linear-gradient(#0000 4px,#000 9px);mask:linear-gradient(#0000 4px,#000 9px);font-size:14.5px}.table-talk .chat-lines>div{gap:1px;padding:7px 14px 1px;margin-bottom:0}
+  .table-talk .talk p{line-height:1.25}.table-talk .talk .note .critter{width:19px;margin-block:-1px}.table-talk .talk p .emote{width:26px;margin-block:-4px}.table-talk .talk form{margin:2px 8px 7px}
+}
 /* In the lobby of an upright phone the chat can be too low for them. While they are open it reaches as far up as they need, and the line to type stays where it is. */
 @media(max-width:560px) and (orientation:portrait){
   .table-talk:has(.emote-grid){border-image:none;background:none}
@@ -262,6 +268,6 @@
   .stood{grid-area:1/2/3/3;align-self:center}.lineup{margin:0;gap:12px}.swaps{margin:8px 0 0}
 }
 
-@media(max-height:680px) and (orientation:portrait){.lobby[data-boards="3"],.lobby[data-boards="3"]:has(.watchers-row li){--high:clamp(44px,calc(50dvh - 272px),92px)}.lobby[data-boards="3"] .lobby-main{gap:7px}.lobby[data-boards="3"] .lobby-main>.table-talk{min-height:88px}}
-@media(max-height:600px) and (orientation:portrait){.lobby header{min-height:46px}.lobby[data-boards="3"] .lobby-main{gap:5px}.lobby[data-boards="3"] .lobby-main>.table-talk{min-height:58px}.lobby[data-boards="3"] .about{gap:0;padding-top:0}.lobby[data-boards="3"] .teams{gap:3px}.lobby[data-boards="3"] .setup-rules{min-height:46px;padding-block:2px}}
+@media(max-height:680px) and (orientation:portrait){.lobby[data-boards="3"]{--high:clamp(44px,calc(50dvh - 272px),92px)}.lobby[data-boards="3"]:has(.watchers-row li){--high:clamp(40px,calc(50dvh - 284px),92px)}.lobby[data-boards="3"] .lobby-main{gap:7px}.lobby[data-boards="3"] .lobby-main>.table-talk{min-height:104px}}
+@media(max-height:600px) and (orientation:portrait){.lobby header{min-height:46px}.lobby[data-boards="3"] .lobby-main{gap:5px}.lobby[data-boards="3"] .lobby-main>.table-talk{min-height:101px}.lobby[data-boards="3"] .about{gap:0;padding-top:0}.lobby[data-boards="3"] .teams{gap:3px}.lobby[data-boards="3"] .setup-rules{min-height:46px;padding-block:2px}}
 /* The button that closes the emotes keeps its size, however low the card is. */
