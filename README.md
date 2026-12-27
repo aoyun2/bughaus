@@ -6,7 +6,7 @@
 
 ## Playing
 
-- **Play with strangers** puts you in a public room with the time control you choose. You can play 2v2 or 3v3. The game starts when every seat is taken.
+- **Quick play** puts you in a public room with the time control you choose. You can play 2v2 or 3v3. The game starts when every seat is taken.
 - **Play with friends** opens a room and gives you a four-letter code to send to friends. The room is private unless you list it on the home page.
 - The first person in a room is its host. The host sets the rules and can make someone else the host. A game starts when every player is ready.
 - Anyone in a room can watch instead of playing. If a player leaves during a game or loses their connection, someone who is watching can take over their seat, clock and pieces.

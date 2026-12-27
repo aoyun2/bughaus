@@ -187,8 +187,8 @@ export function Home() {
         <Maker action={name.value ? 'Save' : 'Next'} onDone={() => make(false)} onBack={name.value ? () => make(false) : undefined} />
       </> : <>
       {game && <button type="button" class="button main return" onClick={() => visit(game)}>Return to your game</button>}
-      <section class="strangers" aria-label="Play with strangers">
-      <div class="quick-head"><div><h2>Play with strangers</h2>{rooms && rooms.length > 0 && <button type="button" class="open-rooms" onClick={() => browse(true)}>Public rooms <b>{rooms.length}</b></button>}</div><Choices label="Teams" value={boards} onChange={value => { setBoards(value); keepTeams(value) }} options={[{ value: 2, label: '2v2' }, { value: 3, label: '3v3' }]} /></div>
+      <section class="quick-play" aria-label="Quick play">
+      <div class="quick-head"><div><h2>Quick play</h2>{rooms && rooms.length > 0 && <button type="button" class="open-rooms" onClick={() => browse(true)}>Public rooms <b>{rooms.length}</b></button>}</div><Choices label="Teams" value={boards} onChange={value => { setBoards(value); keepTeams(value) }} options={[{ value: 2, label: '2v2' }, { value: 3, label: '3v3' }]} /></div>
       {/* A phone shows the clocks of one speed at a time, and leaves the height to the boards. */}
       <div class="speeds"><Choices label="Speed" value={chosen} onChange={choose} options={PAIRINGS.map(([speed]) => ({ value: speed as string, label: <><Mode speed={speed} />{speed}</> }))} /></div>
       <div class="pairing">{PAIRINGS.map(([speed, ...clocks]) => <div key={speed} role="group" aria-label={speed} data-chosen={speed === chosen}>
