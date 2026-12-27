@@ -12,7 +12,7 @@ import type { Layout, Rect } from '../scene/layout'
 import { Session } from '../session'
 import { tell } from './App'
 import recorded from './games.json'
-import { LOOKS, Part, Portrait, type Look } from './Critter'
+import { LOOKS, Part, Portrait, prepare, type Look } from './Critter'
 import { Crowd } from './Crowd'
 import { Acting, EMOTE_FOR } from './Emote'
 import { Maker } from './Player'
@@ -95,10 +95,13 @@ type Reaction = { look: Look; mood?: 'won'; emote?: Emote; key: number }
 const APART = 60
 /** Players for a recorded game, who look like nobody else on the page. */
 const drawPlayers = (crowd: number[]) => seatsFor(3).reduce<number[]>((drawn, _) => [...drawn, newFace([face.value, ...crowd.slice(0, APART), ...drawn])], [])
+/** Those of the first game. They are drawn before the page is shown, so that it appears in one go, unless that takes too long. */
+const OPENERS = drawPlayers([])
+export const prepareHome = () => Promise.race([prepare([face.value, ...OPENERS]), new Promise(done => setTimeout(done, 1500))])
 
 /** The players of the game on the home page. They stand at their ends of the boards and react to what is taken. */
 function Seated({ session, layout, crowd }: { session: Session; layout: Layout; crowd: number[] | null }) {
-  const [game, next] = useState(0), strangers = useMemo(() => drawPlayers(crowd ?? []), [crowd === null, game]), [acting, act] = useState<Partial<Record<Seat, Reaction>>>({})
+  const [game, next] = useState(0), strangers = useMemo(() => (game ? drawPlayers(crowd ?? []) : OPENERS), [game]), [acting, act] = useState<Partial<Record<Seat, Reaction>>>({})
   useEffect(() => {
     let key = 0
     const timers = new Set<number>()

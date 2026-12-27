@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { partsOf } from '../../shared/protocol'
-import { colourIn, HIGH, LEFT, PAPER, pictureOf, TIMES, TOP, WIDE } from '../art/crayon'
+import { allDrawn, HIGH, LEFT, PAPER, pictureOf, spriteOf, TIMES, TOP, WIDE } from '../art/crayon'
 import crownUrl from '../art/crayon/crown.webp'
 import art from '../art/parts.json'
 import { Acting, type Sent } from './Emote'
@@ -62,8 +62,14 @@ function Features({ it, look, color, large }: { it: ReturnType<typeof parts>; lo
   </g>
 }
 
-/** The same drawing on a canvas, for places that show very many characters. It covers the square from (-1, -3) to (46, 43). */
-export function paint(ctx: CanvasRenderingContext2D, face: number) {
+/** Has the pictures of some characters made, before they are shown. */
+export function prepare(faces: number[]) {
+  for (const face of faces) pictureOf(parts(face).drawing)
+  return allDrawn()
+}
+
+/** The same drawing on a canvas, for places that show very many characters. It covers the square from (-1, -3) to (46, 43), which is `size` pixels wide. */
+export function paint(ctx: CanvasRenderingContext2D, face: number, size: number) {
   const it = parts(face), fill = (path: string, color: string) => { ctx.fillStyle = color; ctx.fill(new Path2D(path)) }
   const part = (name: string, x = 0, y = 0, size = 1, color?: string) => {
     ctx.save(); ctx.translate(x, y); ctx.scale(size, size)
@@ -83,8 +89,8 @@ export function paint(ctx: CanvasRenderingContext2D, face: number) {
   ctx.save()
   ctx.translate(22.5, FLOOR); ctx.rotate(it.tilt * Math.PI / 180); ctx.scale(it.wide, 2 - it.wide); ctx.translate(-22.5, -FLOOR)
   if (it.flip) { ctx.translate(45, 0); ctx.scale(-1, 1) }
-  const drawn = colourIn(it.drawing)
-  if (drawn) { ctx.imageSmoothingQuality = 'high'; ctx.drawImage(drawn, LEFT, TOP, WIDE, HIGH) }
+  const drawn = spriteOf(it.drawing, size)
+  if (drawn) ctx.drawImage(drawn, LEFT, TOP, WIDE, HIGH)
   else { fill(it.shape, PAPER); it.sides.forEach((side, i) => fill(side, it.paint[i])); part(`${it.letter}-line`) }
   features(INK)
   ctx.restore()
@@ -94,7 +100,7 @@ const MIRROR = 'translate(45 0) scale(-1 1)'
 /** In a small picture the face takes up more of the piece. A horse already has large features there. */
 const largeSize = ({ side, at: { size } }: ReturnType<typeof parts>) => (side ? size : size * 1.22)
 let clips = 0
-/** A piece without a face, drawn with crayon. Until that picture is there, it is in plain colours. */
+/** A piece without a face, drawn with crayon. It is in plain colours if the crayon has not arrived. */
 function Body({ it: { letter, shape, sides, paint, drawing } }: { it: ReturnType<typeof parts> }) {
   const picture = pictureOf(drawing)
   if (picture) return <image href={picture} x={LEFT} y={TOP} width={WIDE} height={HIGH} />
@@ -103,7 +109,11 @@ function Body({ it: { letter, shape, sides, paint, drawing } }: { it: ReturnType
 export interface Pose { face: number; look?: Look; /** With a larger face, so that the expression can be read in a small picture. */ large?: boolean; /** Drawn in the space of the face, whose middle is (0, 0) and which goes about nine units to each side. */ children?: ComponentChildren }
 /** A player's character: a chess piece as a child would draw it. The number says which, so that everyone sees the same one. */
 export function Critter({ face, look = {}, large, children }: Pose) {
-  const it = parts(face), { x, y } = it.at, size = large ? largeSize(it) : it.at.size
+  const shown = useRef<number | null>(null)
+  // Another character is only shown once it is drawn. Until then the one before stays, if there was one.
+  if (pictureOf(parts(face).drawing) !== undefined) shown.current = face
+  if (shown.current === null) return null
+  const it = parts(shown.current), { x, y } = it.at, size = large ? largeSize(it) : it.at.size
   return <><g transform={it.flip ? MIRROR : undefined}>
     <Body it={it} />
     <Features it={it} look={look} large={large} />

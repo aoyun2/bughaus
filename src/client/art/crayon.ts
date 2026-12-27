@@ -1,14 +1,14 @@
 import { signal, type Signal } from '@preact/signals'
 import { loadImage } from '../board/theme'
+import { png } from './png'
 import pawn from './crayon/P.webp'
 import rook from './crayon/R.webp'
 import bishop from './crayon/B.webp'
 import queen from './crayon/Q.webp'
 import king from './crayon/K.webp'
 import knight from './crayon/N.webp'
-import art from './parts.json'
 
-/** The crayon drawing of each piece, in the order of the pieces in parts.json. A sheet has the lines, then both sides for each way to colour the piece in. It is white where there is crayon. art/make.py makes them. */
+/** The crayon drawing of each piece, in the order of the pieces in parts.json. A sheet has the shape of the piece, its lines, then both sides for each way to colour it in. It is white where there is something. art/make.py makes them. */
 const SHEETS = [pawn, rook, bishop, queen, king, knight]
 /** The part of a piece's space that a drawing covers, and how many pixels it has to a unit. */
 export const LEFT = -2, TOP = -3, WIDE = 47, HIGH = 46
@@ -20,58 +20,74 @@ export const PAPER = '#fffdf6'
 const LINES = '#17140f'
 
 export interface Drawing { piece: number; /** Which way it is coloured in. */ time: number; colors: [left: string, right: string] }
+const keyOf = ({ piece, time, colors }: Drawing) => [piece, time, ...colors].join()
 
-const blank = (width = WIDE * FINE) => Object.assign(document.createElement('canvas'), { width, height: HIGH * FINE })
-
-/** What has arrived of each sheet, as crayon on nothing. */
-const sheets: Signal<HTMLCanvasElement | null>[] = SHEETS.map(() => signal(null))
+/** How much there is at every pixel of a sheet, from 0 to 255. */
+interface Sheet { cover: Uint8Array; across: number }
+const sheets: Signal<Sheet | null>[] = SHEETS.map(() => signal(null))
 
 export const fetchCrayon = () => Promise.all(SHEETS.map(async (url, piece) => {
-  const image = await loadImage(url), canvas = blank(image.width), ctx = canvas.getContext('2d', { willReadFrequently: true })!
+  const image = await loadImage(url), { width, height } = image, ctx = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d', { willReadFrequently: true })!
+  // This unpacks it in the background, where it holds nothing up.
+  await image.decode()
   ctx.drawImage(image, 0, 0)
-  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height), { data } = pixels
+  const { data } = ctx.getImageData(0, 0, width, height), cover = new Uint8Array(width * height)
   // The compression leaves some dust where there is nothing.
-  for (let i = 0; i < data.length; i += 4) { data[i + 3] = Math.max(0, data[i] - DUST) * 255 / (255 - DUST); data[i] = data[i + 1] = data[i + 2] = 255 }
-  ctx.putImageData(pixels, 0, 0)
-  sheets[piece].value = canvas
+  for (let i = 0; i < cover.length; i++) cover[i] = Math.max(0, data[i * 4] - DUST) * 255 / (255 - DUST)
+  sheets[piece].value = { cover, across: width }
 }))
 
 /** A piece without a face, in its colours, or null while its sheet is still on its way. */
-export function colourIn({ piece, time, colors }: Drawing): HTMLCanvasElement | null {
+function colourIn({ piece, time, colors }: Drawing): ImageData | null {
   const sheet = sheets[piece].value
   if (!sheet) return null
-  const out = blank(), ctx = out.getContext('2d')!, one = blank(), pen = one.getContext('2d')!
-  const crayon = (cell: number, color: string) => {
-    pen.globalCompositeOperation = 'copy'; pen.drawImage(sheet, -cell * WIDE * FINE, 0)
-    pen.globalCompositeOperation = 'source-in'; pen.fillStyle = color; pen.fillRect(0, 0, one.width, one.height)
-    ctx.drawImage(one, 0, 0)
+  const { cover, across } = sheet, wide = WIDE * FINE, out = new ImageData(wide, HIGH * FINE), { data } = out
+  // White is the paper, so nothing is drawn there.
+  const layers = [[0, PAPER], ...colors.map((color, side) => [2 + time * 2 + side, color] as const).filter(([, color]) => color !== PAPER), [1, LINES]] as [cell: number, color: string][]
+  const drawn = layers.map(([cell, color]) => ({ from: cell * wide, red: parseInt(color.slice(1, 3), 16), green: parseInt(color.slice(3, 5), 16), blue: parseInt(color.slice(5), 16) }))
+  for (let y = 0, to = 0; y < out.height; y++) for (let x = 0; x < wide; x++, to += 4) {
+    let red = 0, green = 0, blue = 0, whole = 0
+    for (const layer of drawn) {
+      const much = cover[y * across + layer.from + x] / 255
+      if (!much) continue
+      const rest = 1 - much
+      red = layer.red * much + red * rest; green = layer.green * much + green * rest; blue = layer.blue * much + blue * rest; whole = much + whole * rest
+    }
+    if (whole) { data[to] = red / whole; data[to + 1] = green / whole; data[to + 2] = blue / whole; data[to + 3] = whole * 255 }
   }
-  ctx.save(); ctx.scale(FINE, FINE); ctx.translate(-LEFT, -TOP); ctx.fillStyle = PAPER; ctx.fill(new Path2D(art.pieces[piece].shape)); ctx.restore()
-  colors.forEach((color, side) => {
-    const cell = 1 + time * 2 + side
-    if (color !== PAPER) crayon(cell, color)
-  })
-  crayon(0, LINES)
   return out
 }
 
-const pictures = new Map<string, Signal<string | null>>()
-/** The address of a picture of that piece, or null until there is one. Everyone who looks the same shares it. */
-export function pictureOf(drawing: Drawing): string | null {
-  const key = [drawing.piece, drawing.time, ...drawing.colors].join()
-  const known = pictures.get(key)
+let sprites = { size: 0, made: new Map<string, HTMLCanvasElement>() }
+/** The same for a canvas, at about this many pixels across. Those of one size are kept, because many characters in a crowd are coloured in alike. */
+export function spriteOf(drawing: Drawing, size: number): HTMLCanvasElement | null {
+  if (sprites.size !== size) sprites = { size, made: new Map() }
+  const key = keyOf(drawing), kept = sprites.made.get(key)
+  if (kept) return kept
+  const drawn = colourIn(drawing)
+  if (!drawn) return null
+  const large = Object.assign(document.createElement('canvas'), { width: drawn.width, height: drawn.height }), small = Object.assign(document.createElement('canvas'), { width: size, height: Math.round(size * HIGH / WIDE) }), ctx = small.getContext('2d')!
+  large.getContext('2d')!.putImageData(drawn, 0, 0)
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(large, 0, 0, small.width, small.height)
+  sprites.made.set(key, small)
+  return small
+}
+
+const pictures = new Map<string, Signal<string | undefined>>()
+/** Settles when every picture that has been asked for is there. */
+let making: Promise<unknown> = Promise.resolve()
+export const allDrawn = () => making
+/** The address of a picture of that piece. It is undefined while the picture is being made, and null while its sheet is still on its way. Everyone who looks the same shares it. */
+export function pictureOf(drawing: Drawing): string | undefined | null {
+  const key = keyOf(drawing), known = pictures.get(key)
   if (known) return known.value
   const drawn = colourIn(drawing)
   if (!drawn) return null
-  const made = signal<string | null>(null)
+  const made = signal<string>()
   pictures.set(key, made)
-  drawn.toBlob(async blob => {
-    if (!blob) return
-    const image = new Image()
-    image.src = URL.createObjectURL(blob)
-    // Once it is decoded it can take the place of the plain piece without a gap.
-    await image.decode().catch(() => {})
-    made.value = image.src
-  })
+  const image = new Image(), show = () => { made.value = image.src }
+  image.src = URL.createObjectURL(png(drawn))
+  making = Promise.all([making, image.decode().then(show, show)])
   return made.value
 }

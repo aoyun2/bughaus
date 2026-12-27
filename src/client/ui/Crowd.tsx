@@ -74,7 +74,7 @@ export function Crowd({ people, more }: { people: Guest[]; more: string }) {
         made = Object.assign(document.createElement('canvas'), { width: cell, height: cell })
         const to = made.getContext('2d')!
         to.scale(cell / 47, cell / 47); to.translate(1, 3)
-        paint(to, face)
+        paint(to, face, cell)
         sprites.set(face, made)
       }
       return made
