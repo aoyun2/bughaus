@@ -40,6 +40,9 @@
 /* Only the rows on the screen are drawn, and the characters stand still: there can be more than two hundred. */
 .lobby-list li{content-visibility:auto;contain-intrinsic-height:auto 62px}.lobby-list .critter .stand{animation:none!important}
 .lobby-list li+li{border-top:1px solid var(--hair)}
+/* However many rooms there are, the page can be seen around the list. */
+.sheet:has(>.lobby-list){max-height:min(680px,60dvh)}
+@media(max-height:520px){.sheet:has(>.lobby-list){max-height:82dvh}}
 @media(min-width:1000px){
   .sheet:has(>.lobby-list){width:min(600px,100%)}
   /* From seven rooms on there are two columns. */
@@ -112,3 +115,4 @@
 @media(max-height:520px) and (min-width:561px) and (max-width:760px){.quick-head h2{font-size:16px}.quick-head .choices button{min-width:42px;padding:0 4px;font-size:14px}.speeds .choices button{font-size:14px;gap:3px}.speeds svg{width:18px}.play .button{font-size:14.5px}.code input{font-size:15px}}
 /* On a very large screen everything is larger. */
 @media(min-width:1800px) and (min-height:1000px){.play>*{max-width:760px}.quick-head h2{font-size:36px}.quick-head .choices button{min-width:86px;font-size:20px}.play .button,.code{min-height:78px;height:78px;font-size:25px}.code input{font-size:25px}.splash p{font-size:25px}.corner .round{height:62px;font-size:19px}.corner .round:not(.me){width:62px}.me .critter{width:44px}.now p{font-size:17px}.pairing h3{font-size:25px}}
+@media(max-width:350px){.lobby-list button{gap:8px;padding-inline:4px 8px}.seats{min-width:90px}.seats .critter{width:28px}.seats[data-many="6"] .critter{width:24px;margin-right:-10px}.listed small{font-size:12.5px;white-space:nowrap}}
