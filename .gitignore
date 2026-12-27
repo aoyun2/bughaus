@@ -5,3 +5,4 @@ dist
 *.tsbuildinfo
 *.tmp.mjs
 __pycache__/
+art/strokes.npz

@@ -1,9 +1,9 @@
 """
 Draws all of the site's art and prints it in ink. Run it from the top of the repository: `python3 art/make.py`, or with the names of the steps to run.
 
-It writes the parts that characters and emotes are put together from, the blocks behind buttons and cards and the small icons
+It writes the parts and the crayon drawings that characters and emotes are put together from, the blocks behind buttons and cards and the small icons
 (src/client/art/), the heading font and the app icon.
-It needs numpy, scipy, opencv, pillow, cairosvg and fonttools.
+It needs numpy, scipy, opencv, pillow, cairosvg and fonttools. The steps `pieces` and `app` also need the strokes of art/scan.py.
 """
 import io
 import json
@@ -21,6 +21,7 @@ from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 from PIL import Image
 
+import crayon
 from draw import EYES, MOUTHS, NOSES, PIECES, UNIT, brush, curve, fill, loop
 from ink import ink, smooth_noise
 
@@ -49,20 +50,6 @@ def lay(on, color, alpha):
 def picture(array): return Image.fromarray((np.clip(array, 0, 1) * 255 + .5).astype(np.uint8))
 
 
-def crayon(shape, seed, unit):
-    """How much of the paper wax crayon covers when it is rubbed to and fro at a slant. It skips the hollows of the paper, which its own strokes draw out."""
-    h, w = shape
-    side, scale = int(math.hypot(h, w)) + 60, unit / 10
-    rng = np.random.default_rng(seed)
-    streaks = cv2.GaussianBlur(rng.standard_normal((side, side)).astype(np.float32), (0, 0), sigmaX=13 * scale, sigmaY=1.15 * scale)
-    tooth = cv2.GaussianBlur(rng.standard_normal((side, side)).astype(np.float32), (0, 0), sigmaX=3.4 * scale, sigmaY=.85 * scale)
-    worn = cv2.GaussianBlur(rng.standard_normal((side, side)).astype(np.float32), (0, 0), 34 * scale)
-    rubbed = .62 * streaks / streaks.std() + .72 * tooth / tooth.std() + .22 * worn / worn.std()
-    rubbed = cv2.warpAffine(rubbed, cv2.getRotationMatrix2D((side / 2, side / 2), 36, 1), (side, side), borderMode=cv2.BORDER_REFLECT)
-    rubbed = rubbed[(side - h) // 2:(side - h) // 2 + h, (side - w) // 2:(side - w) // 2 + w]
-    return np.clip((rubbed + 1.18) * 3 + .5, 0, 1)
-
-
 # The pieces
 
 def areas(piece): return piece['areas'] + piece['rings']
@@ -71,6 +58,9 @@ def areas(piece): return piece['areas'] + piece['rings']
 def outline(piece, seed, weight=1.25, unit=UNIT):
     lines = np.maximum(brush(piece['lines'], weight, BOX, unit, seed, .6), brush(piece['rings'], weight * .9, BOX, unit, seed + 1))
     return ink(lines, seed, 1.3, unit / UNIT)
+
+
+def drawn(piece, seed, weight=1.35, unit=UNIT): return crayon.lines(piece['lines'] + piece['rings'], weight, BOX, seed, unit)
 
 
 FINE = 24
@@ -100,50 +90,14 @@ def halves(piece, unit):
     return fill([[(-20, -6)] + [(a + 1.5, b) for a, b in points[:-2]] + [(-20, 46)]], BOX, unit), fill([points], BOX, unit)
 
 
-SLANT, APART, WIDTH = math.radians(-36), 1.42, 1.95
-"""How crayon strokes lean, how far apart they are and how wide."""
-
-
-def scribble(solid, seed, unit):
-    """Colours an area in with a crayon, to and fro. Most strokes stop near the edge, some go over it and some stop short."""
-    rng, (h, w), over = np.random.default_rng(seed), solid.shape, 2
-    out, inside = np.zeros((h * over, w * over), np.uint8), solid > .5
-    along, across = np.array([math.cos(SLANT), math.sin(SLANT)]), np.array([-math.sin(SLANT), math.cos(SLANT)])
-    middle, reach = np.array([w / 2, h / 2]), int(math.hypot(w, h) / 2)
-    far, slip = -reach, [0, 0]
-    while far < reach:
-        far += APART * unit * rng.uniform(.78, 1.2)
-        lean = rng.normal(0, .035)
-        points = middle + across * far + np.outer(np.arange(-reach, reach), along + across * lean)
-        cells = points.astype(int)
-        good = (cells[:, 0] >= 0) & (cells[:, 0] < w) & (cells[:, 1] >= 0) & (cells[:, 1] < h)
-        on = np.zeros(len(points), bool)
-        on[good] = inside[cells[good, 1], cells[good, 0]]
-        turns = np.flatnonzero(np.diff(np.r_[0, on.astype(int), 0]))
-        for a, b in zip(turns[::2], turns[1::2]):
-            size = WIDTH * rng.uniform(.8, 1.12)
-            # Strokes next to each other go wrong together.
-            slip = [min(1.3, .72 * past + rng.normal(0, .42)) for past in slip]
-            a, b = (at - sign * (past - .25) * unit for at, sign, past in zip((a, b), (1, -1), slip))
-            if b - a < 2: a, b = (a + b) / 2 - 1, (a + b) / 2 + 1
-            bend, steps, hairs = rng.normal(0, .35) * unit, 12, 5
-            # The blunt end of a crayon leaves several thin lines, which stop at different places.
-            for hair in range(hairs):
-                off = (hair / (hairs - 1) - .5) * (size - .5) * unit
-                start, stop = a + rng.normal(0, .4) * unit, b + rng.normal(0, .4) * unit
-                line = [middle + across * (far + off + bend * math.sin(math.pi * k / steps)) + (along + across * lean) * (start + (stop - start) * k / steps - reach) for k in range(steps + 1)]
-                cv2.polylines(out, [(np.array(line) * over * 16).astype(np.int32)], False, 255, max(1, round(rng.uniform(.4, .62) * unit * over)), cv2.LINE_AA, 4)
-    return cv2.resize(out, (w, h), interpolation=cv2.INTER_AREA).astype(np.float32) / 255
+TIMES = 2
+"""How many ways there are to colour a piece in."""
 
 
 def coloured(piece, seed, unit=UNIT):
     """Both sides of a piece coloured in."""
     whole = fill(areas(piece), BOX, unit)
-    return [scribble(whole * half, seed + i, unit) * crayon(whole.shape, seed + 50 + i, unit) for i, half in enumerate(halves(piece, unit))]
-
-
-TIMES = 2
-"""How many ways there are to colour a piece in."""
+    return [crayon.colour(whole * half, seed + i, unit) for i, half in enumerate(halves(piece, unit))]
 
 
 # The parts
@@ -171,8 +125,8 @@ def blot(areas, box, color, seed=1, unit=12): return lay(Pile(), color, ink(fill
 def features():
     """The parts of a face."""
     def draw(name, strokes, box, seed, warp, spots=()):
-        drawn = np.maximum(brush(strokes, 1.2, box, FINE, seed, .7), fill([loop(*spot) for spot in spots], box, FINE))
-        add(name, lay(Pile(), BLACK, ink(drawn, seed, warp, FINE / 12)), box)
+        drawn = np.maximum(crayon.lines(strokes, 1.4, box, seed, FINE), ink(fill([loop(*spot) for spot in spots], box, FINE), seed, warp, FINE / 12))
+        add(name, lay(Pile(), BLACK, drawn), box)
     for i, (name, nose) in enumerate(NOSES.items()): draw(f'nose-{name}', nose, (-10, -9.5, 10, 5), 60 + i, .8)
     for i, (name, mouth) in enumerate(MOUTHS.items()): draw(f'mouth-{name}', mouth, (-7.5, -4.5, 7.5, 5), 80 + i, .8)
     for i, (name, (strokes, spots)) in enumerate(EYES.items()): draw(f'eye-{name}', strokes, (-5.5, -6.5, 5.5, 5.5), 90 + i, .8, spots)
@@ -211,8 +165,6 @@ def draw_parts():
         add(name, lay(art, BLACK, ink(brush([[tuple(p) if not isinstance(p, str) else p for p in s] for s in strokes], size, box, 12, seed, .85), seed, .5)), box)
     palm = curve([(-9, -4.6), (-6.4, -5.4), (-3.4, -1), (2.6, -.8), (5, -5.4), (7.8, -5), (7.6, .6), (3.6, 4.6), (-3, 4.8), (-7.6, 1.4), (-9, -4.6)])
     solid('palm', [(palm, PAPER)], [palm, [(-7.4, -1.8), (-5, .6)]], 1.5, (-11, -8, 10, 10), 50)
-    crown = [(-8, 1), (-9.4, -8), (-4, -4), (0, -11), (4.4, -4), (9.6, -8.4), (8, .6)]
-    solid('crown', [(crown + [crown[0]], '#f5a50c')], [['!', *crown, crown[0]], [(-7.6, -1.6), (7.8, -2)]], 1.6, (-12, -14, 12, 4), 51)
     mouth = [(-6.6, -3.4), (6.8, -3.8), *curve([(6.8, -3.8), (5.6, 2.8), (.2, 6.4), (-5.2, 3), (-6.6, -3.4)])]
     solid('laugh', [(mouth, BLACK), (loop(.2, 3.6, 3.4, 2.1), RED), ([(-5.6, -3), (5.8, -3.3), (5.2, -1.2), (-5, -1)], PAPER)], [mouth], 1.2, (-9, -6, 9, 9), 52)
     solid('headphones', [(loop(-12.4, 1.4, 2.8, 4.6), RED), (loop(12.6, 1, 2.8, 4.6), RED)], [[(-12.6, -3), (-9.6, -10), (0, -13.4), (9.6, -10.4), (12.8, -3.4)], loop(-12.4, 1.4, 2.8, 4.6), loop(12.6, 1, 2.8, 4.6)], 1.7, (-17, -16, 17, 8), 54)
@@ -270,13 +222,35 @@ def draw_variants():
 
 
 def pack():
-    """Writes down the parts and the pieces."""
-    data = {
-        'parts': {name: parts[name] for name in sorted(parts)},
-        'pieces': [{'shape': path(fill(areas(p), BOX, FINE))[0], 'colour': [[path(side, .04, least=.035) for side in coloured(p, 200 + 20 * i + 2 * k, FINE)] for k in range(TIMES)], 'face': p['face']} for i, p in enumerate(PIECES[letter] for letter in 'PRBQKN')],
-    }
-    (ART / 'parts.json').write_text(json.dumps(data, separators=(',', ':')) + '\n')
+    """Writes down the parts, and the shape and the two sides of each piece."""
+    pieces = [{'shape': path(fill(areas(p), BOX, FINE))[0], 'sides': [path(fill(areas(p), BOX, FINE) * half)[0] for half in halves(p, FINE)], 'face': p['face']} for p in map(PIECES.get, ORDER)]
+    (ART / 'parts.json').write_text(json.dumps({'parts': {name: parts[name] for name in sorted(parts)}, 'pieces': pieces}, separators=(',', ':')) + '\n')
     print('parts', (ART / 'parts.json').stat().st_size // 1024, 'KB')
+
+
+ORDER = 'PRBQKN'
+"""The pieces in the order that the number of a character counts them in."""
+
+
+def draw_pieces():
+    """A sheet for each piece of what is drawn with a crayon: the lines, then both sides for each way to colour it in. It is white where there is crayon, and the site gives it its colour (src/client/art/crayon.ts)."""
+    unit = 12
+    for i, letter in enumerate(ORDER):
+        piece = PIECES[letter]
+        cells = [drawn(piece, 10 + i, unit=unit)] + [side for k in range(TIMES) for side in coloured(piece, 200 + 20 * i + 2 * k, unit)]
+        Image.fromarray((np.concatenate(cells, 1) * 255 + .5).astype(np.uint8)).save(ART / f'crayon/{letter}.webp', quality=50, method=6)
+        print('piece', letter, (ART / f'crayon/{letter}.webp').stat().st_size // 1024, 'KB')
+
+
+def draw_crown():
+    """The crown of the host, in its colours."""
+    box, unit = (-13, -15, 13, 5), 14
+    points = [(-8, 1), (-9.4, -8), (-4, -4), (0, -11), (4.4, -4), (9.6, -8.4), (8, .6)]
+    inside = fill([points], box, unit)
+    art = lay(sheet(inside.shape), PAPER, inside)
+    lay(art, '#f5a50c', crayon.colour(inside, 57, unit))
+    lay(art, BLACK, crayon.lines([['!', *points, points[0]], [(-7.6, -1.6), (7.8, -2)]], 1.75, box, 51, unit))
+    picture(art).save(ART / 'crayon/crown.webp', quality=80, method=6)
 
 
 # Buttons, cards and icons
@@ -432,7 +406,7 @@ def draw_app_icon():
     inside = fill(areas(piece), BOX)
     art = lay(sheet(inside.shape), PAPER, inside)
     lay(art, RED, coloured(piece, 300)[1])
-    lay(art, BLACK, outline(piece, 11, 1.7))
+    lay(art, BLACK, drawn(piece, 11, 1.8))
     at = lambda strokes, dx, dy, z: [['!'] * (s[0] == '!') + [(x + (dx + a * z) * k, y + (dy + b * z) * k) for a, b in (s[1:] if s[0] == '!' else s)] for s in strokes]
     lay(art, BLACK, ink(brush(at(EYES['ring'][0], 0, -2, 1.7) + at(MOUTHS['smile'], -9.5, 10.5, 1), 1.5, BOX, seed=3), 5, .6))
     lay(art, BLACK, ink(fill([loop(x + (dx + .6) * k, y + (dy + .5) * k, 1.3) for dx, dy in ((0, -2),)], BOX), 6, .4))
@@ -446,5 +420,5 @@ def draw_app_icon():
 
 
 if __name__ == '__main__':
-    steps = {'parts': lambda: (draw_parts(), draw_modes(), draw_variants(), pack()), 'blocks': draw_blocks, 'lessons': draw_lessons, 'icons': draw_icons, 'marks': draw_marks, 'font': make_font, 'app': draw_app_icon}
+    steps = {'parts': lambda: (draw_parts(), draw_modes(), draw_variants(), pack()), 'pieces': lambda: (draw_pieces(), draw_crown()), 'blocks': draw_blocks, 'lessons': draw_lessons, 'icons': draw_icons, 'marks': draw_marks, 'font': make_font, 'app': draw_app_icon}
     for step in sys.argv[1:] or steps: steps[step]()

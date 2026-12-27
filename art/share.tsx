@@ -1,8 +1,10 @@
 import { render } from 'preact'
 import { faceOf } from '../src/shared/protocol'
+import { fetchCrayon } from '../src/client/art/crayon'
 import { Portrait } from '../src/client/ui/Critter'
 import { Brilliant } from '../src/client/ui/parts'
 
+await fetchCrayon()
 render(<main>
   <h1>Bug<em>haus<Brilliant /></em></h1>
   <p>Play bughouse chess online</p>

@@ -1,12 +1,13 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { partsOf } from '../../shared/protocol'
+import { BLACK, colourIn, HIGH, LEFT, PAPER, pictureOf, TIMES, TOP, WIDE } from '../art/crayon'
+import crownUrl from '../art/crayon/crown.webp'
 import art from '../art/parts.json'
 import { Acting, type Sent } from './Emote'
 import { squash } from './moves'
 
 export const INK = '#17140f', RED = '#e23b2a'
-const PAPER = '#fffdf6'
 export type Point = [x: number, y: number]
 
 /** Something the stylesheet moves. It turns and grows around `at`. */
@@ -22,7 +23,7 @@ export const Part = ({ name, x = 0, y = 0, size = 1, color }: { name: string; x?
 export const FLOOR = 40
 const PIECES = ['P', 'R', 'B', 'Q', 'K', 'N']
 /** The two halves of a piece, in red, yellow, black and white. The yellow is that of the dark squares, which is deeper than the table. */
-const WHITE = PAPER, GOLD = '#f5a50c', BLACK = '#25211b'
+const WHITE = PAPER, GOLD = '#f5a50c'
 const PAINTS: [left: string, right: string][] = [[WHITE, WHITE], [RED, RED], [GOLD, GOLD], [WHITE, RED], [GOLD, WHITE], [RED, GOLD], [BLACK, WHITE], [GOLD, RED], [BLACK, BLACK], [WHITE, GOLD], [RED, WHITE], [WHITE, BLACK]]
 
 export type Eye = 'almond' | 'ring' | 'lashes' | 'lid' | 'shut' | 'spot' | 'happy' | 'cross' | 'cross_left' | 'cross_right' | 'sad_left' | 'sad_right' | 'side' | 'wide' | 'squeeze_left' | 'squeeze_right' | 'held_left' | 'held_right'
@@ -34,17 +35,14 @@ const MOUTHS: Mouth[] = ['lips', 'smile', 'teeth', 'zigzag', 'small', 'slant', '
 /** Where the eyes go. Neither side is ever quite level with the other. */
 const PLACES: [left: Point, right: Point][] = [[[-5, -2.6], [4.9, -2]], [[-5, -1.8], [4.9, -2.8]], [[-4.8, -3.1], [5, -2]]]
 
-/** What the crayon missed on black. It is not white there, because a white face could not be told from it. */
-const RUBBED = '#4b453c'
-
 /** What the number of a character stands for. */
 export function parts(number: number) {
   const [piece, paint, eyes, nose, mouth, place] = partsOf(number)
-  const { shape, colour, face: [x, y, size] } = art.pieces[piece], letter = PIECES[piece]
+  const { shape, sides, face: [x, y, size] } = art.pieces[piece], letter = PIECES[piece]
   // How a piece stands also follows from its number: which way it faces, how far it leans and how wide it is. So does how it was coloured in. Another face or colour does not change that.
   const chance = (Math.imul(piece + place * 6 + 1, 0x9e3779b1) >>> 0) / 2 ** 32, flip = chance < .5, tilt = (chance * 16 % 1 - .5) * 17, wide = .92 + (chance * 256 % 1) * .18
   // A horse is drawn from the side, so it has one eye, and its mouth is on its muzzle.
-  return { letter, shape, /** The two sides, each coloured in with a crayon that does not quite follow the lines. */ sides: colour[(eyes + nose + mouth) % colour.length], paint: PAINTS[paint], eyes: EYES[eyes], nose: NOSES[nose], mouth: MOUTHS[mouth], place: PLACES[place], side: letter === 'N', flip, tilt, wide, drawn: { x, y, size }, /** The middle of the face as it is seen. */ at: { x: flip ? 45 - x : x, y, size } }
+  return { letter, shape, sides, drawing: { piece, time: (eyes + nose + mouth) % TIMES, colors: PAINTS[paint] }, paint: PAINTS[paint], eyes: EYES[eyes], nose: NOSES[nose], mouth: MOUTHS[mouth], place: PLACES[place], side: letter === 'N', flip, tilt, wide, drawn: { x, y, size }, /** The middle of the face as it is seen. */ at: { x: flip ? 45 - x : x, y, size } }
 }
 
 /** An expression instead of a character's own. */
@@ -85,15 +83,13 @@ export function paint(ctx: CanvasRenderingContext2D, face: number) {
   ctx.save()
   ctx.translate(22.5, FLOOR); ctx.rotate(it.tilt * Math.PI / 180); ctx.scale(it.wide, 2 - it.wide); ctx.translate(-22.5, -FLOOR)
   if (it.flip) { ctx.translate(45, 0); ctx.scale(-1, 1) }
-  fill(it.shape, PAPER)
-  it.sides.forEach(([solid, gaps], i) => {
-    if (it.paint[i] === BLACK) { fill(solid, BLACK); fill(gaps, RUBBED) } else if (it.paint[i] !== WHITE) fill(solid + gaps, it.paint[i])
-  })
-  part(`${it.letter}-line`)
+  const drawn = colourIn(it.drawing)
+  if (drawn) { ctx.imageSmoothingQuality = 'high'; ctx.drawImage(drawn, LEFT, TOP, WIDE, HIGH) }
+  else { fill(it.shape, PAPER); it.sides.forEach((side, i) => fill(side, it.paint[i])); part(`${it.letter}-line`) }
   features(INK)
   // On black the face is white.
   const dark = new Path2D()
-  it.paint.forEach((color, i) => { if (color === BLACK) dark.addPath(new Path2D(it.sides[i][0])) })
+  it.paint.forEach((color, i) => { if (color === BLACK) dark.addPath(new Path2D(it.sides[i])) })
   if (it.paint.includes(BLACK)) { ctx.clip(dark); features(PAPER) }
   ctx.restore()
 }
@@ -102,10 +98,12 @@ const MIRROR = 'translate(45 0) scale(-1 1)'
 /** In a small picture the face takes up more of the piece. A horse already has large features there. */
 const largeSize = ({ side, at: { size } }: ReturnType<typeof parts>) => (side ? size : size * 1.22)
 let clips = 0
-/** A piece without a face. The paper is under all of it, and what is white has no colour on it. */
-const Body = ({ it: { letter, shape, sides, paint } }: { it: ReturnType<typeof parts> }) => <>
-  <path d={shape} fill={PAPER} />{sides.map(([solid, gaps], i) => paint[i] === BLACK ? <g key={i}><path d={solid} fill={BLACK} /><path d={gaps} fill={RUBBED} /></g> : paint[i] !== WHITE && <path key={i} d={solid + gaps} fill={paint[i]} />)}<Part name={`${letter}-line`} />
-</>
+/** A piece without a face, drawn with crayon. Until that picture is there, it is in plain colours. */
+function Body({ it: { letter, shape, sides, paint, drawing } }: { it: ReturnType<typeof parts> }) {
+  const picture = pictureOf(drawing)
+  if (picture) return <image href={picture} x={LEFT} y={TOP} width={WIDE} height={HIGH} />
+  return <><path d={shape} fill={PAPER} />{sides.map((side, i) => <path key={i} d={side} fill={paint[i]} />)}<Part name={`${letter}-line`} /></>
+}
 export interface Pose { face: number; look?: Look; /** With a larger face, so that the expression can be read in a small picture. */ large?: boolean; /** Drawn in the space of the face, whose middle is (0, 0) and which goes about nine units to each side. */ children?: ComponentChildren }
 /** A player's character: a chess piece as a child would draw it. The number says which, so that everyone sees the same one. */
 export function Critter({ face, look = {}, large, children }: Pose) {
@@ -114,7 +112,7 @@ export function Critter({ face, look = {}, large, children }: Pose) {
     <Body it={it} />
     <Features it={it} look={look} large={large} />
     {/* On black the face is white. */}
-    {it.paint.includes(BLACK) && <><clipPath id={clip}>{it.sides.map((side, i) => it.paint[i] === BLACK && <path key={i} d={side[0]} />)}</clipPath><g clip-path={`url(#${clip})`}><Features it={it} look={look} color={PAPER} large={large} /></g></>}
+    {it.paint.includes(BLACK) && <><clipPath id={clip}>{it.sides.map((side, i) => it.paint[i] === BLACK && <path key={i} d={side} />)}</clipPath><g clip-path={`url(#${clip})`}><Features it={it} look={look} color={PAPER} large={large} /></g></>}
     </g>{children && <g transform={`translate(${x} ${y}) scale(${size})`}>{children}</g>}</>
 }
 
@@ -122,11 +120,11 @@ export function Critter({ face, look = {}, large, children }: Pose) {
 export const Tears = () => <g class="tears"><Part name="tear" x={-5.6} y={2.8} size={1} /><Part name="tear" x={5.8} y={3.2} size={1} /></g>
 
 /** Where a crown sits on each piece. That of a king is larger, so that it covers his cross. */
-const HEADS: Record<string, Point> = { P: [22, 6.4], R: [22.8, 8.6], B: [24, 9.4], N: [17.4, 8.4], Q: [22.5, 13.4], K: [22.5, 11.6] }
+const HEADS: Record<string, Point> = { P: [22, 6.4], R: [22.8, 8.6], B: [24, 9.4], N: [17.4, 6.9], Q: [22.5, 13.4], K: [22.5, 11.6] }
 /** A crown on the head of a piece. The middle spike of a queen goes through hers: it is in front of the points and behind the band. */
 export function Crown({ face }: { face: number }) {
   const it = parts(face), { letter, flip } = it, [clip] = useState(() => `spike-${++clips}`), [x, y] = HEADS[letter], size = letter === 'K' ? .98 : .84
-  const crown = <Part name="crown" x={flip ? 45 - x : x} y={y} size={size} />
+  const crown = <image href={crownUrl} x={-13} y={-15} width={26} height={20} transform={`translate(${flip ? 45 - x : x} ${y}) scale(${size})`} />
   if (letter !== 'Q') return crown
   return <>{crown}<clipPath id={clip}><path d={`M14-6H31V${y - 1.5 * size}H14z`} /></clipPath>
     <g clip-path={`url(#${clip})`}><g transform={flip ? MIRROR : undefined}><Body it={it} /></g></g></>
