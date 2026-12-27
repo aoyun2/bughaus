@@ -9,7 +9,7 @@ import { settings } from '../settings'
 import { Clock, WARN } from './Clock'
 import { PIECE_NAMES } from './copy'
 import { LOOKS, Portrait, type Look } from './Critter'
-import { Acting, EMOTE_FOR, type Sent } from './Emote'
+import { Acting, EMOTE_FOR, sentIn, type Sent } from './Emote'
 import { Mate, Name, PieceIcon, place } from './parts'
 import { leads } from './Table'
 import { Called } from './Talk'
@@ -31,7 +31,7 @@ function useSaid(session: Session, seat: Seat): Said {
     const stop = [
       session.on('chat', line => {
         if (!settings.value.bubbles || session.player(seat)?.id !== line.from) return
-        if (line.emote) show('emote', { key: line.id, emote: line.emote, face: line.face, other: line.other }, EMOTE_FOR)
+        if (line.emote) show('emote', sentIn(session, { ...line, emote: line.emote }), EMOTE_FOR)
         else show('words', { key: line.id, line }, 4200)
       }),
       session.on('call', ({ from, call }) => { if (from === seat) show('words', { key: Date.now() + Math.random(), call }, 3800) }),
