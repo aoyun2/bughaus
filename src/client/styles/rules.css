@@ -14,4 +14,4 @@ main .threes{display:grid;gap:24px;margin-top:20px;padding:0;list-style:none}.th
 main .button{margin-top:28px}
 @media(min-width:760px){main{padding:40px 48px}header{max-width:680px}}
 @media(max-width:719px){main{margin-inline:12px;padding-inline:20px}}
-main table{width:100%;margin-top:18px;border-collapse:collapse;font-size:16px;line-height:1.4}main caption{padding-bottom:4px;text-align:left;font-size:18px;font-weight:800}main :is(th,td){padding:9px 0;border-top:1px solid var(--hair);text-align:left;vertical-align:top}main th{width:38%;padding-right:14px;font-weight:650}main a:not(.button){color:inherit;text-underline-offset:3px}
+main table{width:100%;margin-top:18px;border-collapse:collapse;font-size:16px;line-height:1.4}main caption{padding-bottom:4px;text-align:left;font-size:18px;font-weight:800}main :is(th,td){padding:9px 0;border-top:1px solid var(--hair);text-align:left;vertical-align:top}main th{padding-right:18px;font-weight:700}main th p{margin-top:2px;font-size:15px;font-weight:450;line-height:1.45}main td{width:1%;font-weight:700;white-space:nowrap}main tr td:last-child{text-align:right}main a:not(.button){color:inherit;text-underline-offset:3px}

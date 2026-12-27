@@ -270,7 +270,7 @@ export function Lobby({ session, side, onRules, onPerson, onSelf }: { session: S
       <header>{pairing ? <div><h1>Finding {more}</h1></div>
         : <div><strong aria-label={`Room code ${[...code].join(' ')}`}>{code}</strong></div>}{inviting && host && !pairing &&
         // The room goes on the public list, where anyone online can take a seat.
-        <button type="button" class="link" onClick={() => session.send({ t: 'listed', listed: !listed })}>{listed ? 'Stop finding players' : 'Let anyone online join'}</button>}</header>
+        <button type="button" class="link" onClick={() => session.send({ t: 'listed', listed: !listed })}>{listed ? 'Make private' : 'Make public'}</button>}</header>
       <div class="teams">{([0, 1] as TeamNumber[]).map(team => <Fragment key={team}>
         {team > 0 && <div class="versus"><span aria-hidden="true">vs</span>{host && !pairing && <button type="button" class="icon-button round" aria-label="Shuffle teams" title="Shuffle teams" onClick={() => session.send({ t: 'shuffle' })}><Icon name="shuffle" /></button>}</div>}
         <Team session={session} team={team} sent={sent} move={move} onPerson={onPerson} onSelf={onSelf} /></Fragment>)}</div>
@@ -314,7 +314,7 @@ export function PersonMenu({ session, person, by, onClose }: { session: Session;
   }, [by])
   return <div class="menu" role="group" aria-label={`Options for ${person.name}`} tabIndex={-1} ref={menu} data-solid>
     {person.online && <button type="button" onClick={act(() => session.send({ t: 'host', id: person.id }))}><Icon name="crown" />Make host</button>}
-    <button type="button" onClick={act(() => session.send({ t: 'kick', id: person.id }))}><Icon name="close" />Remove</button>
+    <button type="button" onClick={act(() => session.send({ t: 'kick', id: person.id }))}><Icon name="close" />Kick</button>
   </div>
 }
 

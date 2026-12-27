@@ -112,7 +112,6 @@
 /* The sign that says whose board this is drops on it and goes again. */
 .watching-sign{animation:sign 1.7s both}.watching-sign>p{font-size:min(17px,var(--front)*.053);max-width:94%;padding:3px 18px 3px 14px;gap:9px;white-space:nowrap}.watching-sign .icon{width:22px;height:22px}
 @keyframes sign{0%{transform:translateY(-60px) scale(1.25);opacity:0}9%{transform:scale(1.08,.86);opacity:1}15%,86%{transform:none;opacity:1}100%{transform:scale(.9);opacity:0}}
-.station{transition:opacity .2s}[data-watching] .station[data-front]{opacity:.62}
 /* A phone has no bar: the whole plate is white or black, like their pieces. */
 @media(max-width:760px),(max-height:520px){
   .time-bar{display:none}.card.card::before{filter:none}.strip[data-color=black] .card::before{border-image-source:var(--black-1);background-image:linear-gradient(#25211b 0 0)}

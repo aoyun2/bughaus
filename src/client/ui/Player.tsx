@@ -46,7 +46,7 @@ export const PlayerSheet = ({ onDone, onClose }: { onDone: () => void; onClose: 
 /** What someone new sees when they follow a link to a room. It is laid out like the lobby, which comes next. */
 export function Arrive({ code }: { code: string }) {
   // Nobody makes a piece for a room that is gone. If this can't be found out now, joining will tell.
-  useEffect(() => { void findRoom(code).then(({ exists }) => { if (exists === false) { tell('No room has that code'); go({ page: 'home' }, true) } }, () => {}) }, [code])
+  useEffect(() => { void findRoom(code).then(({ exists }) => { if (exists === false) { tell('That room doesn’t exist'); go({ page: 'home' }, true) } }, () => {}) }, [code])
   return <section class="lobby arrive" aria-label="Join the room"><div class="lobby-main">
     <nav><button type="button" class="round named" onClick={() => go({ page: 'home' }, true)}><Icon name="back" />Home</button><a href="/rules" target="_blank">Rules</a></nav>
     <header><div><strong aria-label={`Room code ${[...code].join(' ')}`}>{code}</strong></div></header>

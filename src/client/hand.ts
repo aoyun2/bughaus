@@ -66,8 +66,8 @@ export class Hand {
     if (!('role' in held) || !board || seat === null || !this.myTurn) return null
     const rules = this.session.match!.rules(boardOf(seat)), drop = { role: held.role, to }
     if (!board.isLegal(drop, { ...rules, dropCheck: true, dropMate: true, pawnRank: 7 })) return null
-    if (!board.isLegal(drop, { ...rules, dropCheck: true, dropMate: true })) return `Pawns can’t be dropped past rank ${rules.pawnRank} in this room`
-    return rules.dropCheck ? 'You can’t drop a piece to give checkmate in this room' : 'You can’t drop a piece to give check in this room'
+    if (!board.isLegal(drop, { ...rules, dropCheck: true, dropMate: true })) return `Pawns only drop up to rank ${rules.pawnRank} here`
+    return rules.dropCheck ? 'No drop checkmates in this room' : 'No drop checks in this room'
   }
 
   isHeld(held: Held) { return same(held, this.held.value) }

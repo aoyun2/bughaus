@@ -47,6 +47,8 @@ export interface Layout {
   watch: { column: Rect; moves: Rect[]; middle: { x: number; y: number; size: number } } | null
   /** The line at the top right that says how many are watching, where a board is in that corner. Otherwise the chat is, and the line is over it. */
   count: Rect | null
+  /** The line of moves under the player's own board, where there is room for it. */
+  moves: Rect | null
   /** How much is free over the chat, for that line and the crowd. */
   free: number
 }
@@ -71,7 +73,8 @@ export function arrange(scene: Scene, width: number, height: number, insets: Ins
   const across = width > height * 1.2 && width >= 560 || width >= height && width >= 640, small = across ? height < 560 : width < 600, under = small ? Math.min(14, Math.round(width * .034)) : 28, foot = Math.max(under, insets.bottom)
   if (watching) return even(width, height, { ...insets, bottom: foot }, boards, across, small)
   const layout = (across ? (small ? sideways : wide) : tall)(width, height, { ...insets, bottom: foot }, boards)
-  return { ...layout, watch: null, free: layout.side ? layout.side.y - insets.top : SIDES }
+  const { bottom } = layout.own!
+  return { ...layout, watch: null, moves: small ? null : { x: bottom.x, y: bottom.y + bottom.height, width: bottom.width, height: MOVES }, free: layout.side ? layout.side.y - insets.top : SIDES }
 }
 
 /**
@@ -91,7 +94,7 @@ function menu(width: number, height: number): Layout {
     pose.x += width / 2 - box.x - box.width / 2; pose.y += height * .53 - box.y - box.height / 2
   }
   const [own, partner] = tables(size), { width: w, height: h } = plane(size), on = ({ board, turn }: Table) => ({ ...camera.onPlane(pose, w, h, board), roll: turn })
-  return { eye, own, plane: plane(size), others: [partner], joined: true, leans: true, side: null, talk: null, tell: null, bar: null, watch: null, count: null, free: 0, front: on(own), backs: [on(partner)] }
+  return { eye, own, plane: plane(size), others: [partner], joined: true, leans: true, side: null, talk: null, tell: null, bar: null, watch: null, count: null, moves: null, free: 0, front: on(own), backs: [on(partner)] }
 }
 
 export const centreOf = ({ board: { x, y, size } }: Table): Point => ({ x: x + size / 2, y: y + size / 2 })
@@ -126,7 +129,7 @@ export function outline(camera: Camera, pose: Pose, width: number, height: numbe
 const middle = ({ x, y, width, height }: Rect): Point => ({ x: x + width / 2, y: y + height / 2 })
 
 /** What each kind of screen decides for itself. */
-type Placed = Omit<Layout, 'free' | 'watch'>
+type Placed = Omit<Layout, 'free' | 'watch' | 'moves'>
 type OnPlane = Pick<Layout, 'others' | 'side' | 'talk' | 'bar'> & Partial<Pick<Layout, 'tell' | 'count'>>
 
 function build(width: number, height: number, own: Table, room: Rect, inside: (width: number, height: number) => OnPlane, flat?: Pick<Layout, 'bar'> & Partial<Pick<Layout, 'tell'>>): Placed {
@@ -297,7 +300,7 @@ function even(width: number, height: number, insets: Insets, boards: BoardCount,
   const [own, ...others] = Array.from({ length: boards }, (_, i) => table(x + i % columns * step, first + Math.floor(i / columns) * (high + between), size, size, row))
   const layout = build(width, height, own, { x: 0, y: 0, width, height }, () => ({ others, side: null, talk: null, bar: null }), { bar: null })
   return {
-    ...layout, free: below ? 0 : y - insets.top, count: below ? { x, y: insets.top + Math.max(6, edge * .6), width: all.width, height: COUNT } : null,
+    ...layout, moves: null, free: below ? 0 : y - insets.top, count: below ? { x, y: insets.top + Math.max(6, edge * .6), width: all.width, height: COUNT } : null,
     watch: {
       column: { x: x + all.width - chat.width, y: y + all.height - chat.height, ...chat },
       moves: [own, ...others].map(({ bottom }) => ({ x: bottom.x, y: bottom.y + row, width: size, height: MOVES })),

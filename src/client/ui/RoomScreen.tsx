@@ -29,7 +29,7 @@ import { Players } from './Strip'
 import { above, Spectators, watching, type Places } from './Spectators'
 import { Moves, Talk, Tell, useCalling } from './Talk'
 
-const ERRORS: Record<ErrorCode, string> = { full: 'That room is full', kicked: 'The host removed you', missing: 'No room has that code', 'slow-down': 'Wait a moment before sending more', late: 'You weren’t ready in time' }
+const ERRORS: Record<ErrorCode, string> = { full: 'That room is full', kicked: 'The host kicked you', missing: 'That room doesn’t exist', 'slow-down': 'Slow down a bit', late: 'You weren’t ready in time' }
 
 /** However someone comes to a room, they make their piece first. */
 export function RoomScreen({ code }: { code: string }) {
@@ -43,7 +43,7 @@ function Room({ code }: { code: string }) {
     const events = { message: (message: Parameters<Session['receive']>[0]) => session.receive(message), status: (status: Session['status']['value']) => { session.status.value = status } }
     session.connect(new Link(code, () => ({ t: 'hello', key: playerKey(), name: name.value, face: face.value }), events))
     const off = session.on('error', error => {
-      tell(error === 'missing' && session.room.value ? 'That room has closed' : ERRORS[error])
+      tell(error === 'missing' && session.room.value ? 'That room closed' : ERRORS[error])
       if (error === 'slow-down' || error === 'late') return
       forgetGame(code)
       go({ page: 'home' }, true)
@@ -90,10 +90,10 @@ function useLost(session: Session) {
 
 /** The same player opened the room in another tab, which has taken over. */
 function Elsewhere({ onHere }: { onHere: () => void }) {
-  return <div class="sheet-backdrop"><section class="sheet elsewhere" role="dialog" aria-label="Open in another tab">
-    <h2>Open in another tab</h2><p>You’re playing in this room from another tab.</p>
+  return <div class="sheet-backdrop"><section class="sheet elsewhere" role="dialog" aria-label="You have this open in another tab">
+    <h2>You have this open in another tab</h2>
     <button type="button" class="button main" onClick={onHere}>Play here</button>
-    <button type="button" class="button" onClick={() => go({ page: 'home' })}>Home page</button>
+    <button type="button" class="button" onClick={() => go({ page: 'home' })}>Home</button>
   </section></div>
 }
 
@@ -124,7 +124,7 @@ function useNotices(session: Session) {
         const seat = session.seat.value, mates = seat === null ? [] : teammatesOf(seat, session.boards).flatMap(s => session.at(s) ?? [])
         if (mates.length) tell(`You’re with ${mates.map(p => p.name).join(' and ')}`)
       }),
-      session.on('covered', by => { if (by) tell(`${by.name} took over your seat`) }),
+      session.on('covered', by => { if (by) tell(`${by.name} took your seat`) }),
     ]
     return () => { for (const stop of off) stop() }
   }, [session])
@@ -207,7 +207,9 @@ function Play({ session, hand, stage, layout }: { session: Session; hand: Hand; 
     const { chat, ...places } = above(talk && asking && !calling && asking.y === talk.y ? { ...talk, width: asking.x + asking.width - talk.x } : talk ?? layout.side!, layout, watchers)
     around = <>
       {talk && asking && calling && <div class="docked box" data-flat={asking.width > asking.height * 2.1 || undefined} {...place(asking, leans)}><Tell session={session} still={ended} /></div>}
-      <div class={chat.width >= 180 && talk ? 'docked box' : 'docked side'} {...place(chat, leans)}><Talk moves={asking !== null} asks={!asking} session={session} /></div>
+      {/* A player sees the moves on their own board, and only while it is the one in front. */}
+      {layout.moves && session.seat.value !== null && session.focus.value === boardOf(session.seat.value) && <div class="moves-under" {...place(layout.moves, false)}><Moves session={session} board={session.focus.value} /></div>}
+      <div class={chat.width >= 180 && talk ? 'docked box' : 'docked side'} {...place(chat, leans)}><Talk asks={!asking} session={session} /></div>
       <Watching session={session} />
       <Waiting session={session} board={session.focus.value} at={layout.front} />
       {column ? <div class="column" {...place(whole, leans)}><div class="docked box"><Tell session={session} still={ended} /></div>{buttons}</div> : buttons}
@@ -289,14 +291,10 @@ function Countdown({ session }: { session: Session }) {
   return left === null ? null : <div class="countdown" aria-live="assertive"><b key={left} data-go={left === 0}>{left || <>Go<Brilliant /></>}</b></div>
 }
 
-/** Tells a player that the board in front is not theirs: a sign when they switch to it, and a faded board for as long as their own game goes on. */
+/** A sign that tells a player whose board they have switched to. */
 function Watching({ session }: { session: Session }) {
   void session.version.value
-  const seat = session.seat.value, board = session.focus.value, { match } = session, away = seat !== null && match !== null && board !== boardOf(seat), running = away && match.isRunning(boardOf(seat))
-  useEffect(() => {
-    document.documentElement.toggleAttribute('data-watching', running)
-    return () => document.documentElement.removeAttribute('data-watching')
-  }, [running])
+  const seat = session.seat.value, board = session.focus.value, { match } = session, away = seat !== null && match !== null && board !== boardOf(seat)
   if (!away || session.room.value?.phase !== 'playing') return null
   return <div class="over-board watching-sign" key={board} role="status"><p><Icon name="eye" />Watching {session.at(session.bottomSeat(board))?.name}</p></div>
 }

@@ -135,7 +135,7 @@ const BOASTS: Emote[] = ['haw', 'ez', 'sixseven']
 /** The name of the site over a game on both boards. */
 const Splash = ({ session, crowd, children }: { session: Session; /** The characters of everyone on the page, once they are known. */ crowd: number[] | null; children?: ComponentChildren }) => <section class="splash">
   <h1 aria-label="Bughaus"><Letters of="Bug" /><em><Letters of="haus" /><Brilliant /></em></h1>
-  <p><span>Bughouse chess for teams of two or three. </span><span>Pieces you capture go to your partner. </span><a href="/rules">Rules</a></p>
+  <p><span>Team chess, 2v2 or 3v3. </span><span>When you take a piece, your partner gets it. </span><a href="/rules">Rules</a></p>
   <StageHost session={session} hand={null} scene="menu" quiet>{(stage, layout) => layout?.own && <><Players session={session} stage={stage} layout={layout} /><Seated session={session} layout={layout} crowd={crowd} /></>}</StageHost>
   {children}
 </section>
@@ -174,7 +174,7 @@ export function Home() {
   const enter = async (key: string, find: () => Promise<string>) => {
     if (busy) return
     setBusy(key)
-    try { go({ page: 'room', code: await find() }) } catch (error) { tell(error instanceof Refused ? error.message : 'Could not reach the server'); setBusy(null) }
+    try { go({ page: 'room', code: await find() }) } catch (error) { tell(error instanceof Refused ? error.message : 'Can’t reach the server'); setBusy(null) }
   }
   /** Everyone makes their piece first. The play options are next to it, and their piece in the corner leads back. */
   const make = (now: boolean) => { way.last = now ? 'back' : 'on'; setMaking(now) }
@@ -225,8 +225,8 @@ function CodeField({ onEnter }: { onEnter: (code: string) => void }) {
     try {
       if ((await findRoom(code)).exists) return onEnter(code)
       setWrong(true)
-      tell('No room has that code')
-    } catch { tell('Could not reach the server') }
+      tell('That room doesn’t exist')
+    } catch { tell('Can’t reach the server') }
   }
   /** A letter that has no place in a code never shows up. A whole link can still be pasted. */
   const check = (event: InputEvent) => {

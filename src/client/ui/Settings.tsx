@@ -32,7 +32,7 @@ const TABS = [{ value: 'board', label: 'Board' }, { value: 'pieces', label: 'Pie
 
 export function SettingsPanel() {
   const [tab, open] = useState<(typeof TABS)[number]['value']>('board')
-  return <Sheet title="Your settings" kind="sheet-settings" onClose={() => { settingsOpen.value = false }}>
+  return <Sheet title="Settings" kind="sheet-settings" onClose={() => { settingsOpen.value = false }}>
     <div class="tabs" role="tablist" aria-label="Settings">{TABS.map(({ value, label }) => <button type="button" key={value} role="tab" aria-selected={tab === value} onClick={() => open(value)}>{label}</button>)}</div>
     <div class="sheet-body" role="tabpanel" key={tab}>{tab === 'board' ? <Board /> : tab === 'pieces' ? <Pieces /> : tab === 'game' ? <Game /> : <Effects />}</div>
   </Sheet>
@@ -62,16 +62,16 @@ function Pieces() {
     <div class="samples wide" role="radiogroup" aria-label="Pieces">{PIECE_SETS.map(id => <button type="button" key={id} role="radio" aria-checked={pieces === id} onClick={() => change({ pieces: id })}>
       <i style={squares(board)}><img src={pieceUrl(id, 'white', 'knight')} alt="" /><img src={pieceUrl(id, 'black', 'queen')} alt="" /></i><span>{PIECE_SET_NAMES[id]}</span></button>)}</div>
     <Row name="Move pieces by"><Choices label="Move pieces by" value={moveBy} onChange={next => change({ moveBy: next })} options={[{ value: 'both', label: 'Either' }, { value: 'drag', label: 'Dragging' }, { value: 'tap', label: 'Tapping' }]} /></Row>
-    <Toggle of="magnify" name="Enlarge dragged pieces" help="A piece gets bigger under your finger, so that you can see it." />
+    <Toggle of="magnify" name="Bigger piece while dragging" />
   </>
 }
 
 const Game = () => <>
-  <Toggle of="premove" name="Premoves" help="Choose your next move during your opponent’s turn. It is played as soon as it is your turn." />
-  <Toggle of="autoQueen" name="Always promote to a queen" />
-  <Toggle of="confirmResign" name="Confirm resignation" />
-  <Toggle of="bubbles" name="Messages over boards" help="What people write shows for a moment over their board." />
-  <Toggle of="grades" name="Mark great moves" help="Shows “!” and “!!” when the engine rates a move highly. The host can turn this off for the whole room." />
+  <Toggle of="premove" name="Premoves" help="Pick your next move while your opponent is still thinking." />
+  <Toggle of="autoQueen" name="Always promote to queen" />
+  <Toggle of="confirmResign" name="Ask before resigning" />
+  <Toggle of="bubbles" name="Show chat over the boards" />
+  <Toggle of="grades" name="Show ! and !!" help="For great moves. The host can turn this off for everyone." />
   <p class="credits"><a href="https://github.com/aoyun2/bughaus" target="_blank" rel="noopener">Source code and credits</a></p>
 </>
 
@@ -80,8 +80,8 @@ function Effects() {
   return <>
     <Row name="Volume"><input type="range" min="0" max="1" step=".05" value={volume} style={{ '--level': volume }} aria-label="Volume"
       onInput={event => change({ volume: Number(event.currentTarget.value) })} onChange={() => play('move')} /></Row>
-    <Toggle of="lowTime" name="Low time warning" help="A sound when your clock is almost out." />
-    <Row name="Animations" help="What plays on the board for great moves, checks and checkmate.">
+    <Toggle of="lowTime" name="Low time sound" />
+    <Row name="Animations">
       <Choices label="Animations" value={effects} onChange={next => change({ effects: next })} options={[{ value: 'full', label: 'All' }, { value: 'subtle', label: 'Fewer' }, { value: 'off', label: 'Off' }]} /></Row>
     <Row name="Piece speed"><Choices label="Piece speed" value={speed} onChange={next => change({ speed: next })} options={[{ value: 0, label: 'Instant' }, { value: 80, label: 'Fast' }, { value: 130, label: 'Normal' }, { value: 220, label: 'Slow' }]} /></Row>
     {matchMedia('(hover: hover)').matches && <Toggle of="sway" name="Tilt boards with the mouse" />}

@@ -64,7 +64,7 @@ export const useCalling = (session: Session) => { const { silent } = useScope(se
 export const Tell = ({ session, still }: { session: Session; /** The game is over, so nothing can be asked. */ still: boolean }) => <div class="tell" data-solid inert={still}><Asks session={session} seat={session.seat.value!} /><Calls session={session} /></div>
 
 /** Everything said at a table: the moves, the chat, a line to type, and what its buttons open. */
-export function Talk({ session, moves, asks }: { session: Session; /** Whether the moves on the board in front are above the chat. */ moves?: boolean; /** Whether a button here opens what can be asked of a partner, where that has no place of its own. */ asks?: boolean }) {
+export function Talk({ session, asks }: { session: Session; /** Whether a button here opens what can be asked of a partner, where that has no place of its own. */ asks?: boolean }) {
   const [text, setText] = useState(''), [tray, open] = useState<Tray | null>(null), { scope, silent, choose, table } = useScope(session), seat = session.seat.value
   const list = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null), lines = session.chat.value, latest = lines.at(-1), playing = session.room.value?.phase === 'playing', calling = useCalling(session) && asks
   // The list keeps itself at its end, unless someone has scrolled up. What they say themselves brings them back.
@@ -78,7 +78,6 @@ export function Talk({ session, moves, asks }: { session: Session; /** Whether t
   }
   const sent = () => open(null), toggle = (name: Tray) => { open(tray === name ? null : name); input.current?.blur() }
   return <div class="talk" data-playing={playing || undefined} data-open={(!silent && tray) || undefined} data-solid>
-    {moves && <div class="talk-top"><Moves session={session} board={session.focus.value} /></div>}
     <div class="chat-lines" ref={list} role="log" aria-label="Chat"><div>{lines.map(line => <Line key={line.id} session={session} line={line} />)}</div></div>
     {tray === 'emotes' && !silent ? <EmotePicker session={session} scope={table} onSent={sent} />
       : calling && tray === 'asks' && <><Asks session={session} seat={seat!} onSent={sent} /><Calls session={session} onSent={sent} /></>}

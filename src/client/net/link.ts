@@ -117,8 +117,8 @@ export class Refused extends Error {}
 
 async function code(response: Promise<Response>): Promise<string> {
   const answer = await response
-  if (answer.status === 503) throw new Refused('The server is full. Try again in a few minutes.')
-  if (answer.status === 429) throw new Refused('Too many tries from your network. Wait a minute.')
+  if (answer.status === 503) throw new Refused('The server is full, try again in a few minutes')
+  if (answer.status === 429) throw new Refused('Too many tries, wait a minute')
   if (!answer.ok) throw new Error(`HTTP ${answer.status}`)
   return ((await answer.json()) as { code: string }).code
 }

@@ -24,16 +24,16 @@ export function Result({ session, centred, onLeave, onClose, onRules }: { sessio
   const host = session.isHost.value, coming = swaps(room).map(change => ({ ...change, out: change.out ?? session.player(change.seat) })), next = nextPlayers(room), everyone = !next.includes(null), grades = session.grades.value
   // On a single board the player it happened to is named.
   const loser = outcome.winner === null || outcome.board === null ? undefined : seatsOf((1 - outcome.winner) as Team, boards).find(s => boardOf(s) === outcome.board)
-  const ending = loser === undefined ? END_NAMES[outcome.reason] : outcome.reason === 'hill' ? `${session.player(opponentOf(loser))?.name ?? 'A player'}’s king reached the middle` : outcome.reason === 'checks' ? `${session.player(opponentOf(loser))?.name ?? 'A player'} gave three checks`
-    : `${session.player(loser)?.name ?? 'A player'} ${{ time: 'ran out of time', resign: 'resigned', left: 'left', mate: 'was checkmated' }[outcome.reason as 'mate']}`
+  const ending = loser === undefined ? END_NAMES[outcome.reason] : outcome.reason === 'hill' ? `${session.player(opponentOf(loser))?.name ?? 'A player'}’s king got to the middle` : outcome.reason === 'checks' ? `${session.player(opponentOf(loser))?.name ?? 'A player'} gave 3 checks`
+    : `${session.player(loser)?.name ?? 'A player'} ${{ time: 'ran out of time', resign: 'resigned', left: 'left', mate: 'got checkmated' }[outcome.reason as 'mate']}`
   // Whoever left without anyone in line to take their place.
   const gone = seatsFor(boards).filter((_, i) => !next[i]).map(s => session.player(s)?.name ?? 'Someone')
   const leaving = coming.flatMap(c => c.out?.name ?? [])
   // When teams change after every game, wins belong to people and not to teams.
   const mixed = mixes(session.match!.config)
-  const scored = session.match!.config.ends === 'both' ? `, ${order.map(team => points(session.match!.score()[team])).join('–')} on boards` : ''
+  const scored = session.match!.config.ends === 'both' ? order.map(team => points(session.match!.score()[team])).join('–') : ''
   return <section class="result" data-centred={centred} data-mate={outcome.reason === 'mate'} data-solid aria-label="Result" data-won={outcome.winner !== null && outcome.winner === mine}>
-    <div class="result-head"><h1 data-names={!TITLES.includes(title)}>{title}</h1><p>{ending}{scored}</p></div>
+    <div class="result-head"><h1 data-names={!TITLES.includes(title)}>{title}</h1>{(ending || scored) && <p>{[ending, scored].filter(Boolean).join(', ')}</p>}</div>
     {/* Everyone who played, the winners before the others. */}
     <div class="stood"><ul class="lineup">{(outcome.winner === null ? order : [outcome.winner, (1 - outcome.winner) as Team]).map(team => <li key={team}>
       {seatsOf(team, boards).map(s => {
@@ -57,7 +57,7 @@ export function Result({ session, centred, onLeave, onClose, onRules }: { sessio
     <div class="result-actions">
       {/* The rules of a public game are what its players looked for. */}
       {!room.auto && <SetupRules room={room} host={host} onOpen={onRules} />}
-      {gone.length > 0 && <p class="waiting">{gone.length === 1 ? `${gone[0]} left. Invite someone to take their place.` : `${gone.length} players left. Invite others to take their places.`}</p>}
+      {gone.length > 0 && <p class="waiting">{gone.length === 1 ? `${gone[0]} left, so you need one more` : `${gone.length} players left, so you need ${gone.length} more`}</p>}
       {session.seat.value === null && !room.line.includes(session.me.value) ? <button type="button" class="button main" onClick={() => session.send({ t: 'line', join: true })}>Play</button>
         : everyone && <Ready session={session} label={room.played.some(p => p.id === session.me.value) ? 'Play again' : 'Ready'} />}
       <div class="pair">
