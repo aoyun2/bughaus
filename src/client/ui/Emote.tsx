@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { Emote } from '../../shared/protocol'
 import type { Session } from '../session'
-import { Critter, Crown, FLOOR, LOOKS, Move, Part, parts, type Look, type Point } from './Critter'
+import { Critter, Crown, FLOOR, LOOKS, Move, OnBlack, Part, parts, type Look, type Point } from './Critter'
 
 const FOOT: Point = [22.5, FLOOR]
 
@@ -25,7 +25,7 @@ const EMOTE_ART: Record<Emote, { label: string; /** How far down the picture who
   // Holding it in.
   son: { label: 'Son', foot: () => 46, art: me => <><g transform="rotate(-7 25 20)"><Actor of={me} look={LOOKS.hurt} as="closer" y={41} size={1.02}>{parts(me).side ? <Part name="puffy" x={.6} y={-1.6} size={1.7} /> : [-5, 4.9].map(x => <Part key={x} name="puffy" x={x} y={-2.3} />)}</Actor></g><Caption size={8.7} x={25.8} y={47}>son😭😭😭</Caption></> },
   // The opponent looks out of a house.
-  who: { label: 'Who is he', foot: () => 48, art: (_, them) => <><Move at={[25, 26]} as="closer"><rect x="10" y="12" width="30" height="28" fill="#fffdf6" /><g clip-path="inset(0 0 0 0)"><At x={25} y={27 + (FLOOR - parts(them).at.y) * .56} size={.56}><Critter large face={them} /></At></g><Part name="window" /></Move><Caption size={7.4} y={47.4}>who is he?</Caption></> },
+  who: { label: 'Who is he', foot: () => 48, art: (_, them) => <><Move at={[25, 26]} as="closer"><rect x="10" y="12" width="30" height="28" fill="#fffdf6" /><g clip-path="inset(0 0 0 0)"><At x={25} y={27 + (FLOOR - parts(them).at.y) * .56} size={.56}><OnBlack.Provider value={false}><Critter large face={them} /></OnBlack.Provider></At></g><Part name="window" /></Move><Caption size={7.4} y={47.4}>who is he?</Caption></> },
   // Two palms go up and down in turn, as if weighing the numbers.
   sixseven: { label: 'Six seven', foot: () => 41, art: me => <g transform="translate(0 -6.3)"><At x={25} y={46} size={.76}><Move at={FOOT} as="rock"><Critter large face={me} look={LOOKS.amazed} /></Move></At>
     <g class="six"><Part name="palm" x={7.6} y={35} size={.72} /><Caption x={7.6} y={30.6} size={17}>6</Caption></g><g class="seven"><g transform="translate(42.4 35) scale(-1 1)"><Part name="palm" size={.72} /></g><Caption x={42.4} y={30.6} size={17}>7</Caption></g></g> },

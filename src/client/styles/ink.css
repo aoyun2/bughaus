@@ -31,3 +31,5 @@
 
 /* On the yellow of the page these are white, since yellow on yellow disappears. In a sheet they are yellow. */
 .lobby :is(header,.player)>.button.second,.play .player>.button.second{--a:var(--paper-1);--b:var(--paper-2);--c:var(--paper-3);--boil:boil-paper;--fill:var(--card)}
+/* The icon of a chosen speed is on black. Its black lines are yellow there, and its white parts are black. */
+[aria-checked=true]>.mode path[fill="#17140f"]{fill:var(--table)}[aria-checked=true]>.mode path[fill="#fffdf6"]{fill:none}

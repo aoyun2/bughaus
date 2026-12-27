@@ -143,7 +143,7 @@ const Splash = ({ session, crowd, children }: { session: Session; /** The charac
 /** The player stands in front of everyone else. */
 const ownFirst = (people: Guest[]) => { const mine = people.findIndex(p => p.name === name.value && p.face === face.value); return mine < 0 ? people : [people[mine], ...people.filter((_, i) => i !== mine)] }
 
-const Mode = ({ speed }: { speed: string }) => <svg viewBox="0 0 40 40" aria-hidden="true"><Part name={`mode-${speed.toLowerCase()}`} /></svg>
+const Mode = ({ speed }: { speed: string }) => <svg class="mode" viewBox="0 0 40 40" aria-hidden="true"><Part name={`mode-${speed.toLowerCase()}`} /></svg>
 
 /** The room of the game this person has left and can go back to. It is asked for again and again, because the game can end without them. */
 function useOwnGame() {

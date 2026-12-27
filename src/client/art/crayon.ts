@@ -21,7 +21,7 @@ const LINES = '#17140f'
 /** Under black there is dark grey, because a white face could not be told from the white of the paper. */
 const RUBBED = '#4b453c'
 
-export interface Drawing { piece: number; /** Which way it is coloured in. */ time: number; colors: [left: string, right: string] }
+export interface Drawing { piece: number; /** Which way it is coloured in. */ time: number; colors: [left: string, right: string]; /** Whether it is on something black, where the lines of a black side are white. */ onBlack?: boolean }
 
 const blank = (width = WIDE * FINE) => Object.assign(document.createElement('canvas'), { width, height: HIGH * FINE })
 
@@ -39,7 +39,7 @@ export const fetchCrayon = () => Promise.all(SHEETS.map(async (url, piece) => {
 }))
 
 /** A piece without a face, in its colours, or null while its sheet is still on its way. */
-export function colourIn({ piece, time, colors }: Drawing): HTMLCanvasElement | null {
+export function colourIn({ piece, time, colors, onBlack }: Drawing): HTMLCanvasElement | null {
   const sheet = sheets[piece].value
   if (!sheet) return null
   const out = blank(), ctx = out.getContext('2d')!, one = blank(), pen = one.getContext('2d')!
@@ -55,13 +55,24 @@ export function colourIn({ piece, time, colors }: Drawing): HTMLCanvasElement | 
     if (color !== PAPER) crayon(cell, color)
   })
   crayon(0, LINES)
+  if (onBlack && colors.includes(BLACK)) {
+    // Only the lines around the black part of the piece are left.
+    pen.globalCompositeOperation = 'copy'; pen.drawImage(sheet, 0, 0)
+    const part = blank(), mask = part.getContext('2d')!
+    mask.scale(FINE, FINE); mask.translate(-LEFT, -TOP); mask.lineWidth = 5; mask.lineJoin = 'round'
+    if (colors[0] === colors[1]) mask.fillRect(LEFT, TOP, WIDE, HIGH)
+    else { const side = new Path2D(art.pieces[piece].sides[colors.indexOf(BLACK)]); mask.fill(side); mask.stroke(side) }
+    pen.globalCompositeOperation = 'destination-in'; pen.drawImage(part, 0, 0)
+    pen.globalCompositeOperation = 'source-in'; pen.fillStyle = PAPER; pen.fillRect(0, 0, one.width, one.height)
+    ctx.drawImage(one, 0, 0)
+  }
   return out
 }
 
 const pictures = new Map<string, Signal<string | null>>()
 /** The address of a picture of that piece, or null until there is one. Everyone who looks the same shares it. */
 export function pictureOf(drawing: Drawing): string | null {
-  const key = [drawing.piece, drawing.time, ...drawing.colors].join()
+  const key = [drawing.piece, drawing.time, ...drawing.colors, drawing.onBlack && drawing.colors.includes(BLACK)].join()
   const known = pictures.get(key)
   if (known) return known.value
   const drawn = colourIn(drawing)
