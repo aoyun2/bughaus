@@ -70,7 +70,7 @@ function Team({ session, team, sent, move, onPerson, onSelf }: { session: Sessio
 }
 
 /** Whoever is not on a team: a small crowd under the page, like the one on the home page. Those who wait for a place stand in front, in order. */
-function Watchers({ session, sent, onPerson }: { session: Session; sent: Record<string, Sent | undefined>; onPerson?: (person: Person, by: Element) => void }) {
+function Watchers({ session, sent, onPerson, onShuffle }: { session: Session; sent: Record<string, Sent | undefined>; onPerson?: (person: Person, by: Element) => void; onShuffle?: () => void }) {
   const room = session.room.value!, seat = session.seat.value, me = session.me.value, waiting = room.line.includes(me), [named, call] = useState<string | null>(null)
   const people = [...room.line.flatMap(id => session.person(id) ?? []), ...room.people.filter(p => p.seat === null && !room.line.includes(p.id) && p.online)], line = (join: boolean) => session.send({ t: 'line', join })
   useEffect(() => {
@@ -84,7 +84,8 @@ function Watchers({ session, sent, onPerson }: { session: Session; sent: Record<
       return <li key={person.id} data-person={person.id} data-spot="watching"><Poke face={person.face} crowned={leads(room, person)} name={open ? `Options for ${person.name}` : person.name} onOpen={open ?? (() => call(person.id))} away={!person.online} sent={sent[person.id] ?? null} />
         {named === person.id && <span class="bubble name-tag">{person.name}</span>}</li>
     })}</ul>
-    <div>{people.length > 0 && <p>{[room.line.length > 0 && `${room.line.length} next in line`, people.length > room.line.length && `${people.length - room.line.length} watching`].filter(Boolean).join(', ')}</p>}
+    <div>{onShuffle && <button type="button" class="link shuffle" onClick={onShuffle}>Shuffle<span> teams</span></button>}
+      {people.length > 0 && <p>{[room.line.length > 0 && `${room.line.length} next in line`, people.length > room.line.length && `${people.length - room.line.length} watching`].filter(Boolean).join(', ')}</p>}
       {seat !== null ? <button type="button" class="link" onClick={() => session.send({ t: 'seat', seat: null })}>Just watch</button>
         : waiting ? <button type="button" class="link" onClick={() => line(false)}>Just watch</button>
         : <button type="button" class="link" onClick={() => line(true)}>Play</button>}</div>
@@ -264,6 +265,8 @@ export function Lobby({ session, side, onRules, onPerson, onSelf }: { session: S
   useEffect(() => {
     if (movable && !readStored(DRAGGED)) session.hint(host ? 'Drag players to swap seats' : config.boards === 3 ? 'Drag onto a teammate to swap places' : 'Drag onto your partner to swap colours')
   }, [movable, host])
+  // The host has a button for it between the teams, or a link in the last row on an upright phone, where "vs" is alone between them.
+  const shuffle = host ? () => session.send({ t: 'shuffle' }) : undefined
   return <section class="lobby" data-way={way.last} data-boards={config.boards} aria-label="Lobby">
     <div class="lobby-main" ref={page}>
       <nav><button type="button" class="round named" onClick={() => go({ page: 'home' })}><Icon name="leave" />Leave</button>{!inviting && <Invite code={code} as="round named" />}<SettingsButton /></nav>
@@ -271,12 +274,12 @@ export function Lobby({ session, side, onRules, onPerson, onSelf }: { session: S
         // The room goes on the public list, where anyone online can take a seat.
         <button type="button" class="link" onClick={() => session.send({ t: 'listed', listed: !listed })}>{listed ? 'Make private' : 'Make public'}</button>}</header>
       <div class="teams">{([0, 1] as TeamNumber[]).map(team => <Fragment key={team}>
-        {team > 0 && <div class="versus"><span aria-hidden="true">vs</span>{host && <button type="button" class="icon-button round" aria-label="Shuffle teams" title="Shuffle teams" onClick={() => session.send({ t: 'shuffle' })}><Icon name="shuffle" /></button>}</div>}
+        {team > 0 && <div class="versus"><span aria-hidden="true">vs</span>{shuffle && <button type="button" class="icon-button round" aria-label="Shuffle teams" title="Shuffle teams" onClick={shuffle}><Icon name="shuffle" /></button>}</div>}
         <Team session={session} team={team} sent={sent} move={move} onPerson={onPerson} onSelf={onSelf} /></Fragment>)}</div>
       {!side && <div class="box table-talk"><Talk session={session} /></div>}
       <SetupRules room={room} host={host && !pairing} onOpen={onRules} />
       {inviting ? <Invite code={code} as="button main" /> : !pairing && <Ready session={session} label="Ready" />}
-      <Watchers session={session} sent={sent} onPerson={pairing ? undefined : onPerson} />
+      <Watchers session={session} sent={sent} onPerson={pairing ? undefined : onPerson} onShuffle={shuffle} />
     </div>
     {side && <div class="docked box"><Talk session={session} /></div>}
   </section>
