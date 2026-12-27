@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { partsOf } from '../../shared/protocol'
-import { BLACK, colourIn, HIGH, LEFT, PAPER, pictureOf, TIMES, TOP, WIDE } from '../art/crayon'
+import { colourIn, HIGH, LEFT, PAPER, pictureOf, TIMES, TOP, WIDE } from '../art/crayon'
 import crownUrl from '../art/crayon/crown.webp'
 import art from '../art/parts.json'
 import { Acting, type Sent } from './Emote'
@@ -22,8 +22,8 @@ export const Part = ({ name, x = 0, y = 0, size = 1, color }: { name: string; x?
 /** The height the pieces stand at, on their square of 45. */
 export const FLOOR = 40
 const PIECES = ['P', 'R', 'B', 'Q', 'K', 'N']
-/** The two halves of a piece, in red, yellow, black and white. The yellow is that of the dark squares, which is deeper than the table. */
-const WHITE = PAPER, GOLD = '#f5a50c'
+/** The two halves of a piece, in red, yellow, black and white. The yellow is that of the dark squares, which is deeper than the table. Black is rubbed on lightly, so that the lines of a face and a black nameplate can be told from it. */
+const WHITE = PAPER, GOLD = '#f5a50c', BLACK = '#6b655b'
 const PAINTS: [left: string, right: string][] = [[WHITE, WHITE], [RED, RED], [GOLD, GOLD], [WHITE, RED], [GOLD, WHITE], [RED, GOLD], [BLACK, WHITE], [GOLD, RED], [BLACK, BLACK], [WHITE, GOLD], [RED, WHITE], [WHITE, BLACK]]
 
 export type Eye = 'almond' | 'ring' | 'lashes' | 'lid' | 'shut' | 'spot' | 'happy' | 'cross' | 'cross_left' | 'cross_right' | 'sad_left' | 'sad_right' | 'side' | 'wide' | 'squeeze_left' | 'squeeze_right' | 'held_left' | 'held_right'
@@ -87,10 +87,6 @@ export function paint(ctx: CanvasRenderingContext2D, face: number) {
   if (drawn) { ctx.imageSmoothingQuality = 'high'; ctx.drawImage(drawn, LEFT, TOP, WIDE, HIGH) }
   else { fill(it.shape, PAPER); it.sides.forEach((side, i) => fill(side, it.paint[i])); part(`${it.letter}-line`) }
   features(INK)
-  // On black the face is white.
-  const dark = new Path2D()
-  it.paint.forEach((color, i) => { if (color === BLACK) dark.addPath(new Path2D(it.sides[i])) })
-  if (it.paint.includes(BLACK)) { ctx.clip(dark); features(PAPER) }
   ctx.restore()
 }
 
@@ -107,12 +103,10 @@ function Body({ it: { letter, shape, sides, paint, drawing } }: { it: ReturnType
 export interface Pose { face: number; look?: Look; /** With a larger face, so that the expression can be read in a small picture. */ large?: boolean; /** Drawn in the space of the face, whose middle is (0, 0) and which goes about nine units to each side. */ children?: ComponentChildren }
 /** A player's character: a chess piece as a child would draw it. The number says which, so that everyone sees the same one. */
 export function Critter({ face, look = {}, large, children }: Pose) {
-  const it = parts(face), [clip] = useState(() => `piece-${++clips}`), { x, y } = it.at, size = large ? largeSize(it) : it.at.size
+  const it = parts(face), { x, y } = it.at, size = large ? largeSize(it) : it.at.size
   return <><g transform={it.flip ? MIRROR : undefined}>
     <Body it={it} />
     <Features it={it} look={look} large={large} />
-    {/* On black the face is white. */}
-    {it.paint.includes(BLACK) && <><clipPath id={clip}>{it.sides.map((side, i) => it.paint[i] === BLACK && <path key={i} d={side} />)}</clipPath><g clip-path={`url(#${clip})`}><Features it={it} look={look} color={PAPER} large={large} /></g></>}
     </g>{children && <g transform={`translate(${x} ${y}) scale(${size})`}>{children}</g>}</>
 }
 

@@ -16,10 +16,8 @@ const FINE = 12, DUST = 16
 /** How many ways there are to colour a piece in. */
 export const TIMES = 2
 
-export const PAPER = '#fffdf6', BLACK = '#25211b'
+export const PAPER = '#fffdf6'
 const LINES = '#17140f'
-/** Under black there is dark grey, because a white face could not be told from the white of the paper. */
-const RUBBED = '#4b453c'
 
 export interface Drawing { piece: number; /** Which way it is coloured in. */ time: number; colors: [left: string, right: string] }
 
@@ -51,7 +49,6 @@ export function colourIn({ piece, time, colors }: Drawing): HTMLCanvasElement | 
   ctx.save(); ctx.scale(FINE, FINE); ctx.translate(-LEFT, -TOP); ctx.fillStyle = PAPER; ctx.fill(new Path2D(art.pieces[piece].shape)); ctx.restore()
   colors.forEach((color, side) => {
     const cell = 1 + time * 2 + side
-    if (color === BLACK) for (let i = 0; i < 4; i++) crayon(cell, RUBBED)
     if (color !== PAPER) crayon(cell, color)
   })
   crayon(0, LINES)
