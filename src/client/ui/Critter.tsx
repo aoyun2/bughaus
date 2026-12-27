@@ -122,18 +122,16 @@ export function Critter({ face, look = {}, large, small, children }: Pose) {
 /** Tears that run down from the eyes, in the space of a face. */
 export const Tears = () => <g class="tears"><Part name="tear" x={-5.6} y={2.8} size={1} /><Part name="tear" x={5.8} y={3.2} size={1} /></g>
 
-/** Where a crown sits on each piece. That of a king is larger, so that it covers his cross. */
 /** Where the crown sits on each piece, and its size. */
-const HEADS: Record<string, { at: Point; size: number }> = { P: { at: [22, 6.4], size: .84 }, R: { at: [22.8, 7], size: .9 }, B: { at: [24, 9.4], size: .84 }, N: { at: [17.4, 6.9], size: .84 }, Q: { at: [24.4, 14.6], size: .8 }, K: { at: [22.5, 13.1], size: .98 } }
+const HEADS: Record<string, { at: Point; size: number; lean?: number }> = { P: { at: [22, 6.4], size: .84 }, R: { at: [22.8, 7], size: .9 }, B: { at: [24, 9.4], size: .84 }, N: { at: [17.4, 6.9], size: .84 }, Q: { at: [22.2, 15], size: .8, lean: 14 }, K: { at: [22.5, 13.1], size: .98 } }
 /** All but the ball of a bishop and the cross of a king, which would show in the gaps of the crown. */
 const BARE: Record<string, string> = { B: 'M-20-20H65V65H-20zM19-20V6.6H30V-20z', K: 'M-20-20H65V65H-20zM16-20V10.6H31.5V-20z' }
 let clips = 0
-/** A character with the crown of a host. It is on the head, but it is inside the tower of a rook, and the middle spike of a queen goes up through it. */
+/** A character with the crown of a host. It is on the head, but it is inside the tower of a rook, and it hangs on the middle spike of a queen, which comes out between two of its points. */
 export function Crowned({ face, children }: { face: number; children: ComponentChildren }) {
-  const { letter, flip } = parts(face), { at: [x, y], size } = HEADS[letter], [clip] = useState(() => `bare-${++clips}`), place = `translate(${flip ? 45 - x : x} ${y}) scale(${size})`
-  const picture = <image href={crownUrl} x={-13} y={-15} width={26} height={20} />, crown = <g transform={place}>{picture}</g>
+  const { letter, flip } = parts(face), { at: [x, y], size, lean = 0 } = HEADS[letter], [clip] = useState(() => `bare-${++clips}`), place = `translate(${flip ? 45 - x : x} ${y}) rotate(${flip ? lean : -lean}) scale(${size})`
+  const crown = <image href={crownUrl} x={-13} y={-15} width={26} height={20} transform={place} />
   if (letter === 'R') return <>{crown}{children}</>
-  if (letter === 'Q') return <>{crown}{children}<g transform={place}><svg x={-13} y={-2.5} width={26} height={7.5} viewBox="-13 -2.5 26 7.5">{picture}</svg></g></>
   if (!BARE[letter]) return <>{children}{crown}</>
   return <><clipPath id={clip}><path clip-rule="evenodd" d={BARE[letter]} transform={flip ? MIRROR : undefined} /></clipPath><g clip-path={`url(#${clip})`}>{children}</g>{crown}</>
 }
