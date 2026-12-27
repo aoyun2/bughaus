@@ -254,16 +254,16 @@ export function Lobby({ session, side, onRules, onPerson, onSelf }: { session: S
   /** The host can put anyone anywhere. Everyone else can take a free seat, or change places with a partner. */
   const move: Move = (person, seat) => {
     if (person.seat === seat) return undefined
-    if (host && !pairing) return () => session.place(person, seat, { t: 'place', id: person.id, seat })
+    if (host) return () => session.place(person, seat, { t: 'place', id: person.id, seat })
     const partner = person.seat !== null && teamOf(person.seat) === teamOf(seat)
     return person.id === session.me.value && (partner || !session.at(seat)) ? () => session.place(person, seat, { t: 'seat', seat }) : undefined
   }
   useDrag(session, page, useHops(page), move)
-  // When every seat is taken, the chat says how to change places.
-  const seated = session.seat.value !== null, full = !missing && !pairing
+  // The chat says how to change places: to the host once there is someone to move, and to the others when every seat is taken.
+  const seated = session.seat.value !== null, movable = host ? room.people.some(p => p.id !== session.me.value && p.seat !== null && p.online) : seated && !missing && !pairing
   useEffect(() => {
-    if (full && (host || seated) && !readStored(DRAGGED)) session.hint(host ? 'Drag players to swap seats' : config.boards === 3 ? 'Drag onto a teammate to swap places' : 'Drag onto your partner to swap colours')
-  }, [full, host, seated])
+    if (movable && !readStored(DRAGGED)) session.hint(host ? 'Drag players to swap seats' : config.boards === 3 ? 'Drag onto a teammate to swap places' : 'Drag onto your partner to swap colours')
+  }, [movable, host])
   return <section class="lobby" data-way={way.last} data-boards={config.boards} aria-label="Lobby">
     <div class="lobby-main" ref={page}>
       <nav><button type="button" class="round named" onClick={() => go({ page: 'home' })}><Icon name="leave" />Leave</button>{!inviting && <Invite code={code} as="round named" />}<SettingsButton /></nav>
@@ -271,7 +271,7 @@ export function Lobby({ session, side, onRules, onPerson, onSelf }: { session: S
         // The room goes on the public list, where anyone online can take a seat.
         <button type="button" class="link" onClick={() => session.send({ t: 'listed', listed: !listed })}>{listed ? 'Make private' : 'Make public'}</button>}</header>
       <div class="teams">{([0, 1] as TeamNumber[]).map(team => <Fragment key={team}>
-        {team > 0 && <div class="versus"><span aria-hidden="true">vs</span>{host && !pairing && <button type="button" class="icon-button round" aria-label="Shuffle teams" title="Shuffle teams" onClick={() => session.send({ t: 'shuffle' })}><Icon name="shuffle" /></button>}</div>}
+        {team > 0 && <div class="versus"><span aria-hidden="true">vs</span>{host && <button type="button" class="icon-button round" aria-label="Shuffle teams" title="Shuffle teams" onClick={() => session.send({ t: 'shuffle' })}><Icon name="shuffle" /></button>}</div>}
         <Team session={session} team={team} sent={sent} move={move} onPerson={onPerson} onSelf={onSelf} /></Fragment>)}</div>
       {!side && <div class="box table-talk"><Talk session={session} /></div>}
       <SetupRules room={room} host={host && !pairing} onOpen={onRules} />
