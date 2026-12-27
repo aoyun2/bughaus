@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { partsOf } from '../../shared/protocol'
 import { allDrawn, HIGH, LEFT, PAPER, pictureOf, spriteOf, TIMES, TOP, WIDE } from '../art/crayon'
 import crownUrl from '../art/crayon/crown.webp'
-import queensUrl from '../art/crayon/crown-queen.webp'
 import art from '../art/parts.json'
 import { Acting, type Sent } from './Emote'
 import { squash } from './moves'
@@ -125,19 +124,16 @@ export function Critter({ face, look = {}, large, small, children }: Pose) {
 export const Tears = () => <g class="tears"><Part name="tear" x={-5.6} y={2.8} size={1} /><Part name="tear" x={5.8} y={3.2} size={1} /></g>
 
 /** Where a crown sits on each piece. That of a king is larger, so that it covers his cross. */
-const HEADS: Record<string, Point> = { P: [22, 6.4], R: [22.8, 8.6], B: [24, 9.4], N: [17.4, 6.9], Q: [23.8, 13.4], K: [22.5, 11.8] }
-/** A crown on the head of a piece. The middle spike of a queen goes through hers: it is the middle point of the crown, in front of the others and behind the band. */
+const HEADS: Record<string, Point> = { P: [22, 6.4], R: [22.8, 11], B: [24, 9.4], N: [17.4, 6.9], Q: [23.8, 13.4], K: [22.5, 11.8] }
+/** A crown on the head of a piece. It covers the middle spike of a queen, which `underCrown` cuts off above it. */
 export function Crown({ face }: { face: number }) {
-  const it = parts(face), { letter, flip } = it, [clip] = useState(() => `spike-${++clips}`), [x, y] = HEADS[letter], size = letter === 'K' ? .98 : .84
-  const crown = <image href={letter === 'Q' ? queensUrl : crownUrl} x={-13} y={-15} width={26} height={20} transform={`translate(${flip ? 45 - x : x} ${y}) scale(${size})`} />
+  const { letter, flip } = parts(face), [x, y] = HEADS[letter], size = letter === 'K' ? .98 : letter === 'Q' ? .96 : .84
+  const crown = <image href={crownUrl} x={-13} y={-15} width={26} height={20} transform={`translate(${flip ? 45 - x : x} ${y}) scale(${size})`} />
   // Under the crown of a king is the dip in his head, which would leave two small holes.
-  if (letter === 'K') return <><path d="M18 11.4H28L23 14.6z" fill={INK} transform={flip ? MIRROR : undefined} />{crown}</>
-  if (letter !== 'Q') return crown
-  // The band is drawn over the foot of the spike, so that no cut shows.
-  return <>{crown}<clipPath id={clip}><path d={`M14-6H31V${y - 1.5 * size}H14z`} /></clipPath>
-    <g clip-path={`url(#${clip})`}><g transform={flip ? MIRROR : undefined}><Body it={it} /></g></g>
-    <clipPath id={`${clip}-band`}><path d={`M0 ${y - 2.7 * size}H45V45H0z`} /></clipPath><g clip-path={`url(#${clip}-band)`}>{crown}</g></>
+  return letter === 'K' ? <><path d="M18 11.4H28L23 14.6z" fill={INK} transform={flip ? MIRROR : undefined} />{crown}</> : crown
 }
+/** All of the space of a character but the middle spike of a queen, as far as it would stick out above her crown. */
+const underCrown = 'M-20-20H65V65H-20zM17-20V12.6H31V-20z'
 
 /** Deals out the ways to stand about, so that characters next to each other never do the same thing at the same time. */
 let dealt = Math.floor(Math.random() * 7)
@@ -149,10 +145,10 @@ function nextIdle() {
 
 /** A character on its own. `mood` is how it takes the result of a game. */
 export function Portrait({ face, look, mood, shadow, crowned, small }: { face: number; /** Less than about 45 px wide. */ small?: boolean; /** The host wears a crown. */ crowned?: boolean; /** An expression instead of their own. */ look?: Look; mood?: 'won' | 'lost'; /** Only its shape, for a player who is not here yet. */ shadow?: boolean }) {
-  const { shape, letter, flip, tilt, wide } = parts(face), [idle] = useState(nextIdle), piece = shadow ? <g transform={flip ? MIRROR : undefined}><path d={shape} fill={INK} /><Part name={`${letter}-line`} /></g>
+  const { shape, letter, flip, tilt, wide } = parts(face), [idle] = useState(nextIdle), [clip] = useState(() => `crowned-${++clips}`), piece = shadow ? <g transform={flip ? MIRROR : undefined}><path d={shape} fill={INK} /><Part name={`${letter}-line`} /></g>
     : mood === 'lost' ? <Critter face={face} look={LOOKS.bawling}><Tears /></Critter> : <Critter face={face} small={small} look={look ?? (mood && LOOKS.laughing)} />
   return <svg class="critter" data-mood={mood} data-shadow={shadow} data-idle={idle.kind} style={idle.style} viewBox="-1 -3 47 46" aria-hidden="true">
-    <Move at={[22.5, FLOOR]} as="stand"><g transform={`translate(22.5 ${FLOOR}) rotate(${tilt.toFixed(1)}) scale(${wide.toFixed(3)} ${(2 - wide).toFixed(3)}) translate(-22.5 ${-FLOOR})`}>{piece}{crowned && <Crown face={face} />}</g></Move>
+    <Move at={[22.5, FLOOR]} as="stand"><g transform={`translate(22.5 ${FLOOR}) rotate(${tilt.toFixed(1)}) scale(${wide.toFixed(3)} ${(2 - wide).toFixed(3)}) translate(-22.5 ${-FLOOR})`}>{crowned && letter === 'Q' ? <><clipPath id={clip}><path clip-rule="evenodd" d={underCrown} transform={flip ? MIRROR : undefined} /></clipPath><g clip-path={`url(#${clip})`}>{piece}</g></> : piece}{crowned && <Crown face={face} />}</g></Move>
   </svg>
 }
 
