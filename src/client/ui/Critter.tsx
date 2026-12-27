@@ -2,7 +2,6 @@ import type { ComponentChildren } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { partsOf } from '../../shared/protocol'
 import art from '../art/parts.json'
-import sheetUrl from '../art/parts.webp'
 import { Acting, type Sent } from './Emote'
 import { squash } from './moves'
 
@@ -13,13 +12,11 @@ export type Point = [x: number, y: number]
 /** Something the stylesheet moves. It turns and grows around `at`. */
 export const Move = ({ at: [x, y], as, children }: { at: Point; as: string; children?: ComponentChildren }) => <g transform={`translate(${x} ${y})`}><g class={as}><g transform={`translate(${-x} ${-y})`}>{children}</g></g></g>
 
-/** A part with its own (0, 0) at `x`, `y`. What is in one colour is a path, and the rest is on a sheet of pictures. */
-export function Part({ name, x = 0, y = 0, size = 1, color = INK }: { name: string; x?: number; y?: number; size?: number; color?: string }) {
-  const path = (art.paths as Record<string, string>)[name]
-  if (path) return <path d={path} fill={color} transform={`translate(${x} ${y}) scale(${size})`} />
-  const [left, top, width, height, x0, y0, x1, y1] = (art.parts as Record<string, number[]>)[name]
-  return <svg x={x + x0 * size} y={y + y0 * size} width={(x1 - x0) * size} height={(y1 - y0) * size} viewBox={`${left} ${top} ${width} ${height}`} preserveAspectRatio="none"><image href={sheetUrl} width={art.size[0]} height={art.size[1]} /></svg>
-}
+type Layers = [color: string, path: string][]
+const PARTS = art.parts as unknown as Record<string, Layers>
+/** A part with its own (0, 0) at `x`, `y`. It is made of paths, so it is sharp at any size. `color` is for one that has a single colour. */
+export const Part = ({ name, x = 0, y = 0, size = 1, color }: { name: string; x?: number; y?: number; size?: number; color?: string }) =>
+  <g transform={`translate(${x} ${y}) scale(${size})`}>{PARTS[name].map(([own, path], i) => <path key={i} d={path} fill={color ?? own} />)}</g>
 
 /** The height the pieces stand at, on their square of 45. */
 export const FLOOR = 40
@@ -37,8 +34,8 @@ const MOUTHS: Mouth[] = ['lips', 'smile', 'teeth', 'zigzag', 'small', 'slant', '
 /** Where the eyes go. Neither side is ever quite level with the other. */
 const PLACES: [left: Point, right: Point][] = [[[-5, -2.6], [4.9, -2]], [[-5, -1.8], [4.9, -2.8]], [[-4.8, -3.1], [5, -2]]]
 
-/** The colour on one side. Black has no gaps, because a white face could not be told from them. */
-const onSide = ({ solid, coloured }: { solid: string; coloured: string }, color: string) => (color === BLACK ? solid : coloured)
+/** What the crayon missed on black. It is not white there, because a white face could not be told from it. */
+const RUBBED = '#4b453c'
 
 /** What the number of a character stands for. */
 export function parts(number: number) {
@@ -47,7 +44,7 @@ export function parts(number: number) {
   // How a piece stands also follows from its number: which way it faces, how far it leans and how wide it is. So does how it was coloured in. Another face or colour does not change that.
   const chance = (Math.imul(piece + place * 6 + 1, 0x9e3779b1) >>> 0) / 2 ** 32, flip = chance < .5, tilt = (chance * 16 % 1 - .5) * 17, wide = .92 + (chance * 256 % 1) * .18
   // A horse is drawn from the side, so it has one eye, and its mouth is on its muzzle.
-  return { letter, shape, /** The two sides, each coloured in with a crayon that does not quite follow the lines. */ sides: colour[(eyes + nose + mouth) % colour.length].map(([solid, gaps]) => ({ solid, coloured: solid + gaps })), paint: PAINTS[paint], eyes: EYES[eyes], nose: NOSES[nose], mouth: MOUTHS[mouth], place: PLACES[place], side: letter === 'N', flip, tilt, wide, drawn: { x, y, size }, /** The middle of the face as it is seen. */ at: { x: flip ? 45 - x : x, y, size } }
+  return { letter, shape, /** The two sides, each coloured in with a crayon that does not quite follow the lines. */ sides: colour[(eyes + nose + mouth) % colour.length], paint: PAINTS[paint], eyes: EYES[eyes], nose: NOSES[nose], mouth: MOUTHS[mouth], place: PLACES[place], side: letter === 'N', flip, tilt, wide, drawn: { x, y, size }, /** The middle of the face as it is seen. */ at: { x: flip ? 45 - x : x, y, size } }
 }
 
 /** An expression instead of a character's own. */
@@ -58,7 +55,7 @@ export const LOOKS = {
   judging: { eyes: ['side', 'side'] }, haw: { eyes: ['happy', 'happy'], mouth: 'haw' }, holding: { eyes: ['squeeze_left', 'squeeze_right'], mouth: 'purse' }, fine: { eyes: ['wide', 'wide'], mouth: 'grin' },
 } satisfies Record<string, Look>
 
-function Features({ it, look, color, large }: { it: ReturnType<typeof parts>; look: Look; color: string; large?: boolean }) {
+function Features({ it, look, color, large }: { it: ReturnType<typeof parts>; look: Look; color?: string; large?: boolean }) {
   const [left, right] = look.eyes ?? it.eyes, mouth = look.mouth ?? it.mouth, { x, y } = it.drawn, size = large && !it.side ? largeSize(it) : it.drawn.size
   if (it.side) return <g transform={`translate(${x} ${y}) scale(${size})`}><Part name={`eye-${left}`} color={color} x={large ? .6 : -.6} y={-2.6} size={large ? 1.95 : 1.35} /><Part name={`mouth-${mouth}`} color={color} x={large ? -9.4 : -10.4} y={10.4} size={large ? 1.45 : .95} /></g>
   const [[lx, ly], [rx, ry]] = it.place
@@ -68,13 +65,12 @@ function Features({ it, look, color, large }: { it: ReturnType<typeof parts>; lo
 }
 
 /** The same drawing on a canvas, for places that show very many characters. It covers the square from (-1, -3) to (46, 43). */
-export function paint(ctx: CanvasRenderingContext2D, sheet: CanvasImageSource, face: number) {
-  const it = parts(face), sides = it.sides.map((side, i) => new Path2D(onSide(side, it.paint[i])))
-  const part = (name: string, x = 0, y = 0, size = 1, color = INK) => {
-    const path = (art.paths as Record<string, string>)[name]
-    if (path) { ctx.save(); ctx.translate(x, y); ctx.scale(size, size); ctx.fillStyle = color; ctx.fill(new Path2D(path)); ctx.restore(); return }
-    const [sx, sy, width, height, x0, y0, x1, y1] = (art.parts as Record<string, number[]>)[name]
-    ctx.drawImage(sheet, sx, sy, width, height, x + x0 * size, y + y0 * size, (x1 - x0) * size, (y1 - y0) * size)
+export function paint(ctx: CanvasRenderingContext2D, face: number) {
+  const it = parts(face), fill = (path: string, color: string) => { ctx.fillStyle = color; ctx.fill(new Path2D(path)) }
+  const part = (name: string, x = 0, y = 0, size = 1, color?: string) => {
+    ctx.save(); ctx.translate(x, y); ctx.scale(size, size)
+    for (const [own, path] of PARTS[name]) fill(path, color ?? own)
+    ctx.restore()
   }
   const features = (color: string) => {
     const [one, two] = it.eyes, { x, y, size } = it.drawn
@@ -89,13 +85,15 @@ export function paint(ctx: CanvasRenderingContext2D, sheet: CanvasImageSource, f
   ctx.save()
   ctx.translate(22.5, FLOOR); ctx.rotate(it.tilt * Math.PI / 180); ctx.scale(it.wide, 2 - it.wide); ctx.translate(-22.5, -FLOOR)
   if (it.flip) { ctx.translate(45, 0); ctx.scale(-1, 1) }
-  ctx.fillStyle = PAPER; ctx.fill(new Path2D(it.shape))
-  it.paint.forEach((color, i) => { ctx.fillStyle = color; if (color !== WHITE) ctx.fill(sides[i]) })
-  part(`${it.letter}-wax`); part(`${it.letter}-line`)
+  fill(it.shape, PAPER)
+  it.sides.forEach(([solid, gaps], i) => {
+    if (it.paint[i] === BLACK) { fill(solid, BLACK); fill(gaps, RUBBED) } else if (it.paint[i] !== WHITE) fill(solid + gaps, it.paint[i])
+  })
+  part(`${it.letter}-line`)
   features(INK)
   // On black the face is white.
   const dark = new Path2D()
-  it.paint.forEach((color, i) => { if (color === BLACK) dark.addPath(new Path2D(it.sides[i].solid)) })
+  it.paint.forEach((color, i) => { if (color === BLACK) dark.addPath(new Path2D(it.sides[i][0])) })
   if (it.paint.includes(BLACK)) { ctx.clip(dark); features(PAPER) }
   ctx.restore()
 }
@@ -106,7 +104,7 @@ const largeSize = ({ side, at: { size } }: ReturnType<typeof parts>) => (side ? 
 let clips = 0
 /** A piece without a face. The paper is under all of it, and what is white has no colour on it. */
 const Body = ({ it: { letter, shape, sides, paint } }: { it: ReturnType<typeof parts> }) => <>
-  <path d={shape} fill={PAPER} />{sides.map((side, i) => paint[i] !== WHITE && <path key={i} d={onSide(side, paint[i])} fill={paint[i]} />)}<Part name={`${letter}-wax`} /><Part name={`${letter}-line`} />
+  <path d={shape} fill={PAPER} />{sides.map(([solid, gaps], i) => paint[i] === BLACK ? <g key={i}><path d={solid} fill={BLACK} /><path d={gaps} fill={RUBBED} /></g> : paint[i] !== WHITE && <path key={i} d={solid + gaps} fill={paint[i]} />)}<Part name={`${letter}-line`} />
 </>
 export interface Pose { face: number; look?: Look; /** With a larger face, so that the expression can be read in a small picture. */ large?: boolean; /** Drawn in the space of the face, whose middle is (0, 0) and which goes about nine units to each side. */ children?: ComponentChildren }
 /** A player's character: a chess piece as a child would draw it. The number says which, so that everyone sees the same one. */
@@ -114,9 +112,9 @@ export function Critter({ face, look = {}, large, children }: Pose) {
   const it = parts(face), [clip] = useState(() => `piece-${++clips}`), { x, y } = it.at, size = large ? largeSize(it) : it.at.size
   return <><g transform={it.flip ? MIRROR : undefined}>
     <Body it={it} />
-    <Features it={it} look={look} color={INK} large={large} />
+    <Features it={it} look={look} large={large} />
     {/* On black the face is white. */}
-    {it.paint.includes(BLACK) && <><clipPath id={clip}>{it.sides.map((side, i) => it.paint[i] === BLACK && <path key={i} d={side.solid} />)}</clipPath><g clip-path={`url(#${clip})`}><Features it={it} look={look} color={PAPER} large={large} /></g></>}
+    {it.paint.includes(BLACK) && <><clipPath id={clip}>{it.sides.map((side, i) => it.paint[i] === BLACK && <path key={i} d={side[0]} />)}</clipPath><g clip-path={`url(#${clip})`}><Features it={it} look={look} color={PAPER} large={large} /></g></>}
     </g>{children && <g transform={`translate(${x} ${y}) scale(${size})`}>{children}</g>}</>
 }
 

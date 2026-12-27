@@ -1,7 +1,7 @@
 """
 Draws all of the site's art and prints it in ink. Run it from the top of the repository: `python3 art/make.py`, or with the names of the steps to run.
 
-It writes the sheet of parts that characters and emotes are put together from, the blocks behind buttons and cards and the small icons
+It writes the parts that characters and emotes are put together from, the blocks behind buttons and cards and the small icons
 (src/client/art/), the heading font and the app icon.
 It needs numpy, scipy, opencv, pillow, cairosvg and fonttools.
 """
@@ -37,6 +37,7 @@ def sheet(shape): return np.zeros((*shape, 4), np.float32)
 
 def lay(on, color, alpha):
     """Lays a colour over a picture."""
+    if isinstance(on, Pile): return on.append((color, alpha)) or on
     a = np.clip(alpha, 0, 1)[..., None]
     under = on[..., 3:].copy()
     total = a + under * (1 - a)
@@ -45,27 +46,21 @@ def lay(on, color, alpha):
     return on
 
 
-def grain(shape, shade, seed, many, small=.7, large=2.0):
-    """Dots, more of them where `shade` is higher."""
-    rng, dots = np.random.default_rng(seed), np.zeros(shape, np.uint8)
-    for _ in range(many):
-        x, y = rng.uniform(0, shape[1]), rng.uniform(0, shape[0])
-        if rng.random() < shade[int(y), int(x)]: cv2.circle(dots, (int(x * 16), int(y * 16)), int(rng.uniform(small, large) * 16), 255, -1, cv2.LINE_AA, 4)
-    return dots.astype(np.float32) / 255
-
-
 def picture(array): return Image.fromarray((np.clip(array, 0, 1) * 255 + .5).astype(np.uint8))
 
 
-def crayon(shape, seed, gaps=1.0):
-    """How much of the paper wax crayon covers when it is rubbed to and fro at a slant."""
+def crayon(shape, seed, unit):
+    """How much of the paper wax crayon covers when it is rubbed to and fro at a slant. It skips the hollows of the paper, which its own strokes draw out."""
     h, w = shape
-    side = int(math.hypot(h, w)) + 60
-    streaks = np.random.default_rng(seed).standard_normal((side, side)).astype(np.float32)
-    streaks = cv2.GaussianBlur(streaks, (0, 0), sigmaX=22, sigmaY=1.4)
-    streaks = cv2.warpAffine(streaks / streaks.std(), cv2.getRotationMatrix2D((side / 2, side / 2), 36, 1), (side, side), borderMode=cv2.BORDER_REFLECT)
-    streaks = streaks[(side - h) // 2:(side - h) // 2 + h, (side - w) // 2:(side - w) // 2 + w]
-    return np.clip(1 + gaps * (.55 + .75 * streaks + .5 * smooth_noise(shape, .35, np.random.default_rng(seed + 1))), 0, 1)
+    side, scale = int(math.hypot(h, w)) + 60, unit / 10
+    rng = np.random.default_rng(seed)
+    streaks = cv2.GaussianBlur(rng.standard_normal((side, side)).astype(np.float32), (0, 0), sigmaX=13 * scale, sigmaY=1.15 * scale)
+    tooth = cv2.GaussianBlur(rng.standard_normal((side, side)).astype(np.float32), (0, 0), sigmaX=3.4 * scale, sigmaY=.85 * scale)
+    worn = cv2.GaussianBlur(rng.standard_normal((side, side)).astype(np.float32), (0, 0), 34 * scale)
+    rubbed = .62 * streaks / streaks.std() + .72 * tooth / tooth.std() + .22 * worn / worn.std()
+    rubbed = cv2.warpAffine(rubbed, cv2.getRotationMatrix2D((side / 2, side / 2), 36, 1), (side, side), borderMode=cv2.BORDER_REFLECT)
+    rubbed = rubbed[(side - h) // 2:(side - h) // 2 + h, (side - w) // 2:(side - w) // 2 + w]
+    return np.clip((rubbed + 1.18) * 3 + .5, 0, 1)
 
 
 # The pieces
@@ -84,7 +79,7 @@ FINE = 24
 
 def path(solid, near=.03, box=BOX, unit=FINE, least=.02):
     """The edges of an area, as a path for the areas and one for the holes in them. Holes go round the other way, so that both together leave them empty."""
-    if solid.max() <= 0: return '', ''
+    if solid.max() <= .5: return '', ''
     large = cv2.resize(solid, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
     edges, order = cv2.findContours((large > .5).astype(np.uint8), cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
     out, scale = ['', ''], unit * 2
@@ -144,43 +139,40 @@ def scribble(solid, seed, unit):
 def coloured(piece, seed, unit=UNIT):
     """Both sides of a piece coloured in."""
     whole = fill(areas(piece), BOX, unit)
-    return [scribble(whole * half, seed + i, unit) for i, half in enumerate(halves(piece, unit))]
+    return [scribble(whole * half, seed + i, unit) * crayon(whole.shape, seed + 50 + i, unit) for i, half in enumerate(halves(piece, unit))]
 
 
 TIMES = 2
 """How many ways there are to colour a piece in."""
 
 
-# The sheet of parts
+# The parts
 
-parts: dict[str, tuple[np.ndarray, tuple[float, float, float, float]]] = {}
-paths: dict[str, str] = {}
-"""What is drawn in one colour is a path, so that it is sharp at any size."""
+parts: dict[str, list[tuple[str, str]]] = {}
+"""Each part is a pile of paths, each in one colour, so that it is sharp at any size."""
 
 
-def add(name, array, box): parts[name] = (array, box)
+class Pile(list):
+    """What has been laid on top of each other, a colour at a time."""
+
+
+def add(name, pile, box):
+    parts[name] = [[color, ''.join(path(np.clip(solid, 0, 1).astype(np.float32), box=box, unit=solid.shape[0] / (box[3] - box[1])))] for color, solid in pile if solid.max() > .5]
 
 
 def lines(name, strokes, size, box, color=BLACK, seed=1, unit=12, taper=.8, warp=.5):
     drawn = ink(brush(strokes, size, box, unit, seed, taper), seed, warp)
-    add(name, lay(sheet(drawn.shape), color, drawn), box)
+    add(name, lay(Pile(), color, drawn), box)
 
 
-def blot(name, areas, box, color, seed=1, unit=12, dots=None):
-    solid = ink(fill(areas, box, unit), seed)
-    art = lay(sheet(solid.shape), color, solid)
-    if dots:
-        ramp = np.linspace(.05, .5, solid.shape[0], dtype=np.float32)[:, None] * np.ones_like(solid)
-        lay(art, dots, grain(solid.shape, ramp, seed, solid.size // 90, .8, 2.2) * solid * .8)
-    add(name, art, box)
-    return art
+def blot(areas, box, color, seed=1, unit=12): return lay(Pile(), color, ink(fill(areas, box, unit), seed))
 
 
 def features():
     """The parts of a face."""
     def draw(name, strokes, box, seed, warp, spots=()):
         drawn = np.maximum(brush(strokes, 1.2, box, FINE, seed, .7), fill([loop(*spot) for spot in spots], box, FINE))
-        paths[name] = ''.join(path(ink(drawn, seed, warp, FINE / 12), box=box))
+        add(name, lay(Pile(), BLACK, ink(drawn, seed, warp, FINE / 12)), box)
     for i, (name, nose) in enumerate(NOSES.items()): draw(f'nose-{name}', nose, (-10, -9.5, 10, 5), 60 + i, .8)
     for i, (name, mouth) in enumerate(MOUTHS.items()): draw(f'mouth-{name}', mouth, (-7.5, -4.5, 7.5, 5), 80 + i, .8)
     for i, (name, (strokes, spots)) in enumerate(EYES.items()): draw(f'eye-{name}', strokes, (-5.5, -6.5, 5.5, 5.5), 90 + i, .8, spots)
@@ -188,32 +180,33 @@ def features():
 
 def draw_parts():
     for i, (letter, piece) in enumerate(PIECES.items()):
-        inside = fill(areas(piece), BOX, 16)
-        add(f'{letter}-wax', lay(sheet(inside.shape), PAPER, inside * (1 - crayon(inside.shape, 40 + i, .8))), BOX)
-        paths[f'{letter}-line'] = ''.join(path(outline(piece, 10 + i, unit=FINE)))
+        add(f'{letter}-line', lay(Pile(), BLACK, outline(piece, 10 + i, unit=FINE)), BOX)
     features()
     tear = curve([(0, -3), (1.8, .4), (1.6, 2.6), (0, 3.5), (-1.6, 2.6), (-1.8, .4), (0, -3)])
-    drop = blot('tear', [tear], (-3, -4, 3, 5), PAPER, 14)
+    drop = blot([tear], (-3, -4, 3, 5), PAPER, 14)
     lay(drop, BLACK, ink(brush([[tuple(p) for p in tear]], .8, (-3, -4, 3, 5), 12, 14, .9), 15, .4))
+    add('tear', drop, (-3, -4, 3, 5))
 
     lines('flames', [[(x, 6), (x + lean, 3), (x + lean * 1.6, 0)] for x, lean in ((-15, 1.6), (-7.6, 1), (0, -.3), (7.6, -1), (15, -1.6))], 3, (-19, -3, 19, 9), RED, 33)
     lens = lambda x: curve([(x - 5, -2.6), (x, -3), (x + 5, -2.4), (x + 4.2, 1.8), (x + .3, 3.4), (x - 4, 2), (x - 5, -2.6)])
-    art = blot('shades', [lens(-5.3), lens(5.2), [(-11.5, -3), (11.5, -2.5), (11.5, -1.3), (-11.5, -1.6)]], (-13, -5, 13, 6), BLACK, 37)
+    art = blot([lens(-5.3), lens(5.2), [(-11.5, -3), (11.5, -2.5), (11.5, -1.3), (-11.5, -1.6)]], (-13, -5, 13, 6), BLACK, 37)
     lay(art, PAPER, ink(brush([[(x - 2.2, -1), (x - .6, 1.3)] for x in (-5.3, 5.2)], .9, (-13, -5, 13, 6), 12), 38, .4))
+    add('shades', art, (-13, -5, 13, 6))
     pot = [curve([(-15.6, 3), (-15.4, 9), (-12.5, 16), (-7.5, 18.6), (7.5, 18.6), (12.5, 16), (15.4, 9), (15.6, 3)]), curve([(-18.6, .4), (-18.8, 3.2), (0, 3.9), (18.8, 3.2), (18.6, .4), (0, -.3), (-18.6, .4)])]
-    art = blot('pot', pot, (-21, -3, 21, 21), '#1f1c17', 39)
+    art = blot(pot, (-21, -3, 21, 21), '#1f1c17', 39)
     lay(art, '#7b7872', ink(brush([[(-12, 6.2), (-11.4, 10.5), (-9.5, 14)], [(-17, 1.7), (-6, 1.9)]], 1.1, (-21, -3, 21, 21), 12, 41, .3), 40))
+    add('pot', art, (-21, -3, 21, 21))
     # A brick house with a window, for whoever looks out.
     room, box = [(0, 0), (50, 0), (50, 50), (0, 50)], (0, 0, 50, 50)
     frame = [(10.6, 13), (39.6, 12.4), (39, 39), (11, 39.4)]
     bricks = [[(0, y), (50, y + .3)] for y in (6.5, 13, 19.5, 26, 32.5, 39, 45.5)] + [[(x + 5 * (row % 2), 6.5 * row), (x + 5 * (row % 2), 6.5 * row + 6.5)] for row in range(8) for x in range(-2, 52, 10)]
     outside = 1 - fill([frame], box, 11)
-    art = lay(sheet(outside.shape), RED, fill([room], box, 11) * outside)
-    lay(art, '#b8261a', ink(brush(bricks, .8, box, 11, 48, .9), 48, .4) * outside * .8)
+    art = lay(Pile(), RED, fill([room], box, 11) * outside)
+    lay(art, '#b8261a', ink(brush(bricks, .8, box, 11, 48, .9), 48, .4) * outside)
     lay(art, BLACK, ink(brush([['!', *frame, frame[0]], ['!', (7.6, 40.6), (42.6, 40.2)]], 1.8, box, 11, 49), 49))
     add('window', art, box)
     def solid(name, fills, strokes, size, box, seed):
-        art = sheet((round((box[3] - box[1]) * 12), round((box[2] - box[0]) * 12)))
+        art = Pile()
         for area, color in fills: lay(art, color, fill([area], box, 12))
         add(name, lay(art, BLACK, ink(brush([[tuple(p) if not isinstance(p, str) else p for p in s] for s in strokes], size, box, 12, seed, .85), seed, .5)), box)
     palm = curve([(-9, -4.6), (-6.4, -5.4), (-3.4, -1), (2.6, -.8), (5, -5.4), (7.8, -5), (7.6, .6), (3.6, 4.6), (-3, 4.8), (-7.6, 1.4), (-9, -4.6)])
@@ -245,7 +238,7 @@ def draw_modes():
 
 def draw_icon(name, fills, strokes, box, seed, red=()):
     """One small icon. `red` are strokes in red, on top of the black ones."""
-    art = sheet((480, 480))
+    art = Pile()
     for area, color in fills: lay(art, color, fill([area], box, 12))
     lay(art, BLACK, ink(brush(strokes, 2.1, box, 12, seed, .85), seed, .5))
     if red: lay(art, RED, ink(brush(red, 3.4, box, 12, seed + 1, .85), seed + 1, .5))
@@ -276,28 +269,14 @@ def draw_variants():
     for i, (name, (fills, strokes, red)) in enumerate(icons.items()): draw_icon(f'variant-{name}', fills, strokes, box, 120 + i * 2, red)
 
 
-def pack(width=1600):
-    """Puts the parts on one sheet, the tallest first."""
-    for name, (art, box) in parts.items(): parts[name] = (cv2.resize(art, None, fx=.76, fy=.76, interpolation=cv2.INTER_AREA), box)
-    places, x, y, row = {}, 0, 0, 0
-    order = sorted(parts, key=lambda n: -parts[n][0].shape[0])
-    for name in order:
-        h, w = parts[name][0].shape[:2]
-        if x + w > width: x, y, row = 0, y + row + 4, 0
-        places[name] = (x, y, w, h)
-        x, row = x + w + 4, max(row, h)
-    out = np.zeros((y + row, width, 4), np.float32)
-    for name, (x, y, w, h) in places.items(): out[y:y + h, x:x + w] = parts[name][0]
-    ART.mkdir(exist_ok=True)
-    picture(out).save(ART / 'parts.webp', quality=82, method=6, alpha_quality=60)
+def pack():
+    """Writes down the parts and the pieces."""
     data = {
-        'size': [out.shape[1], out.shape[0]],
-        'parts': {name: [*places[name], *(round(v, 2) for v in parts[name][1])] for name in sorted(parts)},
-        'paths': paths,
-        'pieces': [{'shape': path(fill(areas(p), BOX, FINE))[0], 'colour': [[path(side, .05, least=.06) for side in coloured(p, 200 + 20 * i + 2 * k, FINE)] for k in range(TIMES)], 'face': p['face']} for i, p in enumerate(PIECES[letter] for letter in 'PRBQKN')],
+        'parts': {name: parts[name] for name in sorted(parts)},
+        'pieces': [{'shape': path(fill(areas(p), BOX, FINE))[0], 'colour': [[path(side, .04, least=.035) for side in coloured(p, 200 + 20 * i + 2 * k, FINE)] for k in range(TIMES)], 'face': p['face']} for i, p in enumerate(PIECES[letter] for letter in 'PRBQKN')],
     }
     (ART / 'parts.json').write_text(json.dumps(data, separators=(',', ':')) + '\n')
-    print('parts', out.shape, (ART / 'parts.webp').stat().st_size // 1024, 'KB')
+    print('parts', (ART / 'parts.json').stat().st_size // 1024, 'KB')
 
 
 # Buttons, cards and icons
@@ -452,7 +431,7 @@ def draw_app_icon():
     x, y, k = piece['face']
     inside = fill(areas(piece), BOX)
     art = lay(sheet(inside.shape), PAPER, inside)
-    lay(art, RED, coloured(piece, 300)[1] * crayon(inside.shape, 42))
+    lay(art, RED, coloured(piece, 300)[1])
     lay(art, BLACK, outline(piece, 11, 1.7))
     at = lambda strokes, dx, dy, z: [['!'] * (s[0] == '!') + [(x + (dx + a * z) * k, y + (dy + b * z) * k) for a, b in (s[1:] if s[0] == '!' else s)] for s in strokes]
     lay(art, BLACK, ink(brush(at(EYES['ring'][0], 0, -2, 1.7) + at(MOUTHS['smile'], -9.5, 10.5, 1), 1.5, BOX, seed=3), 5, .6))

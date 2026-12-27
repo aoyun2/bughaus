@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { unpackFaces, type Guest } from '../../shared/protocol'
-import sheetUrl from '../art/parts.webp'
-import { loadImage } from '../board/theme'
 import { animate } from '../scene/ticker'
 import { paint } from './Critter'
 import { ACROSS, DEEP, holds, strayOf } from './standing'
@@ -67,7 +65,7 @@ export function Crowd({ people, more }: { people: Guest[]; more: string }) {
     const node = canvas.current!, ctx = node.getContext('2d')!, ratio = Math.min(3, devicePixelRatio), { size, height } = rows, above = size * ABOVE, cell = Math.ceil(size * ratio)
     if (drawn.current.cell !== cell) drawn.current = { cell, sprites: new Map() }
     const { sprites } = drawn.current, all = fans.current = settle(fans.current, people, unpackFaces(more), performance.now()).slice(0, rows.room), places = all.map((_, i) => placeOf(i, rows, width, spots))
-    let sheet: HTMLImageElement | null = null, ended = false
+    let ended = false
     node.width = width * ratio; node.height = (height + above) * ratio
     ctx.setTransform(ratio, 0, 0, ratio, 0, above * ratio)
     const sprite = (face: number) => {
@@ -76,7 +74,7 @@ export function Crowd({ people, more }: { people: Guest[]; more: string }) {
         made = Object.assign(document.createElement('canvas'), { width: cell, height: cell })
         const to = made.getContext('2d')!
         to.scale(cell / 47, cell / 47); to.translate(1, 3)
-        paint(to, sheet!, face)
+        paint(to, face)
         sprites.set(face, made)
       }
       return made
@@ -105,7 +103,7 @@ export function Crowd({ people, more }: { people: Guest[]; more: string }) {
     }
     let whole = true
     const frame = (now: number) => {
-      if (ended || !sheet) return false
+      if (ended) return false
       const moving = [...movers.current].filter(i => i < all.length)
       // Only the places around those who move are drawn again, unless many do.
       if (whole || moving.length > 14) show(now)
@@ -116,7 +114,7 @@ export function Crowd({ people, more }: { people: Guest[]; more: string }) {
     }
     all.forEach((fan, i) => { if (performance.now() - fan.since < HOP) movers.current.add(i) })
     hop.current = (i, pressed = false) => { all[i].pressed = pressed; all[i].since = performance.now(); all[i].move = (all[i].move + 1 + Math.floor(Math.random() * 4)) % 5; all[i].fresh = false; movers.current.add(i); animate(frame) }
-    void loadImage(sheetUrl).then(image => { sheet = image; animate(frame) })
+    animate(frame)
     // Now and then somebody moves.
     const fidget = setInterval(() => { if (all.length && !document.hidden && !calm.matches) hop.current(Math.floor(Math.random() * all.length)) }, 900)
     return () => { ended = true; clearInterval(fidget) }
