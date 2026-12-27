@@ -126,6 +126,17 @@ describe('lobby', () => {
     room.join(key(3), 'P3', 0); room.join(key(4), 'P4', 0)
     expect(room.state.phase).toBe('playing')
   })
+  it('is the room of its host once a public game is made private', () => {
+    const room = new Room(Room.blank('BCDF', now, { listed: true, auto: true }), host), ids = [0, 1, 2].map(n => room.join(key(n), `P${n}`, 0)!)
+    room.receive(ids[1], { t: 'listed', listed: false })
+    expect(room.state.auto).toBe(true)
+    room.receive(ids[0], { t: 'listed', listed: false }); room.receive(ids[0], { t: 'config', patch: { time: 600 } })
+    expect(room.state.config.time).toBe(600)
+    const last = room.join(key(3), 'P3', 0)!
+    expect(room.state.phase).toBe('lobby')
+    for (const id of [...ids, last]) room.receive(id, { t: 'ready', ready: true })
+    expect(room.state.phase).toBe('playing')
+  })
   it('will not start with an empty seat', () => {
     const room = new Room(Room.blank('BCDF', now, { listed: true }), host), id = room.join(key(0), 'A', 0)!
     room.receive(id, { t: 'ready', ready: true })

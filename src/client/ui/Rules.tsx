@@ -117,10 +117,10 @@ function RoomRules({ config, over, listed, disabled: off, onListed, onChange, on
   </>
 }
 
-/** The room's clock and rules. Everyone can read them, and only the host can change them. `host` is the host's name, null for the host, and empty while nobody is. */
-export function Rules({ room: { config, listed, phase }, host, onListed, onChange, onClose, onThrees }: { onThrees: () => void; room: RoomState; host: string | null; onListed: (listed: boolean) => void; onChange: Change; onClose: () => void }) {
+/** The room's clock and rules. Everyone can read them, and only the host can change them. `host` is the host's name, null for the host, and empty while nobody is. `fixed` says why nobody can change them, in quick play. */
+export function Rules({ room: { config, listed, phase }, host, fixed, onListed, onChange, onClose, onThrees }: { onThrees: () => void; room: RoomState; host: string | null; fixed: string | false; onListed: (listed: boolean) => void; onChange: Change; onClose: () => void }) {
   return <Sheet title="Rules" kind="sheet-rules" onClose={onClose}>
-    {host && <p class="hint">Only {host} can change these.</p>}
-    <RoomRules config={config} over={phase === 'over'} listed={listed} disabled={host !== null} onListed={host === null ? onListed : undefined} onChange={onChange} onThrees={onThrees} />
+    {(fixed || host) && <p class="hint">{fixed || `Only ${host} can change these.`}</p>}
+    <RoomRules config={config} over={phase === 'over'} listed={listed} disabled={host !== null || fixed !== false} onListed={host === null ? onListed : undefined} onChange={onChange} onThrees={onThrees} />
   </Sheet>
 }

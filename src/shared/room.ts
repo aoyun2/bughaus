@@ -207,7 +207,12 @@ export class Room {
         if (lead && idle) this.configure(message.patch)
         return
       case 'listed':
-        if (lead && typeof message.listed === 'boolean') { this.state.listed = message.listed; this.publish() }
+        if (lead && typeof message.listed === 'boolean') {
+          this.state.listed = message.listed
+          // A private room no longer looks for players, so it is the host's from then on, with its rules, and starts when everyone is ready.
+          if (!message.listed) this.state.auto = false
+          this.publish()
+        }
         return
       case 'cover': return this.cover(person, message.seat)
       case 'line': return this.queue(person, message.join === true)

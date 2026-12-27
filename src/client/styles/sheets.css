@@ -31,7 +31,7 @@
 
 .choices{display:flex;flex:none;padding:4px}
 .choices button{min-width:44px;min-height:44px;padding:0 14px;border-radius:calc(var(--r) - 3px);font-size:15px;font-weight:650;color:var(--dim)}
-.choices button:disabled:not([aria-checked=true]){opacity:.6}
+.choices button:disabled:not([aria-checked=true]){opacity:.6}:is(.presets,.variants) button:disabled:not([aria-pressed=true],[aria-checked=true]){opacity:.5}
 .switch{flex:none;position:relative;width:54px;height:44px}
 .switch::before{content:'';position:absolute;inset:7px 0;border:2.5px solid var(--ink);border-radius:calc(var(--r) - 4px);background:var(--card)}
 .switch::after{content:'';position:absolute;left:6px;top:13px;width:18px;height:18px;border-radius:6px;background:var(--ink);transition:transform .1s}

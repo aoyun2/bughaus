@@ -246,10 +246,10 @@ export function SetupRules({ room: { config }, host, onOpen }: { room: RoomState
     {summary && <small>{summary}</small>}<em>{host ? 'Edit' : 'Rules'}</em></button>
 }
 
-/** Who can get into the room. The host chooses, and everyone else can read it. A room of quick play is always public, and says how many it is `finding`. */
+/** Who can get into the room. The host chooses, and everyone else can read it. A room of quick play says how many it is `finding`, until the host makes it private. */
 const Access = ({ listed, finding, onChange }: { listed: boolean; finding?: string; onChange?: (listed: boolean) => void }) => <div class="access">
-  {finding ? <h1>Finding {finding}</h1> : onChange ? <Choices label="Who can join" value={listed} onChange={onChange} options={[{ value: false, label: 'Private' }, { value: true, label: 'Public' }]} /> : <h1>{listed ? 'Public room' : 'Private room'}</h1>}
-  <small>{listed ? 'Anyone can join' : 'Invite only'}</small></div>
+  {onChange ? <Choices label="Who can join" value={listed} onChange={onChange} options={[{ value: false, label: 'Private' }, { value: true, label: 'Public' }]} /> : <h1>{finding ? `Finding ${finding}` : listed ? 'Public room' : 'Private room'}</h1>}
+  <small>{finding && onChange ? `Finding ${finding}` : listed ? 'Anyone can join' : 'Invite only'}</small></div>
 
 /** Before a game: who is on which team, who watches, the rules, and the button that starts it. */
 export function Lobby({ session, side, onRules, onPerson, onSelf }: { session: Session; /** Whether there is room for the chat beside the page. */ side: boolean; onRules: () => void; onPerson?: (person: Person, by: Element) => void; onSelf: () => void }) {
@@ -274,7 +274,7 @@ export function Lobby({ session, side, onRules, onPerson, onSelf }: { session: S
   return <section class="lobby" data-way={way.last} data-boards={config.boards} aria-label="Lobby">
     <div class="lobby-main" ref={page}>
       <nav><button type="button" class="round named" onClick={() => go({ page: 'home' })}><Icon name="leave" />Leave</button>{!inviting && <Invite code={code} as="round named" />}{shuffle}<SettingsButton /></nav>
-      <header><div><strong aria-label={`Room code ${[...code].join(' ')}`}>{code}</strong></div><Access listed={listed} finding={pairing ? more : undefined} onChange={host && !pairing ? open => session.send({ t: 'listed', listed: open }) : undefined} /></header>
+      <header><div><strong aria-label={`Room code ${[...code].join(' ')}`}>{code}</strong></div><Access listed={listed} finding={pairing ? more : undefined} onChange={host ? open => session.send({ t: 'listed', listed: open }) : undefined} /></header>
       <div class="teams">{([0, 1] as TeamNumber[]).map(team => <Fragment key={team}>
         {team > 0 && <div class="versus"><span aria-hidden="true">vs</span>{shuffle}</div>}
         <Team session={session} team={team} sent={sent} move={move} onPerson={onPerson} onSelf={onSelf} /></Fragment>)}</div>

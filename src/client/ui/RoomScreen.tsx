@@ -154,7 +154,7 @@ function Sheets({ session, open, setOpen }: { session: Session; open: Open; setO
   return <>
     {open === 'crowd' && <CrowdSheet session={session} onClose={close} />}
     {open === 'threes' && <ThreesSheet onClose={close} />}
-    {open === 'rules' && <Rules room={room} host={host && !isPairing(room) ? null : isPairing(room) ? '' : session.person(room.host)?.name ?? ''} onListed={listed => session.send({ t: 'listed', listed })} onChange={patch => session.send({ t: 'config', patch })} onThrees={() => setOpen('threes')} onClose={close} />}
+    {open === 'rules' && <Rules room={room} fixed={isPairing(room) && (host ? 'Make the room private to change these.' : 'Quick play has fixed rules.')} host={host ? null : session.person(room.host)?.name ?? ''} onListed={listed => session.send({ t: 'listed', listed })} onChange={patch => session.send({ t: 'config', patch })} onThrees={() => setOpen('threes')} onClose={close} />}
     {open === 'name' && <PlayerSheet onDone={() => session.send({ t: 'name', name: name.value, face: face.value })} onClose={close} />}
     {person && <PersonMenu session={session} person={person} by={(open as { by: Element }).by} onClose={close} />}
   </>
