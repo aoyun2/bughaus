@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers'
 import { tagOf, type Present } from '../shared/crowd'
-import { isKey, makeCode, type ClientMessage, type ListedRoom, type RoomCard, type ServerMessage, type WatchMessage } from '../shared/protocol'
+import { isKey, makeCode, ROWS_MAX, type ClientMessage, type ListedRoom, type RoomCard, type ServerMessage, type WatchMessage } from '../shared/protocol'
 import { Room, type RoomHost, type RoomOptions, type SavedRoom } from '../shared/room'
 import type { BoardCount } from '../shared/seats'
 import type { Env } from './env'
@@ -52,7 +52,6 @@ export interface HallReport {
 /** When the code that is running was deployed. */
 export const deployed = (env: Env) => Date.parse(env.VERSION?.timestamp ?? '') || 0
 
-export const ROWS_MAX = 40
 export const clockKey = (time: number, increment: number, boards: BoardCount) => `${time}+${increment} on ${boards}`
 /** Whether someone can still join this room and play. */
 const isFree = ({ open, seated, boards }: ListedRoom) => open && seated < boards * 2

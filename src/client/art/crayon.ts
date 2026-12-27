@@ -20,11 +20,24 @@ export const PAPER = '#fffdf6'
 const LINES = '#17140f'
 
 export interface Drawing { piece: number; /** Which way it is coloured in. */ time: number; colors: [left: string, right: string] }
-const keyOf = ({ piece, time, colors }: Drawing) => [piece, time, ...colors].join()
+const keyOf = ({ piece, time, colors }: Drawing, small = false) => [piece, time, ...colors, small].join()
+/** How many times smaller the small pictures are. They are for lists, where there can be hundreds of characters. */
+const SMALLER = 4
 
 /** How much there is at every pixel of a sheet, from 0 to 255. */
 interface Sheet { cover: Uint8Array; across: number }
-const sheets: Signal<Sheet | null>[] = SHEETS.map(() => signal(null))
+/** The same sheet a few times smaller. */
+function shrink({ cover, across }: Sheet): Sheet {
+  const wide = across / SMALLER, small = new Uint8Array(cover.length / SMALLER ** 2)
+  for (let i = 0; i < small.length; i++) {
+    const from = Math.floor(i / wide) * SMALLER * across + (i % wide) * SMALLER
+    let sum = 0
+    for (let y = 0; y < SMALLER; y++) for (let x = 0; x < SMALLER; x++) sum += cover[from + y * across + x]
+    small[i] = sum / SMALLER ** 2
+  }
+  return { cover: small, across: wide }
+}
+const sheets: Signal<{ full: Sheet; small: Sheet } | null>[] = SHEETS.map(() => signal(null))
 
 export const fetchCrayon = () => Promise.all(SHEETS.map(async (url, piece) => {
   const image = await loadImage(url), { width, height } = image, ctx = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d', { willReadFrequently: true })!
@@ -34,14 +47,15 @@ export const fetchCrayon = () => Promise.all(SHEETS.map(async (url, piece) => {
   const { data } = ctx.getImageData(0, 0, width, height), cover = new Uint8Array(width * height)
   // The compression leaves some dust where there is nothing.
   for (let i = 0; i < cover.length; i++) cover[i] = Math.max(0, data[i * 4] - DUST) * 255 / (255 - DUST)
-  sheets[piece].value = { cover, across: width }
+  const full = { cover, across: width }
+  sheets[piece].value = { full, small: shrink(full) }
 }))
 
 /** A piece without a face, in its colours, or null while its sheet is still on its way. */
-function colourIn({ piece, time, colors }: Drawing): ImageData | null {
+function colourIn({ piece, time, colors }: Drawing, small: boolean): ImageData | null {
   const sheet = sheets[piece].value
   if (!sheet) return null
-  const { cover, across } = sheet, wide = WIDE * FINE, out = new ImageData(wide, HIGH * FINE), { data } = out
+  const { cover, across } = small ? sheet.small : sheet.full, fine = small ? FINE / SMALLER : FINE, wide = WIDE * fine, out = new ImageData(wide, HIGH * fine), { data } = out
   // White is the paper, so nothing is drawn there.
   const [left, right] = colors, sides: [cell: number, color: string][] = left === right ? [[2 + TIMES * 2 + time, left]] : [[2 + time * 2, left], [3 + time * 2, right]]
   const layers: typeof sides = [[0, PAPER], ...sides.filter(([, color]) => color !== PAPER), [1, LINES]]
@@ -65,7 +79,7 @@ export function spriteOf(drawing: Drawing, size: number): HTMLCanvasElement | nu
   if (sprites.size !== size) sprites = { size, made: new Map() }
   const key = keyOf(drawing), kept = sprites.made.get(key)
   if (kept) return kept
-  const drawn = colourIn(drawing)
+  const drawn = colourIn(drawing, size <= WIDE * FINE / SMALLER)
   if (!drawn) return null
   const large = Object.assign(document.createElement('canvas'), { width: drawn.width, height: drawn.height }), small = Object.assign(document.createElement('canvas'), { width: size, height: Math.round(size * HIGH / WIDE) }), ctx = small.getContext('2d')!
   large.getContext('2d')!.putImageData(drawn, 0, 0)
@@ -80,10 +94,10 @@ const pictures = new Map<string, Signal<string | undefined>>()
 let making: Promise<unknown> = Promise.resolve()
 export const allDrawn = () => making
 /** The address of a picture of that piece. It is undefined while the picture is being made, and null while its sheet is still on its way. Everyone who looks the same shares it. */
-export function pictureOf(drawing: Drawing): string | undefined | null {
-  const key = keyOf(drawing), known = pictures.get(key)
+export function pictureOf(drawing: Drawing, small?: boolean): string | undefined | null {
+  const key = keyOf(drawing, small), known = pictures.get(key)
   if (known) return known.value
-  const drawn = colourIn(drawing)
+  const drawn = colourIn(drawing, small ?? false)
   if (!drawn) return null
   const made = signal<string>()
   pictures.set(key, made)

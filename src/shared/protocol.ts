@@ -177,6 +177,8 @@ export interface Hello { t: 'me'; /** The same for every tab of a browser, so th
 /** Someone as strangers see them. */
 export interface Guest { name: string; face: number }
 
+/** The most rooms that the public list has. */
+export const ROWS_MAX = 40
 /** One row of the public room list. */
 export interface ListedRoom {
   code: string

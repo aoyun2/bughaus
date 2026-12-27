@@ -37,7 +37,16 @@
 .code input::placeholder{letter-spacing:0;text-transform:none;font-weight:700;color:var(--ink);opacity:.62}.code input:placeholder-shown{text-indent:0}.code input:focus-visible{outline:none}.code input:focus::placeholder{opacity:.25}
 .code[data-wrong=true] input{color:var(--red)}
 .sheet-body.lobby-list{padding:0 10px 14px}
+/* Only the rows on the screen are drawn, and the characters stand still: there can be more than two hundred. */
+.lobby-list li{content-visibility:auto;contain-intrinsic-height:auto 62px}.lobby-list .critter .stand{animation:none!important}
 .lobby-list li+li{border-top:1px solid var(--hair)}
+@media(min-width:1000px){
+  .sheet:has(>.lobby-list){width:min(600px,100%)}
+  /* From seven rooms on there are two columns. */
+  .sheet:has(.lobby-list li:nth-child(7)){width:min(920px,100% - 64px);max-height:min(680px,100dvh - 130px)}
+  .lobby-list ul:has(li:nth-child(7)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
+  .lobby-list ul:has(li:nth-child(7))>li:nth-child(2){border-top:0}
+}
 .lobby-list button{display:flex;align-items:center;gap:12px;width:100%;min-height:62px;padding:6px 14px 6px 10px;text-align:left}
 .lobby-list button:active{background:var(--inset)}
 @media(hover:hover){.lobby-list button:hover{background:var(--inset)}}

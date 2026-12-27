@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { clockLabel, DEFAULT_CONFIG, speedName, VARIANT_NAMES } from '../../shared/config'
 import { Match, type MatchState } from '../../shared/match'
-import { CODE_LENGTH, CODE_LETTERS, isCode, newFace, unpackFaces, type Emote, type LobbyMessage, type Guest, type ListedRoom, type RoomState } from '../../shared/protocol'
+import { CODE_LENGTH, CODE_LETTERS, isCode, newFace, ROWS_MAX, unpackFaces, type Emote, type LobbyMessage, type Guest, type ListedRoom, type RoomState } from '../../shared/protocol'
 import { boardOf, opponentOf, seatsFor, teamOf, type Seat } from '../../shared/seats'
 import type { Grade } from '../engine/grade'
 import { face, keepTeams, forgetGame, keptGame, keptTeams, name, playerKey } from '../identity'
@@ -191,7 +191,7 @@ export function Home() {
       </> : <>
       {game && <button type="button" class="button main return" onClick={() => visit(game)}>Return to your game</button>}
       <section class="quick-play" aria-label="Quick play">
-      <div class="quick-head"><div><h2>Quick play</h2>{rooms && rooms.length > 0 && <button type="button" class="open-rooms" onClick={() => browse(true)}>Public rooms <b>{rooms.length}</b></button>}</div><Choices label="Teams" value={boards} onChange={value => { setBoards(value); keepTeams(value) }} options={[{ value: 2, label: '2v2' }, { value: 3, label: '3v3' }]} /></div>
+      <div class="quick-head"><div><h2>Quick play</h2>{rooms && rooms.length > 0 && <button type="button" class="open-rooms" onClick={() => browse(true)}>Public rooms <b>{rooms.length}{rooms.length === ROWS_MAX && '+'}</b></button>}</div><Choices label="Teams" value={boards} onChange={value => { setBoards(value); keepTeams(value) }} options={[{ value: 2, label: '2v2' }, { value: 3, label: '3v3' }]} /></div>
       {/* A phone shows the clocks of one speed at a time, and leaves the height to the boards. */}
       <div class="speeds"><Choices label="Speed" value={chosen} onChange={choose} options={PAIRINGS.map(([speed]) => ({ value: speed as string, label: <><Mode speed={speed} />{speed}</> }))} /></div>
       <div class="pairing">{PAIRINGS.map(([speed, ...clocks]) => <div key={speed} role="group" aria-label={speed} data-chosen={speed === chosen}>
@@ -243,9 +243,16 @@ function CodeField({ onEnter }: { onEnter: (code: string) => void }) {
 
 /** The public rooms, each with its players and the seats that are free. */
 function OpenRooms({ rooms, onEnter, onClose }: { rooms: ListedRoom[]; onEnter: (code: string) => void; onClose: () => void }) {
+  // The first rows are there at once, and the others follow a few at a time.
+  const [drawn, setDrawn] = useState(8)
+  useEffect(() => {
+    if (drawn >= rooms.length) return
+    const next = setTimeout(() => setDrawn(drawn + 4), 30)
+    return () => clearTimeout(next)
+  }, [drawn, rooms.length])
   return <Sheet title="Public rooms" onClose={onClose}><div class="sheet-body lobby-list">
-    <ul>{rooms.map(room => <li key={room.code}><button type="button" onClick={() => onEnter(room.code)}>
-      <span class="seats" data-many={room.boards * 2} aria-label={`${room.seated} of ${room.boards * 2} players`}>{seatsFor(room.boards).map(i => <Portrait key={i} face={room.faces[i] ?? i} shadow={i >= room.faces.length} />)}</span>
+    <ul>{rooms.slice(0, drawn).map(room => <li key={room.code}><button type="button" onClick={() => onEnter(room.code)}>
+      <span class="seats" data-many={room.boards * 2} aria-label={`${room.seated} of ${room.boards * 2} players`}>{seatsFor(room.boards).map(i => <Portrait key={i} small face={room.faces[i] ?? i} shadow={i >= room.faces.length} />)}</span>
       <span class="listed"><Name>{room.host}</Name><small>{room.boards === 3 && '3v3, '}{clockLabel(room)} {room.variant !== 'standard' ? VARIANT_NAMES[room.variant] : room.custom ? 'Custom rules' : speedName(room)}</small></span>
       {room.watching > 0 && <span class="watching" aria-label={`Spectators: ${room.watching}`}><Icon name="eye" />{room.watching}</span>}
       <b>{room.open && room.seated < room.boards * 2 ? 'Join' : 'Watch'}</b>

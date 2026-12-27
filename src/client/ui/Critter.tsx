@@ -101,21 +101,21 @@ const MIRROR = 'translate(45 0) scale(-1 1)'
 const largeSize = ({ side, at: { size } }: ReturnType<typeof parts>) => (side ? size : size * 1.22)
 let clips = 0
 /** A piece without a face, drawn with crayon. It is in plain colours if the crayon has not arrived. */
-function Body({ it: { letter, shape, sides, paint, drawing } }: { it: ReturnType<typeof parts> }) {
-  const picture = pictureOf(drawing)
+function Body({ it: { letter, shape, sides, paint, drawing }, small }: { it: ReturnType<typeof parts>; small?: boolean }) {
+  const picture = pictureOf(drawing, small)
   if (picture) return <image href={picture} x={LEFT} y={TOP} width={WIDE} height={HIGH} />
   return <><path d={shape} fill={PAPER} />{sides.map((side, i) => <path key={i} d={side} fill={paint[i]} />)}<Part name={`${letter}-line`} /></>
 }
-export interface Pose { face: number; look?: Look; /** With a larger face, so that the expression can be read in a small picture. */ large?: boolean; /** Drawn in the space of the face, whose middle is (0, 0) and which goes about nine units to each side. */ children?: ComponentChildren }
+export interface Pose { face: number; look?: Look; /** With a larger face, so that the expression can be read in a small picture. */ large?: boolean; /** Less than about 45 px wide. That is quicker to draw, for lists. */ small?: boolean; /** Drawn in the space of the face, whose middle is (0, 0) and which goes about nine units to each side. */ children?: ComponentChildren }
 /** A player's character: a chess piece as a child would draw it. The number says which, so that everyone sees the same one. */
-export function Critter({ face, look = {}, large, children }: Pose) {
+export function Critter({ face, look = {}, large, small, children }: Pose) {
   const shown = useRef<number | null>(null)
   // Another character is only shown once it is drawn. Until then the one before stays, if there was one.
-  if (pictureOf(parts(face).drawing) !== undefined) shown.current = face
+  if (pictureOf(parts(face).drawing, small) !== undefined) shown.current = face
   if (shown.current === null) return null
   const it = parts(shown.current), { x, y } = it.at, size = large ? largeSize(it) : it.at.size
   return <><g transform={it.flip ? MIRROR : undefined}>
-    <Body it={it} />
+    <Body it={it} small={small} />
     <Features it={it} look={look} large={large} />
     </g>{children && <g transform={`translate(${x} ${y}) scale(${size})`}>{children}</g>}</>
 }
@@ -147,9 +147,9 @@ function nextIdle() {
 }
 
 /** A character on its own. `mood` is how it takes the result of a game. */
-export function Portrait({ face, look, mood, shadow, crowned }: { face: number; /** The host wears a crown. */ crowned?: boolean; /** An expression instead of their own. */ look?: Look; mood?: 'won' | 'lost'; /** Only its shape, for a player who is not here yet. */ shadow?: boolean }) {
+export function Portrait({ face, look, mood, shadow, crowned, small }: { face: number; /** Less than about 45 px wide. */ small?: boolean; /** The host wears a crown. */ crowned?: boolean; /** An expression instead of their own. */ look?: Look; mood?: 'won' | 'lost'; /** Only its shape, for a player who is not here yet. */ shadow?: boolean }) {
   const { shape, letter, flip, tilt, wide } = parts(face), [idle] = useState(nextIdle), piece = shadow ? <g transform={flip ? MIRROR : undefined}><path d={shape} fill={INK} /><Part name={`${letter}-line`} /></g>
-    : mood === 'lost' ? <Critter face={face} look={LOOKS.bawling}><Tears /></Critter> : <Critter face={face} look={look ?? (mood && LOOKS.laughing)} />
+    : mood === 'lost' ? <Critter face={face} look={LOOKS.bawling}><Tears /></Critter> : <Critter face={face} small={small} look={look ?? (mood && LOOKS.laughing)} />
   return <svg class="critter" data-mood={mood} data-shadow={shadow} data-idle={idle.kind} style={idle.style} viewBox="-1 -3 47 46" aria-hidden="true">
     <Move at={[22.5, FLOOR]} as="stand"><g transform={`translate(22.5 ${FLOOR}) rotate(${tilt.toFixed(1)}) scale(${wide.toFixed(3)} ${(2 - wide).toFixed(3)}) translate(-22.5 ${-FLOOR})`}>{piece}{crowned && <Crown face={face} />}</g></Move>
   </svg>
