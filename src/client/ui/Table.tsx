@@ -10,7 +10,7 @@ import { readStored, writeStored } from '../settings'
 import { tell } from './App'
 import { Part, Poke, Portrait } from './Critter'
 import { useEmotes, type Sent } from './Emote'
-import { Icon, Name, PieceIcon, Sheet, Tick } from './parts'
+import { Choices, Icon, Name, PieceIcon, Sheet, Tick } from './parts'
 import { ruleSummary } from './Rules'
 import { SettingsButton } from './Settings'
 import { Talk } from './Talk'
@@ -246,6 +246,11 @@ export function SetupRules({ room: { config }, host, onOpen }: { room: RoomState
     {summary && <small>{summary}</small>}<em>{host ? 'Edit' : 'Rules'}</em></button>
 }
 
+/** Who can get into the room. The host chooses, and everyone else can read it. A room of quick play is always public, and says how many it is `finding`. */
+const Access = ({ listed, finding, onChange }: { listed: boolean; finding?: string; onChange?: (listed: boolean) => void }) => <div class="access">
+  {finding ? <h1>Finding {finding}</h1> : onChange ? <Choices label="Who can join" value={listed} onChange={onChange} options={[{ value: false, label: 'Private' }, { value: true, label: 'Public' }]} /> : <h1>{listed ? 'Public room' : 'Private room'}</h1>}
+  <small>{listed ? 'Anyone can join' : 'Invite only'}</small></div>
+
 /** Before a game: who is on which team, who watches, the rules, and the button that starts it. */
 export function Lobby({ session, side, onRules, onPerson, onSelf }: { session: Session; /** Whether there is room for the chat beside the page. */ side: boolean; onRules: () => void; onPerson?: (person: Person, by: Element) => void; onSelf: () => void }) {
   const room = session.room.value!, { config, code, listed } = room, host = session.isHost.value, pairing = isPairing(room), missing = seatsFor(config.boards).filter(s => !session.at(s)?.online).length, /** Players are missing, so the button to invite them is the main one. */ inviting = missing > 0, sent = useEmotes(session)
@@ -269,9 +274,7 @@ export function Lobby({ session, side, onRules, onPerson, onSelf }: { session: S
   return <section class="lobby" data-way={way.last} data-boards={config.boards} aria-label="Lobby">
     <div class="lobby-main" ref={page}>
       <nav><button type="button" class="round named" onClick={() => go({ page: 'home' })}><Icon name="leave" />Leave</button>{!inviting && <Invite code={code} as="round named" />}{shuffle}<SettingsButton /></nav>
-      <header><div><strong aria-label={`Room code ${[...code].join(' ')}`}>{code}</strong></div>{pairing && <h1>Finding {more}</h1>}{inviting && host && !pairing &&
-        // The room goes on the public list, where anyone online can take a seat.
-        <button type="button" class="link" onClick={() => session.send({ t: 'listed', listed: !listed })}>{listed ? 'Make private' : 'Make public'}</button>}</header>
+      <header><div><strong aria-label={`Room code ${[...code].join(' ')}`}>{code}</strong></div><Access listed={listed} finding={pairing ? more : undefined} onChange={host && !pairing ? open => session.send({ t: 'listed', listed: open }) : undefined} /></header>
       <div class="teams">{([0, 1] as TeamNumber[]).map(team => <Fragment key={team}>
         {team > 0 && <div class="versus"><span aria-hidden="true">vs</span>{shuffle}</div>}
         <Team session={session} team={team} sent={sent} move={move} onPerson={onPerson} onSelf={onSelf} /></Fragment>)}</div>
