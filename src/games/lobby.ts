@@ -73,20 +73,24 @@ export class Lobby extends DurableObject<Env> {
     return null
   }
 
-  /** A seat in a public room with this clock and the usual rules, or a new room. */
-  quick(time: number, increment: number, boards: BoardCount): Promise<string | null> {
+  /** A seat in a public room with this clock, one with the usual rules if there is any, or a new room. `skip` has the codes of rooms not to go to. */
+  quick(time: number, increment: number, boards: BoardCount, skip: string[] = []): Promise<string | null> {
     const clock = clockKey(time, increment, boards)
-    const turn = (this.turns.get(clock) ?? Promise.resolve()).then(() => this.pair(clock, time, increment, boards))
+    const turn = (this.turns.get(clock) ?? Promise.resolve()).then(() => this.pair(clock, time, increment, boards, skip))
     const settled = turn.catch(() => {}).then(() => { if (this.turns.get(clock) === settled) this.turns.delete(clock) })
     this.turns.set(clock, settled)
     return turn
   }
 
-  private async pair(clock: string, time: number, increment: number, boards: BoardCount) {
-    const last = this.opened.get(clock), waiting = [...this.halls].filter(([, report]) => report.waiting.includes(clock)).map(([hall]) => hall)
-    for (const hall of new Set(last === undefined ? waiting : [last, ...waiting])) {
-      const code = await this.hall(hall).reserve(time, increment, boards).catch(() => null)
-      if (code) return code
+  private async pair(clock: string, time: number, increment: number, boards: BoardCount, skip: string[]) {
+    const last = this.opened.get(clock)
+    for (const custom of [false, true]) {
+      const key = clockKey(time, increment, boards, custom), waiting = [...this.halls].filter(([, report]) => report.waiting.includes(key)).map(([hall]) => hall)
+      // The hall that opened the last room may not have reported it yet.
+      for (const hall of new Set(last === undefined ? waiting : [last, ...waiting])) {
+        const code = await this.hall(hall).reserve(time, increment, boards, custom, skip).catch(() => null)
+        if (code) return code
+      }
     }
     const code = await this.open({ listed: true, auto: true, config: { time, increment, boards } })
     if (code) this.opened.set(clock, hallOf(code))

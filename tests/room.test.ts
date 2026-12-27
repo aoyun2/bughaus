@@ -114,6 +114,7 @@ describe('lobby', () => {
   it('keeps the place in line of someone who is not in the next game when the others are late', () => {
     const room = new Room(Room.blank('BCDF', now, { listed: true, auto: true, config: { turns: 'off' } }), host), ids = [0, 1, 2, 3].map(n => room.join(key(n), `P${n}`, 0)!), fifth = room.join(key(4), 'P4', 0)!
     room.receive(fifth, { t: 'line', join: true })
+    for (const id of ids) room.receive(id, { t: 'ready', ready: true })
     now = room.state.match!.startsAt; room.receive(ids[0], { t: 'resign' })
     for (const n of [0, 1, 2]) room.receive(ids[n], { t: 'ready', ready: true })
     now += 30_000; room.tick()
@@ -137,6 +138,14 @@ describe('lobby', () => {
     expect(room.state.changed).toBeUndefined()
     room.receive(ids[0], ten)
     for (const n of [2, 3]) ids.push(room.join(key(n), `P${n}`, 0)!)
+    expect(room.state.phase).toBe('lobby')
+    for (const id of ids) room.receive(id, { t: 'ready', ready: true })
+    expect(room.state.phase).toBe('playing')
+  })
+  it('waits for everyone to get ready under unusual rules, even when nobody saw them change', () => {
+    const room = new Room(Room.blank('BCDF', now, { listed: true, auto: true }), host), ids = [room.join(key(0), 'P0', 0)!]
+    room.receive(ids[0], { t: 'config', patch: { repetition: false } })
+    for (const n of [1, 2, 3]) ids.push(room.join(key(n), `P${n}`, 0)!)
     expect(room.state.phase).toBe('lobby')
     for (const id of ids) room.receive(id, { t: 'ready', ready: true })
     expect(room.state.phase).toBe('playing')

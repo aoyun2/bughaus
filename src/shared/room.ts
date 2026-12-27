@@ -408,9 +408,9 @@ export class Room {
 
   // Match
 
-  /** Quick join: the people who fill a new room start their first game without a host having to. */
+  /** Quick join: the people who fill a new room start their first game without a host having to. With other rules than the usual ones they get ready first, since they did not choose those. */
   private startWhenFull() {
-    const ready = this.state.auto && !this.state.changed && this.state.phase === 'lobby' && !this.state.games && this.seats.every(seat => this.at(seat)?.online)
+    const ready = this.state.auto && !this.state.changed && !isCustom(this.state.config) && this.state.phase === 'lobby' && !this.state.games && this.seats.every(seat => this.at(seat)?.online)
     if (ready) this.start()
     return ready
   }

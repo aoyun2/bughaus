@@ -10,6 +10,8 @@ const json = (data: unknown, status = 200) => Response.json(data, { status, head
 
 /** The rules of a room take less than this many bytes. */
 const BODY_MAX = 2048
+/** How many rooms a quick join can ask not to go to. */
+const SKIP_MAX = 20
 
 /** Everything under /api: opening and finding rooms, and the WebSockets. */
 export default {
@@ -27,9 +29,9 @@ export default {
     if (Number(request.headers.get('content-length') ?? 0) > BODY_MAX) return json({ error: 'too large' }, 413)
     if (opening && (resource === 'rooms' || resource === 'quick')) {
       const body = await request.json<Record<string, unknown>>().catch(() => ({}) as Record<string, unknown>)
-      // A quick join has the usual rules, and a clock the room rules allow.
+      // The clock has to be one the room rules allow.
       const { time, increment, boards } = patchConfig(DEFAULT_CONFIG, { time: body.time, increment: body.increment, boards: body.boards })
-      const opened = await (resource === 'quick' ? lobby.quick(time, increment, boards) : lobby.open({ listed: body.listed === true, config: patchConfig(DEFAULT_CONFIG, body.config) }))
+      const opened = await (resource === 'quick' ? lobby.quick(time, increment, boards, Array.isArray(body.skip) ? body.skip.filter(code => typeof code === 'string' && isCode(code)).slice(0, SKIP_MAX) : []) : lobby.open({ listed: body.listed === true, config: patchConfig(DEFAULT_CONFIG, body.config) }))
       return opened ? json({ code: opened }, 201) : json({ error: 'full' }, 503)
     }
     if (hall) return json(await hall.find(code))

@@ -1,5 +1,5 @@
 import { describeChanges } from './ui/changes'
-import { canGrade } from '../shared/config'
+import { canGrade, isCustom } from '../shared/config'
 import { batch, computed, signal } from '@preact/signals'
 import type { PocketRole } from '../shared/board'
 import { boardOf, colorOf, seatOf, teamOf, type BoardCount, type BoardIndex, type Seat } from '../shared/seats'
@@ -7,7 +7,7 @@ import { Match, type BoardState, type MoveEvent, type MoveRequest } from '../sha
 import { randomFace, type Call, type ChatLine, type ClientMessage, type ErrorCode, type Person, type RoomState, type ServerMessage } from '../shared/protocol'
 import { Engine } from './engine/Engine'
 import { gradeMove, type Grade } from './engine/grade'
-import type { Link, LinkStatus } from './net/link'
+import { avoid, type Link, type LinkStatus } from './net/link'
 import { settings } from './settings'
 
 /** A line of the chat, with whoever else is in its emote. */
@@ -99,8 +99,12 @@ export class Session {
     this.pinger = window.setInterval(() => this.ping(), 8000)
   }
 
-  /** Gives up the seat, too. */
-  leave() { this.send({ t: 'leave' }) }
+  /** Gives up the seat, too. Whoever leaves a room with unusual rules before a game does not want them, so quick join looks elsewhere. */
+  leave() {
+    const room = this.room.value
+    if (room?.phase === 'lobby' && isCustom(room.config)) avoid(room.code)
+    this.send({ t: 'leave' })
+  }
 
   /** Ends the visit. A player who goes back a page during a game keeps their seat for as long as after a lost connection. */
   close() {
@@ -202,7 +206,10 @@ export class Session {
       }
       case 'reach': this.reaching.value = { ...this.reaching.value, [message.from]: message.role }; return
       case 'pong': return this.measure(message.at, message.now)
-      case 'error': this.emit('error', message.code); return
+      case 'error':
+        if (message.code === 'kicked' && this.room.value) avoid(this.room.value.code)
+        this.emit('error', message.code)
+        return
     }
   }
 

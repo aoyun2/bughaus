@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers'
+import { isCustom } from '../shared/config'
 import { tagOf, type Present } from '../shared/crowd'
 import { isKey, makeCode, ROWS_MAX, type ClientMessage, type ListedRoom, type RoomCard, type ServerMessage, type WatchMessage } from '../shared/protocol'
 import { Room, type RoomHost, type RoomOptions, type SavedRoom } from '../shared/room'
@@ -39,7 +40,7 @@ interface Ticket { room: string; person: string | null; watching?: true }
 export interface HallReport {
   /** The rooms to show in the public list. */
   rows: ListedRoom[]
-  /** Clocks for which quick join may find a seat here. */
+  /** The clocks for which quick join may find a seat here, each under its `clockKey`. */
   waiting: string[]
   /** The public game on two boards with the most people in it, for the home page. */
   game: { code: string; seated: number } | null
@@ -52,7 +53,7 @@ export interface HallReport {
 /** When the code that is running was deployed. */
 export const deployed = (env: Env) => Date.parse(env.VERSION?.timestamp ?? '') || 0
 
-export const clockKey = (time: number, increment: number, boards: BoardCount) => `${time}+${increment} on ${boards}`
+export const clockKey = (time: number, increment: number, boards: BoardCount, custom = false) => `${time}+${increment} on ${boards}${custom ? ', custom rules' : ''}`
 /** Whether someone can still join this room and play. */
 const isFree = ({ open, seated, boards }: ListedRoom) => open && seated < boards * 2
 /** Rooms to join first, fullest first, then games to watch. */
@@ -88,6 +89,9 @@ class Table implements RoomHost {
   }
   close() { this.wake(null) }
 
+  /** What quick join looks for this room by. */
+  get key() { const { config } = this.room.state; return clockKey(config.time, config.increment, config.boards, isCustom(config)) }
+
   private get places() { return this.room.state.config.boards * 2 }
 
   /** Everyone here. */
@@ -102,10 +106,10 @@ class Table implements RoomHost {
     return emptySince !== null && Date.now() - emptySince > EXPECTED ? 0 : Math.max(this.places, people.filter(p => p.online).length)
   }
 
-  /** Whether quick join may bring people here: a public room with the usual rules, before its first game. */
+  /** Whether quick join may bring people here: a public room with a free seat that is not in a game. */
   get isWaiting() {
     const { row, promised, room: { state } } = this
-    return state.people.filter(p => p.seat !== null).length < this.places && (row ? row.open && !row.custom : state.listed && state.phase === 'lobby' && promised.length > 0)
+    return state.people.filter(p => p.seat !== null).length < this.places && (row ? row.open : state.listed && state.phase === 'lobby' && promised.length > 0)
   }
 
   get isPlaying() { return this.row !== null && this.room.state.phase === 'playing' }
@@ -183,10 +187,14 @@ export class Hall extends DurableObject<Env> {
     return state && host ? { host: host.name, boards: state.config.boards, variant: state.config.variant, clock: { time: state.config.time, increment: state.config.increment, delay: state.config.delay } } : null
   }
 
-  /** Keeps a seat in the fullest waiting room with this clock and number of boards, or returns null when there is none. */
-  reserve(time: number, increment: number, boards: BoardCount): string | null {
+  /**
+   * Keeps a seat in the fullest waiting room with this clock and number of boards, or returns null when there is none.
+   * `custom` asks for rooms with other rules than the usual ones, and `skip` has the codes of rooms not to go to.
+   */
+  reserve(time: number, increment: number, boards: BoardCount, custom = false, skip: string[] = []): string | null {
+    const wanted = clockKey(time, increment, boards, custom)
     const table = [...this.tables.values()]
-      .filter(({ isWaiting, free, room: { state: { config } } }) => isWaiting && free > 0 && config.time === time && config.increment === increment && config.boards === boards)
+      .filter(table => table.isWaiting && table.free > 0 && table.key === wanted && !skip.includes(table.code))
       .sort((a, b) => a.free - b.free)[0]
     table?.promised.push(Date.now() + RESERVED)
     return table?.code ?? null
@@ -198,7 +206,7 @@ export class Hall extends DurableObject<Env> {
     const tables = [...this.tables.values()], game = tables.filter(table => table.isPlaying && table.row!.boards === 2).sort((a, b) => b.row!.seated - a.row!.seated)[0]
     return {
       rows: inOrder(tables.flatMap(({ row }) => row ?? [])),
-      waiting: [...new Set(tables.filter(table => table.isWaiting).map(({ room: { state: { config } } }) => clockKey(config.time, config.increment, config.boards)))],
+      waiting: [...new Set(tables.filter(table => table.isWaiting).map(table => table.key))],
       game: game ? { code: game.code, seated: game.row!.seated } : null,
       people: tables.flatMap(table => table.present),
       full: this.isFull,
