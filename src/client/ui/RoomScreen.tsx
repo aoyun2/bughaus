@@ -9,6 +9,7 @@ import { play, playEmote } from '../audio/sound'
 import { Hand } from '../hand'
 import { face, forgetGame, keepGame, name, playerKey, testing } from '../identity'
 import { Link } from '../net/link'
+import { outdated, update } from '../net/version'
 import { go } from '../route'
 import type { Slot } from '../scene/camera'
 import type { Layout } from '../scene/layout'
@@ -163,8 +164,22 @@ function Sheets({ session, open, setOpen }: { session: Session; open: Open; setO
 const leave = (session: Session) => { session.leave(); forgetGame(session.room.value!.code); go({ page: 'home' }) }
 
 /** The lobby and what opens over it. */
+/** Loads a new version of the site while people wait in the lobby. Not while they are ready, write, drag or have something open. */
+function useUpdate(session: Session, open: boolean) {
+  const old = outdated.value, busy = open || settingsOpen.value || session.room.value!.ready.includes(session.me.value)
+  useEffect(() => {
+    if (!old || busy) return
+    const timer = setInterval(() => {
+      const field = document.activeElement
+      if (!(field instanceof HTMLInputElement && field.value) && !document.querySelector('[data-dragging]')) update()
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [old, busy])
+}
+
 function Before({ session }: { session: Session }) {
   const [open, setOpen] = useState<Open>(null), docked = useMedia('(min-width:1000px) and (min-height:560px)')
+  useUpdate(session, open !== null)
   return <>
     <Lobby session={session} side={docked} onRules={() => setOpen('rules')} onPerson={session.isHost.value ? ({ id }, by) => setOpen({ id, by }) : undefined} onSelf={() => setOpen('name')} />
     <Sheets session={session} open={open} setOpen={setOpen} />

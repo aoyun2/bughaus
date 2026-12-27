@@ -62,6 +62,9 @@ const ABOUT: Record<Variant, string> = {
 }
 
 const TABS = ['Clock', 'Variant', 'Pieces', 'Winning', 'Room'] as const
+/** Who can get into the room, in the lobby and among the rules. */
+export const Privacy = ({ listed, onChange }: { listed: boolean; onChange: (listed: boolean) => void }) => <Choices label="Who can join" value={listed} onChange={onChange} options={[{ value: false, label: 'Private' }, { value: true, label: 'Public' }]} />
+
 /** Everything the host can set, a tab at a time, so that each fits on the screen. `onListed` is left out for those who only read. */
 function RoomRules({ config, over, listed, disabled: off, onListed, onChange, onThrees }: { onThrees: () => void; config: MatchConfig; over: boolean; listed: boolean; disabled?: boolean; onListed?: (listed: boolean) => void; onChange: Change }) {
   const [tab, open] = useState<(typeof TABS)[number]>('Clock')
@@ -103,7 +106,7 @@ function RoomRules({ config, over, listed, disabled: off, onListed, onChange, on
         <Slider label="Series" help="The same teams keep playing until one of them has won this many games." text={series} steps={[0, 2, 3, 4, 5, 7, 10]} value={config.firstTo} disabled={off} onChange={firstTo => onChange({ firstTo })} />
       </>}
       {tab === 'Room' && <>
-        {onListed && <Row name="Public" help="Shows your room on the home page, so anyone can join."><Switch label="Public" value={listed} onChange={onListed} /></Row>}
+        {onListed && <Row name="Who can join" help="Private: only people with the code or link. Public: your room is on the home page, and quick play can bring people in."><Privacy listed={listed} onChange={onListed} /></Row>}
         <Row name="Extra players" help="When there are more people than seats. Take turns: everyone gets to play. Winners stay: the losing team swaps out. Watch: the same people keep playing.">
           <Choices label="Extra players" value={config.turns} disabled={off} onChange={turns => onChange({ turns })} options={[{ value: 'even', label: 'Take turns' }, { value: 'winners', label: 'Winners stay' }, { value: 'off', label: 'Watch' }]} />
         </Row>

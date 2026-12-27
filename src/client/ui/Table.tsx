@@ -10,8 +10,8 @@ import { readStored, writeStored } from '../settings'
 import { tell } from './App'
 import { Part, Poke, Portrait } from './Critter'
 import { useEmotes, type Sent } from './Emote'
-import { Choices, Icon, Name, PieceIcon, Sheet, Tick } from './parts'
-import { ruleSummary } from './Rules'
+import { Icon, Name, PieceIcon, Sheet, Tick } from './parts'
+import { Privacy, ruleSummary } from './Rules'
 import { SettingsButton } from './Settings'
 import { Talk } from './Talk'
 
@@ -246,7 +246,7 @@ export function SetupRules({ room: { config }, host, onOpen }: { room: RoomState
 
 /** Who can get into the room. The host chooses, and everyone else can read it. A public room says how many players it is still `finding`. */
 const Access = ({ listed, finding, onChange }: { listed: boolean; finding?: string; onChange?: (listed: boolean) => void }) => <div class="access">
-  {onChange ? <Choices label="Who can join" value={listed} onChange={onChange} options={[{ value: false, label: 'Private' }, { value: true, label: 'Public' }]} /> : <h1>{finding ? `Finding ${finding}` : listed ? 'Public room' : 'Private room'}</h1>}
+  {onChange ? <Privacy listed={listed} onChange={onChange} /> : <h1>{finding ? `Finding ${finding}` : listed ? 'Public room' : 'Private room'}</h1>}
   <small>{finding ? (onChange ? `Finding ${finding}` : 'Public room') : listed ? 'Anyone can join' : 'Invite only'}</small></div>
 
 /** Before a game: who is on which team, who watches, the rules, and the button that starts it. */
