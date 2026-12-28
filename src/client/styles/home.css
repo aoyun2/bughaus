@@ -65,11 +65,12 @@
   .speeds{display:block;margin-bottom:8px}.speeds .choices button{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 4px}.speeds svg{width:clamp(20px,6vw,24px);height:24px}
   .pairing>div{grid-template-columns:repeat(3,minmax(0,1fr))}.pairing>div:not([data-chosen=true]),.pairing h3{display:none}
 }
-/* On a phone the boards need the room more than the first sentence. */
+/* On a phone the two sentences have a line each. */
 @media(max-width:560px){
   .home{--crowd:clamp(48px,9.5dvh,92px)}.quick-head{margin-bottom:8px}.quick-head h2{font-size:min(1.4rem,5.1vw)}.quick-head .choices button{min-width:clamp(44px,14vw,56px);padding:0 6px}
-  .splash p span:first-child{display:none}.splash .stage{top:calc(env(safe-area-inset-top) + 100px)}.corner{top:calc(env(safe-area-inset-top) + 10px)}.corner .round{height:44px}}
+  .splash p span:first-child{display:block}.splash .stage{top:calc(env(safe-area-inset-top) + 116px)}.corner{top:calc(env(safe-area-inset-top) + 10px)}.corner .round{height:44px}}
 @media(max-height:610px) and (max-width:560px){.splash p{margin-top:3px}.home:not(:has(.player)) .splash p span{display:none}.splash .stage{inset:calc(env(safe-area-inset-top) + 66px) 0 0}.corner{top:calc(env(safe-area-inset-top) + 8px)}}
+@media(max-width:350px){.splash p span:first-child{display:none}}
 /* The keyboard of some apps makes the page shorter. What is typed into matters then. */
 @media(max-height:460px) and (max-width:560px){.splash{position:absolute;inset:0;visibility:hidden}:is(.corner,.fans,.now){display:none}.play{padding-block:12px}}
 @media(max-height:610px) and (max-width:560px){.home:has(.watch-live) .stage{bottom:34px}}
