@@ -3,7 +3,8 @@ import type { RoomCard } from '../shared/protocol'
 
 /** The page at the address of a room, with a title and a description of that room. Search engines are asked to leave it out. */
 export function roomPage(page: Response, card: RoomCard | null, url: URL): Response {
-  const title = card ? `Join ${card.host}'s bughouse game` : 'Join a bughouse game', about = `${card ? `The game is ${card.boards === 3 ? '3v3' : '2v2'}${card.variant === 'standard' ? '' : ` ${VARIANT_NAMES[card.variant]}`} with a ${clockLabel(card.clock)} clock. ` : ''}In bughouse chess, the pieces you capture go to your partner.`
+  const title = card ? `Play bughouse with ${card.host}` : 'Play bughouse'
+  const about = card ? [card.boards === 3 ? '3v3' : '2v2', clockLabel(card.clock), ...(card.variant === 'standard' ? [] : [VARIANT_NAMES[card.variant]])].join(', ') : 'When you take a piece, your partner gets it.'
   const set = (content: string) => ({ element: (element: Element) => { element.setAttribute('content', content) } })
   const changed = new HTMLRewriter()
     .on('title', { element: element => { element.setInnerContent(title) } })
