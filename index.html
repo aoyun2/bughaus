@@ -23,11 +23,14 @@
     <link rel="apple-touch-icon" href="/icon-180.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <script type="application/ld+json">
-      {
-        "@context": "https://schema.org", "@type": ["VideoGame", "WebApplication"], "name": "Bughaus", "url": "https://bugha.us/", "image": "https://bugha.us/share.png",
-        "description": "Bughouse chess, 2v2 or 3v3, with friends or strangers. When you take a piece, your partner gets it.", "genre": "Chess variant", "applicationCategory": "GameApplication", "operatingSystem": "Any", "gamePlatform": "Web browser", "playMode": "MultiPlayer",
-        "numberOfPlayers": { "@type": "QuantitativeValue", "minValue": 4, "maxValue": 6 }, "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
-      }
+      { "@context": "https://schema.org", "@graph": [
+        { "@type": "WebSite", "name": "Bughaus", "alternateName": ["Bughaus Chess", "bugha.us"], "url": "https://bugha.us/" },
+        {
+          "@type": ["VideoGame", "WebApplication"], "name": "Bughaus", "url": "https://bugha.us/", "image": "https://bugha.us/share.png",
+          "description": "Bughouse chess, 2v2 or 3v3, with friends or strangers. When you take a piece, your partner gets it.", "genre": "Chess variant", "applicationCategory": "GameApplication", "operatingSystem": "Any", "gamePlatform": "Web browser", "playMode": "MultiPlayer",
+          "numberOfPlayers": { "@type": "QuantitativeValue", "minValue": 4, "maxValue": 6 }, "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+        }
+      ] }
     </script>
   </head>
   <body>
