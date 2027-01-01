@@ -48,8 +48,8 @@ const Teams = ({ boards, disabled, over, onChange, onThrees }: { boards: MatchCo
 </Row>
 
 const PICTURES = [
-  ['Take a piece on an outer board and your middle player gets it.', 'Two outer boards. On each, a white rook takes a black piece, which goes to the hand of the player in the middle.'],
-  ['Take one on the middle board and both outer players get it.', 'On the middle board, a black queen takes a white bishop, which appears in the hands of both outer players.'],
+  ['Take a piece on an outer board and it goes to your middle player.', 'Two outer boards. On each, a white rook takes a black piece, which goes to the hand of the player in the middle.'],
+  ['Take one on the middle board and it goes to both outer players.', 'On the middle board, a black queen takes a white bishop, which appears in the hands of both outer players.'],
   ['They share it, so once one of them drops it, it’s gone for the other.', 'An outer player drops the bishop on their board, and it leaves the other outer player’s hand.'],
 ] as const
 /** Where pieces go with teams of three, in pictures. */

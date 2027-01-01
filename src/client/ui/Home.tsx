@@ -138,7 +138,7 @@ const BOASTS: Emote[] = ['haw', 'ez', 'sixseven']
 /** The name of the site over a game on both boards. */
 const Splash = ({ session, crowd, children }: { session: Session; /** The characters of everyone on the page, once they are known. */ crowd: number[] | null; children?: ComponentChildren }) => <section class="splash">
   <h1 aria-label="Bughaus"><Letters of="Bug" /><em><Letters of="haus" /><Brilliant /></em></h1>
-  <p><span>Bughouse chess, 2v2 or 3v3. </span><span>When you take a piece, your partner gets it. </span><a href="/rules">Rules</a></p>
+  <p><span>Bughouse chess, 2v2 or 3v3. </span><span>When you take a piece, it goes to your partner. </span><a href="/rules">Rules</a></p>
   <StageHost session={session} hand={null} scene="menu" quiet>{(stage, layout) => layout?.own && <><Players session={session} stage={stage} layout={layout} /><Seated session={session} layout={layout} crowd={crowd} /></>}</StageHost>
   {children}
 </section>

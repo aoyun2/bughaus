@@ -1,6 +1,6 @@
 # Bughaus
 
-[Bughaus](https://bugha.us) is a website for playing bughouse, which is chess for two teams of two or three. Each team has one player on every board, and its colours alternate from board to board. When you capture a piece, your partner gets it and can place it on their own board instead of moving.
+[Bughaus](https://bugha.us) is a website for playing bughouse, which is chess for two teams of two or three. Each team has one player on every board, and its colours alternate from board to board. When you capture a piece, it goes to your partner, who can place it on their own board instead of moving.
 
 ![A 3v3 game on a computer. Your board is on the left. Your teammates' boards, the chat and the buttons are on the right.](docs/desktop.webp)
 
