@@ -12,7 +12,7 @@
 .splash h1{display:flex;font-size:min(43px,11vw);letter-spacing:-.035em;line-height:1.1}
 .splash h1 em{display:flex;font-style:normal;color:var(--red)}
 .brilliant{color:var(--red);width:.52em;height:.79em;margin:.04em 0 0 .08em;overflow:visible}
-.splash p{margin:8px 0 0;font-size:14.5px;font-weight:550;line-height:1.35;max-width:36em}
+.splash p{margin:8px 0 0;font-size:14.5px;font-weight:550;line-height:1.35;max-width:36em}.splash p :where(a+span){display:block}
 .splash a{position:relative;z-index:12;display:inline-block;margin:-12px;padding:12px;color:inherit;font-weight:750;text-underline-offset:3px}
 .splash .stage{position:absolute;inset:calc(env(safe-area-inset-top) + 112px) 0 0;pointer-events:none}
 /* Below the partner's board, which is farther back. On a phone the boards make room for it. */
@@ -65,12 +65,12 @@
   .speeds{display:block;margin-bottom:8px}.speeds .choices button{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 4px}.speeds svg{width:clamp(20px,6vw,24px);height:24px}
   .pairing>div{grid-template-columns:repeat(3,minmax(0,1fr))}.pairing>div:not([data-chosen=true]),.pairing h3{display:none}
 }
-/* On a phone the two sentences have a line each. */
+
 @media(max-width:560px){
   .home{--crowd:clamp(48px,9.5dvh,92px)}.quick-head{margin-bottom:8px}.quick-head h2{font-size:min(1.4rem,5.1vw)}.quick-head .choices button{min-width:clamp(44px,14vw,56px);padding:0 6px}
-  .splash p span:first-child{display:block}@media(min-width:351px) and (max-width:389px){.splash p{font-size:3.72vw}}.splash .stage{top:calc(env(safe-area-inset-top) + 116px)}.corner{top:calc(env(safe-area-inset-top) + 10px)}.corner .round{height:44px}}
+  .splash .stage{top:calc(env(safe-area-inset-top) + 116px)}.corner{top:calc(env(safe-area-inset-top) + 10px)}.corner .round{height:44px}}
 @media(max-height:610px) and (max-width:560px){.splash p{margin-top:3px}.home:not(:has(.player)) .splash p span{display:none}.splash .stage{inset:calc(env(safe-area-inset-top) + 66px) 0 0}.corner{top:calc(env(safe-area-inset-top) + 8px)}}
-@media(max-width:350px){.splash p span:first-child{display:none}}
+@media(max-width:350px){.splash p{font-size:13.5px}}
 /* The keyboard of some apps makes the page shorter. What is typed into matters then. */
 @media(max-height:460px) and (max-width:560px){.splash{position:absolute;inset:0;visibility:hidden}:is(.corner,.fans,.now){display:none}.play{padding-block:12px}}
 @media(max-height:610px) and (max-width:560px){.home:has(.watch-live) .stage{bottom:34px}}
@@ -89,7 +89,7 @@
 /* A sideways phone. */
 @media(max-height:520px) and (min-width:561px){
   .home{--crowd:44px;--foot:26px;grid-template-columns:minmax(0,1fr) 48%}
-  .splash{padding:14px 20px 0}.splash h1{font-size:min(5.7vw,15vh)}.splash p{margin-top:6px}.splash p span{display:none}.splash .stage{inset:26% 0 0}
+  .splash{padding:14px 20px 0}.splash h1{font-size:min(5.1vw,15vh)}.splash p{margin-top:6px}.splash p span{display:none}.splash .stage{inset:26% 0 0}
   .corner{top:12px;right:calc(48% + 14px)}.me bdi{display:none}.me{padding:0 7px}.corner .round{height:44px}
   .play{justify-content:center;padding:6px 14px calc(var(--crowd) + var(--foot) + 2px) 0}.quick-head{margin-bottom:5px}.play>.now{left:0;right:14px;bottom:0;height:26px}
   .pairing button{font-size:clamp(15px,2.5vw,20px)}.quick-head h2{font-size:20px}.play .button,.code{min-height:44px;height:44px}.play .button{padding:0 8px;font-size:16px}
