@@ -123,7 +123,9 @@ function useNotices(session: Session) {
         // Someone who comes back to a game knows, and it would cover the boards.
         if ((session.match?.state.startsAt ?? 0) <= session.now()) return
         const seat = session.seat.value, mates = seat === null ? [] : teammatesOf(seat, session.boards).flatMap(s => session.at(s) ?? [])
-        if (mates.length) tell(`You’re with ${mates.map(p => p.name).join(' and ')}`)
+        const [giver, getter] = session.boards === 3 && session.passing === 'circle' && seat !== null ? session.others(boardOf(seat)).map(board => session.at(session.bottomSeat(board))?.name) : []
+        if (giver && getter) tell(`${giver} gives you pieces, ${getter} gets yours`)
+        else if (mates.length) tell(`You’re with ${mates.map(p => p.name).join(' and ')}`)
       }),
       session.on('covered', by => { if (by) tell(`${by.name} took your seat`) }),
     ]
@@ -216,10 +218,12 @@ function Play({ session, hand, stage, layout }: { session: Session; hand: Hand; 
   } else {
     // What could be asked stays where it was while the result is shown.
     const bar = layout.bar!, calling = playing || (over && session.seat.value !== null && session.room.value!.config.talk !== 'off'), ended = calling && !playing, beside = asking !== null && !talk
+    // Whether the chat can have the space of what is asked when there is nobody to ask.
+    const joins = talk && asking && asking.y === talk.y && asking.x < talk.x + talk.width + 30
     // On a tablet the buttons are in the column beside the board, and are only as high as they need to be. Without a partner to ask, the chat or the buttons have that space.
-    const whole = beside ? { ...asking, height: bar.y + bar.height - asking.y } : asking && !calling && asking.y !== talk!.y ? { ...bar, y: asking.y } : bar, column = beside && calling
+    const whole = beside ? { ...asking, height: bar.y + bar.height - asking.y } : asking && !calling && !joins ? { ...bar, y: asking.y } : bar, column = beside && calling
     const buttons = <Bar session={session} at={column ? {} : place(whole, leans)} high={!column && whole.height > whole.width ? whole.height : 0} after={after} />
-    const { chat, ...places } = above(talk && asking && !calling && asking.y === talk.y ? { ...talk, width: asking.x + asking.width - talk.x } : talk ?? layout.side!, layout, watchers)
+    const { chat, ...places } = above(talk && asking && !calling && joins ? { ...talk, width: asking.x + asking.width - talk.x } : talk ?? layout.side!, layout, watchers)
     around = <>
       {talk && asking && calling && <div class="docked box" data-flat={asking.width > asking.height * 2.1 || undefined} {...place(asking, leans)}><Tell session={session} still={ended} /></div>}
       {/* A player sees the moves on their own board, and only while it is the one in front. */}

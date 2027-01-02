@@ -35,8 +35,5 @@ export const suppliersOf = (board: BoardIndex, boards: BoardCount, passing: Pass
 export const sharedWith = (board: BoardIndex, boards: BoardCount, passing: Passing) => (passing === 'circle' ? [] : boardsFor(boards).filter(other => other !== board && (other - board) % 2 === 0))
 /** The teammate who plays from the same hand, or null. */
 export const sharerOf = (seat: Seat, boards: BoardCount, passing: Passing): Seat | null => { const [board] = sharedWith(boardOf(seat), boards, passing); return board === undefined ? null : seatOf(teamOf(seat), board) }
-/** The other boards in the order they are shown beside one: first whoever gets its pieces, where they go in a circle. */
-export const othersFrom = (board: BoardIndex, boards: BoardCount, passing: Passing) => {
-  const others = boardsFor(boards).filter(other => other !== board)
-  return boards === 3 && passing === 'circle' && board === 1 ? others.reverse() : others
-}
+/** The other boards as they are shown beside one, from left to right. In a circle the first is whoever its pieces come from, and the second whoever gets what is taken on it. */
+export const othersFrom = (board: BoardIndex, boards: BoardCount) => (boards === 3 ? [(board + 2) % 3 as BoardIndex, (board + 1) % 3 as BoardIndex] : boardsFor(boards).filter(other => other !== board))

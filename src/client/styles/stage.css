@@ -13,10 +13,12 @@
 
 /* A board lies straight on the table, and so do the players and the buttons around it. A panel in the colour of either kind of square would make the edge of the board look ragged. */
 .frame{position:absolute;z-index:0;border-radius:var(--corner);background:var(--table);transition:opacity .15s}
+/* Which way pieces go between two boards. */
+.way{position:absolute;z-index:1;color:var(--ink);pointer-events:none;transition:opacity .15s}.way i{display:block;width:100%;height:100%}
 /* A player: a row that continues the board's grid. Pieces have five of the eight columns. */
 .strip{position:absolute;z-index:3;display:flex;color:var(--ink);transition:opacity .15s}
 .strip:has(.bubble){z-index:23}
-.stage[data-swapping] :is(.strip,.frame,.side,.column,.bar[data-upright=true]){opacity:0}
+.stage[data-swapping] :is(.strip,.frame,.way,.side,.column,.bar[data-upright=true]){opacity:0}
 /* A player's nameplate, the same on every board: their name, their time and their character on an outlined plate. The time they have left is a bar behind the text, white or black
    like their pieces, which gets shorter from the left. What the time leaves behind is a duller shade. The time is faint while it does not run. The character is
    half as tall again as the plate, so its head is well above the outline. */

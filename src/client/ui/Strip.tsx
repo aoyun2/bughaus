@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { POCKET_ROLES, type PocketRole } from '../../shared/board'
 import { COVER_TIME, RETURN_TIME, type Call, type ChatLine } from '../../shared/protocol'
-import { boardOf, colorOf, opponentOf, sharerOf, teamOf, type Seat } from '../../shared/seats'
+import { boardOf, colorOf, opponentOf, receiversOf, sharerOf, suppliersOf, teamOf, type Seat } from '../../shared/seats'
 import type { Layout, Table } from '../scene/layout'
 import type { Stage } from '../scene/Stage'
 import type { Session } from '../session'
@@ -10,7 +10,7 @@ import { Clock, WARN } from './Clock'
 import { PIECE_NAMES } from './copy'
 import { LOOKS, Portrait, type Look } from './Critter'
 import { Acting, EMOTE_FOR, sentIn, type Sent } from './Emote'
-import { Mate, Name, PieceIcon, place } from './parts'
+import { Icon, Mate, Name, PieceIcon, place } from './parts'
 import { leads } from './Table'
 import { Called } from './Talk'
 
@@ -138,12 +138,24 @@ function Frame({ table, leans, panel }: { table: Table; leans: boolean; panel: '
   return <div class="frame" data-panel={panel} {...place({ x, y, width, height: table.bottom.y + table.bottom.height - y }, leans)} />
 }
 
+/** With two teammates, which way pieces go between each of their boards and the one in front. */
+function Ways({ session, layout: { ways } }: { session: Session; layout: Layout }) {
+  const front = session.focus.value, gives = suppliersOf(front, session.boards, session.passing), gets = receiversOf(front, session.boards, session.passing)
+  return <>{session.others(front).map((board, i) => {
+    const way = ways[i], comes = gives.includes(board), goes = gets.includes(board)
+    if (!way || !(comes || goes)) return null
+    const { x, y, size, turn } = way
+    return <span key={i} class="way" {...place({ x: x - size / 2, y: y - size / 2, width: size, height: size }, true)}><i style={{ rotate: `${comes ? turn : turn + 180}deg` }}><Icon name={comes && goes ? 'swap' : 'pass'} /></i></span>
+  })}</>
+}
+
 /** Every player, each at their own edge of their board. */
 export function Players({ session, stage, layout }: { session: Session; stage: Stage | null; layout: Layout }) {
   // Where every board is the same size, all of them look the same.
   const front = session.focus.value, own = layout.own!, large = own.board.size >= 300
   const tables: ['front' | 'back', Seat, Table][] = [['front', session.bottomSeat(front), own], ...session.others(front).map((board, i): ['back', Seat, Table] => ['back', session.bottomSeat(board), layout.others[i]])]
   return <>
+    <Ways session={session} layout={layout} />
     {tables.map(([place, seat, table]) => <Frame key={boardOf(seat)} table={table} panel={place} leans={layout.joined || place === 'back'} />)}
     {tables.flatMap(([place, seat, table]) => (['top', 'bottom'] as const).map(end => {
       const panel: Panel = `${layout.watch ? large ? 'front' : 'back' : place}-${end}`, player = end === 'top' ? opponentOf(seat) : seat

@@ -48,8 +48,8 @@ describe('three boards', () => {
     expect(all.map(b => receiversOf(b, 3, 'middle'))).toEqual([[1], [0, 2], [1]])
     expect(seats.map(s => sharerOf(s, 3, 'middle'))).toEqual([4, 5, null, null, 0, 1])
     for (const passing of ['circle', 'middle'] as const) { expect([receiversOf(0, 2, passing), receiversOf(1, 2, passing)]).toEqual([[1], [0]]); expect(sharerOf(0, 2, passing)).toBe(null) }
-    // The teammate who gets this player's pieces is beside them.
-    expect(all.map(b => othersFrom(b, 3, 'circle')[0])).toEqual(all.map(b => receiversOf(b, 3, 'circle')[0]))
+    // Whoever gives this player pieces is at their left, and whoever gets theirs is at their right.
+    expect(all.map(b => othersFrom(b, 3))).toEqual(all.map(b => [...suppliersOf(b, 3, 'circle'), ...receiversOf(b, 3, 'circle')]))
   })
   it('gives each board the captures of the one before, and the first those of the last in the colour of its player', () => {
     const m = three(), { events } = line(m, 2, 'e2e4 d7d5 e4d5 d8d5')

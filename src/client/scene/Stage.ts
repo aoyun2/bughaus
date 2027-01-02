@@ -217,8 +217,8 @@ export class Stage {
         const table = isFront ? own! : partner
         pose = this.pose({ ...this.camera.onPlane(plane.pose, plane.width, plane.height, table.board), roll: (plane.pose.roll ?? 0) + (table.turn ?? 0) })
       } else if (flat && !isFront && plane) {
-        // Everything on the plane moves as one piece. Under text that is being read, only a little.
-        const share = leans ? .25 : 1, base: Pose = { ...plane.pose, z: offset.z * share, yaw: plane.pose.yaw + offset.yaw * share, pitch: plane.pose.pitch + offset.pitch * share }
+        // Everything on the plane moves as one piece. Under text that is being read, only a little, and the ends of a wide one are far from its middle.
+        const share = (leans ? .25 : 1) * Math.min(1, 720 / plane.width), base: Pose = { ...plane.pose, z: offset.z * share, yaw: plane.pose.yaw + offset.yaw * share, pitch: plane.pose.pitch + offset.pitch * share }
         // Of two boards on the plane, the one that moves more carries what lies there.
         if (!moves || Math.abs(offset.yaw) + Math.abs(offset.pitch) > moves) this.lean({ ...plane, pose: base })
         moves = Math.max(1e-9, Math.abs(offset.yaw) + Math.abs(offset.pitch))

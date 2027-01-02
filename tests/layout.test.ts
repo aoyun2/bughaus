@@ -21,14 +21,20 @@ it.each([
   [568, 320], [750, 342], [844, 390], [932, 430], [1180, 820], [1280, 720], [1440, 900], [1920, 1080], [2560, 1300],
   [540, 720], [600, 960], [700, 700], [768, 1024], [900, 560], [1000, 900], [1024, 600], [1024, 768], [1280, 620],
 ])('keeps everything apart and on a %i by %i screen', (width, height) => { for (const boards of [2, 3] as const) {
-  const { front, backs, own, eye, bar, talk, tell, side, plane, others, leans } = arrange('play', width, height, none, boards), camera = new Camera()
+  const { front, backs, own, eye, bar, talk, tell, side, plane, others, ways, leans } = arrange('play', width, height, none, boards), camera = new Camera()
   camera.resize(width, height, eye)
-  const rest: [string, Rect][] = [['bar', bar!], ...(talk ? [['talk', talk] as [string, Rect]] : []), ...(tell ? [['tell', tell] as [string, Rect]] : [])], beside: [string, Rect][] = side ? [['chat', side]] : []
-  const on = outline(camera, plane!.pose, plane!.width, plane!.height), boardsOn = others.flatMap((table, i) => parts(`other ${i}`, table))
-  apart([...parts('own', own!), ['plane', on]], width, height)
-  apart([...boardsOn, ...(leans ? [...beside, ...rest] : [])], plane!.width, plane!.height)
-  // Where nothing leans, everything is measured on the screen.
-  if (!leans) apart([...parts('own', own!), ...boardsOn.map(([name, r]): [string, Rect] => [name, { ...r, x: r.x + on.x, y: r.y + on.y }]), ...beside, ...rest], width, height)
+  const on = outline(camera, plane!.pose, plane!.width, plane!.height), shift = ([name, r]: [string, Rect]): [string, Rect] => [name, { ...r, x: r.x + on.x, y: r.y + on.y }]
+  const panels: [string, Rect][] = [['bar', bar!], ...(talk ? [['talk', talk] as [string, Rect]] : []), ...(tell ? [['tell', tell] as [string, Rect]] : []), ...(side ? [['chat', side] as [string, Rect]] : [])]
+  const arrows = ways.map(({ x, y, size }, i): [string, Rect] => [`arrow ${i}`, { x: x - size / 2, y: y - size / 2, width: size, height: size }])
+  // In a game the plane is straight, so that what lies on it can be measured on the screen.
+  within(on, width, height, 'plane')
+  apart([...parts('own', own!), ...[...others.flatMap((table, i) => parts(`other ${i}`, table)), ...arrows].map(shift), ...(leans ? panels.map(shift) : panels)], width, height)
+  if (boards === 3) {
+    // Whoever gives pieces is at the left of whoever gets them, and an arrow shows both.
+    expect(others[0].board.x).toBeLessThan(others[1].board.x)
+    // In a window about as high as it is wide their boards are next to each other, and there is no space for the arrows.
+    expect(ways).toHaveLength(width === height ? 0 : 2)
+  }
   // The chat has room for messages, the pieces to ask for and a line to type.
   if (side) { expect(side.width).toBeGreaterThanOrEqual(108); expect(side.height).toBeGreaterThanOrEqual(130) }
   // The player's own board is plainly the larger one, and none of the others is too small to follow.

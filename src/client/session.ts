@@ -162,7 +162,7 @@ export class Session {
 
   get passing(): Passing { return this.match?.config.passing ?? this.room.value?.config.passing ?? 'circle' }
   /** The boards beside one, in the order they are shown. */
-  others(board: BoardIndex) { return othersFrom(board, this.boards, this.passing) }
+  others(board: BoardIndex) { return othersFrom(board, this.boards) }
 
   /** The seat at the bottom of a board, seen from this player's side of the table. */
   bottomSeat(board: BoardIndex): Seat {

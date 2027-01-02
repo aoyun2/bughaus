@@ -44,7 +44,7 @@ export function ruleSummary(config: MatchConfig): string {
 type Change = (patch: Partial<MatchConfig>) => void
 
 /** Two or three on a team, with two or three boards. */
-const Teams = ({ boards, disabled, over, onChange, onThrees }: { boards: MatchConfig['boards']; disabled?: boolean; /** A game has just ended, and its players still have their seats. */ over: boolean; onChange: Change; onThrees?: () => void }) => <Row name="Teams" help={<>3v3 has three boards. What you take goes to the next teammate. {onThrees && <button type="button" onClick={onThrees}>See how</button>}{over && !disabled && ' You can change this in the lobby.'}</>}>
+const Teams = ({ boards, disabled, over, onChange, onThrees }: { boards: MatchConfig['boards']; disabled?: boolean; /** A game has just ended, and its players still have their seats. */ over: boolean; onChange: Change; onThrees?: () => void }) => <Row name="Teams" help={<>3v3 has three boards. What you take goes to the teammate on your right. {onThrees && <button type="button" onClick={onThrees}>See how</button>}{over && !disabled && ' You can change this in the lobby.'}</>}>
   <Choices label="Teams" value={boards} disabled={disabled || over} onChange={value => onChange({ boards: value })} options={[{ value: 2, label: '2v2' }, { value: 3, label: '3v3' }]} />
 </Row>
 
@@ -94,7 +94,7 @@ function RoomRules({ config, over, listed, disabled: off, onListed, onChange, on
         <Slider label="Delay" help="How long your clock waits before it starts running on your turn." text={seconds} steps={SECONDS} value={config.delay} disabled={off} onChange={delay => onChange({ delay })} />
       </>}
       {tab === 'Pieces' && <>
-        {config.boards === 3 && <Row name="Pieces go" help="In a circle: what you take goes to the next teammate, so everyone gets about as many. To the middle: the middle player gets the pieces from both other boards, and the other two share theirs.">
+        {config.boards === 3 && <Row name="Pieces go" help="In a circle: what you take goes to the teammate on your right, and you get what the one on your left takes. To the middle: the middle player gets the pieces from both other boards, and the other two share theirs.">
           <Choices label="Pieces go" value={config.passing} disabled={off} onChange={passing => onChange({ passing })} options={[{ value: 'circle', label: 'In a circle' }, { value: 'middle', label: 'To the middle' }]} />
         </Row>}
         {toggle('dropMate', 'Drop checkmates', 'Whether you can checkmate someone by dropping a piece.', off || !config.dropCheck)}

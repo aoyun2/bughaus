@@ -34,7 +34,7 @@ svg{display:block;flex:none}
 [hidden]{display:none!important}
 *{scrollbar-width:none}*::-webkit-scrollbar{display:none}
 
-.icon{display:block;flex:none;width:24px;height:24px;background:currentColor;--icons:url(../art/icons.webp) calc(var(--x)*100%/7) calc(var(--y)*50%)/800% 300%;-webkit-mask:var(--icons);mask:var(--icons)}
+.icon{display:block;flex:none;width:24px;height:24px;background:currentColor;--icons:url(../art/icons.webp) calc(var(--x)*100%/7) calc(var(--y)*100%/3)/800% 400%;-webkit-mask:var(--icons);mask:var(--icons)}
 .text:focus-visible{outline:none}
 .piece-icon{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;-webkit-user-drag:none}
 .button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;padding:0 24px;font-size:18px;letter-spacing:-.01em;white-space:nowrap}
