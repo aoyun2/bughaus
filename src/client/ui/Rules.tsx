@@ -2,6 +2,7 @@ import type { ComponentChildren } from 'preact'
 import { useState } from 'preact/hooks'
 import { canGrade, clockLabel, DEFAULT_CONFIG, TIME_STEPS, VARIANT_NAMES, VARIANTS, type MatchConfig, type Variant } from '../../shared/config'
 import type { RoomState } from '../../shared/protocol'
+import type { Passing } from '../../shared/seats'
 import { Part } from './Critter'
 import { Choices, Help, Sheet, Slider, Switch } from './parts'
 
@@ -31,7 +32,7 @@ export function ClockPicker({ clock, disabled, onChange }: { clock: Pick<MatchCo
 export function ruleSummary(config: MatchConfig): string {
   const usual = DEFAULT_CONFIG, all = config.boards === 2 ? 'Both boards' : 'All boards'
   const rules = [
-    config.dropCheck ? !config.dropMate && 'No drop checkmates' : 'No drop checks', config.ends === 'both' && `${all} count`,
+    config.passing !== usual.passing && 'Pieces go to the middle', config.dropCheck ? !config.dropMate && 'No drop checkmates' : 'No drop checks', config.ends === 'both' && `${all} count`,
     config.pawnRank !== usual.pawnRank && `Pawns drop up to rank ${config.pawnRank}`, config.mate !== usual.mate && 'No waiting to block mate',
     config.promotion !== usual.promotion && 'Promote to your partner’s pieces', config.demote !== usual.demote && 'Promoted pieces stay promoted',
     !config.repetition && 'No repetition draws', config.delay > 0 && `${config.delay} sec delay`,
@@ -43,18 +44,26 @@ export function ruleSummary(config: MatchConfig): string {
 type Change = (patch: Partial<MatchConfig>) => void
 
 /** Two or three on a team, with two or three boards. */
-const Teams = ({ boards, disabled, over, onChange, onThrees }: { boards: MatchConfig['boards']; disabled?: boolean; /** A game has just ended, and its players still have their seats. */ over: boolean; onChange: Change; onThrees?: () => void }) => <Row name="Teams" help={<>3v3 has three boards. What you take goes to the teammates next to you. {onThrees && <button type="button" onClick={onThrees}>See how</button>}{over && !disabled && ' You can change this in the lobby.'}</>}>
+const Teams = ({ boards, disabled, over, onChange, onThrees }: { boards: MatchConfig['boards']; disabled?: boolean; /** A game has just ended, and its players still have their seats. */ over: boolean; onChange: Change; onThrees?: () => void }) => <Row name="Teams" help={<>3v3 has three boards. What you take goes to the next teammate. {onThrees && <button type="button" onClick={onThrees}>See how</button>}{over && !disabled && ' You can change this in the lobby.'}</>}>
   <Choices label="Teams" value={boards} disabled={disabled || over} onChange={value => onChange({ boards: value })} options={[{ value: 2, label: '2v2' }, { value: 3, label: '3v3' }]} />
 </Row>
 
-const PICTURES = [
-  ['Take a piece on an outer board and it goes to your middle player.', 'Two outer boards. On each, a white rook takes a black piece, which goes to the hand of the player in the middle.'],
-  ['Take one on the middle board and it goes to both outer players.', 'On the middle board, a black queen takes a white bishop, which appears in the hands of both outer players.'],
-  ['They share it, so once one of them drops it, it’s gone for the other.', 'An outer player drops the bishop on their board, and it leaves the other outer player’s hand.'],
-] as const
-/** Where pieces go with teams of three, in pictures. */
-export const Threes = () => <ol class="threes">{PICTURES.map(([text, alt], i) => <li key={text}><img src={`${import.meta.env.BASE_URL}team-${i + 1}.webp`} alt={alt} width={1248} height={532} /><p>{text}</p></li>)}</ol>
-export const ThreesSheet = ({ onClose }: { onClose: () => void }) => <Sheet title="How 3v3 works" onClose={onClose}><div class="sheet-body"><Threes /></div></Sheet>
+/** What is said under each picture of where pieces go with teams of three, and what the picture shows. */
+const PICTURES: Record<Passing, [file: string, text: string, alt: string][]> = {
+  circle: [
+    ['team-1', 'Take a piece on the left board and it goes to the middle player.', 'On the left board, a white rook takes a black knight, which goes to the hand of the player in the middle.'],
+    ['team-2', 'Take one on the middle board and it goes to the right player.', 'On the middle board, a black queen takes a white bishop, which goes to the hand of the player on the right.'],
+    ['team-3', 'Take one on the right board and it goes back to the left player, in their colour.', 'On the right board, a white rook takes a black knight, which goes to the hand of the player on the left as a white knight.'],
+  ],
+  middle: [
+    ['middle-1', 'Take a piece on an outer board and it goes to the middle player.', 'Two outer boards. On each, a white rook takes a black piece, which goes to the hand of the player in the middle.'],
+    ['middle-2', 'Take one on the middle board and it goes to both outer players.', 'On the middle board, a black queen takes a white bishop, which appears in the hands of both outer players.'],
+    ['middle-3', 'They share it, so once one of them drops it, it’s gone for the other.', 'An outer player drops the bishop on their board, and it leaves the other outer player’s hand.'],
+  ],
+}
+export const ThreesSheet = ({ passing, onClose }: { passing: Passing; onClose: () => void }) => <Sheet title="How 3v3 works" onClose={onClose}><div class="sheet-body">
+  <ol class="threes">{PICTURES[passing].map(([file, text, alt]) => <li key={file}><img src={`${import.meta.env.BASE_URL}${file}.webp`} alt={alt} width={1248} height={532} /><p>{text}</p></li>)}</ol>
+</div></Sheet>
 
 const ABOUT: Record<Variant, string> = {
   standard: '', chess960: 'The back rank is shuffled, same for both sides.', double960: 'The back rank is shuffled differently for each side.',
@@ -85,6 +94,9 @@ function RoomRules({ config, over, listed, disabled: off, onListed, onChange, on
         <Slider label="Delay" help="How long your clock waits before it starts running on your turn." text={seconds} steps={SECONDS} value={config.delay} disabled={off} onChange={delay => onChange({ delay })} />
       </>}
       {tab === 'Pieces' && <>
+        {config.boards === 3 && <Row name="Pieces go" help="In a circle: what you take goes to the next teammate, so everyone gets about as many. To the middle: the middle player gets the pieces from both other boards, and the other two share theirs.">
+          <Choices label="Pieces go" value={config.passing} disabled={off} onChange={passing => onChange({ passing })} options={[{ value: 'circle', label: 'In a circle' }, { value: 'middle', label: 'To the middle' }]} />
+        </Row>}
         {toggle('dropMate', 'Drop checkmates', 'Whether you can checkmate someone by dropping a piece.', off || !config.dropCheck)}
         {toggle('dropCheck', 'Drop checks', 'Whether you can give check by dropping a piece. If this is off, you can’t checkmate that way either.')}
         <Row name="Drop pawns up to rank" help="How far up the board you can drop a pawn, counting from your side.">

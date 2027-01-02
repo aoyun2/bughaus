@@ -2,7 +2,7 @@ import { describeChanges } from './ui/changes'
 import { canGrade, isCustom } from '../shared/config'
 import { batch, computed, signal } from '@preact/signals'
 import type { PocketRole } from '../shared/board'
-import { boardOf, colorOf, seatOf, teamOf, type BoardCount, type BoardIndex, type Seat } from '../shared/seats'
+import { boardOf, colorOf, othersFrom, seatOf, teamOf, type BoardCount, type BoardIndex, type Passing, type Seat } from '../shared/seats'
 import { Match, type BoardState, type MoveEvent, type MoveRequest } from '../shared/match'
 import { randomFace, type Call, type ChatLine, type ClientMessage, type ErrorCode, type Person, type RoomState, type ServerMessage } from '../shared/protocol'
 import { Engine } from './engine/Engine'
@@ -159,6 +159,10 @@ export class Session {
   }
 
   get boards(): BoardCount { return this.match?.config.boards ?? this.room.value?.config.boards ?? 2 }
+
+  get passing(): Passing { return this.match?.config.passing ?? this.room.value?.config.passing ?? 'circle' }
+  /** The boards beside one, in the order they are shown. */
+  others(board: BoardIndex) { return othersFrom(board, this.boards, this.passing) }
 
   /** The seat at the bottom of a board, seen from this player's side of the table. */
   bottomSeat(board: BoardIndex): Seat {

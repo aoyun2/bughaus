@@ -26,7 +26,7 @@ const configs = (random: () => number): Partial<MatchConfig> => {
   return {
     boards: of(2, 2, 3), time: of(15, 60, 180, 3600), increment: of(0, 2, 30), delay: of(0, 5), variant: of(...VARIANTS), ends: of('first', 'both'),
     mate: of('wait', 'now'), promotion: of('free', 'partner'), demote: of(true, false), dropCheck: of(true, false), dropMate: of(true, false), pawnRank: of(4, 5, 6, 7),
-    repetition: of(true, false), talk: of('all', 'team', 'off'), firstTo: of(0, 1, 2), rotate: of(true, false), mix: of(true, false), turns: of('even', 'winners'),
+    repetition: of(true, false), talk: of('all', 'team', 'off'), firstTo: of(0, 1, 2), rotate: of(true, false), mix: of(true, false), turns: of('even', 'winners'), passing: of('circle', 'middle'),
   }
 }
 
@@ -180,8 +180,8 @@ class World {
         expect(kings).toBe(2)
         for (const color of ['white', 'black'] as const) for (const role of ROLES) {
           expect(board.reserve(color, role)).toBeGreaterThanOrEqual(0)
-          // The outer boards hold the same pieces.
-          if (i === 2) expect(board.reserve(color, role), 'a shared hand differs').toBe(boards[0].reserve(color, role))
+          // Where pieces go to the boards next to them, the outer ones hold the same.
+          if (i === 2 && match.config.passing === 'middle') expect(board.reserve(color, role), 'a shared hand differs').toBe(boards[0].reserve(color, role))
           else pieces += board.reserve(color, role)
         }
       }

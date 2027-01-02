@@ -32,7 +32,7 @@ export class Hand {
       if (role === told) return
       told = role
       const seat = session.seat.peek()
-      if (seat !== null && sharerOf(seat, session.boards) !== null) session.send({ t: 'reach', role })
+      if (seat !== null && sharerOf(seat, session.boards, session.passing) !== null) session.send({ t: 'reach', role })
     })
   }
 

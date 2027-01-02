@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { isCoverable, type ErrorCode } from '../../shared/protocol'
 import { nextPlayers } from '../../shared/line'
-import { boardOf, boardsFor, seatAt, colorOf, teammatesOf, teamOf, type BoardIndex } from '../../shared/seats'
+import { boardOf, seatAt, colorOf, teammatesOf, teamOf, type BoardIndex } from '../../shared/seats'
 import { makeSquare } from '../../shared/board'
 import { ready } from '../art/ready'
 import { play, playEmote } from '../audio/sound'
@@ -154,7 +154,7 @@ function Sheets({ session, open, setOpen }: { session: Session; open: Open; setO
   const room = session.room.value!, host = session.isHost.value, close = () => setOpen(null), person = typeof open === 'object' && open ? session.person(open.id) : undefined
   return <>
     {open === 'crowd' && <CrowdSheet session={session} onClose={close} />}
-    {open === 'threes' && <ThreesSheet onClose={close} />}
+    {open === 'threes' && <ThreesSheet passing={room.config.passing} onClose={close} />}
     {open === 'rules' && <Rules room={room} host={host ? null : session.person(room.host)?.name ?? ''} onListed={listed => session.send({ t: 'listed', listed })} onChange={patch => session.send({ t: 'config', patch })} onThrees={() => setOpen('threes')} onClose={close} />}
     {open === 'name' && <PlayerSheet onDone={() => session.send({ t: 'name', name: name.value, face: face.value })} onClose={close} />}
     {person && <PersonMenu session={session} person={person} by={(open as { by: Element }).by} onClose={close} />}
@@ -206,7 +206,7 @@ function Play({ session, hand, stage, layout }: { session: Session; hand: Hand; 
   const spectators = (places: Places) => <Spectators session={session} places={places} leans={leans} onOpen={() => setOpen('crowd')} />
   let around: ComponentChildren
   if (watch) {
-    const { chat, ...places } = above(watch.column, layout, watchers, BUTTONS), fronts = [layout.front, ...layout.backs], order = [session.focus.value, ...boardsFor(session.boards).filter(board => board !== session.focus.value)]
+    const { chat, ...places } = above(watch.column, layout, watchers, BUTTONS), fronts = [layout.front, ...layout.backs], order = [session.focus.value, ...session.others(session.focus.value)]
     around = <>
       {order.map((board, i) => <div key={board} class="moves-under" {...place(watch.moves[i], false)}><Moves session={session} board={board} /></div>)}
       <div class="column" {...place(chat, false)}><div class="docked box"><Talk session={session} /></div><Bar session={session} at={{}} high={0} after={after} /></div>

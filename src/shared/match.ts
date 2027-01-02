@@ -1,6 +1,6 @@
 import { BughouseBoard, isDrop, opposite, parseSquare, type BoardRules, type Color, type Move, type Played, type PocketRole } from './board'
 import { CHECKS_TO_WIN, startingClock, type MatchConfig } from './config'
-import { boardOf, boardsFor, colorOf, nextTo, seatAt, sharedWith, teamOf, type BoardCount, type BoardIndex, type Seat, type Team } from './seats'
+import { boardOf, boardsFor, colorOf, receiversOf, seatAt, seatOf, sharedWith, suppliersOf, teamOf, type BoardCount, type BoardIndex, type Seat, type Team } from './seats'
 import { openingFor, startFen, type Opening } from './start'
 
 export type EndReason = 'mate' | 'hill' | 'checks' | 'time' | 'resign' | 'draw' | 'repetition' | 'stalemate' | 'length' | 'left'
@@ -71,10 +71,9 @@ export const MOVES_MAX = 1000
 export const MAX_LAG_CREDIT = 250, LAG_BANK = 1000, STOP_BANK = 10_000
 
 /**
- * The whole match: the boards, their clocks and the reserves that connect them. A captured piece goes to the boards next to
- * the one it was taken on. With three boards both outer ones are next to the middle one, so they hold the same pieces, and
- * each piece is for whoever drops it first. It has no timers or I/O and is given
- * the time on every call, so the server and every client run the same code.
+ * The whole match: the boards, their clocks and the reserves that connect them. A captured piece goes to a teammate, and with
+ * three boards `config.passing` says to whom. A hand that two of them share is kept on both of their boards. It has no timers
+ * or I/O and is given the time on every call, so the server and every client run the same code.
  */
 export class Match {
   readonly config: MatchConfig
@@ -104,7 +103,7 @@ export class Match {
 
   rules(board: BoardIndex): BoardRules {
     // A piece taken from the partner's board is a real one, and the pawn it replaced is already in a reserve.
-    return { ...this.config, demote: this.config.demote && this.config.promotion === 'free', supplied: nextTo(board, this.count).some(other => this.state.boards[other].outcome === null) }
+    return { ...this.config, demote: this.config.demote && this.config.promotion === 'free', supplied: suppliersOf(board, this.count, this.config.passing).some(other => this.state.boards[other].outcome === null) }
   }
 
   isRunning(board: BoardIndex) { return !this.state.outcome && !this.state.boards[board].outcome }
@@ -161,7 +160,7 @@ export class Match {
 
   /** The partner-board pieces a seat's pawn may become. */
   donors(seat: Seat) {
-    const [other] = nextTo(boardOf(seat), this.count)
+    const [other] = receiversOf(boardOf(seat), this.count, this.config.passing)
     return this.isRunning(other) ? this.boards[other].donors(colorOf(seat)) : []
   }
 
@@ -177,7 +176,7 @@ export class Match {
     const parsed = this.parse(seat, request)
     if (!parsed) return null
 
-    const at = boardOf(seat), beside = nextTo(at, this.count), shared = sharedWith(at, this.count), color = colorOf(seat)
+    const at = boardOf(seat), receivers = receiversOf(at, this.count, this.config.passing), shared = sharedWith(at, this.count, this.config.passing), color = colorOf(seat)
     const board = this.boards[at], state = this.state.boards[at]
     const fenBefore = state.fen, mover = index(color)
 
@@ -192,7 +191,7 @@ export class Match {
     if (isDrop(parsed.move)) for (const other of shared) { this.boards[other].takeReserve(color, parsed.move.role as PocketRole); this.keep(other) }
     let donated: MoveEvent['donated'] = null
     if (parsed.donor !== null) {
-      const [other] = beside
+      const [other] = receivers
       donated = { board: other, square: parsed.donor, role: (parsed.move as { promotion: PocketRole }).promotion }
       this.boards[other].donate(parsed.donor)
       this.state.boards[other].given.push({ square: parsed.donor, ply: this.state.boards[other].moves.length })
@@ -201,9 +200,10 @@ export class Match {
 
     let to: MoveEvent['to'] = null
     if (played.captured) {
-      const { role, color: owner } = played.captured
-      to = { seats: beside.map(other => seatAt(other, owner)), role }
-      for (const other of beside) { this.boards[other].addReserve(owner, role); this.keep(other) }
+      const { role } = played.captured
+      to = { seats: receivers.map(other => seatOf(teamOf(seat), other)), role }
+      // A piece that goes to a teammate of the same colour changes its own.
+      for (const other of to.seats) { this.boards[boardOf(other)].addReserve(colorOf(other), role); this.keep(boardOf(other)) }
     }
 
     state.fen = board.fen
@@ -219,7 +219,7 @@ export class Match {
     else this.settle(at, now)
     if (state.moves.length >= MOVES_MAX && this.isRunning(at)) this.finishBoard(at, { winner: null, reason: 'length', board: at }, now)
     // Losing a piece to a partner's promotion, or from the hand, can leave another board mated.
-    for (const other of [...donated ? beside : [], ...isDrop(parsed.move) ? shared : []]) if (this.isRunning(other)) this.settle(other, now)
+    for (const other of [...donated ? receivers : [], ...isDrop(parsed.move) ? shared : []]) if (this.isRunning(other)) this.settle(other, now)
 
     return { ...played, board: at, seat, ply: state.moves.length, fenBefore, to, donated }
   }

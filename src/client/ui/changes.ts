@@ -19,6 +19,7 @@ export function describeChanges(from: Rules, to: Rules): string {
     ...(Object.keys(SWITCHES) as Flag[]).flatMap(key => did(key, on => `turned ${on ? 'on' : 'off'} ${SWITCHES[key]}`)),
     ...did('pawnRank', rank => `let pawns drop up to rank ${rank}`),
     ...did('promotion', promotion => (promotion === 'free' ? 'let pawns promote to any piece' : 'made pawns promote to their partner’s pieces')),
+    ...(b.boards === 3 && a.boards === 3 ? did('passing', passing => (passing === 'circle' ? 'made pieces go in a circle' : 'made pieces go to the middle')) : []),
     ...did('ends', ends => (ends === 'both' ? 'made every board count' : 'made the first board decide the game')),
     ...did('mate', mate => (mate === 'now' ? 'turned off waiting to block mate' : 'turned on waiting to block mate')),
     ...did('firstTo', wins => (wins ? `started a series, first to ${wins}` : 'ended the series')),

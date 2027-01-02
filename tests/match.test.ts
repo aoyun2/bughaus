@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { BughouseBoard, parseSquare, type BoardRules } from '../src/shared/board'
 import { DEFAULT_CONFIG, patchConfig, VARIANTS, type MatchConfig } from '../src/shared/config'
 import { Match, MAX_LAG_CREDIT, STOP_BANK, MOVES_MAX } from '../src/shared/match'
-import { nextTo, seatsOf, sharerOf, suppliersOf, teammatesOf, teamOf, type Seat } from '../src/shared/seats'
+import { othersFrom, receiversOf, seatsOf, sharerOf, suppliersOf, teammatesOf, teamOf, type Seat } from '../src/shared/seats'
 import { backRank, startFen } from '../src/shared/start'
 
 const T0 = 1_000_000
@@ -36,21 +36,42 @@ describe('seats', () => {
 })
 
 describe('three boards', () => {
-  const three = (config: Partial<MatchConfig> = {}) => match({ boards: 3, ...config }), held = (m: Match, color: 'white' | 'black', role = 'pawn' as const) => m.boards.map(b => b.reserve(color, role))
+  const three = (config: Partial<MatchConfig> = {}) => match({ boards: 3, ...config }), middle = (config: Partial<MatchConfig> = {}) => three({ passing: 'middle', ...config }), held = (m: Match, color: 'white' | 'black', role = 'pawn' as const) => m.boards.map(b => b.reserve(color, role))
   it('seats teams side by side with alternating colours', () => {
     expect([seatsOf(0, 3), seatsOf(1, 3)]).toEqual([[0, 3, 4], [1, 2, 5]])
-    expect([nextTo(0, 3), nextTo(1, 3), nextTo(2, 3)]).toEqual([[1], [0, 2], [1]])
-    expect([suppliersOf(0, 3), suppliersOf(3, 3), suppliersOf(5, 3)]).toEqual([[3], [0, 4], [2]])
-    expect([0, 1, 2, 3, 4, 5].map(s => sharerOf(s as Seat, 3))).toEqual([4, 5, null, null, 0, 1])
-    expect(sharerOf(0, 2)).toBe(null)
+  })
+  it('passes pieces in a circle, or to the boards next to them', () => {
+    const all = [0, 1, 2] as const, seats = [0, 1, 2, 3, 4, 5] as Seat[]
+    expect(all.map(b => receiversOf(b, 3, 'circle'))).toEqual([[1], [2], [0]])
+    expect(all.map(b => suppliersOf(b, 3, 'circle'))).toEqual([[2], [0], [1]])
+    expect(seats.map(s => sharerOf(s, 3, 'circle'))).toEqual([null, null, null, null, null, null])
+    expect(all.map(b => receiversOf(b, 3, 'middle'))).toEqual([[1], [0, 2], [1]])
+    expect(seats.map(s => sharerOf(s, 3, 'middle'))).toEqual([4, 5, null, null, 0, 1])
+    for (const passing of ['circle', 'middle'] as const) { expect([receiversOf(0, 2, passing), receiversOf(1, 2, passing)]).toEqual([[1], [0]]); expect(sharerOf(0, 2, passing)).toBe(null) }
+    // The teammate who gets this player's pieces is beside them.
+    expect(all.map(b => othersFrom(b, 3, 'circle')[0])).toEqual(all.map(b => receiversOf(b, 3, 'circle')[0]))
+  })
+  it('gives each board the captures of the one before, and the first those of the last in the colour of its player', () => {
+    const m = three(), { events } = line(m, 2, 'e2e4 d7d5 e4d5 d8d5')
+    expect(events.slice(2).map(e => e.to)).toEqual([{ seats: [0], role: 'pawn' }, { seats: [1], role: 'pawn' }])
+    expect([held(m, 'white'), held(m, 'black')]).toEqual([[1, 0, 0], [1, 0, 0]])
+    line(m, 1, 'e2e4 d7d5 a2a3 d5e4')
+    expect([held(m, 'white'), held(m, 'black')]).toEqual([[1, 0, 1], [1, 0, 0]])
+    expect(m.play(0, { uci: 'P@e5' }, T0 + 5000)).not.toBe(null)
+    expect(held(m, 'white')).toEqual([0, 0, 1])
+  })
+  it('waits for a piece while the board that sends them is still played', () => {
+    const m = three({ ends: 'both' })
+    m.resign(4, T0 + 1)
+    expect([0, 1, 2].map(b => m.rules(b as 0).supplied)).toEqual([false, true, true])
   })
   it('gives what an outer board captures to the middle', () => {
-    const m = three(), { events } = line(m, 2, 'e2e4 d7d5 e4d5')
+    const m = middle(), { events } = line(m, 2, 'e2e4 d7d5 e4d5')
     expect(events[2].to).toEqual({ seats: [3], role: 'pawn' })
     expect(held(m, 'black')).toEqual([0, 1, 0])
   })
   it('gives what the middle captures to both outer boards, for whoever drops it first', () => {
-    const m = three(), { events } = line(m, 1, 'e2e4 d7d5 a2a3 d5e4')
+    const m = middle(), { events } = line(m, 1, 'e2e4 d7d5 a2a3 d5e4')
     expect(events[3].to).toEqual({ seats: [0, 4], role: 'pawn' })
     expect(held(m, 'white')).toEqual([1, 0, 1])
     expect(m.play(4, { uci: 'P@e5' }, T0 + 5000)).not.toBe(null)
@@ -59,12 +80,12 @@ describe('three boards', () => {
     expect(m.play(0, { uci: 'e2e4' }, T0 + 5002)).not.toBe(null)
   })
   it('keeps the shared hand when the match is loaded again', () => {
-    const m = three()
+    const m = middle()
     line(m, 1, 'e2e4 d7d5 a2a3 d5e4')
     expect(held(new Match(structuredClone(m.state)), 'white')).toEqual([1, 0, 1])
   })
   it('scores three boards, and waits for a piece while a board beside it is still played', () => {
-    const m = three({ ends: 'both' })
+    const m = middle({ ends: 'both' })
     m.resign(0, T0 + 1); expect(m.outcome).toBe(null)
     expect([0, 1, 2].map(b => m.rules(b as 0).supplied)).toEqual([true, true, true])
     m.resign(2, T0 + 2); expect([0, 1, 2].map(b => m.rules(b as 0).supplied)).toEqual([false, true, false])
@@ -73,7 +94,7 @@ describe('three boards', () => {
     expect(m.outcome).toMatchObject({ winner: 0 })
   })
   it('mates a player whose teammate drops the last piece that could have blocked', () => {
-    const m = three({ mate: 'now' })
+    const m = middle({ mate: 'now' })
     m.state.boards[0].fen = '4k3/8/8/8/8/8/PPP5/K6r[P] w - - 0 1'
     m.state.boards[2].fen = m.state.boards[2].fen.replace('[]', '[P]')
     const n = new Match(structuredClone(m.state))

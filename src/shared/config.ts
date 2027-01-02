@@ -1,4 +1,4 @@
-import type { BoardCount } from './seats'
+import type { BoardCount, Passing } from './seats'
 
 /**
  * What makes a game different from the usual one: the back rank shuffled for both sides alike (`chess960`) or for each on its own
@@ -25,6 +25,8 @@ export interface MatchConfig {
   /** Seconds that pass before the clock starts running on each move. */
   delay: number
   variant: Variant
+  /** Where captured pieces go with three boards. */
+  passing: Passing
   /** `first`: one finished board ends the match. `both`: every board is played out and scored. */
   ends: 'first' | 'both'
   /** `wait`: a check that a dropped piece could block is not mate. `now`: mate is judged on the reserve in hand. */
@@ -54,7 +56,7 @@ export interface MatchConfig {
 
 export const DEFAULT_CONFIG: MatchConfig = {
   boards: 2, time: 180, increment: 0, delay: 0,
-  variant: 'standard', ends: 'first', mate: 'wait', promotion: 'free',
+  variant: 'standard', passing: 'circle', ends: 'first', mate: 'wait', promotion: 'free',
   demote: true, dropCheck: true, dropMate: true, pawnRank: 7, repetition: true,
   talk: 'all', grading: true, firstTo: 0, rotate: true, mix: true, turns: 'even',
 }
@@ -89,7 +91,7 @@ const flag: Check = value => typeof value === 'boolean'
 const CHECKS: { [K in keyof MatchConfig]: Check } = {
   boards: oneOf(2, 3),
   time: integer(15, 3600), increment: integer(0, 30), delay: integer(0, 30),
-  variant: oneOf(...VARIANTS), ends: oneOf('first', 'both'), mate: oneOf('wait', 'now'), promotion: oneOf('free', 'partner'),
+  variant: oneOf(...VARIANTS), passing: oneOf('circle', 'middle'), ends: oneOf('first', 'both'), mate: oneOf('wait', 'now'), promotion: oneOf('free', 'partner'),
   demote: flag, dropCheck: flag, dropMate: flag, pawnRank: oneOf(4, 5, 6, 7), repetition: flag,
   talk: oneOf('all', 'team', 'off'), grading: flag, firstTo: integer(0, 10), rotate: flag, mix: flag, turns: oneOf('even', 'winners'),
 }
@@ -102,8 +104,9 @@ export function patchConfig(config: MatchConfig, patch: unknown): MatchConfig {
     const value = (patch as Record<string, unknown>)[key]
     if (value !== undefined && CHECKS[key](value)) Object.assign(next, { [key]: value })
   }
-  // The middle player has two boards beside theirs, so it would not be clear which one a piece came from.
+  // With three boards it would not be clear which one a piece comes from.
   if (next.boards === 3) next.promotion = 'free'
+  else next.passing = 'circle'
   return next
 }
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { POCKET_ROLES, type PocketRole } from '../../shared/board'
 import { COVER_TIME, RETURN_TIME, type Call, type ChatLine } from '../../shared/protocol'
-import { boardOf, boardsFor, colorOf, opponentOf, sharerOf, teamOf, type Seat } from '../../shared/seats'
+import { boardOf, colorOf, opponentOf, sharerOf, teamOf, type Seat } from '../../shared/seats'
 import type { Layout, Table } from '../scene/layout'
 import type { Stage } from '../scene/Stage'
 import type { Session } from '../session'
@@ -44,7 +44,7 @@ function useSaid(session: Session, seat: Seat): Said {
 /** The five pieces a player can hold, in the board's first five columns. Each has its own place, and is faint while there are none. */
 function Reserve({ session, stage, seat, own, front }: { session: Session; stage: Stage | null; seat: Seat; own: boolean; front: boolean }) {
   void session.version.value
-  const color = colorOf(seat), board = session.match?.boards[boardOf(seat)], sharer = own ? sharerOf(seat, session.boards) : null, reached = sharer === null ? null : session.reaching.value[sharer]
+  const color = colorOf(seat), board = session.match?.boards[boardOf(seat)], sharer = own ? sharerOf(seat, session.boards, session.passing) : null, reached = sharer === null ? null : session.reaching.value[sharer]
   return <div class="reserve" role="group" aria-label={`${session.player(seat)?.name ?? ''} reserve`}>
     {POCKET_ROLES.map(role => {
       const count = Math.max(0, (board?.reserve(color, role) ?? 0) - (stage?.flying(seat, role) ?? 0))
@@ -142,7 +142,7 @@ function Frame({ table, leans, panel }: { table: Table; leans: boolean; panel: '
 export function Players({ session, stage, layout }: { session: Session; stage: Stage | null; layout: Layout }) {
   // Where every board is the same size, all of them look the same.
   const front = session.focus.value, own = layout.own!, large = own.board.size >= 300
-  const tables: ['front' | 'back', Seat, Table][] = [['front', session.bottomSeat(front), own], ...boardsFor(session.boards).filter(board => board !== front).map((board, i): ['back', Seat, Table] => ['back', session.bottomSeat(board), layout.others[i]])]
+  const tables: ['front' | 'back', Seat, Table][] = [['front', session.bottomSeat(front), own], ...session.others(front).map((board, i): ['back', Seat, Table] => ['back', session.bottomSeat(board), layout.others[i]])]
   return <>
     {tables.map(([place, seat, table]) => <Frame key={boardOf(seat)} table={table} panel={place} leans={layout.joined || place === 'back'} />)}
     {tables.flatMap(([place, seat, table]) => (['top', 'bottom'] as const).map(end => {

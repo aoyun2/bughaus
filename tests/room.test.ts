@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import type { MatchConfig } from '../src/shared/config'
 import { cleanName, packFaces, unpackFaces, type ClientMessage, type ServerMessage } from '../src/shared/protocol'
 import { teamOf } from '../src/shared/seats'
 import { nextPlayers } from '../src/shared/line'
@@ -303,12 +304,12 @@ it('starts a quick join by itself once four people are seated', () => {
 })
 
 describe('teams of three', () => {
-  const six = () => {
-    const room = new Room(Room.blank('BCDF', now, { listed: true, config: { boards: 3 } }), host), ids = [0, 1, 2, 3, 4, 5].map(n => room.join(key(n), `P${n}`, 0)!)
+  const six = (config: Partial<MatchConfig> = {}) => {
+    const room = new Room(Room.blank('BCDF', now, { listed: true, config: { boards: 3, ...config } }), host), ids = [0, 1, 2, 3, 4, 5].map(n => room.join(key(n), `P${n}`, 0)!)
     return { room, ids, say: (n: number, message: ClientMessage) => room.receive(ids[n], message) }
   }
   it('starts with six players, and tells only the teammate with the same hand what is picked up', () => {
-    const { room, ids, say } = six()
+    const { room, ids, say } = six({ passing: 'middle' })
     expect(room.state.people.map(p => p.seat)).toEqual([0, 1, 2, 3, 4, 5])
     begin(room)
     expect(room.state.match!.boards).toHaveLength(3)

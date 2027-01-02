@@ -291,15 +291,22 @@ def draw_lessons():
         # Your partner drops it.
         'pair-2': (2, on(0, 'wR', 1, 1) + on(0, 'bP', 2, 0) + on(0, 'wP', 2, 2) + on(1, 'wP', 2, 0) + on(1, 'wP', 0, 1) + on(1, 'bP', 0, 2) + kings[0] + on(1, 'wK', 1, 0) + on(1, 'bK', 3, 3) + on(1, 'bN', 2, 2) + held(1, 'bN', 0, .35),
                    [[(127, 95), (140, 88), (149, 70)], ['!', (139, 74), (150, 68), (153.6, 79)]]),
-        # With three boards, what the outer ones take goes to the middle.
-        'team-1': (3, on(0, 'wR', 1, 3) + on(0, 'bN', 1, 1) + on(0, 'bP', 2, 0) + on(0, 'wP', 2, 2) + on(1, 'bP', 1, 2) + on(1, 'wP', 2, 1) + on(2, 'wR', 1, 3) + on(2, 'bP', 1, 1) + on(2, 'wP', 2, 2) + on(2, 'bP', 2, 0) + ''.join(kings) + held(1, 'bN') + held(1, 'bP', 1),
+        # With three boards, when pieces go to the boards next to them: what the outer ones take goes to the middle.
+        'middle-1': (3, on(0, 'wR', 1, 3) + on(0, 'bN', 1, 1) + on(0, 'bP', 2, 0) + on(0, 'wP', 2, 2) + on(1, 'bP', 1, 2) + on(1, 'wP', 2, 1) + on(2, 'wR', 1, 3) + on(2, 'bP', 1, 1) + on(2, 'wP', 2, 2) + on(2, 'bP', 2, 0) + ''.join(kings) + held(1, 'bN') + held(1, 'bP', 1),
                     [*taken(33), *taken(241), [(46, 33), (84, 38), (97, 66), (111, 90)], ['!', (101, 86), (112, 92), (114.6, 80)], [(228, 34), (207, 42), (199, 84), (180, 104), (154, 107)], ['!', (161, 99), (152, 107), (162, 113)]]),
         # What the middle takes goes to both outer hands.
-        'team-2': (3, on(0, 'wP', 1, 2) + on(0, 'bP', 2, 1) + on(1, 'bQ', 1, 3) + on(1, 'wB', 1, 1) + on(1, 'wP', 2, 0) + on(1, 'bP', 2, 2) + on(2, 'wP', 1, 2) + on(2, 'bP', 2, 1) + ''.join(kings) + held(0, 'wB') + held(2, 'wB'),
+        'middle-2': (3, on(0, 'wP', 1, 2) + on(0, 'bP', 2, 1) + on(1, 'bQ', 1, 3) + on(1, 'wB', 1, 1) + on(1, 'wP', 2, 0) + on(1, 'bP', 2, 2) + on(2, 'wP', 1, 2) + on(2, 'bP', 2, 1) + ''.join(kings) + held(0, 'wB') + held(2, 'wB'),
                     [*taken(137), [(124, 32), (103, 41), (95, 84), (72, 103), (28, 107)], ['!', (35, 98.6), (26, 107), (36.4, 113)], [(150, 32), (188, 38), (201, 66), (215, 91)], ['!', (205, 87), (216, 93), (218.6, 81)]]),
         # One of them drops it, and it leaves the other's hand too.
-        'team-3': (3, on(0, 'wP', 1, 2) + on(0, 'bP', 2, 1) + on(1, 'bQ', 1, 1) + on(1, 'wP', 2, 0) + on(1, 'bP', 2, 2) + on(2, 'wP', 1, 2) + on(2, 'bP', 2, 1) + on(2, 'wB', 0, 1) + ''.join(kings) + held(0, 'wB', 0, .35) + held(2, 'wB', 0, .35),
+        'middle-3': (3, on(0, 'wP', 1, 2) + on(0, 'bP', 2, 1) + on(1, 'bQ', 1, 1) + on(1, 'wP', 2, 0) + on(1, 'bP', 2, 2) + on(2, 'wP', 1, 2) + on(2, 'bP', 2, 1) + on(2, 'wB', 0, 1) + ''.join(kings) + held(0, 'wB', 0, .35) + held(2, 'wB', 0, .35),
                     [[(213, 95), (208, 74), (216, 48)], ['!', (209, 53), (217, 45), (222.4, 55)], [(5, 96), (14, 106), (23, 116)], [(23, 96), (14, 106), (5, 116)]]),
+        # When they go in a circle: from the left to the middle, from there to the right, and from the right back to the left, where the piece changes its colour.
+        'team-1': (3, on(0, 'wR', 1, 3) + on(0, 'bN', 1, 1) + on(0, 'bP', 2, 0) + on(0, 'wP', 2, 2) + on(1, 'bP', 1, 2) + on(1, 'wP', 2, 1) + on(2, 'wP', 1, 2) + on(2, 'bP', 2, 1) + ''.join(kings) + held(1, 'bN'),
+                    [*taken(33), [(46, 33), (84, 38), (97, 66), (111, 90)], ['!', (101, 86), (112, 92), (114.6, 80)]]),
+        'team-2': (3, on(0, 'wP', 1, 2) + on(0, 'bP', 2, 1) + on(1, 'bQ', 1, 3) + on(1, 'wB', 1, 1) + on(1, 'wP', 2, 0) + on(1, 'bP', 2, 2) + on(2, 'wP', 1, 2) + on(2, 'bP', 2, 1) + ''.join(kings) + held(2, 'wB'),
+                    [*taken(137), [(150, 32), (188, 38), (201, 66), (215, 91)], ['!', (205, 87), (216, 93), (218.6, 81)]]),
+        'team-3': (3, on(0, 'wP', 1, 2) + on(0, 'bP', 2, 1) + on(1, 'bP', 1, 2) + on(1, 'wP', 2, 1) + on(2, 'wR', 1, 3) + on(2, 'bN', 1, 1) + on(2, 'bP', 2, 0) + on(2, 'wP', 2, 2) + ''.join(kings) + held(0, 'wN'),
+                    [*taken(241), [(228, 34), (207, 42), (199, 82), (176, 104), (110, 109), (28, 106)], ['!', (35, 97.6), (26, 106), (36.4, 112)]]),
     }
     for n, (name, (boards, pieces, strokes)) in enumerate(lessons.items()):
         width, height = side * boards + gap * (boards - 1), side + apart + hand

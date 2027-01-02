@@ -621,7 +621,7 @@ export class Room {
 
   /** Tells the teammate who shares this player's hand which piece they are about to drop. */
   private reach(person: Person, role: unknown) {
-    const sharer = person.seat === null || this.state.phase !== 'playing' ? null : sharerOf(person.seat, this.state.config.boards), other = sharer === null ? undefined : this.at(sharer)
+    const sharer = person.seat === null || this.state.phase !== 'playing' ? null : sharerOf(person.seat, this.state.config.boards, this.state.config.passing), other = sharer === null ? undefined : this.at(sharer)
     if (other?.online && (role === null || POCKET_ROLES.includes(role as never))) this.host.send(other.id, { t: 'reach', from: person.seat!, role: role as never })
   }
 

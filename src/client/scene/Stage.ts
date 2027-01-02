@@ -165,7 +165,7 @@ export class Stage {
   }
 
   /** A board's place among those behind the front one. */
-  private behind(board: BoardIndex) { return this.boards.filter(other => other !== this.front).indexOf(board) }
+  private behind(board: BoardIndex) { return this.session.others(this.front).indexOf(board) }
   private rest(board: BoardIndex): Slot { return board === this.front ? this.layout.front : this.layout.backs[this.behind(board)] }
 
   /** Where a board is right now: at rest, or partway along its path. */
@@ -385,9 +385,10 @@ export class Stage {
     return { at: { x: box.x - stage.x + box.width / 2, y: box.y - stage.y + box.height / 2 }, size: Math.min(box.width, box.height) }
   }
 
-  private sprites(color: Color, role: PocketRole, later = role): [HTMLImageElement, HTMLImageElement] {
-    const image = (role: PocketRole) => Object.assign(new Image(), { src: pieceUrl(settings.value.pieces, color, role) }), first = image(role)
-    return [first, later === role ? first : image(later)]
+  /** The picture of a piece, and of what it is when it arrives. */
+  private sprites(color: Color, role: PocketRole, later = role, as = color): [HTMLImageElement, HTMLImageElement] {
+    const image = (color: Color, role: PocketRole) => Object.assign(new Image(), { src: pieceUrl(settings.value.pieces, color, role) }), first = image(color, role)
+    return [first, later === role && as === color ? first : image(as, later)]
   }
 
   /** Knocks a captured piece into the hand it now belongs to. A hand that two players share is on the screen twice, and the second piece follows the first. */
@@ -405,7 +406,7 @@ export class Stage {
         if (mine) buzz(12)
       }
       if (i) this.effects.fly(this.sprites(color, role), at, width(quad), slot.at, slot.size, land, wait + 380, .5)
-      else this.effects.knock(this.sprites(color, was as PocketRole, role), at, width(quad), slot.at, slot.size, { x: (at.x - came.x) / far, y: (at.y - came.y) / far }, wait, this.scene === 'menu' ? 3 : 2.7, land)
+      else this.effects.knock(this.sprites(color, was as PocketRole, role, colorOf(seat)), at, width(quad), slot.at, slot.size, { x: (at.x - came.x) / far, y: (at.y - came.y) / far }, wait, this.scene === 'menu' ? 3 : 2.7, land)
     }
     this.session.version.value++
   }
